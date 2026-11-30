@@ -13,6 +13,7 @@ package chat.inly.messenger.services.backend.dto
 
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.services.e2e.SealedMessagesBackend
 import chat.inly.messenger.services.messages.MessageFeedItem
 import chat.inly.messenger.services.messages.SentMessage
 import kotlinx.serialization.SerialName
@@ -42,6 +43,7 @@ internal data class FeedAttachmentDto(
     val width: Int? = null,
     val height: Int? = null,
     val available: Boolean = false,
+    val encrypted: Boolean = false,
 ) {
     /** Вложение модели; неизвестный вид — `null`. */
     fun toAttachment(): ChatAttachment? = AttachmentKind.fromWire(kind)?.let { parsed ->
@@ -119,7 +121,7 @@ internal data class FeedItemDto(
         contactId = contactId?.lowercase(),
         outgoing = direction == DIRECTION_OUT,
         clientId = clientId,
-        text = text,
+        text = if (sealedForOthers()) SealedMessagesBackend.unreadable() else text,
         sourceLanguage = srcLang,
         targetLanguage = dstLang,
         replyTo = replyTo?.lowercase(),
@@ -132,9 +134,17 @@ internal data class FeedItemDto(
         reactionMine = reactions.mine,
         reactionPeer = reactions.peer,
         pinned = pinned,
-        attachment = attachment?.toAttachment(),
+        attachment = attachment?.toAttachment()?.let { if (sealedForOthers()) it.copy(available = false) else it },
         envelope = envelope,
     )
+
+    /**
+     * Зашифровано не для этого устройства (C-0060): конверта нет, а тело — шифротекст или стёрто (E2E_ONLY).
+     * Так приходят сообщения, отправленные до регистрации ключей устройства (десктоп привязан раньше, чем получил E2E).
+     * Файл не скачиваем: без ключа это шифротекст.
+     */
+    private fun sealedForOthers(): Boolean =
+        envelope == null && !deleted && (attachment?.encrypted == true || (text == null && attachment == null))
 
     /** Значения записи. */
     private companion object {
