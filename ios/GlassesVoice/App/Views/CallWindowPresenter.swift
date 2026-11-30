@@ -20,11 +20,23 @@ final class CallWindowPresenter {
     /// Окно звонка, пока экран звонка показан.
     private var window: UIWindow?
 
+    /** Подписка «клавиатура появляется», пока окно звонка показано. */
+    private var keyboardWatch: NSObjectProtocol?
+
     /// Показывает `content` в окне над приложением; при уже открытом окне ничего не делает.
     func show(_ content: some View) {
         guard window == nil, let scene = Self.activeScene else { return }
-        // Клавиатура чата закрывается: окно звонка не ключевое, фокус поля ввода остался бы под ним (ERR-0070).
+        // Клавиатура чата закрывается и не возвращается, пока открыт звонок: фокус поля ввода восстанавливается
+        // после закрытия листа звонка, уже под окном звонка (ERR-0070).
         scene.windows.forEach { $0.endEditing(true) }
+        keyboardWatch = NotificationCenter.default.addObserver(
+            forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            // Чат внутри звонка (CallChatSheet) печатает в окне звонка — его клавиатуру не трогаем.
+            MainActor.assumeIsolated {
+                scene.windows.filter { $0 !== self?.window }.forEach { $0.endEditing(true) }
+            }
+        }
         // Экран звонка в окне без своего фона: фон рисует сам экран.
         let host = UIHostingController(rootView: AnyView(content))
         host.view.backgroundColor = .clear
@@ -42,6 +54,8 @@ final class CallWindowPresenter {
     func hide() {
         guard let window else { return }
         self.window = nil
+        if let keyboardWatch { NotificationCenter.default.removeObserver(keyboardWatch) }
+        keyboardWatch = nil
         UIView.animate(withDuration: 0.25) {
             window.rootViewController?.view.transform = CGAffineTransform(translationX: 0, y: window.bounds.height)
         } completion: { _ in
