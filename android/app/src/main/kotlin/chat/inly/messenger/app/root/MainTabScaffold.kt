@@ -59,8 +59,12 @@ internal fun MainTabScaffold(
     onCallHandled: () -> Unit = {},
     onTabRequestHandled: () -> Unit = {},
     onInviteCodeHandled: () -> Unit = {},
-    chats: @Composable (openInvite: () -> Unit, openContact: (String) -> Unit, callByLink: () -> Unit) -> Unit =
-        { _, _, _ -> },
+    chats: @Composable (
+        openInvite: () -> Unit,
+        openContact: (String) -> Unit,
+        callByLink: () -> Unit,
+        openMessage: (contactId: String, messageId: String) -> Unit,
+    ) -> Unit = { _, _, _, _ -> },
     settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
     guide: @Composable (onDone: () -> Unit) -> Unit = {},
     sheets: ContactSheets = ContactSheets(),

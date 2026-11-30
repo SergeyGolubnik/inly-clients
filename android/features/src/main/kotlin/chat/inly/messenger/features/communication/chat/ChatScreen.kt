@@ -57,6 +57,7 @@ import chat.inly.messenger.features.communication.preview.ChatPreviewServices
  * @param onOpenContact открыть карточку контакта.
  * @param onCall открыть набор звонка контакту.
  * @param shared содержимое, присланное другим приложением («Поделиться»): подставляется один раз.
+ * @param scrollToMessageId сообщение из поиска по всем чатам (C-0045): лента прокручивается к нему один раз.
  */
 @Composable
 public fun ChatScreen(
@@ -66,6 +67,7 @@ public fun ChatScreen(
     onCall: (String) -> Unit,
     modifier: Modifier = Modifier,
     shared: ChatShare = ChatShare(),
+    scrollToMessageId: String? = null,
 ) {
     // Состояние чата; сбор останавливается, когда экран не виден.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +82,14 @@ public fun ChatScreen(
     LaunchedEffect(shared) {
         if (!sharedApplied && !shared.isEmpty) viewModel.onShared(shared)
         sharedApplied = true
+    }
+    // Найденное сообщение показывается один раз; ждём, пока лента соберётся (C-0045).
+    var messageApplied by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(scrollToMessageId, state.entries.isEmpty()) {
+        if (!messageApplied && scrollToMessageId != null && state.entries.isNotEmpty()) {
+            viewModel.search.onShowMessage(scrollToMessageId)
+            messageApplied = true
+        }
     }
     // Контакта нет (удалён): чат закрывается.
     LaunchedEffect(state.isFound) { if (!state.isFound) onBack() }

@@ -2,14 +2,14 @@
  * ChatsScreen.kt
  * Inly Android · Чаты · Экран
  *
- * Что делает: вкладка «Чаты»: заголовок с «+» (добавить контакт, позвонить по ссылке), список контактов и раздел
- * «Архив»; пока
- * контактов нет — приглашение «Говорите с кем угодно на своём языке»; при отказе загрузки — текст и «Повторить».
+ * Что делает: вкладка «Чаты»: заголовок с «+» (добавить контакт, позвонить по ссылке), поле поиска по чатам и
+ * сообщениям, список контактов, блок «Сообщения» с найденным и раздел «Архив»; пока контактов нет — приглашение
+ * «Говорите с кем угодно на своём языке»; при отказе загрузки — текст и «Повторить».
  * Зачем: оболочка «как в WhatsApp» (iOS 2.0, ADR-0035): «Чаты» — первая вкладка, «+» — единственный вход в контакты и
- * звонки. «Добавить контакт» и список — блок D паритета; «Позвонить по ссылке» подключит блок E.
- * Связи: InlyScreenScaffold, InlyHeroTitle, InlyIconButton, InlyDropdownMenu, InlyCard, InlyContactRow (кит);
- * ChatsViewModel; открывает AppRoot (приглашение, карточка контакта). Аналог на iOS — вкладка «Общение»
- * (CommunicationScreen).
+ * звонки. «Добавить контакт» и список — блок D паритета; поиск по сообщениям всех чатов — C-0045.
+ * Связи: InlyScreenScaffold, InlyHeroTitle, InlyIconButton, InlyDropdownMenu, InlyCard, InlyContactRow,
+ * InlySearchField (кит); ChatsViewModel; открывает AppRoot (приглашение, карточка контакта, чат на найденном
+ * сообщении). Аналог на iOS — вкладка «Общение» (CommunicationScreen).
  */
 
 package chat.inly.messenger.features.communication.chats
@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
 import chat.inly.messenger.designsystem.components.buttons.InlyQuietButton
+import chat.inly.messenger.designsystem.components.communication.InlySearchField
 import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.content.InlyConfirmDialog
 import chat.inly.messenger.designsystem.components.controls.InlyDropdownMenu
@@ -49,12 +50,14 @@ import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.features.communication.chats.views.ChatsArchiveSection
 import chat.inly.messenger.features.communication.chats.views.ChatsListSection
+import chat.inly.messenger.features.communication.chats.views.ChatsMessageResultsSection
 import chat.inly.messenger.features.communication.preview.CommunicationPreviewData
 import kotlinx.collections.immutable.persistentListOf
 
 /**
- * Вкладка «Чаты». [onAddContact] открывает «Добавить контакт», [onOpenContact] — карточку контакта; пункт «Позвонить по
- * ссылке» создаёт ссылку-звонок (разрешение на микрофон просится в этот момент).
+ * Вкладка «Чаты». [onAddContact] открывает «Добавить контакт», [onOpenContact] — карточку контакта, [onOpenMessage] —
+ * чат на найденном сообщении; пункт «Позвонить по ссылке» создаёт ссылку-звонок (разрешение на микрофон просится в
+ * этот момент).
  */
 @Composable
 public fun ChatsScreen(
@@ -62,6 +65,7 @@ public fun ChatsScreen(
     onAddContact: () -> Unit,
     onOpenContact: (String) -> Unit,
     onCallByLink: () -> Unit,
+    onOpenMessage: (contactId: String, messageId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Состояние вкладки; сбор останавливается, когда экран не виден.
@@ -76,6 +80,8 @@ public fun ChatsScreen(
         onAddContact = onAddContact,
         onCallByLink = onCallByLink,
         onOpenContact = onOpenContact,
+        onOpenMessage = onOpenMessage,
+        onSearchText = viewModel::onSearchText,
         onTogglePin = viewModel::onTogglePin,
         onRetry = viewModel::onRetry,
         modifier = modifier,
@@ -106,37 +112,21 @@ internal fun ChatsContent(
     onTogglePin: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onSearchText: (String) -> Unit = {},
+    onOpenMessage: (contactId: String, messageId: String) -> Unit = { _, _ -> },
     onToggleMute: (String) -> Unit = {},
     onToggleArchive: (String) -> Unit = {},
     onDelete: (String) -> Unit = {},
 ) {
-    // Меню «+» открыто.
-    var menuOpen by remember { mutableStateOf(false) }
-    // Подписи пунктов меню и кнопки на текущем языке.
-    val addContact = stringResource(R.string.communication_action_addContact)
-    val callByLink = stringResource(R.string.communication_action_callByLink)
     InlyScreenScaffold(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = InlySpacing.m),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            InlyHeroTitle(title = stringResource(R.string.chat_list_title))
-            Box {
-                InlyIconButton(
-                    icon = InlyIcon.ADD,
-                    contentDescription = stringResource(R.string.chat_list_newChat),
-                    onClick = { menuOpen = true },
-                )
-                InlyDropdownMenu(
-                    expanded = menuOpen,
-                    onDismiss = { menuOpen = false },
-                    items = persistentListOf(
-                        InlyMenuItem(title = addContact, onClick = onAddContact),
-                        InlyMenuItem(title = callByLink, onClick = onCallByLink),
-                    ),
-                )
-            }
+        ChatsHeader(onAddContact = onAddContact, onCallByLink = onCallByLink)
+        if (state.showsSearch) {
+            InlySearchField(
+                text = state.searchText,
+                onTextChange = onSearchText,
+                prompt = stringResource(R.string.chats_search_prompt),
+                clearLabel = stringResource(R.string.common_action_clear),
+            )
         }
         if (state.rows.isNotEmpty()) {
             ChatsListSection(
@@ -147,6 +137,9 @@ internal fun ChatsContent(
                 onToggleArchive = onToggleArchive,
                 onDelete = onDelete,
             )
+        }
+        if (state.messageResults.isNotEmpty()) {
+            ChatsMessageResultsSection(results = state.messageResults, onOpen = onOpenMessage)
         }
         if (state.archived.isNotEmpty()) {
             ChatsArchiveSection(
@@ -165,6 +158,38 @@ internal fun ChatsContent(
                     InlyQuietButton(title = stringResource(R.string.communication_action_retry), onClick = onRetry)
                 }
             }
+        }
+    }
+}
+
+/** Шапка вкладки: заголовок и «+» с меню «Добавить контакт» / «Позвонить по ссылке». */
+@Composable
+private fun ChatsHeader(onAddContact: () -> Unit, onCallByLink: () -> Unit) {
+    // Меню «+» открыто.
+    var menuOpen by remember { mutableStateOf(false) }
+    // Подписи пунктов меню на текущем языке.
+    val addContact = stringResource(R.string.communication_action_addContact)
+    val callByLink = stringResource(R.string.communication_action_callByLink)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = InlySpacing.m),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        InlyHeroTitle(title = stringResource(R.string.chat_list_title))
+        Box {
+            InlyIconButton(
+                icon = InlyIcon.ADD,
+                contentDescription = stringResource(R.string.chat_list_newChat),
+                onClick = { menuOpen = true },
+            )
+            InlyDropdownMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                items = persistentListOf(
+                    InlyMenuItem(title = addContact, onClick = onAddContact),
+                    InlyMenuItem(title = callByLink, onClick = onCallByLink),
+                ),
+            )
         }
     }
 }
@@ -192,6 +217,7 @@ private fun ChatsScreenPreview() {
             onAddContact = {},
             onOpenContact = {},
             onCallByLink = {},
+            onOpenMessage = { _, _ -> },
         )
     }
 }
@@ -217,6 +243,21 @@ private fun ChatsEmptyPreview() {
     InlyTheme {
         ChatsContent(
             state = ChatsUiState(isLoaded = true),
+            onAddContact = {},
+            onCallByLink = {},
+            onOpenContact = {},
+            onTogglePin = {},
+            onRetry = {},
+        )
+    }
+}
+
+@InlyPreviews
+@Composable
+private fun ChatsSearchPreview() {
+    InlyTheme {
+        ChatsContent(
+            state = CommunicationPreviewData.chatsSearch,
             onAddContact = {},
             onCallByLink = {},
             onOpenContact = {},

@@ -135,6 +135,7 @@ enum L10n {
         "communication.action.callByLink",
         "communication.action.addContact",
         "communication.section.contacts",
+        "communication.section.messages",
         "communication.contact.unnamed",
         "communication.contact.seenRecently",
         "communication.contact.seenLongAgo",
@@ -936,10 +937,12 @@ enum L10n {
         static func recentOutgoing(_ arg1: String) -> String { Localizer.format("communication.recent.outgoing", arg1) }
         /// Недавние: исходящий по ссылке (en: «Call by link»)
         static var recentOutgoingLink: String { Localizer.string("communication.recent.outgoingLink") }
-        /// Поле поиска по контактам (en: «Search contacts»)
+        /// Поле поиска по чатам и сообщениям (en: «Search chats and messages»)
         static var searchPrompt: String { Localizer.string("communication.search.prompt") }
         /// Заголовок секции «Контакты» (en: «Contacts»)
         static var sectionContacts: String { Localizer.string("communication.section.contacts") }
+        /// Заголовок секции «Сообщения» в поиске (C-0045) (en: «Messages»)
+        static var sectionMessages: String { Localizer.string("communication.section.messages") }
         /// Конфиденциальность: «был(а) в сети» и «в сети» (en: «Last seen & online»)
         static var settingsLastSeen: String { Localizer.string("communication.settings.lastSeen") }
         /// Конфиденциальность: пояснение — взаимно (en: «If you turn this off, others won’t see when you were online, and you won’t see theirs.»)

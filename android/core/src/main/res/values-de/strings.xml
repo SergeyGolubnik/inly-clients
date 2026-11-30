@@ -347,6 +347,8 @@
     <string name="chat_list_deleteMessage">Der Kontakt und der Chatverlauf werden von diesem Telefon entfernt. Schreibt die Person wieder, kommt der Chat zurück.</string>
     <string name="chat_list_deleteConfirm">Chat löschen</string>
     <string name="chat_list_failed">Chat ließ sich nicht ändern. Prüf die Verbindung und versuch es noch einmal.</string>
+    <string name="chats_search_prompt">Chats und Nachrichten suchen</string>
+    <string name="chats_section_messages">Nachrichten</string>
     <string name="chat_search_action">Suchen</string>
     <string name="chat_search_prompt">Im Chat suchen</string>
     <string name="chat_search_empty">Nichts gefunden</string>

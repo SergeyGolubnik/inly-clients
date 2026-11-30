@@ -53,13 +53,14 @@ internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = 
             phoneContact = rememberPhoneContactActions(contactViewModel.contactId, name),
         )
     },
-    chat = { onBack, onOpenContact, onCall, shared ->
+    chat = { onBack, onOpenContact, onCall, shared, scrollToMessageId ->
         ChatScreen(
             viewModel = viewModel<ChatViewModel>(factory = factory),
             onBack = onBack,
             onOpenContact = onOpenContact,
             onCall = onCall,
             shared = shared,
+            scrollToMessageId = scrollToMessageId,
         )
     },
     share = { onClose, onChoose ->

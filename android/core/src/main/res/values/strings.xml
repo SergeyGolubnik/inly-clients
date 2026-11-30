@@ -658,6 +658,10 @@
     <string name="chat_list_deleteConfirm">Delete chat</string>
     <!-- Список чатов: действие не удалось -->
     <string name="chat_list_failed">Couldn’t change the chat. Check the connection and try again.</string>
+    <!-- Список чатов: поле поиска по чатам и сообщениям -->
+    <string name="chats_search_prompt">Search chats and messages</string>
+    <!-- Список чатов: заголовок блока найденных сообщений -->
+    <string name="chats_section_messages">Messages</string>
     <!-- Чат: меню шапки — поиск по сообщениям -->
     <string name="chat_search_action">Search</string>
     <!-- Чат: поле поиска по сообщениям -->

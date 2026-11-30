@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import chat.inly.desktop.InlyDesktop
@@ -72,6 +74,8 @@ data class ChatListRow(
 /**
  * Левая панель: список чатов. [onSelect] — выбран контакт, [onInvite] — «Пригласить», [onCode] — «Ввести код»,
  * [onSettings] — «Настройки», [historyTransfer] — идёт ли перенос истории с телефона, [onRetryHistory] — «Повторить».
+ * [query] / [onQuery] — поиск по чатам и сообщениям (C-0045): строки уже отфильтрованы снаружи, [found] — найденные
+ * сообщения, [onOpenFound] — открыть чат на сообщении.
  * Панель без состояния: всё приходит параметрами, поэтому её рисует и тест кадров.
  */
 @Composable
@@ -85,6 +89,10 @@ fun ChatListPane(
     onCallByLink: () -> Unit = {},
     historyTransfer: HistoryTransferState = HistoryTransferState.IDLE,
     onRetryHistory: () -> Unit = {},
+    query: String = "",
+    onQuery: (String) -> Unit = {},
+    found: List<FoundMessage> = emptyList(),
+    onOpenFound: (FoundMessage) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Палитра и шрифты кита.
@@ -123,7 +131,17 @@ fun ChatListPane(
         if (historyTransfer == HistoryTransferState.RECEIVING || historyTransfer == HistoryTransferState.FAILED) {
             HistoryStrip(state = historyTransfer, onRetry = onRetryHistory)
         }
-        if (rows.isEmpty()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            placeholder = { Text(DesktopStrings.searchPrompt, style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE)) },
+            singleLine = true,
+            textStyle = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (query.isNotBlank()) {
+            SearchResults(rows = rows, selectedId = selectedId, onSelect = onSelect, found = found, onOpenFound = onOpenFound)
+        } else if (rows.isEmpty()) {
             Text(
                 text = DesktopStrings.emptyChats,
                 style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
@@ -143,6 +161,55 @@ fun ChatListPane(
                 }
             }
         }
+    }
+}
+
+/** Результаты поиска: найденные чаты, затем «Сообщения»; ничего — «Ничего не найдено». */
+@Composable
+private fun SearchResults(
+    rows: List<ChatListRow>,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
+    found: List<FoundMessage>,
+    onOpenFound: (FoundMessage) -> Unit,
+) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    if (rows.isEmpty() && found.isEmpty()) {
+        Text(DesktopStrings.searchEmpty, style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE), color = colors.textSecondary)
+        return
+    }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
+        items(rows, key = { row -> "chat:" + row.id }) { row ->
+            ChatRowItem(row = row, selected = row.id == selectedId, onClick = { onSelect(row.id) })
+        }
+        if (found.isNotEmpty()) {
+            item(key = "messages") {
+                Text(
+                    text = DesktopStrings.searchMessages,
+                    style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(top = InlySpacing.s),
+                )
+            }
+            items(found, key = { item -> "msg:" + item.id }) { item -> FoundItem(item) { onOpenFound(item) } }
+        }
+    }
+}
+
+/** Строка найденного сообщения: имя, ниже фрагмент в две строки. */
+@Composable
+private fun FoundItem(item: FoundMessage, onClick: () -> Unit) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(InlyRadius.capture)).clickable(onClick = onClick)
+            .padding(horizontal = InlySpacing.s, vertical = InlySpacing.xs),
+    ) {
+        Text(item.title, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = colors.textPrimary, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        Text(item.snippet, style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE), color = colors.textSecondary,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

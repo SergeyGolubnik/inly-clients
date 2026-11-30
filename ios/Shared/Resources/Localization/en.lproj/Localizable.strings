@@ -256,8 +256,8 @@
 /* VoiceOver: кнопка звонка в шапке экрана контакта */
 "communication.chat.callLabel" = "Call";
 /* Список: секция звонков по ссылке */
-/* Поле поиска по контактам */
-"communication.search.prompt" = "Search contacts";
+/* Поле поиска по чатам и сообщениям */
+"communication.search.prompt" = "Search chats and messages";
 /* Настройки → Общение: начинать звонок на громкой связи */
 "communication.settings.startOnSpeaker" = "Start calls on speaker";
 /* Пояснение к переключателю */
@@ -269,6 +269,8 @@
 /* Подсказка под кнопками: кто платит (без цен и минут) */
 /* Заголовок секции «Контакты» */
 "communication.section.contacts" = "Contacts";
+/* Заголовок секции «Сообщения» в поиске (C-0045) */
+"communication.section.messages" = "Messages";
 /* Контакт без метки */
 "communication.contact.unnamed" = "Inly contact";
 /* Подпись контакта: был в сети недавно */

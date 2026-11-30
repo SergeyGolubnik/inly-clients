@@ -20,7 +20,8 @@ import chat.inly.messenger.features.communication.chat.ChatShare
  *
  * @property invite «Добавить контакт» ([onClose] закрывает).
  * @property contact карточка контакта (идентификатор берёт ViewModel из аргументов маршрута).
- * @property chat чат с контактом: «назад», карточка, набор звонка и присланное содержимое.
+ * @property chat чат с контактом: «назад», карточка, набор звонка, присланное содержимое и найденное сообщение, к
+ * которому перейти (C-0045); `null` — к низу ленты.
  * @property share выбор получателя для присланного другим приложением содержимого.
  * @property callSetup набор звонка: контакт берёт ViewModel из аргументов маршрута.
  * @property blocked «Заблокированные» ([onBack] закрывает).
@@ -39,7 +40,8 @@ internal data class ContactSheets(
         onOpenContact: (String) -> Unit,
         onCall: (String) -> Unit,
         shared: ChatShare,
-    ) -> Unit = { _, _, _, _ -> },
+        scrollToMessageId: String?,
+    ) -> Unit = { _, _, _, _, _ -> },
     val share: @Composable (onClose: () -> Unit, onChoose: (contactId: String, share: ChatShare) -> Unit) -> Unit =
         { _, _ -> },
     val callSetup: @Composable (onClose: () -> Unit) -> Unit = {},

@@ -51,6 +51,8 @@ final class ContactChatViewModel {
     var searchText = ""
     /// Строка ленты, к которой прокрутить (найденное сообщение после «показать в чате»); вью сбрасывает.
     var scrollRequest: String?
+    /// Сообщение из поиска по всем чатам: переход к нему при первом появлении (C-0045).
+    var pendingMessageID: String?
     /// Подсвеченное сообщение (переход из цитаты или закрепа); nil — нет.
     var highlightedMessageID: String?
     /// Первое непрочитанное на момент открытия («Новые сообщения» над ним).
@@ -106,12 +108,13 @@ final class ContactChatViewModel {
     }
 
     /// Модель над контейнером приложения.
-    convenience init(container: AppContainer, contactID: String) {
+    convenience init(container: AppContainer, contactID: String, messageID: String? = nil) {
         self.init(contactID: contactID, service: container.communication, messages: container.messages,
                   messagesAvailable: { [features = container.features] in features.messagesAvailable },
                   maxChars: { [features = container.features] in features.messageMaxChars },
                   videoAvailable: { [features = container.features] in VideoSupport.isCompiled && features.videoCallsAvailable })
         avatars = container.avatars
+        pendingMessageID = messageID
         media = ChatMediaContext(thumbnails: container.thumbnails, player: container.voicePlayer,
                                  attachmentsAvailable: { [features = container.features] in features.attachmentsAvailable },
                                  maxBytes: { [features = container.features] in features.attachmentMaxBytes },
@@ -253,6 +256,10 @@ final class ContactChatViewModel {
             firstUnreadID = messages.store.messages(for: contactID).first(where: \.isUnread)?.id
             if composerText.isEmpty { composerText = messages.store.draft(for: contactID) }
             messages.openChatID = contactID
+        }
+        if let id = pendingMessageID {
+            pendingMessageID = nil
+            showMessage(id)
         }
         await service.refresh()
         await messages?.sync()

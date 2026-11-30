@@ -3,10 +3,12 @@
  * Inly Android · Общение · Чаты · ViewModel
  *
  * Что делает: собирает вкладку «Чаты» из контактов сервера, меток телефона и фото профилей: имя, подпись, аватар;
- * сортирует по последнему звонку, затем по давности добавления; заблокированных в списке нет.
+ * сортирует по последнему звонку, затем по давности добавления; заблокированных в списке нет; при запросе ищет чаты по
+ * имени и сообщения всех чатов (C-0045).
  * Зачем: список контактов — единственный вход в «Общение» (iOS 2.0, ADR-0035); имена живут только на телефоне.
- * Связи: пользуется CommunicationService, CommunicationPreferences, AvatarService; показывает ChatsScreen; текст —
- * ContactDisplay.
+ * Связи: пользуется CommunicationService, CommunicationPreferences, AvatarService, ChatServices; показывает
+ * ChatsScreen; текст — ContactDisplay; найденные сообщения — MessageSearchResult. Аналог на iOS —
+ * CommunicationViewModel.
  */
 
 package chat.inly.messenger.features.communication.chats
@@ -32,6 +34,8 @@ import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatPrefs
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.MessagesState
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -88,16 +92,18 @@ public class ChatsViewModel(
     /** Чат, о котором открыт вопрос об удалении. */
     private val deleting = MutableStateFlow<ChatDeleteCandidate?>(null)
 
-    /** Сообщение над списком и вопрос об удалении вместе: так число потоков в `combine` не растёт. */
-    private val extras: Flow<Pair<UiText?, ChatDeleteCandidate?>> =
-        combine(notice, deleting, ::Pair)
+    /** Запрос поиска по чатам и сообщениям; пусто — поиска нет. */
+    private val query = MutableStateFlow("")
+
+    /** Сообщение над списком, вопрос об удалении и запрос поиска вместе: так число потоков в `combine` не растёт. */
+    private val extras: Flow<Extras> = combine(notice, deleting, query, ::Extras)
 
     /** Состояние вкладки. */
     public val uiState: StateFlow<ChatsUiState> =
         combine(communication.state, preferences.prefs, photos, messageSource, extras) {
-                state, prefs, photoMap, (messages, chatPrefs), (message, candidate) ->
+                state, prefs, photoMap, (messages, chatPrefs), (message, candidate, search) ->
             // Состояние вкладки; сообщение о закрепе важнее ошибки загрузки.
-            val base = stateOf(state, prefs.names, photoMap, messages, chatPrefs)
+            val base = stateOf(state, prefs.names, photoMap, messages, chatPrefs, search)
             base.copy(
                 failure = message ?: state.failure?.generalText(),
                 deleteCandidate = candidate,
@@ -115,6 +121,11 @@ public class ChatsViewModel(
         if (!chat.preferences.setPinnedChat(id, !pinned)) {
             notice.value = UiText.Res(R.string.chat_list_pinLimit, ChatPreferences.PINNED_CHATS_LIMIT)
         }
+    }
+
+    /** Запрос поиска по чатам и сообщениям изменился: список и блок «Сообщения» пересобираются. */
+    public fun onSearchText(text: String) {
+        query.value = text
     }
 
     /** «Без звука» / «Со звуком» у чата [id]: сервер перестаёт слать пуш; отказ — сообщение над списком. */
@@ -168,13 +179,14 @@ public class ChatsViewModel(
         onAppear()
     }
 
-    /** Состояние вкладки по контактам [state], меткам [labels] и фото [photoMap]. */
+    /** Состояние вкладки по контактам [state], меткам [labels], фото [photoMap] и запросу поиска [query]. */
     private fun stateOf(
         state: CommunicationState,
         labels: Map<String, String>,
         photoMap: Map<String, AvatarPhoto>,
         messages: MessagesState,
         chatPrefs: ChatPrefs,
+        query: String,
     ): ChatsUiState {
         // Часы и язык на момент сборки состояния.
         val now = wallClock.nowEpochSeconds()
@@ -211,21 +223,65 @@ public class ChatsViewModel(
                     isArchived = contact.id in archivedIds,
                 )
             }
-        // Архив — отдельно от основного списка, как на iOS (раздел «Архив»).
-        val (archived, rows) = all.partition { it.isArchived }
+        // Имена чатов по id: фильтр списка и блок «Сообщения» (включая архив и удалённые контакты).
+        val names = state.contacts.associate { contact -> contact.id to nameOf(labels[contact.id]) }
+        // Запрос поиска без пробелов по краям.
+        val needle = query.trim()
+        // Строки: при поиске — только совпадения по имени (архивные вместе с остальными), иначе без архива.
+        val rows = if (needle.isEmpty()) all.filterNot { it.isArchived } else all.filter { matches(it.title, needle) }
+        // Архив при поиске не показывается: найденные чаты уже в общем списке.
+        val archived = if (needle.isEmpty()) all.filter { it.isArchived } else emptyList()
         return ChatsUiState(
             rows = rows.toImmutableList(),
             archived = archived.toImmutableList(),
             isLoaded = state.isLoaded,
+            searchText = query,
+            messageResults = messageResultsOf(messages, names, needle),
+            showsSearch = state.contacts.size > SEARCH_THRESHOLD || messages.chats.isNotEmpty(),
         )
     }
+
+    /** Найденные сообщения всех чатов по запросу [needle]; имена — [names] по id контакта. */
+    private fun messageResultsOf(
+        messages: MessagesState,
+        names: Map<String, UiText>,
+        needle: String,
+    ): ImmutableList<MessageSearchResult> =
+        if (needle.isEmpty()) {
+            persistentListOf()
+        } else {
+            MessageSearchResult.search(messages.chats, needle, names::get).toImmutableList()
+        }
+
+    /**
+     * Имя строки [title] содержит [needle] без учёта регистра. Имя по умолчанию («Контакт Inly») живёт в ресурсах,
+     * а ViewModel их не видит (conventions §7), поэтому ищется только записанная метка — как у iOS.
+     */
+    private fun matches(title: UiText, needle: String): Boolean =
+        title is UiText.Raw && title.value.contains(needle, ignoreCase = true)
 
     /** Значения вкладки. */
     private companion object {
         /** Сколько держать подписку после ухода с экрана. */
         const val STOP_TIMEOUT_MILLIS = 5_000L
 
+        /** С какого числа контактов показывать поиск. */
+        const val SEARCH_THRESHOLD = 5
+
         /** Миллисекунд в секунде. */
         const val MILLIS_PER_SECOND = 1_000L
     }
+
+    /**
+     * Сообщение над списком, вопрос об удалении и запрос поиска: вместе они — одно изменение вкладки.
+     *
+     * @property notice сообщение пользователю над списком; `null` — нет.
+     * @property deleting чат, о котором открыт вопрос об удалении; `null` — вопроса нет.
+     * @property search запрос поиска по чатам и сообщениям; пусто — поиска нет.
+     */
+    private data class Extras(
+        val notice: UiText?,
+        val deleting: ChatDeleteCandidate?,
+        val search: String,
+    )
 }

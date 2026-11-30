@@ -132,6 +132,14 @@ final class CommunicationViewModel {
         return allRows.filter(\.archived).sorted(by: Self.byActivity)
     }
 
+    /// Найденные сообщения во всех чатах (C-0045); без запроса — пусто.
+    var messageResults: [MessageSearchResult] {
+        guard let messages else { return [] }
+        // Имена чатов по id.
+        let titles = Dictionary(allRows.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        return MessageSearchResult.search(chats: messages.store.archive.chats, query: searchText) { titles[$0] }
+    }
+
     /// Строки всех чатов без порядка, фильтра и архива.
     private var allRows: [ContactRowModel] {
         service.contacts.map { contact in
@@ -162,7 +170,7 @@ final class CommunicationViewModel {
     }
 
     /// Поле поиска нужно (контактов больше, чем помещается на экран без прокрутки).
-    var showsSearch: Bool { service.contacts.count > Self.searchThreshold }
+    var showsSearch: Bool { service.contacts.count > Self.searchThreshold || messages?.store.archive.chats.isEmpty == false }
 
     /// С какого числа контактов показывать поиск.
     static let searchThreshold = 5
@@ -206,6 +214,11 @@ final class CommunicationViewModel {
     /// Касание контакта — экран контакта (push).
     func open(contactID: String) {
         path = [ContactRoute(contactID: contactID)]
+    }
+
+    /// Касание найденного сообщения — чат с переходом к нему (C-0045).
+    func openMessage(_ result: MessageSearchResult) {
+        path = [ContactRoute(contactID: result.contactID, messageID: result.id)]
     }
 
     /// Чат из пуша: экран контакта поверх списка (листы закрываются).

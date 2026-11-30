@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import chat.inly.desktop.ui.CallPane
 import chat.inly.desktop.ui.ChatListPane
 import chat.inly.desktop.ui.ChatListRow
+import chat.inly.desktop.ui.MessageSearch
 import chat.inly.desktop.ui.ChatPane
 import chat.inly.desktop.ui.SettingsContent
 import chat.inly.messenger.designsystem.tokens.InlyColors
@@ -217,6 +218,21 @@ class DesktopScreensSnapshotTest {
                 onSelect = {},
                 onInvite = {},
                 onCode = {},
+            )
+        }
+        // Поиск по чатам и сообщениям (C-0045): найденный чат и блок «Сообщения».
+        render(File(out, "chats-search-light.png"), 300, 680, false) {
+            ChatListPane(
+                rows = listOf(ChatListRow(id = "c1", title = "Аня", preview = "Привет")),
+                selectedId = null,
+                onSelect = {},
+                onInvite = {},
+                onCode = {},
+                query = "ан",
+                found = MessageSearch.search(
+                    mapOf("c2" to listOf(message("m1", false, "Завтра в бане, не опаздывай", 1L))),
+                    "ан",
+                ) { "Костя" },
             )
         }
         render(File(out, "chat-header-avatar-dark.png"), 660, 680, true) {

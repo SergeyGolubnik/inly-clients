@@ -41,6 +41,8 @@ internal sealed interface AppRoute {
      * @property shareText текст, присланный другим приложением («Поделиться»); `null` — обычный вход.
      * @property shareUris адреса присланных файлов.
      * @property shareMimes типы присланных файлов в том же порядке.
+     * @property messageId сообщение, к которому перейти после открытия (поиск по всем чатам, C-0045); `null` — к низу
+     * ленты.
      */
     @Serializable
     data class Chat(
@@ -48,6 +50,7 @@ internal sealed interface AppRoute {
         val shareText: String? = null,
         val shareUris: List<String> = emptyList(),
         val shareMimes: List<String> = emptyList(),
+        val messageId: String? = null,
     ) : AppRoute
 
     /** Выбор получателя для присланного другим приложением содержимого («Поделиться»). */

@@ -16,6 +16,7 @@ import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.features.communication.callsetup.CallSetupViewModel
 import chat.inly.messenger.features.communication.chats.ChatsUiState
 import chat.inly.messenger.features.communication.chats.ChatsViewModel
+import chat.inly.messenger.features.communication.chats.MessageSearchResult
 import chat.inly.messenger.features.communication.contact.BlockedUiState
 import chat.inly.messenger.features.communication.contact.BlockedViewModel
 import chat.inly.messenger.features.communication.contact.ContactUiState
@@ -87,6 +88,21 @@ internal object CommunicationPreviewData {
             ChatRow("c3", UiText.Res(R.string.communication_contact_unnamed), null, initials = ""),
         ),
         isLoaded = true,
+    )
+
+    /** Вкладка «Чаты» с открытым поиском: найденное сообщение в блоке «Сообщения» (C-0045). */
+    val chatsSearch: ChatsUiState = chats.copy(
+        searchText = "bread",
+        showsSearch = true,
+        messageResults = persistentListOf(
+            MessageSearchResult(
+                id = "m1",
+                contactId = "c1",
+                title = NAME_ANNA,
+                snippet = "Buy bread and milk",
+                createdAt = NOW,
+            ),
+        ),
     )
 
     /** Экран приглашения: код создан, имя задано. */

@@ -323,6 +323,51 @@ class ChatsViewModelTest {
         assertTrue(viewModel.uiState.value.rows.isEmpty())
     }
 
+    /** Поиск: запрос находит сообщение всех чатов и фильтрует чаты по имени; архив при поиске не показывается. */
+    @Test
+    fun searchFindsMessagesAndFiltersChatsByName() = runTest {
+        // Дано: два чата с метками, у первого есть переписка, второй убран в архив.
+        communication.mutableState.value = CommunicationState(
+            contacts = listOf(Contact(id = "c1"), Contact(id = "c2")),
+            isLoaded = true,
+        )
+        preferences.mutablePrefs.value = CommunicationPrefs(
+            isLoaded = true,
+            labels = mapOf("c1" to "Анна", "c2" to "Борис"),
+        )
+        messages.mutableState.value = MessagesState(
+            chats = mapOf("c1" to listOf(message("m1", outgoing = false, text = "Купить хлеб", at = NOW))),
+        )
+        // ViewModel под проверкой.
+        val viewModel = collect()
+        assertTrue(viewModel.uiState.value.showsSearch)
+
+        // Когда: ищем слово из сообщения.
+        viewModel.onSearchText("хлеб")
+        advanceUntilIdle()
+
+        // Тогда: сообщение найдено, чат по имени не совпал; приглашение «контактов нет» не показывается.
+        assertEquals(listOf("m1"), viewModel.uiState.value.messageResults.map { it.id })
+        assertEquals("хлеб", viewModel.uiState.value.searchText)
+        assertTrue(viewModel.uiState.value.rows.isEmpty())
+        assertFalse(viewModel.uiState.value.isEmpty)
+
+        // Когда: запрос очищен, второй чат убран в архив.
+        viewModel.onSearchText("")
+        viewModel.onToggleArchive("c2")
+        advanceUntilIdle()
+        assertEquals(listOf("c2"), viewModel.uiState.value.archived.map { it.id })
+
+        // Когда: ищем по имени первого чата.
+        viewModel.onSearchText("анн")
+        advanceUntilIdle()
+
+        // Тогда: найден чат «Анна», сообщения не ищутся, архивный раздел при поиске скрыт.
+        assertEquals(listOf("c1"), viewModel.uiState.value.rows.map { it.id })
+        assertTrue(viewModel.uiState.value.messageResults.isEmpty())
+        assertTrue(viewModel.uiState.value.archived.isEmpty())
+    }
+
     /** Сообщение чата «c1»: [outgoing] — своё, [at] — секунды Unix. */
     private fun message(id: String, outgoing: Boolean, text: String, at: Long) =
         ChatMessage(id = id, clientId = null, contactId = "c1", outgoing = outgoing, text = text, createdAt = at)

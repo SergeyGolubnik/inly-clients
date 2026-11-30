@@ -274,6 +274,15 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         }
     }
 
+    /** Сообщение, к которому прокрутить открытый чат (поиск, C-0045); `null` — некуда. */
+    val focusMessage = MutableStateFlow<String?>(null)
+
+    /** Открыть чат [contactId] на сообщении [messageId] из поиска. */
+    fun selectMessage(contactId: String, messageId: String) {
+        select(contactId)
+        focusMessage.value = messageId
+    }
+
     /** Выбран чат [id]: его входящие сразу «прочитаны», пуш не показывается. */
     fun select(id: String) {
         selected.value = id

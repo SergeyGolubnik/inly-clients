@@ -2,7 +2,7 @@
  * ChatsUiState.kt
  * Inly Android · Общение · Чаты · Состояние
  *
- * Что делает: описывает вкладку «Чаты»: строки контактов, загрузку и отказ загрузки.
+ * Что делает: описывает вкладку «Чаты»: строки контактов, поиск по имени и сообщениям, загрузку и отказ загрузки.
  * Зачем: экран выбирает по состоянию «Загружаем…», «Не удалось загрузить», пустое приглашение или список.
  * Связи: строит ChatsViewModel; показывает ChatsScreen.
  */
@@ -18,11 +18,15 @@ import kotlinx.collections.immutable.persistentListOf
 /**
  * Состояние вкладки «Чаты».
  *
- * @property rows контакты, которые видит пользователь: без заблокированных (они в «Заблокированных»).
- * @property archived чаты в архиве: раздел «Архив» под списком; пусто — раздела нет.
+ * @property rows контакты, которые видит пользователь: без заблокированных (они в «Заблокированных»); при поиске —
+ * только совпадения по имени, включая архивные.
+ * @property archived чаты в архиве: раздел «Архив» под списком; пусто — раздела нет или открыт поиск.
  * @property isLoaded список хотя бы раз загружен: до этого пустое состояние не показывается.
  * @property failure текст отказа последней загрузки; `null` — загрузка удалась или идёт.
  * @property deleteCandidate чат, о котором открыт вопрос «Удалить чат с …?»; `null` — вопроса нет.
+ * @property searchText запрос поиска по чатам и сообщениям; пусто — поиска нет.
+ * @property messageResults найденные сообщения всех чатов; пусто — совпадений нет или запрос пуст.
+ * @property showsSearch поле поиска нужно: контактов больше, чем помещается на экран, или есть хоть одна переписка.
  */
 @Immutable
 public data class ChatsUiState(
@@ -31,8 +35,11 @@ public data class ChatsUiState(
     val isLoaded: Boolean = false,
     val failure: UiText? = null,
     val deleteCandidate: ChatDeleteCandidate? = null,
+    val searchText: String = "",
+    val messageResults: ImmutableList<MessageSearchResult> = persistentListOf(),
+    val showsSearch: Boolean = false,
 ) {
-    /** Список пуст и загружен: показывается приглашение «Говорите с кем угодно на своём языке». */
+    /** Список пуст и загружен: показывается приглашение «Говорите с кем угодно на своём языке»; при поиске — нет. */
     val isEmpty: Boolean
-        get() = isLoaded && rows.isEmpty() && archived.isEmpty()
+        get() = isLoaded && rows.isEmpty() && archived.isEmpty() && searchText.isBlank()
 }

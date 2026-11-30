@@ -353,6 +353,8 @@
     <string name="chat_list_deleteMessage">Контакт и переписка удалятся с этого телефона. Если собеседник напишет снова, чат вернётся.</string>
     <string name="chat_list_deleteConfirm">Удалить чат</string>
     <string name="chat_list_failed">Не удалось изменить чат. Проверь связь и попробуй ещё раз.</string>
+    <string name="chats_search_prompt">Поиск по чатам и сообщениям</string>
+    <string name="chats_section_messages">Сообщения</string>
     <string name="chat_search_action">Поиск</string>
     <string name="chat_search_prompt">Поиск в чате</string>
     <string name="chat_search_empty">Ничего не найдено</string>

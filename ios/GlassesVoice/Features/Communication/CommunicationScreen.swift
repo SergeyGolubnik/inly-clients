@@ -40,7 +40,7 @@ struct CommunicationScreen: View {
             .refreshable { await viewModel.refresh() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ContactRoute.self) { route in
-                ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: route.contactID))
+                ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: route.contactID, messageID: route.messageID))
             }
         }
         .task { await viewModel.onAppear() }
@@ -126,6 +126,10 @@ struct CommunicationScreen: View {
             if !viewModel.contactRows.isEmpty {
                 CommunicationContactsSection(rows: viewModel.contactRows, onSelect: viewModel.open(contactID:),
                                              openSwipeID: $viewModel.openSwipeID, actions: viewModel.chatActions)
+            }
+            let found = viewModel.messageResults
+            if !found.isEmpty {
+                CommunicationMessageResultsSection(results: found, onSelect: viewModel.openMessage)
             }
             let archived = viewModel.archivedRows
             if !archived.isEmpty {

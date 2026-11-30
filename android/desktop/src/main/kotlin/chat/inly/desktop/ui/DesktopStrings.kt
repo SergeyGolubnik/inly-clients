@@ -20,6 +20,15 @@ object DesktopStrings {
     /** Заголовок списка. */
     val chats: String get() = pick("Чаты", "Chats", "Chats")
 
+    /** Поле поиска в списке чатов (C-0045). */
+    val searchPrompt: String get() = pick("Поиск по чатам и сообщениям", "Search chats and messages", "Chats und Nachrichten suchen")
+
+    /** Заголовок найденных сообщений. */
+    val searchMessages: String get() = pick("Сообщения", "Messages", "Nachrichten")
+
+    /** Поиск ничего не нашёл. */
+    val searchEmpty: String get() = pick("Ничего не найдено", "Nothing found", "Nichts gefunden")
+
     /** Пустой список контактов: как пригласить первого. */
     val emptyChats: String
         get() = pick(

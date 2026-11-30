@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -125,6 +126,8 @@ fun ChatPane(
     pinnedIds: List<String> = emptyList(),
     onPin: (String, Boolean) -> Unit = { _, _ -> },
     onUnpinAll: () -> Unit = {},
+    focusMessageId: String? = null,
+    onFocusHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -193,6 +196,15 @@ fun ChatPane(
             onDownload = onDownload,
             modifier = Modifier.weight(1f),
         )
+        // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
+        LaunchedEffect(focusMessageId, messages.isEmpty()) {
+            val position = focusMessageId?.let { id -> messages.indexOfFirst { it.id == id } } ?: -1
+            if (position >= 0) {
+                withFrameNanos { }
+                listState.scrollToItem(position)
+                onFocusHandled()
+            }
+        }
         HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
         ChatInput(
             draft = draft,

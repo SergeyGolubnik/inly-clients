@@ -14,4 +14,6 @@ import Foundation
 struct ContactRoute: Hashable {
     /// Id контакта.
     let contactID: String
+    /// Сообщение, к которому перейти после открытия (поиск по всем чатам, C-0045); nil — к низу ленты.
+    var messageID: String? = nil
 }

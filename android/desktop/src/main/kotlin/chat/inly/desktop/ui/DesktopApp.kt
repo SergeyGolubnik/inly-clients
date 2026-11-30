@@ -60,6 +60,9 @@ fun DesktopApp(
     // Состояние окна: контакты, сообщения, выбранный чат, отказы.
     val rows by state.rows.collectAsState()
     val messages by state.messages.collectAsState()
+    // Поиск по чатам и сообщениям (C-0045).
+    var query by remember { mutableStateOf("") }
+    val focusMessage by state.focusMessage.collectAsState()
     // Закрепы сообщений по чатам (C-0056).
     val pinnedMessages by state.pinnedMessages.collectAsState()
     val selected by state.selected.collectAsState()
@@ -106,8 +109,16 @@ fun DesktopApp(
             if (offline) OfflineStrip()
             if (notice != null) NoticeStrip(notice.orEmpty())
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                // Строки при поиске — совпадения по имени; найденные сообщения — по всем чатам.
+                val shownRows = if (query.isBlank()) rows else rows.filter { it.title.contains(query.trim(), ignoreCase = true) }
+                val titles = rows.associate { it.id to it.title }
+                val found = remember(messages, query, rows) { MessageSearch.search(messages.chats, query, titles::get) }
                 ChatListPane(
-                    rows = rows,
+                    rows = shownRows,
+                    query = query,
+                    onQuery = { query = it },
+                    found = found,
+                    onOpenFound = { item -> state.selectMessage(item.contactId, item.id) },
                     selectedId = selected,
                     onSelect = state::select,
                     onInvite = {
@@ -139,6 +150,8 @@ fun DesktopApp(
                     pinnedIds = selected?.let { id -> pinnedMessages[id] }.orEmpty(),
                     onPin = state::pin,
                     onUnpinAll = state::unpinAll,
+                    focusMessageId = focusMessage,
+                    onFocusHandled = { state.focusMessage.value = null },
                     modifier = Modifier.weight(1f),
                 )
             }

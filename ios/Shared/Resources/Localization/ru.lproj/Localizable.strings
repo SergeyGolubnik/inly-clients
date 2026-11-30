@@ -136,12 +136,13 @@
 "communication.chat.callIncoming" = "Входящий звонок";
 "communication.chat.info" = "Инфо";
 "communication.chat.callLabel" = "Позвонить";
-"communication.search.prompt" = "Поиск контактов";
+"communication.search.prompt" = "Поиск по чатам и сообщениям";
 "communication.settings.startOnSpeaker" = "Начинать звонок на динамике";
 "communication.settings.startOnSpeakerFooter" = "Без наушников звонок начинается у уха, как обычный. Включи, чтобы начинать на громкой связи. Переключить можно в любой момент кнопкой «Звук».";
 "communication.action.callByLink" = "Позвонить по ссылке";
 "communication.action.addContact" = "Добавить контакт";
 "communication.section.contacts" = "Контакты";
+"communication.section.messages" = "Сообщения";
 "communication.contact.unnamed" = "Контакт Inly";
 "communication.contact.seenRecently" = "Был(а) в сети недавно";
 "communication.contact.seenLongAgo" = "Давно не в сети — попроси новый QR";

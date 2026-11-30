@@ -30,8 +30,12 @@ import chat.inly.messenger.features.communication.chat.ChatShare
 internal fun AppNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
-    chats: @Composable (openInvite: () -> Unit, openContact: (String) -> Unit, callByLink: () -> Unit) -> Unit =
-        { _, _, _ -> },
+    chats: @Composable (
+        openInvite: () -> Unit,
+        openContact: (String) -> Unit,
+        callByLink: () -> Unit,
+        openMessage: (contactId: String, messageId: String) -> Unit,
+    ) -> Unit = { _, _, _, _ -> },
     settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
     guide: @Composable (onDone: () -> Unit) -> Unit = {},
     sheets: ContactSheets = ContactSheets(),
@@ -42,6 +46,10 @@ internal fun AppNavHost(
                 { navController.navigate(AppRoute.Invite) { launchSingleTop = true } },
                 { id -> navController.navigate(AppRoute.Chat(id)) { launchSingleTop = true } },
                 { navController.navigate(AppRoute.CallSetup()) { launchSingleTop = true } },
+                { contactId, messageId ->
+                    // Чат сразу на найденном сообщении (C-0045).
+                    navController.navigate(AppRoute.Chat(contactId, messageId = messageId)) { launchSingleTop = true }
+                },
             )
         }
         composable<AppRoute.Settings> {
@@ -97,6 +105,8 @@ private fun NavGraphBuilder.communicationRoutes(
             { id -> navController.navigate(AppRoute.Contact(id)) { launchSingleTop = true } },
             { id -> navController.navigate(AppRoute.CallSetup(id)) { launchSingleTop = true } },
             ChatShare(route.shareText, route.shareUris, route.shareMimes),
+            // Сообщение из поиска по всем чатам (C-0045); `null` — обычный вход.
+            route.messageId,
         )
     }
     composable<AppRoute.CallSetup> {

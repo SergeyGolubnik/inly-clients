@@ -137,12 +137,13 @@
 "communication.chat.callIncoming" = "Eingehender Anruf";
 "communication.chat.info" = "Info";
 "communication.chat.callLabel" = "Anrufen";
-"communication.search.prompt" = "Kontakte suchen";
+"communication.search.prompt" = "Chats und Nachrichten suchen";
 "communication.settings.startOnSpeaker" = "Anrufe über Lautsprecher starten";
 "communication.settings.startOnSpeakerFooter" = "Ohne Kopfhörer startet ein Anruf am Ohr, wie ein normales Telefonat. Schalte das ein, um über den Lautsprecher zu starten. Du kannst jederzeit mit der Taste Audio wechseln.";
 "communication.action.callByLink" = "Per Link anrufen";
 "communication.action.addContact" = "Kontakt hinzufügen";
 "communication.section.contacts" = "Kontakte";
+"communication.section.messages" = "Nachrichten";
 "communication.contact.unnamed" = "Inly-Kontakt";
 "communication.contact.seenRecently" = "Kürzlich online";
 "communication.contact.seenLongAgo" = "Länger nicht online — frag nach einem neuen QR-Code";
