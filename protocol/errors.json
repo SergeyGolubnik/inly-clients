@@ -741,6 +741,14 @@
    "description_ru": "Устройство уже привязано или само телефон — код привязки не нужен"
   },
   {
+   "code": "desktop_only",
+   "http": 403,
+   "where": [
+    "POST /v1/devices/link-codes"
+   ],
+   "description_ru": "Привязать к телефону можно только компьютер: телефон или планшет — нельзя (ADR-064)"
+  },
+  {
    "code": "link_code_invalid",
    "http": 404,
    "where": [

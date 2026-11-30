@@ -211,7 +211,7 @@ paths:
       tags: [device]
       summary: Код привязки для QR (десктоп, C-0040, ADR-055)
       description: Непривязанное устройство (десктоп) берёт одноразовый код на 120 с и показывает QR `inly-link:<code>`. Новый код гасит прежний.
-        Привязанное устройство и телефон — 409 already_linked.
+        Привязанное устройство и телефон — 409 already_linked. Не компьютер (platform ≠ desktop) — 403 desktop_only (ADR-064).
       responses:
         '201':
           description: Код выдан
@@ -224,6 +224,11 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: desktop_only
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [desktop_only]}}}]}
         '409':
           description: already_linked
           content:

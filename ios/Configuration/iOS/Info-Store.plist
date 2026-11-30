@@ -41,8 +41,6 @@
 	<false/>
 	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
 	<false/>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<true/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>comgooglemaps</string>
@@ -59,14 +57,14 @@
 	<string>The camera is used to scan a contact’s QR code, to take photos and videos for chats, and for video calls. In a call the picture goes only to the person you are talking to.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Contacts are used only when you tap “Save to contacts”: Inly adds a link to the person in your phone’s Contacts so you can message or call them from there. Your contacts are not sent anywhere.</string>
-	<key>NSUserActivityTypes</key>
-	<array>
-		<string>INStartCallIntent</string>
-	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used for calls and voice messages. Audio goes only to the person you are talking to and is not stored by Inly.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Lets you save photos and videos from chats to your library. Inly only adds them and does not see your other photos.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INStartCallIntent</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

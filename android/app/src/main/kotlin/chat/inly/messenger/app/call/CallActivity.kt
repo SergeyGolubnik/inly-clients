@@ -22,7 +22,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.app.InlyApplication
 import chat.inly.messenger.app.di.InlyViewModelFactory
@@ -46,6 +48,19 @@ class CallActivity : ComponentActivity() {
         val app = application as InlyApplication
         val factory = InlyViewModelFactory.from(app.container)
         if (savedInstanceState == null) answerIfAsked(intent)
+        // Входящий при открытом окне: уведомление сверху снято, звонит само окно (ERR-0069).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                calls().state.collect { state ->
+                    if (state.phase == CallPhase.Incoming) {
+                        CallNotifications.cancelIncoming(this@CallActivity)
+                        ringer.start()
+                    } else {
+                        ringer.stop()
+                    }
+                }
+            }
+        }
         setContent {
             // Выбор темы в Настройках: «как в системе», светлая или тёмная.
             val choice by app.container.services.appearance.appearance.collectAsState()
@@ -79,8 +94,17 @@ class CallActivity : ComponentActivity() {
     /** Окно ушло с экрана. */
     override fun onStop() {
         visible = false
+        ringer.stop()
+        // Ушли с окна, а звонок ещё звонит: ответить можно из уведомления.
+        if (calls().state.value.phase == CallPhase.Incoming) CallNotifications.restoreIncoming(this)
         super.onStop()
     }
+
+    /** Мелодия входящего, пока окно на экране. */
+    private val ringer by lazy { IncomingRinger(applicationContext) }
+
+    /** Движок звонков. */
+    private fun calls() = (application as InlyApplication).container.services.calls
 
     /** Просьба «Ответить» из уведомления: окно спросит микрофон и примет звонок (отказ покажет движок). */
     private val answerAsked = mutableStateOf(false)

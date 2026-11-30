@@ -40,6 +40,9 @@ object CallNotifications {
 
     /** Показывает входящий звонок от [name]: [withVideo] — с камерой. */
     fun showIncoming(context: Context, name: String, withVideo: Boolean) {
+        lastIncoming = name to withVideo
+        // Окно звонка на экране: свои кнопки и мелодия там, уведомление сверху дублирует их (ERR-0069).
+        if (CallActivity.visible) return
         NotificationChannels.ensure(context)
         // Служба уведомлений; без разрешения на уведомления показывать нечего.
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -48,6 +51,16 @@ object CallNotifications {
         val text = context.getString(if (withVideo) R.string.call_incoming_videoTitle else R.string.call_incoming_plain)
         manager.notify(NotificationIds.CALL_INCOMING_NOTIFICATION, incoming(context, name, text))
     }
+
+    /** Возвращает уведомление входящего, когда окно звонка ушло с экрана, а звонок ещё звонит. */
+    fun restoreIncoming(context: Context) {
+        val (name, withVideo) = lastIncoming ?: return
+        showIncoming(context, name, withVideo)
+    }
+
+    /** Имя и вид последнего входящего — для [restoreIncoming]. */
+    @Volatile
+    private var lastIncoming: Pair<String, Boolean>? = null
 
     /** Снимает уведомление входящего: ответили, отклонили или звонящий передумал. */
     fun cancelIncoming(context: Context) {

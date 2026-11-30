@@ -23,6 +23,8 @@ final class CallWindowPresenter {
     /// Показывает `content` в окне над приложением; при уже открытом окне ничего не делает.
     func show(_ content: some View) {
         guard window == nil, let scene = Self.activeScene else { return }
+        // Клавиатура чата закрывается: окно звонка не ключевое, фокус поля ввода остался бы под ним (ERR-0070).
+        scene.windows.forEach { $0.endEditing(true) }
         // Экран звонка в окне без своего фона: фон рисует сам экран.
         let host = UIHostingController(rootView: AnyView(content))
         host.view.backgroundColor = .clear
