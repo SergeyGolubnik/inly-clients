@@ -130,7 +130,8 @@ class SealedMessagesBackendTest {
         // Испорченный конверт — заглушка.
         bobServer.pages += MessageFeedPage(listOf(item("m2", EnvelopeInDto("whisper", "AAAA", 1))), 2, false)
         val broken = (SealedMessagesBackend(bobServer, bob).feed(1, 50) as BackendResult.Success).value
-        assertEquals(SealedMessagesBackend.UNREADABLE, broken.items.single().text)
+        assertEquals(SealedMessagesBackend.unreadable(), broken.items.single().text)
+        assertEquals("🔒 Couldn't decrypt this message", SealedMessagesBackend.unreadable("fr"))
     }
 
     @Test

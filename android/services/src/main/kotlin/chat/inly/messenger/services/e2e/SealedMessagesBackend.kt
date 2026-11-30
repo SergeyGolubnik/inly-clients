@@ -21,6 +21,7 @@ import chat.inly.messenger.services.messages.OutgoingMessage
 import chat.inly.messenger.services.messages.SentMessage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.util.Locale
 
 /**
  * Сервер сообщений со сквозным шифрованием.
@@ -85,7 +86,7 @@ internal class SealedMessagesBackend(
         val content = plain?.let {
             runCatching { JSON.decodeFromString(E2eContent.serializer(), it.decodeToString()) }.getOrNull()
         }
-        if (content == null) return item.copy(text = UNREADABLE, envelope = null)
+        if (content == null) return item.copy(text = unreadable(), envelope = null)
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }
@@ -96,8 +97,15 @@ internal class SealedMessagesBackend(
 
     /** Значения обёртки. */
     internal companion object {
-        /** Текст сообщения, которое не удалось расшифровать. */
-        const val UNREADABLE = "🔒 Не удалось расшифровать сообщение"
+        /**
+         * Текст сообщения, которое не удалось расшифровать, на языке [language] (ru/de, иначе en); тексты — как
+         * `chat.message.unreadable` на iOS. Ресурсов здесь нет (модуль общий с десктопом) — выбор по языку.
+         */
+        fun unreadable(language: String = Locale.getDefault().language): String = when (language) {
+            "ru" -> "🔒 Не удалось расшифровать сообщение"
+            "de" -> "🔒 Nachricht konnte nicht entschlüsselt werden"
+            else -> "🔒 Couldn't decrypt this message"
+        }
 
         private val JSON = Json {
             ignoreUnknownKeys = true
