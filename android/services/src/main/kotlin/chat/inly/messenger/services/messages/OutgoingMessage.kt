@@ -1,0 +1,35 @@
+/*
+ * OutgoingMessage.kt
+ * Inly Android · Services · Сообщения
+ *
+ * Что делает: своё сообщение в виде, в котором оно уходит на сервер: ключ идемпотентности, контакт, текст или
+ * подпись, язык, ответ, «переслано» и id загруженного вложения.
+ * Зачем: повтор отправки тем же `client_id` сервер не дублирует, поэтому «не отправлено» можно повторять.
+ * Связи: собирает BackendMessagesService из ChatMessage; отправляет MessagesBackend.send.
+ */
+
+package chat.inly.messenger.services.messages
+
+import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
+
+/**
+ * Отправляемое сообщение.
+ *
+ * @property clientId ключ идемпотентности.
+ * @property contactId контакт.
+ * @property text текст или подпись вложения (может быть пустой у вложения).
+ * @property language язык оригинала.
+ * @property replyTo id сообщения, на которое ответ.
+ * @property forwarded переслано.
+ * @property attachmentId id вложения на сервере.
+ */
+internal data class OutgoingMessage(
+    val clientId: String,
+    val contactId: String,
+    val text: String,
+    val language: String?,
+    val replyTo: String?,
+    val forwarded: Boolean,
+    val attachmentId: String?,
+    val envelopes: List<EnvelopeOutDto>? = null,
+)

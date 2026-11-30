@@ -1,0 +1,85 @@
+/*
+ * ChatMessageRow.kt
+ * Inly Android · Features · Общение · Чат
+ *
+ * Что делает: сообщение ленты, готовое для пузыря и меню долгого касания: текст, время и «изменено», галочки с
+ * подписью для TalkBack, «Переслано», цитата ответа, реакции, подпись ошибки; что можно сделать (ответить,
+ * копировать, изменить, удалить у всех, повторить, закрепить, переслать).
+ * Зачем: форматирование и правила «что можно» — не в экране (ADR-0009 iOS), поэтому проверяются тестом; подсветка и
+ * закреп лежат в данных строки, чтобы ленивая лента их перерисовала (15.10 iOS).
+ * Связи: строит ChatRowBuilder; рисует ChatTimeline; аналог на iOS — ChatMessageRow.swift.
+ */
+
+package chat.inly.messenger.features.communication.chat.model
+
+import androidx.compose.runtime.Immutable
+import chat.inly.messenger.core.l10n.UiText
+import chat.inly.messenger.designsystem.components.communication.InlyMessageStatus
+
+/**
+ * Строка сообщения.
+ *
+ * @property id id сообщения (до ответа сервера — `client_id`).
+ * @property isMine своё.
+ * @property text текст в пузыре или «Сообщение удалено».
+ * @property meta время и «изменено».
+ * @property status галочки своего сообщения.
+ * @property statusLabel подпись галочек для TalkBack.
+ * @property header «Переслано».
+ * @property quoteTitle цитата: кому отвечали.
+ * @property quoteText цитата: начало текста.
+ * @property replyToId id сообщения, на которое ответили (касание цитаты ведёт к нему).
+ * @property highlighted подсвечено (переход из цитаты или закрепа).
+ * @property isPinned закреплено.
+ * @property showsTail хвостик пузыря: первое сообщение подряд с этой стороны.
+ * @property reaction реакции собеседника и моя вместе.
+ * @property footnote подпись под пузырём (ошибка отправки).
+ * @property footnoteIsError подпись — ошибка.
+ * @property isDeleted удалено у всех.
+ * @property copyText текст для «Копировать».
+ * @property attachment вложение.
+ * @property canReply можно ответить цитатой.
+ * @property canEdit можно изменить.
+ * @property canDeleteForEveryone можно удалить у всех.
+ * @property canRetry можно повторить отправку.
+ * @property canReact можно поставить реакцию, переслать и закрепить.
+ * @property canForward можно переслать (в чате с Inly нельзя).
+ * @property canPin можно закрепить (в чате с Inly нельзя).
+ * @property canShare можно поделиться текстом ответа (чат с Inly).
+ * @property canReadAloud можно прочитать ответ вслух системным голосом (чат с Inly).
+ * @property isReadingAloud ответ сейчас читается вслух.
+ * @property rendersMarkdown текст — markdown ответа Inly: жирный, списки, нажимаемые ссылки.
+ */
+@Immutable
+public data class ChatMessageRow(
+    val id: String,
+    val isMine: Boolean,
+    val text: UiText,
+    val meta: UiText,
+    val status: InlyMessageStatus,
+    val statusLabel: UiText?,
+    val header: UiText?,
+    val quoteTitle: UiText?,
+    val quoteText: UiText?,
+    val replyToId: String?,
+    val reaction: String?,
+    val footnote: UiText?,
+    val footnoteIsError: Boolean,
+    val isDeleted: Boolean,
+    val copyText: String?,
+    val attachment: ChatAttachmentUi?,
+    val canReply: Boolean,
+    val canEdit: Boolean,
+    val canDeleteForEveryone: Boolean,
+    val canRetry: Boolean,
+    val canReact: Boolean,
+    val highlighted: Boolean = false,
+    val isPinned: Boolean = false,
+    val showsTail: Boolean = true,
+    val canForward: Boolean = true,
+    val canPin: Boolean = true,
+    val canShare: Boolean = false,
+    val canReadAloud: Boolean = false,
+    val isReadingAloud: Boolean = false,
+    val rendersMarkdown: Boolean = false,
+)

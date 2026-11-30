@@ -1,0 +1,3746 @@
+# Inly protocol v0 — REST. Снимок сервера Совы (server/, коммит 8a7b1dd). Правила изменений — protocol/README.md.
+openapi: 3.1.0
+info:
+  title: Inly protocol v0 — REST (снимок Совы)
+  version: 0.0.0
+  description: 'Протокол v0 «как скопировано из Совы»: только мессенджер. Источник правды — код server/ (коммит 8a7b1dd); где server/API.md расходится
+    с кодом — x-api-md-diff. Поля deprecated уходят в v1 (README «План v1»). Все ошибки — тело Error `{code, error, ...extra}`; коды — errors.json.
+    Время — unix-секунды. Маршруты «Общения» без CALLS_ENABLED → 503 calls_off, сообщения без MESSAGES_ENABLED → 503 messages_off. Токена владельца
+    (APP_TOKEN) нет — только токены устройств (C-0007-srv).'
+servers:
+- url: https://inly.chat
+  description: Прямой путь (ADR-029, ADR-030); полный список адресов клиент берёт из GET /v1/config
+- url: http://localhost:8787
+  description: Сервер на Mac для разработки
+- url: https://inly.chat
+  description: План (ADR-012), не развёрнут
+security:
+- bearerAuth: []
+tags:
+- name: keys
+  description: Ключи сквозного шифрования (e2e.md)
+- name: service
+  description: Служебное
+- name: device
+  description: Устройство
+- name: profile
+  description: Фото профиля
+- name: invites
+  description: Приглашения и ссылки
+- name: contacts
+  description: Контакты и блоки
+- name: messages
+  description: Сообщения
+- name: attachments
+  description: Вложения
+- name: push
+  description: Пуши
+- name: calls
+  description: Звонки 1:1
+- name: websocket
+  description: WebSocket — кадры в ws/*.json
+paths:
+  /health:
+    get:
+      operationId: health
+      tags: [service]
+      summary: Здоровье сервера
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /v1/config:
+    get:
+      operationId: config
+      tags: [service]
+      summary: Подписанный конфиг клиента — адреса серверов, TURN, флаги и пределы (C-0010, ADR-017, ADR-030)
+      description: >-
+        Публичный, без токена; заменил GET /v1/products. `payload` — base64url (без `=`) байтов JSON `ConfigPayload`;
+        `signature` — base64url DER-подписи ECDSA P-256 / SHA-256 этих самых байтов (не строки base64);
+        `key_id` — какой из зашитых в приложение открытых ключей проверяет подпись (`protocol/config-keys/<key_id>.pub.pem`).
+        Клиент принимает конфиг, только если подпись сошлась с зашитым ключом, `expires_at` в будущем и `issued_at` не
+        старше кэшированного; иначе держит последний валидный конфиг (или адрес по умолчанию https://inly.chat).
+        Серверы перебираются по `priority` (меньше — раньше), при сетевом сбое — следующий; обновление при старте и раз в 6 ч.
+        Нет ключа подписи на сервере → 503 config_unavailable.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedConfig'
+        '503':
+          description: config_unavailable
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [config_unavailable]}}}]}
+  /v1/auth/challenge:
+    post:
+      operationId: authChallenge
+      tags: [device]
+      summary: Одноразовый challenge для входа по ключу (C-0009)
+      description: 32 случайных байта, живут 120 с, гасятся первым же register/token. Лимит — max(10, RATE_LIMIT_PER_MINUTE/2) в минуту с IP.
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthChallenge'
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/auth/register:
+    post:
+      operationId: authRegister
+      tags: [device]
+      summary: Регистрация по ключу устройства P-256 (C-0009, ADR-013, ADR-028 — открыта всем)
+      description: 'Устройство подписывает `inly-auth-v1\n<challenge>\n<public_key>` своим ключом. Тот же ключ — то же устройство
+        (200), новый — 201. Необязательный `invite_code` гасится сразу: успех — `contact` и `from_label`, ошибка кода — `invite_error`,
+        регистрация всё равно проходит. Лимит — max(3, RATE_LIMIT_PER_MINUTE/4) в минуту с IP.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRegisterRequest'
+      responses:
+        '201':
+          description: Новое устройство
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRegisterResponse'
+        '200':
+          description: Ключ уже зарегистрирован — то же устройство
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRegisterResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: challenge_invalid | signature_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [challenge_invalid, signature_invalid]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/auth/token:
+    post:
+      operationId: authToken
+      tags: [device]
+      summary: Новый токен доступа по подписи challenge (C-0009)
+      description: Устройство подписывает `inly-auth-v1\n<challenge>\n<device_id>`. Токен живёт 24 ч; по `401 token_expired` клиент молча
+        берёт новый и повторяет запрос.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthTokenRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthToken'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: challenge_invalid | signature_invalid | device_revoked
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [challenge_invalid, signature_invalid, device_revoked]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/delete:
+    post:
+      operationId: deleteMyData
+      tags: [device]
+      summary: «Удалить мои данные»
+      description: Не было в явном списке ТЗ — включено как часть мессенджера (стирает данные «Общения»).
+      responses:
+        '200':
+          description: Устройство, сообщения (мои и мне), вложения, фото, профиль пушей стёрты; живые звонки завершены; каналы закрыты (1000 deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+  /v1/devices/link-codes:
+    post:
+      operationId: createLinkCode
+      tags: [device]
+      summary: Код привязки для QR (десктоп, C-0040, ADR-055)
+      description: Непривязанное устройство (десктоп) берёт одноразовый код на 120 с и показывает QR `inly-link:<code>`. Новый код гасит прежний.
+        Привязанное устройство и телефон — 409 already_linked.
+      responses:
+        '201':
+          description: Код выдан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkCode'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '409':
+          description: already_linked
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [already_linked]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/devices/link:
+    post:
+      operationId: linkDevice
+      tags: [device]
+      summary: Привязать устройство по коду из QR (телефон)
+      description: Телефон (основное устройство) гасит код. Устройство кода становится привязанным к учётной записи телефона, его прежние
+        контакты и сообщения стираются; ему приходит кадр `device_linked` и канал закрывается 4011 relink — переподключиться тем же токеном.
+        Сообщения до привязки на новое устройство не попадают.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkRequest'
+      responses:
+        '200':
+          description: Привязано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkedDevice'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [forbidden]}}}]}
+        '404':
+          description: link_code_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [link_code_invalid]}}}]}
+        '409':
+          description: too_many_devices
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [too_many_devices]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/devices:
+    get:
+      operationId: listDevices
+      tags: [device]
+      summary: Устройства учётной записи
+      description: Телефон и привязанные устройства; `current` — это устройство.
+      responses:
+        '200':
+          description: Список
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceList'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+  /v1/devices/{id}:
+    delete:
+      operationId: unlinkDevice
+      tags: [device]
+      summary: Отвязать устройство
+      description: Телефон отвязывает любое привязанное, привязанное — только себя. Отвязанное устройство забывается (ключ стёрт, токен →
+        401 device_revoked при обновлении, 401 unauthorized сразу), получает `device_unlinked` и закрытие 1000 unlinked; телефону — `device_unlinked`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Отвязано
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unlinked: {type: boolean, const: true}
+                required: [unlinked]
+                additionalProperties: false
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [forbidden]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+  /v1/devices/history:
+    post:
+      operationId: createHistoryTransfer
+      tags: [device]
+      summary: Пакет истории для привязанного устройства (телефон, C-0042, ADR-056)
+      description: Телефон загружает зашифрованный пакет своей истории для привязанного устройства `to_device_id`. Сервер видит только
+        шифротекст; ключ пакета — в `box` (ECIES ключом устройства). Прежний незабранный пакет этому устройству того же вида (`kind`) удаляется. Живёт до
+        DELETE или 24 ч.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HistoryTransferRequest'
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryTransferCreated'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [forbidden]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '413':
+          description: history_too_large
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [history_too_large]}}}]}
+        '507':
+          description: storage_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [storage_full]}}}]}
+    get:
+      operationId: listHistoryTransfers
+      tags: [device]
+      summary: Готовые пакеты истории этому устройству
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema: {type: string, enum: [history, photos], default: history}
+        description: Вид пакетов (C-0043); без параметра — только history
+      responses:
+        '200':
+          description: Список (обычно 0 или 1)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryTransferList'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+  /v1/devices/history/{id}:
+    delete:
+      operationId: deleteHistoryTransfer
+      tags: [device]
+      summary: Пакет импортирован (устройство) или отменён (телефон) — стереть
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Стёрт
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removed: {type: boolean, const: true}
+                required: [removed]
+                additionalProperties: false
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+  /v1/devices/history/{id}/parts/{n}:
+    put:
+      operationId: uploadHistoryPart
+      tags: [device]
+      summary: Часть пакета (сырые байты iv‖AES-GCM, ≤ part_bytes), по порядку с 0
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: n
+        in: path
+        required: true
+        schema: {type: integer, minimum: 0}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: Принято; последняя часть (received = size) — устройству кадр history_ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryPartReceived'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '409':
+          description: out_of_order
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [out_of_order]}}}]}
+        '413':
+          description: part_too_large
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [part_too_large]}}}]}
+    get:
+      operationId: downloadHistoryPart
+      tags: [device]
+      summary: Скачать часть пакета (устройство-получатель, пакет загружен целиком)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: n
+        in: path
+        required: true
+        schema: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Сырые байты части
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+  /v1/profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Версия своего фото
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/profile/avatar:
+    get:
+      operationId: getMyAvatar
+      tags: [profile]
+      summary: Своё фото (после переустановки)
+      responses:
+        '200':
+          description: JPEG
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+          headers:
+            ETag:
+              description: '"v<avatar_version>"'
+              schema:
+                type: string
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+    put:
+      operationId: putMyAvatar
+      tags: [profile]
+      summary: Поставить фото
+      description: 'Смена не чаще раза в AVATAR_MIN_INTERVAL_S (10 с). Тело читается до ≈1,4 × AVATAR_MAX_KB: больше — JSON обрезается и приходит
+        400 bad_image, а не 413 (особенность readBody).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarUpload'
+      responses:
+        '200':
+          description: Новая версия; контактам в сети — кадр profile канала /v1/ws
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: bad_request | bad_image
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, bad_image]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '413':
+          description: image_too_large
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [image_too_large]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+    delete:
+      operationId: deleteMyAvatar
+      tags: [profile]
+      summary: Удалить фото
+      responses:
+        '200':
+          description: 'Всегда {avatar_version: null}; контактам — кадр profile с null'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/contacts/{id}/avatar:
+    get:
+      operationId: getContactAvatar
+      tags: [profile]
+      summary: Фото контакта
+      description: Только своему контакту, без блока в любую сторону и не удалившему данные; иначе 404.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id моей строки контакта
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: JPEG
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+          headers:
+            ETag:
+              description: '"v<avatar_version>"'
+              schema:
+                type: string
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/invites:
+    get:
+      operationId: listInvites
+      tags: [invites]
+      summary: Мои действующие приглашения (не отозваны, не истекли, не погашены), новые сверху
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteList'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+    post:
+      operationId: createInvite
+      tags: [invites]
+      summary: Приглашение в контакты («Мой QR», ссылка)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCreateRequest'
+      responses:
+        '200':
+          description: Действующая личная ссылка (reusable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        '201':
+          description: Создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '429':
+          description: invites_limit
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [invites_limit]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+      x-api-md-diff: API.md не называет 400 bad_request (kind ≠ contact)
+  /v1/invites/{code}/redeem:
+    post:
+      operationId: redeemInvite
+      tags: [invites]
+      summary: Погасить код (QR, ссылка, ручной ввод)
+      description: Тела нет. 409 callee_unreachable — блок в любую сторону (сам блок не называется).
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: 'Код приглашения: регистр, пробелы, дефис, O/0 и I/L/1 не важны (нормализуется)'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 'Контакт у обоих; повтор тем же устройством — тот же контакт, from_label: null'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedeemResponse'
+        '400':
+          description: bad_request | own_invite
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, own_invite]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '409':
+          description: callee_unreachable
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [callee_unreachable]}}}]}
+        '410':
+          description: invite_expired | invite_used
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [invite_expired, invite_used]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/invites/{code}:
+    delete:
+      operationId: revokeInvite
+      tags: [invites]
+      summary: Отозвать своё приглашение
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: 'Код приглашения: регистр, пробелы, дефис, O/0 и I/L/1 не важны (нормализуется)'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/links/{code}:
+    get:
+      operationId: getLink
+      tags: [invites]
+      summary: Состояние кода /c/<code>
+      description: Владелец приглашения в контакты (со своим токеном) получает state/contact_id даже после погашения; остальным (с токеном или без)
+        — карточка, погашенное → 410 invite_used. 30 запросов в минуту с IP на все /v1/links/* и /v1/guest/*. Ссылка-звонок (C-0027,
+        ADR-054) — `LinkCall`. Страница /c/<code> для ссылки-звонка — звонок в браузере, для приглашения и /u/<contact_id> (визитка, C-0018)
+        — статичная заглушка «откройте на телефоне с Inly».
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: 'Код приглашения: регистр, пробелы, дефис, O/0 и I/L/1 не важны (нормализуется)'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Приглашение в контакты или ссылка-звонок
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkInfo'
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '410':
+          description: invite_expired | invite_used
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [invite_expired, invite_used]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+      x-api-md-diff: 'API.md не называет 503 calls_off и не описывает поля ответа владельцу (state: open|redeemed|expired, contact_id, code)'
+  /v1/guest/join:
+    post:
+      operationId: guestJoin
+      tags: [calls]
+      summary: Гость по ссылке-звонку подключается из браузера
+      description: 'C-0027, ADR-054. Без токена. Гость нажал «Подключиться» (согласие обязательно) — получает гостевой токен ноги callee
+        (HMAC, живёт GUEST_TOKEN_TTL_S), адрес сокета звонка и ICE-серверы. Повтор тем же браузером (перезагрузка) — новый токен той же ноги,
+        другой браузер — 409 call_busy. Сокет звонка с гостевым токеном принимается только с Origin нашего хоста (иначе close 4003
+        guest_origin). Гость — всегда собеседник: отвечает кадром answer, SDP-предложение шлёт звонящий. Подключений гостей с одного IP
+        в сутки — GUEST_CALLS_PER_IP_PER_DAY.'
+      security:
+      - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestJoinRequest'
+      responses:
+        '200':
+          description: Подключение гостя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestJoin'
+        '400':
+          description: bad_request | consent_required
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, consent_required]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '409':
+          description: call_busy
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [call_busy]}}}]}
+        '410':
+          description: invite_expired | call_ended
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [invite_expired, call_ended]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/contacts:
+    get:
+      operationId: listContacts
+      tags: [contacts]
+      summary: Контакты
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactList'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/contacts/{id}:
+    patch:
+      operationId: patchContact
+      tags: [contacts]
+      summary: «Без звука»
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id моей строки контакта
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+    delete:
+      operationId: deleteContact
+      tags: [contacts]
+      summary: Удалить контакт (свою строку)
+      description: Новое сообщение собеседника вернёт строку (как чат в WhatsApp), если нет блока.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id моей строки контакта
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDeleted'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/contacts/{id}/block:
+    post:
+      operationId: blockContact
+      tags: [contacts]
+      summary: Заблокировать
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id моей строки контакта
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: '{blocked: true}; присутствие скрыто сразу, идущий звонок пары завершается (blocked)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockState'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+    delete:
+      operationId: unblockContact
+      tags: [contacts]
+      summary: Разблокировать
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id моей строки контакта
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: '{blocked: false}'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockState'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/blocks:
+    get:
+      operationId: listBlocks
+      tags: [contacts]
+      summary: «Заблокированные»
+      responses:
+        '200':
+          description: Действующие блоки, новые сначала
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockList'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/blocks/{id}:
+    delete:
+      operationId: deleteBlock
+      tags: [contacts]
+      summary: Снять блок по id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id блока
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unblocked'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/keys:
+    put:
+      operationId: putKeys
+      tags: [keys]
+      summary: Загрузить ключи шифрования этого устройства (e2e.md)
+      description: 'identity, signed prekey, last-resort Kyber и первые одноразовые prekey. Повтор с тем же identity заменяет signed/last-resort
+        и добавляет одноразовые; другой identity — сбрасывает все prekey устройства и рассылает keys_changed.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KeysUpload'}
+      responses:
+        '204':
+          description: Принято
+        '400':
+          description: bad_request | bad_signature
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, bad_signature]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: e2e_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [e2e_off]}}}]}
+  /v1/keys/prekeys:
+    post:
+      operationId: addPrekeys
+      tags: [keys]
+      summary: Пополнить одноразовые prekey (EC и Kyber)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrekeysUpload'}
+      responses:
+        '204':
+          description: Принято
+        '400':
+          description: bad_request | bad_signature | keys_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, bad_signature, keys_not_found]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: e2e_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [e2e_off]}}}]}
+  /v1/keys/count:
+    get:
+      operationId: countPrekeys
+      tags: [keys]
+      summary: Сколько одноразовых prekey этого устройства осталось на сервере
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrekeyCount'}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: e2e_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [e2e_off]}}}]}
+  /v1/keys/contacts/{id}:
+    get:
+      operationId: getContactBundles
+      tags: [keys]
+      summary: Связки PreKeyBundle всех устройств собеседника
+      description: Забирает по одному одноразовому EC и Kyber prekey каждого устройства. Устройства без ключей не возвращаются.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Моя строка контакта
+        schema: {type: string, format: uuid}
+      - name: device_no
+        in: query
+        description: Только эти устройства (через запятую) — после devices_mismatch
+        schema: {type: string, pattern: '^[0-9]+(,[0-9]+)*$'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BundleList'}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: link_required
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [link_required]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '429':
+          description: too_many_key_requests
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [too_many_key_requests]}}}]}
+        '503':
+          description: e2e_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [e2e_off]}}}]}
+  /v1/keys/self:
+    get:
+      operationId: getSelfBundles
+      tags: [keys]
+      summary: Связки моих остальных устройств учётной записи (ADR-056)
+      parameters:
+      - name: device_no
+        in: query
+        description: Только эти устройства (через запятую)
+        schema: {type: string, pattern: '^[0-9]+(,[0-9]+)*$'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BundleList'}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: e2e_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [e2e_off]}}}]}
+  /v1/messages:
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Отправить сообщение контакту
+      description: 'Тело хранится до квитанции получателя (ADR-014), строка метаданных — MESSAGES_TTL_DAYS (30). Блок получателем молча останавливает
+        доставку: отправитель получает 201 и одну галочку. Получателю — кадр sync в /v1/ws и APNs-пуш без текста (push.md); Android-пуш сообщения
+        сервер не шлёт.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageSendRequest'
+      responses:
+        '201':
+          description: Отправлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSent'
+        '200':
+          description: Повтор client_id — то же сообщение
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSent'
+        '400':
+          description: bad_request | message_too_long | bad_attachment
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, message_too_long, bad_attachment]}}}]}
+        '409':
+          description: devices_mismatch | peer_blocked | peer_outdated — devices_mismatch только при envelopes (e2e.md)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [devices_mismatch, peer_blocked, peer_outdated]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '410':
+          description: peer_deleted
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [peer_deleted]}}}]}
+        '429':
+          description: too_many_messages
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [too_many_messages]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+      x-api-md-diff: 'API.md: нет поля attachment_id и ошибки 400 bad_attachment; text необязателен при attachment_id'
+    get:
+      operationId: getFeed
+      tags: [messages]
+      summary: Лента изменений после курсора
+      description: Свои и входящие (без скрытых блоком), по возрастанию seq.
+      parameters:
+      - name: since
+        in: query
+        description: Курсор (seq); 0 — с начала
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: limit
+        in: query
+        description: 1…200
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 200
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feed'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/ack:
+    post:
+      operationId: ackMessages
+      tags: [messages]
+      summary: 'Квитанции: доставлено / прочитано'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AckRequest'
+      responses:
+        '200':
+          description: Тела стёрты; отправителям — sync
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AckResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/settings:
+    get:
+      operationId: getMessageSettings
+      tags: [messages]
+      summary: Настройки конфиденциальности
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSettingsResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+    patch:
+      operationId: patchMessageSettings
+      tags: [messages]
+      summary: Изменить настройки конфиденциальности
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageSettingsPatch'
+      responses:
+        '200':
+          description: OK; контактам — новое presence
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSettingsResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/{id}:
+    patch:
+      operationId: editMessage
+      tags: [messages]
+      summary: Изменить своё сообщение (в любой момент)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id сообщения
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageEditRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageEdited'
+        '400':
+          description: bad_request | message_too_long
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, message_too_long]}}}]}
+        '409':
+          description: devices_mismatch (только при envelopes, e2e.md)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [devices_mismatch]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+      x-api-md-diff: API.md называет только 404, 422 — без 400 bad_request | message_too_long
+    delete:
+      operationId: deleteMessage
+      tags: [messages]
+      summary: Удалить у всех (только своё)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id сообщения
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK; повтор — тот же ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageDeleted'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/{id}/reaction:
+    post:
+      operationId: reactMessage
+      tags: [messages]
+      summary: Реакция
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id сообщения
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReactionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReactionResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/{id}/pin:
+    post:
+      operationId: pinMessage
+      tags: [messages]
+      summary: Общий закреп чата
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id сообщения
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinRequest'
+      responses:
+        '200':
+          description: OK; закрепов у пары может быть несколько, прежние не снимаются (ADR-061)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PinResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/attachments:
+    post:
+      operationId: createAttachment
+      tags: [attachments]
+      summary: Начать загрузку вложения
+      description: Квота — ATTACHMENTS_DAY_MB в сутки на устройство (по умолчанию 0 — без лимита), диск — ATTACHMENTS_MAX_GB (5 ГБ). Незавершённая загрузка стирается
+        через сутки.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentCreateRequest'
+      responses:
+        '201':
+          description: Слот загрузки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentSlot'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '409':
+          description: peer_blocked
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [peer_blocked]}}}]}
+        '410':
+          description: peer_deleted
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [peer_deleted]}}}]}
+        '413':
+          description: attachment_too_large
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [attachment_too_large]}}}]}
+        '429':
+          description: attachments_quota
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [attachments_quota]}}}]}
+        '503':
+          description: calls_off | messages_off | attachments_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off, attachments_off]}}}]}
+        '507':
+          description: storage_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [storage_full]}}}]}
+  /v1/messages/attachments/{id}/parts/{n}:
+    put:
+      operationId: uploadAttachmentPart
+      tags: [attachments]
+      summary: Часть файла (сырые байты)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id вложения
+        schema:
+          type: string
+          format: uuid
+      - name: n
+        in: path
+        required: true
+        description: Номер части с 0
+        schema:
+          type: integer
+          minimum: 0
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+        description: Часть n (с 0, строго по порядку), 1…part_bytes байт. Повтор уже принятой части — без записи
+      responses:
+        '200':
+          description: Принято; на последней части — проверка сигнатуры и модерация фото
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentPartResult'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '409':
+          description: out_of_order
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [out_of_order]}}}]}
+        '413':
+          description: part_too_large | attachment_too_large
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [part_too_large, attachment_too_large]}}}]}
+        '415':
+          description: attachment_type
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [attachment_type]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+      x-api-md-diff: 'API.md: нет 413 part_too_large (+part_bytes); повтор после завершения → 200 {complete: true}; 413 attachment_too_large —
+        больше объявленного size'
+  /v1/messages/attachments/{id}:
+    get:
+      operationId: downloadAttachment
+      tags: [attachments]
+      summary: Скачать вложение
+      description: Отправителю и получателю (если сообщение не скрыто блоком); файл загружен не до конца → 404.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id вложения
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 'Файл; Content-Type = mime, Content-Disposition: attachment; filename*=UTF-8''''<name|id>'
+          content:
+            '*/*':
+              schema:
+                type: string
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '410':
+          description: attachment_gone
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [attachment_gone]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+    delete:
+      operationId: confirmAttachment
+      tags: [attachments]
+      summary: Получатель сохранил файл / отправитель отменил
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id вложения
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Файл стёрт с сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentRemoved'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/push/register:
+    post:
+      operationId: registerPush
+      tags: [push]
+      summary: Профиль пушей устройства
+      description: 'Android шлёт platform: android и FCM-адрес; iOS шлёт platform: ios (без поля — ios, старые сборки) и всегда шлёт voip_token (null — нет).
+        Токен, присланный другим устройством, у прежнего владельца стирается. Лимит — RATE_LIMIT_PER_MINUTE с IP. Ошибки валидации — 400 bad_request
+        с текстом (platform, token, voip_token). В v1 — поле channel: apns | fcm | rustore (план).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushRegisterRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushRegisterResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/calls:
+    post:
+      operationId: createCall
+      tags: [calls]
+      summary: Звонок контакту
+      description: 'Перед новым звонком сервер завершает брошенные звонки устройства. callee_unreachable — собеседник удалён, блок в любую сторону
+        или нет пуш-канала (нет VoIP-токена при CALLKIT_ENABLED и нет разрешённых уведомлений; Android — нет FCM-адреса/разрешения). Перевода и денег
+        в звонках нет (ADR-025) — translated, caller_lang, callee_lang старых сборок не читаются. «Проверки связи» нет (C-0029): поле test
+        и звонки по ссылке (link, echo) — 400 bad_request, маршрута проверки связи больше нет (404).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallCreateRequest'
+      responses:
+        '201':
+          description: Создан; контакту ушёл VoIP/FCM-пуш, звонок в ringing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallCreated'
+        '200':
+          description: Повтор client_id — тот же звонок
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallCreated'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '409':
+          description: caller_busy | callee_unreachable | call_busy
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [caller_busy, callee_unreachable, call_busy]}}}]}
+        '410':
+          description: invite_expired — свой код ссылки-звонка истёк или чужой
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [invite_expired]}}}]}
+        '429':
+          description: server_busy | too_many_calls | traffic_limit
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [server_busy, too_many_calls, traffic_limit]}}}]}
+        '503':
+          description: calls_off | video_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, video_off]}}}]}
+  /v1/calls/{id}:
+    get:
+      operationId: getCall
+      tags: [calls]
+      summary: Состояние звонка
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Живой — CallLive (с contact_id), завершённый — Call из базы
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/CallLive'
+                - $ref: '#/components/schemas/Call'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/calls/{id}/answer:
+    post:
+      operationId: answerCall
+      tags: [calls]
+      summary: Ответить
+      description: Только вызываемый (иначе 403 forbidden). Нет живого звонка → 410 call_ended.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Ответ засчитан; active — когда обе ноги в сокете
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallAnswered'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [forbidden]}}}]}
+        '409':
+          description: answered_elsewhere — принят на другом устройстве учётной записи (ADR-055)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [answered_elsewhere]}}}]}
+        '410':
+          description: call_ended
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [call_ended]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+      x-api-md-diff: API.md называет только 410 call_ended
+  /v1/calls/{id}/decline:
+    post:
+      operationId: declineCall
+      tags: [calls]
+      summary: Отклонить до ответа
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Состояние после (ended/declined; в active — без изменений)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [forbidden]}}}]}
+        '410':
+          description: call_ended
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [call_ended]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+      x-api-md-diff: API.md не называет 403 forbidden
+  /v1/calls/{id}/hangup:
+    post:
+      operationId: hangupCall
+      tags: [calls]
+      summary: Завершить
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: active → hangup_caller|hangup_callee; до ответа — cancelled (звонящий) | declined (вызываемый)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [forbidden]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '410':
+          description: call_ended
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [call_ended]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+      x-api-md-diff: 'API.md: «повторять безопасно» — но повтор после конца даёт 410 call_ended, чужой звонок — 404/403'
+  /v1/calls/{id}/cancel:
+    post:
+      operationId: cancelCall
+      tags: [calls]
+      summary: То же, что hangup
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: См. hangup
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [forbidden]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '410':
+          description: call_ended
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [call_ended]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/calls/{id}/block:
+    post:
+      operationId: blockCallPeer
+      tags: [calls]
+      summary: Заблокировать собеседника звонка
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Собеседник — бессрочно (как блок контакта); живой звонок завершается (blocked)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockState'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off]}}}]}
+  /v1/calls/{id}/ice_servers:
+    get:
+      operationId: iceServers
+      tags: [calls]
+      summary: STUN/TURN живого звонка
+      description: Участнику живого звонка. В v1 — свой coturn по TLS:443 (ADR-015).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IceServers'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: calls_off | video_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, video_off]}}}]}
+  /v1/ws:
+    get:
+      operationId: deviceChannel
+      tags: [websocket]
+      summary: Канал устройства (WebSocket, подпротокол inly-device-v1)
+      description: Кадры, коды закрытия — ws/device.json. Рукопожатие 101 даётся до проверки токена; неверный токен — закрытие 4001.
+      security: []
+      parameters:
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        description: '`inly-device-v1, <токен>` — токен вторым подпротоколом (не попадает в журналы); сервер отвечает тем же подпротоколом (старое имя `sova-device-v1` принимается).
+          Устройству можно токен в Authorization: Bearer (только /v1/ws — тестовые клиенты)'
+        schema:
+          type: string
+      responses:
+        '101':
+          description: Switching Protocols
+        '400':
+          description: Не WebSocket, версия ≠ 13 или первый подпротокол не inly-device-v1
+        '404':
+          description: Старый хост Совы (legacy)
+  /v1/calls/{id}/ws:
+    get:
+      operationId: callChannel
+      tags: [websocket]
+      summary: 'Сокет звонка: только сигналинг WebRTC (WebSocket, подпротокол inly-call-v1)'
+      description: Кадры, бинарные типы, коды закрытия — ws/call.json. Токен — устройства (роль по токену).
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id звонка
+        schema:
+          type: string
+          format: uuid
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        description: '`inly-call-v1, <токен>` — токен вторым подпротоколом (не попадает в журналы); сервер отвечает тем же подпротоколом (старое имя `sova-call-v1` принимается). Устройству
+          можно токен в Authorization: Bearer (только /v1/ws — тестовые клиенты)'
+        schema:
+          type: string
+      responses:
+        '101':
+          description: Switching Protocols
+        '400':
+          description: Не WebSocket, версия ≠ 13 или первый подпротокол не inly-call-v1
+        '404':
+          description: Путь не /v1/calls/<uuid>/ws или старый хост
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: <device_uuid>.<base64url HMAC-SHA256>
+      description: Токен устройства из POST /v1/register, без срока жизни
+  schemas:
+    Error:
+      type: object
+      description: 'Тело любой ошибки (статус ≥ 400): `{code, error, ...extra}`'
+      required: [code, error]
+      properties:
+        code:
+          type: string
+          description: Стабильный машинный код; полный список — errors.json. Клиент выбирает свой текст по code
+        error:
+          type: string
+          description: Русский текст для старых сборок Совы; Inly его не показывает
+        max_chars:
+          type: integer
+          description: 'message_too_long: предел символов сообщения'
+        max_bytes:
+          type: integer
+          description: 'attachment_too_large (создание вложения): предел файла, байт'
+        part_bytes:
+          type: integer
+          description: 'part_too_large: предел части, байт'
+        expected:
+          type: integer
+          description: 'out_of_order: номер части, которую сервер ждёт'
+        retry_after_s:
+          type: integer
+          description: Через сколько секунд повторить (лимиты 429)
+        missing:
+          type: array
+          description: 'devices_mismatch: устройства, которым нужен конверт'
+          items: {type: object, required: [to, device_no], properties: {to: {type: string, enum: [peer, self]}, device_no: {type: integer}}}
+        extra:
+          type: array
+          description: 'devices_mismatch: лишние конверты (устройства больше нет)'
+          items: {type: object, required: [to, device_no], properties: {to: {type: string, enum: [peer, self]}, device_no: {type: integer}}}
+      additionalProperties: true
+    Health:
+      type: object
+      required: [ok, calls_active, event_loop_lag_ms]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        calls_active:
+          type: integer
+          description: Живых звонков сейчас
+        event_loop_lag_ms:
+          type: integer
+          description: Максимальный лаг event loop за прошлую и текущую минуту, мс
+    SignedConfig:
+      type: object
+      required: [payload, signature, key_id]
+      properties:
+        payload:
+          type: string
+          description: base64url (без `=`) байтов JSON ConfigPayload
+        signature:
+          type: string
+          description: base64url DER-подписи ECDSA P-256 / SHA-256 байтов payload
+        key_id:
+          type: string
+          description: Имя ключа подписи, например cfg-2026-1
+    ConfigPayload:
+      type: object
+      required: [version, issued_at, expires_at, min_proto, servers, turn, features, limits]
+      properties:
+        version:
+          type: integer
+          description: Ревизия конфига (CONFIG_VERSION), растёт при смене списка серверов
+        issued_at:
+          type: integer
+          description: Когда подписан, unix-с; клиент не берёт конфиг старше кэшированного
+        expires_at:
+          type: integer
+          description: До какого момента конфиг валиден, unix-с (CONFIG_TTL_DAYS, по умолчанию 30 дней)
+        min_proto:
+          type: integer
+          description: Минимальная версия протокола, которую сервер ещё обслуживает (1)
+        servers:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [url, region, priority]
+            properties:
+              url:
+                type: string
+                description: https-адрес сервера без завершающего слэша
+              region:
+                type: string
+                description: Метка пути — `direct` (прямой, Россия) или `eu` (через Cloudflare, Европа), ADR-030
+              priority:
+                type: integer
+                description: Порядок перебора — меньше раньше
+        turn:
+          type: array
+          description: Адреса своего coturn (TURN_URLS); креды выдаются звонку отдельно (GET /v1/calls/{id}/ice_servers)
+          items:
+            type: object
+            required: [url]
+            properties:
+              url:
+                type: string
+        features:
+          type: object
+          required: [messages, calls, video, callkit, attachments]
+          properties:
+            messages:
+              type: boolean
+              description: MESSAGES_ENABLED
+            calls:
+              type: boolean
+              description: CALLS_ENABLED — всё «Общение» (контакты, приглашения, звонки)
+            video:
+              type: boolean
+              description: VIDEO_CALLS_ENABLED
+            callkit:
+              type: boolean
+              description: CALLKIT_ENABLED — входящий через VoIP-пуш и CallKit
+            attachments:
+              type: boolean
+              description: Вложения (= messages)
+            e2e:
+              type: boolean
+              description: E2E_ENABLED — сквозное шифрование (e2e.md); нет поля — false
+            e2e_only:
+              type: boolean
+              description: E2E_ONLY — порог перехода (e2e.md), открытое отклоняется (e2e_required / peer_outdated); нет поля — false
+        limits:
+          type: object
+          required: [message_max_chars, attachment_max_bytes, call_max_minutes]
+          properties:
+            message_max_chars:
+              type: integer
+              description: MESSAGE_MAX_CHARS (2000)
+            attachment_max_bytes:
+              type: integer
+              description: ATTACHMENT_MAX_MB в байтах (25 МБ)
+            call_max_minutes:
+              type: integer
+              description: CALL_MAX_MINUTES (240)
+        desktop:
+          type: object
+          description: Последняя версия десктопа (C-0027 Ф6) — есть, только когда задан DESKTOP_VERSION; клиент сравнивает со своей и предлагает обновиться
+          required: [version, mac_url, win_url]
+          properties:
+            version:
+              type: string
+              description: Версия вида 1.0.0 (DESKTOP_VERSION)
+            mac_url:
+              type: string
+              description: https-адрес .dmg
+            win_url:
+              type: string
+              description: https-адрес .msi
+    AuthChallenge:
+      type: object
+      required: [challenge, expires_at]
+      properties:
+        challenge: {type: string, description: 32 байта base64url}
+        expires_at: {type: integer}
+    AuthRegisterRequest:
+      type: object
+      required: [public_key, challenge, signature]
+      properties:
+        public_key: {type: string, description: 'Открытый ключ P-256, SPKI DER, base64url (Secure Enclave / Android Keystore)'}
+        challenge: {type: string}
+        signature: {type: string, description: 'ECDSA P-256 SHA-256, DER, base64url над `inly-auth-v1\n<challenge>\n<public_key>`'}
+        platform: {type: string, enum: [ios, android]}
+        invite_code: {type: string, description: Код из ссылки или QR, по которой пришёл человек (необязателен, ADR-028)}
+    AuthRegisterResponse:
+      type: object
+      required: [device_id, account_id, token, token_expires_at]
+      properties:
+        device_id: {type: string, format: uuid}
+        account_id: {type: string, format: uuid, description: Аккаунт; Этап 2 — несколько устройств на аккаунт}
+        token: {$ref: '#/components/schemas/DeviceToken'}
+        token_expires_at: {type: integer}
+        contact: {$ref: '#/components/schemas/Contact'}
+        from_label: {type: [string, 'null']}
+        invite_error: {type: string, description: 'Код ошибки погашения invite_code (not_found, invite_expired, invite_used, own_invite, callee_unreachable)'}
+    AuthTokenRequest:
+      type: object
+      required: [device_id, challenge, signature]
+      properties:
+        device_id: {type: string, format: uuid}
+        challenge: {type: string}
+        signature: {type: string, description: 'ECDSA P-256 SHA-256, DER, base64url над `inly-auth-v1\n<challenge>\n<device_id>`'}
+    AuthToken:
+      type: object
+      required: [token, token_expires_at]
+      properties:
+        token: {$ref: '#/components/schemas/DeviceToken'}
+        token_expires_at: {type: integer}
+    DeviceToken:
+      type: string
+      description: 'Токен доступа `<device_id>.<exp>.<base64url HMAC-SHA256>`, живёт 24 ч → `Authorization: Bearer`'
+      pattern: ^[0-9a-f-]{36}\.[0-9]+\.[A-Za-z0-9_-]+$
+    DeleteResponse:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: boolean
+          const: true
+    Profile:
+      type: object
+      required: [avatar_version]
+      properties:
+        avatar_version:
+          type: [integer, 'null']
+          description: Версия своего фото (растёт при каждой смене); null — фото нет
+          minimum: 1
+    AvatarUpload:
+      type: object
+      required: [image]
+      properties:
+        image:
+          type: string
+          description: JPEG (сигнатура FF D8 FF) в base64, ≤ AVATAR_MAX_KB (200 КБ) байт
+          contentEncoding: base64
+          contentMediaType: image/jpeg
+    InviteCreateRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: Только contact; другое значение → 400 (ссылок-звонков нет)
+          enum: [contact]
+        reusable:
+          type: boolean
+          description: 'true — личная ссылка-визитка (C-0018): многоразовая, без срока, одна действующая на устройство; повторный POST
+            отдаёт её же (200, label обновляется, если передан). Сменить — DELETE старой и новый POST. Имя пригласившего хранится,
+            пока ссылка действует'
+        language:
+          type: string
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        peer_language:
+          type: string
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        label:
+          type: string
+          description: 'Имя пригласившего для «Как записать?»: без управляющих символов, ≤ 40 знаков; живёт на сервере только до погашения'
+          maxLength: 40
+    Invite:
+      type: object
+      required: [code, display_code, url, expires_at]
+      properties:
+        code:
+          type: string
+          description: 8 символов base32 Крокфорда (без I, L, O, U)
+          pattern: ^[0-9A-HJKMNP-TV-Z]{8}$
+        display_code:
+          type: string
+          description: Код для экрана «XXXX-XXXX»
+          pattern: ^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$
+        url:
+          type: string
+          description: Ссылка `<PUBLIC_ORIGIN>/c/<code>` (открывает приложение — Universal Links / App Links)
+          format: uri
+        expires_at:
+          type: integer
+          description: Срок кода (INVITE_TTL_HOURS = 72 ч; у личной ссылки — +10 лет)
+          format: int64
+        reusable:
+          type: boolean
+          description: Личная многоразовая ссылка (C-0018)
+    RedeemResponse:
+      type: object
+      required: [contact, from_label]
+      properties:
+        contact:
+          anyOf:
+          - $ref: '#/components/schemas/Contact'
+          - type: 'null'
+          description: Моя строка нового контакта; null — только при повторе, если я уже удалил эту строку
+        from_label:
+          type: [string, 'null']
+          description: Имя пригласившего — один раз (при повторе погашения — null)
+    InviteList:
+      type: object
+      required: [invites]
+      properties:
+        invites:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveInvite'
+    ActiveInvite:
+      type: object
+      required: [code, display_code, url, created_at, expires_at, label]
+      properties:
+        code: {type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{8}$'}
+        display_code: {type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'}
+        url: {type: string, format: uri}
+        created_at: {type: integer, format: int64}
+        expires_at: {type: integer, format: int64}
+        label:
+          type: [string, 'null']
+          description: Имя, под которым приглашал (null — без имени)
+        reusable:
+          type: boolean
+          description: Личная многоразовая ссылка (C-0018)
+    RevokeResponse:
+      type: object
+      required: [revoked]
+      properties:
+        revoked:
+          type: boolean
+          description: false — не моё, уже отозвано или нет такого
+    LinkContactOwner:
+      type: object
+      description: Приглашение в контакты глазами его владельца (запрос с его токеном)
+      required: [kind, state, contact_id, code, display_code, expires_at]
+      properties:
+        kind:
+          type: string
+          const: contact
+        state:
+          type: string
+          description: redeemed — погашено (обновить «Мой QR» и спросить имя); личная ссылка — всегда open, пока не отозвана
+          enum: [open, redeemed, expired]
+        reusable:
+          type: boolean
+          description: Личная многоразовая ссылка (C-0018)
+        contact_id:
+          type: [string, 'null']
+          description: Моя строка контакта с погасившим; null — ещё не погашено
+          format: uuid
+        code:
+          type: string
+        display_code:
+          type: string
+        expires_at:
+          type: integer
+          description: Unix-секунды
+          format: int64
+    LinkContactPublic:
+      type: object
+      description: Приглашение в контакты глазами другого устройства или без токена
+      required: [kind, state, from_label, display_code, expires_at]
+      properties:
+        kind:
+          type: string
+          const: contact
+        state:
+          type: string
+          const: open
+        from_label:
+          type: [string, 'null']
+          description: Имя пригласившего
+        reusable:
+          type: boolean
+          description: Личная многоразовая ссылка (C-0018) — после «Добавить» код не гаснет
+        display_code:
+          type: string
+        expires_at:
+          type: integer
+          description: Unix-секунды
+          format: int64
+    LinkInfo:
+      anyOf:
+      - $ref: '#/components/schemas/LinkContactOwner'
+      - $ref: '#/components/schemas/LinkContactPublic'
+      - $ref: '#/components/schemas/LinkCall'
+      description: 'Состояние кода /c/<code>: приглашение в контакты (владельцу или остальным) или ссылка-звонок'
+    LinkCall:
+      type: object
+      description: Ссылка-звонок (C-0027, ADR-054). Гость открывает страницу в браузере и подключается через POST /v1/guest/join
+      required: [kind, state, from_label, expires_at]
+      properties:
+        kind:
+          type: string
+          const: call
+        state:
+          type: string
+          description: Состояние последнего звонка по ссылке; звонка нет — ended
+          enum: [created, ringing, active, ended, failed]
+        from_label:
+          type: [string, 'null']
+          description: Имя звонящего для страницы (если он разрешил preview_name)
+        expires_at:
+          type: integer
+          description: Unix-секунды; ссылка живёт CALL_LINK_TTL_MINUTES
+          format: int64
+    Contact:
+      type: object
+      description: 'Контакт — пара устройств после погашения приглашения. Имён на сервере нет: имя хранит телефон'
+      required: [id, peer_last_seen_at, last_call_at, muted, avatar_version, blocked, deleted, created_at]
+      properties:
+        id:
+          type: string
+          description: Id МОЕЙ строки контакта (у собеседника своя строка со своим id); device_id собеседника не отдаётся
+          format: uuid
+        peer_last_seen_at:
+          type: [integer, 'null']
+          description: Последняя активность устройства собеседника на сервере (devices.last_seen_at), округлено до дня UTC; null — удалил данные
+            или неизвестно. Точное «в сети» — кадры presence в /v1/ws
+          format: int64
+        last_call_at:
+          type: [integer, 'null']
+          description: Последний звонок пары
+          format: int64
+        muted:
+          type: boolean
+          description: '«Без звука»: сообщения от собеседника без пуша'
+        avatar_version:
+          type: [integer, 'null']
+          description: Версия фото собеседника; null — нет фото, блок в любую сторону или собеседник удалил данные
+        blocked:
+          type: boolean
+          description: Я заблокировал собеседника
+        deleted:
+          type: boolean
+          description: Собеседник удалил свои данные (POST /v1/delete)
+        created_at:
+          type: integer
+          description: Unix-секунды
+          format: int64
+    ContactList:
+      type: object
+      required: [contacts]
+      properties:
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    ContactPatch:
+      type: object
+      description: Меняются только присланные поля
+      properties:
+        peer_language:
+          type: [string, 'null']
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        muted:
+          type: boolean
+          description: «Без звука»
+    ContactResponse:
+      type: object
+      required: [contact]
+      properties:
+        contact:
+          $ref: '#/components/schemas/Contact'
+    ContactDeleted:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: boolean
+          description: Удалена только моя строка; у собеседника контакт остаётся
+    BlockState:
+      type: object
+      required: [blocked]
+      properties:
+        blocked:
+          type: boolean
+    Block:
+      type: object
+      required: [id, kind, contact_id, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          description: Гостей по ссылке нет (C-0007-srv) — только contact
+          enum: [contact]
+        contact_id:
+          type: [string, 'null']
+          description: Моя строка контакта заблокированного; null — контакт удалён
+          format: uuid
+        created_at:
+          type: integer
+          description: Unix-секунды
+          format: int64
+        expires_at:
+          type: [integer, 'null']
+          description: null — бессрочно
+          format: int64
+    BlockList:
+      type: object
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Block'
+    Unblocked:
+      type: object
+      required: [unblocked]
+      properties:
+        unblocked:
+          type: boolean
+    Reactions:
+      type: object
+      required: [mine, peer]
+      properties:
+        mine:
+          type: [string, 'null']
+          description: Моя реакция (эмодзи ≤ 8 символов)
+        peer:
+          type: [string, 'null']
+          description: Реакция собеседника
+    Attachment:
+      type: object
+      description: Вложение в ленте
+      required: [id, kind, mime, name, size, duration_ms, width, height, available]
+      properties:
+        encrypted:
+          type: boolean
+          description: Есть и true — файл зашифрован (e2e.md), ключ — в конверте сообщения
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [image, video, file, voice]
+        mime:
+          type: string
+          description: type/subtype в нижнем регистре
+        name:
+          type: [string, 'null']
+          description: Имя документа (только kind=file), ≤ 120 символов
+        size:
+          type: integer
+          description: Байт
+        duration_ms:
+          type: [integer, 'null']
+        width:
+          type: [integer, 'null']
+        height:
+          type: [integer, 'null']
+        available:
+          type: boolean
+          description: 'Файл ещё на сервере: загружен целиком и не стёрт (получатель подтвердил, удалено у всех, срок)'
+    Message:
+      type: object
+      description: 'Элемент ленты GET /v1/messages: любое изменение строки (новое, доставлено, прочитано, изменено, удалено, реакция, закреп)
+        даёт новый seq'
+      required: [id, seq, contact_id, direction, client_id, text, reply_to, forwarded, created_at, edited_at, deleted, delivered_at, read_at,
+        reactions, pinned, attachment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          description: Номер последнего изменения строки (общий счётчик сервера) — курсор ленты
+        contact_id:
+          type: [string, 'null']
+          description: Моя строка контакта собеседника; null — я удалил контакт
+          format: uuid
+        direction:
+          type: string
+          enum: [in, out]
+        client_id:
+          type: [string, 'null']
+          description: Только у исходящих (out)
+        text:
+          type: [string, 'null']
+          description: Тело входящего — до квитанции всех моих устройств; своего — только устройству учётной записи, которое его не писало
+            (C-0042, ADR-056), до его квитанции; у удалённого — null
+        reply_to:
+          type: [string, 'null']
+          description: Цитируемое сообщение этого чата
+          format: uuid
+        forwarded:
+          type: boolean
+        created_at:
+          type: integer
+          description: Unix-секунды
+          format: int64
+        edited_at:
+          type: [integer, 'null']
+          description: Unix-секунды
+          format: int64
+        deleted:
+          type: boolean
+          description: 'Удалено у всех: тело, реакции, закреп и вложение стёрты'
+        delivered_at:
+          type: [integer, 'null']
+          description: Unix-секунды
+          format: int64
+        read_at:
+          type: [integer, 'null']
+          description: У исходящих — только если отчёты о прочтении включены у обоих
+          format: int64
+        reactions:
+          $ref: '#/components/schemas/Reactions'
+        pinned:
+          type: boolean
+          description: Общий закреп чата; закреплённых у пары может быть несколько (ADR-061)
+        envelope:
+          description: 'Конверт для этого устройства (e2e.md), до его квитанции; тогда text = null'
+          anyOf:
+          - $ref: '#/components/schemas/IncomingEnvelope'
+          - type: 'null'
+        attachment:
+          anyOf:
+          - $ref: '#/components/schemas/Attachment'
+          - type: 'null'
+          description: null — без вложения или удалено у всех
+    Feed:
+      type: object
+      required: [messages, next, more]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        next:
+          type: integer
+          description: Курсор для следующего запроса (seq последнего элемента или since)
+        more:
+          type: boolean
+          description: Страница полная — запросить ещё
+    Envelope:
+      type: object
+      required: [to, device_no, type, body]
+      properties:
+        to: {type: string, enum: [peer, self]}
+        device_no: {type: integer, minimum: 1}
+        type: {type: string, enum: [prekey, whisper], description: 'PreKeySignalMessage | SignalMessage'}
+        body: {type: string, contentEncoding: base64, maxLength: 16384}
+      additionalProperties: false
+    IncomingEnvelope:
+      type: object
+      required: [type, body, sender_device_no]
+      properties:
+        type: {type: string, enum: [prekey, whisper]}
+        body: {type: string, contentEncoding: base64}
+        sender_device_no: {type: integer, minimum: 1}
+    SignedPrekey:
+      type: object
+      required: [id, public_key, signature]
+      properties:
+        id: {type: integer, minimum: 0, maximum: 16777215}
+        public_key: {type: string, contentEncoding: base64}
+        signature: {type: string, contentEncoding: base64}
+    Prekey:
+      type: object
+      required: [id, public_key]
+      properties:
+        id: {type: integer, minimum: 0, maximum: 16777215}
+        public_key: {type: string, contentEncoding: base64}
+    KeysUpload:
+      type: object
+      required: [identity_key, registration_id, signed_prekey, kyber_last_resort]
+      properties:
+        identity_key: {type: string, contentEncoding: base64}
+        registration_id: {type: integer, minimum: 1, maximum: 16380}
+        signed_prekey: {$ref: '#/components/schemas/SignedPrekey'}
+        kyber_last_resort: {$ref: '#/components/schemas/SignedPrekey'}
+        prekeys: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/Prekey'}}
+        kyber_prekeys: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SignedPrekey'}}
+    PrekeysUpload:
+      type: object
+      properties:
+        prekeys: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/Prekey'}}
+        kyber_prekeys: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SignedPrekey'}}
+    PrekeyCount:
+      type: object
+      required: [prekeys, kyber_prekeys]
+      properties:
+        prekeys: {type: integer}
+        kyber_prekeys: {type: integer}
+    Bundle:
+      type: object
+      required: [device_no, registration_id, identity_key, signed_prekey, kyber_prekey, prekey]
+      properties:
+        device_no: {type: integer, minimum: 1}
+        registration_id: {type: integer}
+        identity_key: {type: string, contentEncoding: base64}
+        signed_prekey: {$ref: '#/components/schemas/SignedPrekey'}
+        kyber_prekey: {$ref: '#/components/schemas/SignedPrekey'}
+        prekey:
+          description: Одноразовый EC; null — кончились
+          anyOf: [{$ref: '#/components/schemas/Prekey'}, {type: 'null'}]
+    BundleList:
+      type: object
+      required: [bundles]
+      properties:
+        bundles: {type: array, items: {$ref: '#/components/schemas/Bundle'}}
+    MessageSendRequest:
+      type: object
+      required: [client_id, contact_id]
+      properties:
+        client_id:
+          type: string
+          description: Ключ идемпотентности отправителя (обычно UUID); повтор → 200 с тем же сообщением
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        contact_id:
+          type: string
+          description: Моя строка контакта
+          format: uuid
+        text:
+          type: string
+          description: ≤ message_max_chars (2000) символов; обязателен, если нет attachment_id (подпись к вложению — необязательна). Не пустой
+            после обрезки пробелов
+        attachment_id:
+          type: string
+          description: Загруженное вложение (POST /v1/messages/attachments + все части). В API.md поля нет
+          format: uuid
+        lang:
+          type: string
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        translated_text:
+          type: string
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        reply_to:
+          type: [string, 'null']
+          description: 'Ответ с цитатой: сообщение этого же чата, иначе 400'
+          format: uuid
+        forwarded:
+          type: boolean
+        envelopes:
+          type: array
+          description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся'
+          minItems: 1
+          maxItems: 10
+          items: {$ref: '#/components/schemas/Envelope'}
+    MessageSent:
+      type: object
+      required: [id, client_id, seq, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+        seq:
+          type: integer
+        created_at:
+          type: integer
+          description: Unix-секунды
+          format: int64
+    LinkCode:
+      type: object
+      properties:
+        code: {type: string, description: '8 символов base32 Крокфорда; в QR — `inly-link:<code>`'}
+        expires_at: {type: integer}
+      required: [code, expires_at]
+      additionalProperties: false
+    LinkRequest:
+      type: object
+      properties:
+        code: {type: string}
+        name: {type: string, maxLength: 64, description: Необязательное имя устройства для списка (иначе платформа)}
+      required: [code]
+    HistoryTransferRequest:
+      type: object
+      required: [to_device_id, size, box]
+      properties:
+        to_device_id: {type: string, format: uuid, description: Привязанное устройство этой учётной записи}
+        size: {type: integer, minimum: 1, description: Сумма байт всех частей (≤ HISTORY_MAX_MB)}
+        kind: {type: string, enum: [history, photos], default: history, description: 'history — пакет истории; photos — снимок фото из телефонной книги (C-0043, ADR-057); новый пакет заменяет только прежний того же вида'}
+        box:
+          type: object
+          description: 'LabelsBox (ECIES P-256, ws/device.json): ключ пакета AES-256 (32 байта base64url)'
+          required: [epk, iv, ct]
+          properties:
+            epk: {type: string}
+            iv: {type: string}
+            ct: {type: string}
+          additionalProperties: false
+      additionalProperties: true
+    HistoryTransferCreated:
+      type: object
+      required: [id, part_bytes]
+      properties:
+        id: {type: string, format: uuid}
+        part_bytes: {type: integer, description: 'Предел части (байт): 12 (iv) + открытый текст + 16 (тег); открытый текст режется по 524 288 байт (protocol/history-package.md)'}
+      additionalProperties: false
+    HistoryPartReceived:
+      type: object
+      required: [received, complete]
+      properties:
+        received: {type: integer}
+        complete: {type: boolean}
+      additionalProperties: false
+    HistoryTransfer:
+      type: object
+      required: [id, size, parts, box, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        size: {type: integer}
+        parts: {type: integer}
+        box:
+          type: object
+          required: [epk, iv, ct]
+          properties:
+            epk: {type: string}
+            iv: {type: string}
+            ct: {type: string}
+          additionalProperties: false
+        created_at: {type: integer}
+        kind: {type: string, enum: [history, photos]}
+      additionalProperties: false
+    HistoryTransferList:
+      type: object
+      required: [transfers]
+      properties:
+        transfers:
+          type: array
+          items: {$ref: '#/components/schemas/HistoryTransfer'}
+      additionalProperties: false
+    LinkedDevice:
+      type: object
+      properties:
+        device_id: {type: string, format: uuid}
+        role: {type: string, enum: [primary, linked]}
+        platform: {type: [string, 'null'], description: ios | android | desktop}
+        name: {type: [string, 'null']}
+        public_key: {type: [string, 'null'], description: Открытый ключ P-256 устройства (SPKI base64url) — телефон шифрует им метки (labels_sync)}
+        device_no: {type: integer, minimum: 1, description: 'Номер устройства в учётной записи для libsignal: 1 — телефон (e2e.md)'}
+        linked_at: {type: [integer, 'null']}
+        last_seen_at: {type: integer}
+        current: {type: boolean}
+      required: [device_id, role, platform, name, linked_at, last_seen_at, current]
+      additionalProperties: false
+    DeviceList:
+      type: object
+      properties:
+        account_id: {type: string, format: uuid}
+        devices:
+          type: array
+          items: {$ref: '#/components/schemas/LinkedDevice'}
+      required: [account_id, devices]
+      additionalProperties: false
+    AckRequest:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          description: Id входящих и своих с другого устройства учётной записи (до 500; не-UUID отбрасываются)
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 500
+        read:
+          type: boolean
+          description: Ещё и прочитано (засчитывается, если у меня включены отчёты о прочтении)
+        seq:
+          type: integer
+          description: 'Курсор ленты, по которому приложение получило тела: тело, изменённое позже, не стирается'
+          minimum: 0
+    AckResponse:
+      type: object
+      required: [acknowledged]
+      properties:
+        acknowledged:
+          type: integer
+          description: Сколько строк сменили статус
+    MessageEditRequest:
+      type: object
+      description: text или envelopes (e2e.md)
+      anyOf: [{required: [text]}, {required: [envelopes]}]
+      properties:
+        text:
+          type: string
+          description: Новый текст (≤ max_chars)
+        envelopes:
+          type: array
+          description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся'
+          minItems: 1
+          maxItems: 10
+          items: {$ref: '#/components/schemas/Envelope'}
+        translated_text:
+          type: [string, 'null']
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+    MessageEdited:
+      type: object
+      required: [id, seq, edited_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+        edited_at:
+          type: integer
+          description: Unix-секунды
+          format: int64
+    MessageDeleted:
+      type: object
+      required: [id, seq, deleted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+        deleted:
+          type: boolean
+          const: true
+    ReactionRequest:
+      type: object
+      required: [emoji]
+      properties:
+        emoji:
+          type: [string, 'null']
+          description: Эмодзи ≤ 8 символов без управляющих; null — снять
+    ReactionResponse:
+      type: object
+      required: [id, seq, emoji]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+        emoji:
+          type: [string, 'null']
+    PinRequest:
+      type: object
+      required: [pinned]
+      properties:
+        pinned:
+          type: boolean
+    PinResponse:
+      type: object
+      required: [id, seq, pinned]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+        pinned:
+          type: boolean
+    MessageSettings:
+      type: object
+      required: [read_receipts, last_seen]
+      properties:
+        read_receipts:
+          type: boolean
+          description: Отчёты о прочтении; выключение взаимно. По умолчанию true
+        last_seen:
+          type: boolean
+          description: «Был(а) в сети»; выключение скрывает присутствие взаимно. По умолчанию true
+    MessageSettingsPatch:
+      type: object
+      description: Меняются только присланные булевы поля
+      properties:
+        read_receipts:
+          type: boolean
+        last_seen:
+          type: boolean
+    MessageSettingsResponse:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          $ref: '#/components/schemas/MessageSettings'
+    AttachmentCreateRequest:
+      type: object
+      required: [contact_id, kind, mime, size]
+      properties:
+        encrypted:
+          type: boolean
+          description: 'Шифротекст (e2e.md, при features.e2e): сервер ставит mime application/octet-stream и не проверяет сигнатуру; size — размер шифротекста'
+        contact_id:
+          type: string
+          description: Моя строка контакта получателя
+          format: uuid
+        kind:
+          type: string
+          description: image — jpeg/png/gif/webp/heic; video — ISO BMFF; voice — m4a/mp4; file — любой (проверка по сигнатуре на последней части)
+          enum: [image, video, file, voice]
+        mime:
+          type: string
+          description: type/subtype
+          pattern: ^[\w.+-]{1,40}/[\w.+-]{1,60}$
+        size:
+          type: integer
+          description: Байт, ≤ attachment_max_bytes (ATTACHMENT_MAX_MB = 25 МБ)
+          minimum: 1
+        name:
+          type: string
+          description: Имя документа (сохраняется только для kind=file), ≤ 120 символов
+        duration_ms:
+          type: integer
+          minimum: 1
+        width:
+          type: integer
+          minimum: 1
+        height:
+          type: integer
+          minimum: 1
+    AttachmentSlot:
+      type: object
+      required: [id, part_bytes]
+      properties:
+        id:
+          type: string
+          description: Id вложения → attachment_id в POST /v1/messages
+          format: uuid
+        part_bytes:
+          type: integer
+          description: Предел части (ATTACHMENT_PART_KB = 768 КБ)
+    AttachmentPartResult:
+      type: object
+      required: [received, complete]
+      properties:
+        received:
+          type: integer
+          description: Принято байт
+        complete:
+          type: boolean
+          description: Файл целиком загружен и проверен; повтор части после завершения → 200 complete:true
+    AttachmentRemoved:
+      type: object
+      required: [id, removed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        removed:
+          type: boolean
+          const: true
+    PushApp:
+      type: object
+      description: Сведения о приложении — сервер хранит только version (для peer_outdated), остальное принимается и не хранится
+      properties:
+        version:
+          type: string
+          maxLength: 32
+        build:
+          type: string
+          maxLength: 32
+        variant:
+          type: string
+          maxLength: 16
+        os:
+          type: string
+          maxLength: 32
+        model:
+          type: string
+          maxLength: 64
+    PushRegisterRequest:
+      type: object
+      description: 'Профиль пушей устройства: шлётся при изменениях и раз в сутки'
+      properties:
+        platform:
+          type: string
+          description: Нет поля — ios. Android шлёт android, iOS поле НЕ шлёт
+          enum: [ios, android]
+          default: ios
+        token:
+          type: [string, 'null']
+          description: iOS — токен APNs в hex (64–200 символов, чётная длина); Android — адрес FCM как есть (Firebase Installation ID `^[cdef][A-Za-z0-9_-]{21}$`
+            или старый токен `…:APA91b…`). Нет/null — сервер оставляет прежний
+        voip_token:
+          type: [string, 'null']
+          description: Токен PushKit в hex, только iOS; null — отозвать (звонки придут обычным пушем). Нет поля — не менять
+        environment:
+          type: string
+          description: Только iOS; всё, кроме sandbox, — production
+          enum: [production, sandbox]
+          default: production
+        authorized:
+          type: boolean
+          description: Система разрешает показ уведомлений. Нет поля = false → сервер не шлёт ни сообщений, ни обычных пушей звонков
+        marketing:
+          type: boolean
+          deprecated: true
+          description: 'Принимается и не хранится: маркетинговых пушей нет (C-0007-srv)'
+        consent_version:
+          type: integer
+          deprecated: true
+          description: 'Принимается и не хранится: маркетинговых пушей нет (C-0007-srv)'
+        language:
+          type: string
+          deprecated: true
+          description: 'Принимается и не хранится: маркетинговых пушей нет (C-0007-srv)'
+        languages:
+          type: array
+          deprecated: true
+          description: 'Принимается и не хранится: маркетинговых пушей нет (C-0007-srv)'
+          items:
+            type: string
+          maxItems: 5
+        region:
+          type: string
+          deprecated: true
+          description: 'Принимается и не хранится: маркетинговых пушей нет (C-0007-srv)'
+          pattern: ^[A-Za-z]{2}$
+        timezone:
+          type: string
+          deprecated: true
+          description: 'Принимается и не хранится: маркетинговых пушей нет (C-0007-srv)'
+        app:
+          $ref: '#/components/schemas/PushApp'
+        ui_language:
+          type: string
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+    PushRegisterResponse:
+      type: object
+      required: [ok, authorized]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        authorized:
+          type: boolean
+    CallState:
+      type: string
+      description: created → ringing → active → ended; failed — ошибка/перезапуск/недозвон
+      enum: [created, ringing, active, ended, failed]
+    EndReason:
+      type: [string, 'null']
+      description: Причина конца; null — звонок не завершён
+      enum: [hangup_caller, hangup_callee, declined, ring_timeout, wait_timeout, cancelled, busy, blocked, unreachable, traffic_limit, max_duration,
+        lost_connection, server_shutdown, error, answered_elsewhere, null]
+      x-note: answered_elsewhere — только в GET /v1/calls/{id} другому устройству вызываемого, когда ответило одно (ADR-055)
+    CallTarget:
+      description: 'Куда звоним — ровно один вариант: contact_id или link (C-0027). test и echo — 400 bad_request'
+      oneOf:
+      - type: object
+        required: [contact_id]
+        properties:
+          contact_id:
+            type: string
+            description: Моя строка контакта
+            format: uuid
+      - type: object
+        description: 'Ссылка-звонок: звонок ждёт гостя в браузере WAIT_TIMEOUT_S (иначе ended wait_timeout); code — свой код, перезвонить по той же ссылке'
+        required: [link]
+        properties:
+          link:
+            type: boolean
+            const: true
+          code:
+            type: string
+    CallCreateRequest:
+      type: object
+      required: [client_id, to]
+      properties:
+        client_id:
+          type: string
+          description: 'Ключ идемпотентности: повтор → 200 с тем же звонком'
+          format: uuid
+        to:
+          $ref: '#/components/schemas/CallTarget'
+        kind:
+          type: string
+          description: video — камера включена с начала (CallKit показывает видеозвонок); VIDEO_CALLS_ENABLED выкл → 503 video_off
+          enum: [audio, video]
+          default: audio
+        caller_lang:
+          type: string
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        translated:
+          type: boolean
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        callee_lang:
+          type: string
+          deprecated: true
+          description: 'Принимается и не читается: перевода нет (ADR-025)'
+        label:
+          type: string
+          description: 'Только ссылка-звонок: имя звонящего для страницы гостя (до 40 символов)'
+        preview_name:
+          type: boolean
+          description: 'Только ссылка-звонок: показывать имя гостю (по умолчанию true)'
+    CallCreated:
+      type: object
+      required: [call_id, state, ws_url, max_seconds, kind]
+      properties:
+        call_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/CallState'
+        ws_url:
+          type: string
+          description: 'Адрес сокета звонка на хосте запроса: wss://<host>/v1/calls/<id>/ws (локальная сеть — ws://)'
+        max_seconds:
+          type: integer
+          description: 'Предел звонка от ответа: CALL_MAX_MINUTES (240 мин)'
+        kind:
+          type: string
+          enum: [audio, video]
+        code:
+          type: string
+          description: Только ссылка-звонок — код /c/<code>
+        url:
+          type: string
+          description: Только ссылка-звонок — `<PUBLIC_ORIGIN>/c/<code>`
+    GuestJoinRequest:
+      type: object
+      required: [code, consent]
+      properties:
+        code:
+          type: string
+          description: Код ссылки-звонка (нормализуется как у приглашений)
+        consent:
+          type: boolean
+          const: true
+          description: Гость согласился с условиями звонка (транзитом, без записи)
+    GuestJoin:
+      type: object
+      required: [call_id, guest_token, ws_url, ice, caller_label, max_seconds, kind]
+      properties:
+        call_id:
+          type: string
+          format: uuid
+        guest_token:
+          type: string
+          description: 'Токен ноги callee: второй подпротокол сокета звонка (`inly-call-v1, <guest_token>`)'
+        ws_url:
+          type: string
+        ice:
+          $ref: '#/components/schemas/IceServers'
+        caller_label:
+          type: [string, 'null']
+        max_seconds:
+          type: integer
+        kind:
+          type: string
+          enum: [audio, video]
+    Call:
+      type: object
+      description: Состояние звонка
+      required: [call_id, state, answered_at, ended_at, end_reason, kind]
+      properties:
+        call_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/CallState'
+        answered_at:
+          type: [integer, 'null']
+          description: Unix-секунды
+          format: int64
+        ended_at:
+          type: [integer, 'null']
+          description: Unix-секунды
+          format: int64
+        end_reason:
+          $ref: '#/components/schemas/EndReason'
+        kind:
+          type: string
+          description: Становится video, если камеру включили хоть раз
+          enum: [audio, video]
+    CallLive:
+      allOf:
+      - $ref: '#/components/schemas/Call'
+      - type: object
+        required: [contact_id]
+        properties:
+          contact_id:
+            type: [string, 'null']
+            description: Моя строка контакта собеседника (экран входящего без CallKit); null — нет
+            format: uuid
+      description: Живой звонок (GET /v1/calls/{id} участнику)
+    CallAnswered:
+      allOf:
+      - $ref: '#/components/schemas/Call'
+      - type: object
+        required: [ws_url]
+        properties:
+          ws_url:
+            type: string
+    IceServer:
+      type: object
+      required: [urls]
+      properties:
+        urls:
+          type: array
+          items:
+            type: string
+            pattern: '^(stun|turns?):'
+        username:
+          type: string
+        credential:
+          type: string
+    IceServers:
+      type: object
+      required: [ice_servers, ttl_s, ice_timeout_s, relay_fallback]
+      properties:
+        ice_servers:
+          type: array
+          description: 'Только свой coturn: STUN_URLS, затем TURN_URLS с кредами TURN REST (`<срок>:<8 символов call_id>`, HMAC-SHA1); не
+            настроен — пусто. Ни Cloudflare, ни публичных STUN (ADR-017). Один список на звонок'
+          items:
+            $ref: '#/components/schemas/IceServer'
+        ttl_s:
+          type: integer
+          description: Срок кредов TURN
+        ice_timeout_s:
+          type: integer
+          description: Сколько ждать ICE, прежде чем перейти на видео через реле (ICE_TIMEOUT_S = 8)
+        relay_fallback:
+          type: boolean
+          description: 'Всегда false: реле медиа нет, голос и видео — один WebRTC PeerConnection (ADR-015, C-0012); поле остаётся для старых клиентов'
+          const: false

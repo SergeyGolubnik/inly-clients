@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Только отладочная сборка: каталог кита. Значка в списке приложений у него нет (значок ведёт на MainActivity) —
+     запуск через adb, команда — в шапке InlyKitGalleryActivity.kt. Экран пробы «Два потока» Фазы 0 удалён в Фазе 4:
+     проба запускается из карточки проверки переводчика и из Настроек. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Каталог кита «Sova» (Фаза 1): все токены и компоненты (команда запуска — в шапке
+             InlyKitGalleryActivity.kt). -->
+        <activity
+            android:name=".debug.gallery.InlyKitGalleryActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+    </application>
+
+</manifest>

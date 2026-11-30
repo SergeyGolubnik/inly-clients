@@ -1,0 +1,249 @@
+/*
+ * ChatBubbleItem.kt
+ * Inly Android · Features · Общение · Чат · Вид
+ *
+ * Что делает: рисует одно сообщение ленты: пузырь кита с цитатой, вложением, статусом и реакцией; долгое касание
+ * открывает меню с реакциями и действиями по правам сообщения.
+ * Зачем: строка сообщения знает только свои данные и набор действий; лента и ViewModel ей не нужны.
+ * Связи: ChatMessageRow, ChatMessageActions, ThumbnailDecoder; кит — InlyMessageBubble, InlyMessageMenu.
+ */
+
+package chat.inly.messenger.features.communication.chat.views
+
+import android.text.format.Formatter
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import chat.inly.messenger.core.R
+import chat.inly.messenger.designsystem.components.communication.InlyAttachmentKind
+import chat.inly.messenger.designsystem.components.communication.InlyAttachmentLabels
+import chat.inly.messenger.designsystem.components.communication.InlyAttachmentModel
+import chat.inly.messenger.designsystem.components.communication.InlyAttachmentState
+import chat.inly.messenger.designsystem.components.communication.InlyMessageBubble
+import chat.inly.messenger.designsystem.components.communication.InlyMessageMenu
+import chat.inly.messenger.designsystem.components.controls.InlyMenuItem
+import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
+import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.features.communication.chat.model.ChatAttachmentUi
+import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
+import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
+import chat.inly.messenger.features.communication.preview.ChatPreviewData
+import chat.inly.messenger.models.messages.MessagesTuning
+import chat.inly.messenger.services.messages.voice.VoicePlayback
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Сообщение ленты.
+ *
+ * @param row данные пузыря.
+ * @param playback проигрывание голосовых: у какого сообщения играет и с какой скоростью.
+ * @param fileOf файл вложения по имени в папке вложений.
+ * @param actions действия над сообщением.
+ */
+@Composable
+internal fun ChatBubbleItem(
+    row: ChatMessageRow,
+    playback: VoicePlayback,
+    fileOf: (String) -> File?,
+    actions: ChatMessageActions,
+    modifier: Modifier = Modifier,
+) {
+    // Меню открыто.
+    var menuOpen by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        InlyMessageBubble(
+            text = row.text.resolve(),
+            meta = row.meta.resolve(),
+            isMine = row.isMine,
+            showsTail = row.showsTail,
+            status = row.status,
+            statusLabel = row.statusLabel?.resolve(),
+            header = row.header?.resolve(),
+            quoteTitle = row.quoteTitle?.resolve(),
+            quoteText = row.quoteText?.resolve(),
+            onQuoteClick = if (row.replyToId != null) ({ actions.onQuote(row) }) else null,
+            reaction = row.reaction,
+            footnote = row.footnote?.resolve(),
+            footnoteIsError = row.footnoteIsError,
+            onFootnoteClick = if (row.canRetry) ({ actions.onRetry(row) }) else null,
+            highlighted = row.highlighted,
+            attachment = row.attachment?.let { rememberAttachmentModel(row, it, playback, fileOf) },
+            onAttachmentClick = { actions.onAttachment(row) },
+            onVoicePlay = { actions.onAttachment(row) },
+            onVoiceSpeed = actions.onVoiceSpeed,
+            markdown = row.rendersMarkdown,
+            onLongClick = { menuOpen = true },
+        )
+        InlyMessageMenu(
+            expanded = menuOpen,
+            onDismiss = { menuOpen = false },
+            reactions = if (row.canReact) REACTIONS else persistentListOf(),
+            selectedReaction = row.reaction,
+            onReact = { emoji ->
+                menuOpen = false
+                actions.onReact(row, emoji)
+            },
+            items = rowMenu(row, actions) { menuOpen = false },
+        )
+    }
+}
+
+/** Быстрые реакции меню. */
+private val REACTIONS = MessagesTuning.REACTIONS.toImmutableList()
+
+/** Модель вложения для кита: подпись, состояние, картинка и проигрывание голосового. */
+@Composable
+private fun rememberAttachmentModel(
+    row: ChatMessageRow,
+    attachment: ChatAttachmentUi,
+    playback: VoicePlayback,
+    fileOf: (String) -> File?,
+): InlyAttachmentModel {
+    // Файл, из которого рисуется картинка: фото — само фото, видео — его кадр.
+    val thumbnail = rememberThumbnail(attachment, fileOf)
+    // Контекст для размера файла словами.
+    val context = LocalContext.current
+    // Играет ли это голосовое и где сейчас.
+    val isCurrent = playback.messageId == row.id
+    val isPlaying = isCurrent && playback.isPlaying
+    return InlyAttachmentModel(
+        kind = attachment.kind,
+        detail = detailOf(attachment, isCurrent, playback, context),
+        state = attachment.state,
+        aspect = attachment.aspect,
+        thumbnail = thumbnail,
+        title = attachment.name,
+        isPlaying = isPlaying,
+        progress = if (isCurrent && playback.durationMs > 0) {
+            playback.positionMs.toFloat() / playback.durationMs
+        } else {
+            0f
+        },
+        speedTitle = if (attachment.kind == InlyAttachmentKind.VOICE) {
+            stringResource(R.string.chat_voice_speed, speedText(playback.speed))
+        } else {
+            null
+        },
+        labels = InlyAttachmentLabels(
+            download = stringResource(R.string.chat_attach_download),
+            play = stringResource(R.string.chat_voice_play),
+            pause = stringResource(R.string.chat_voice_pause),
+            gone = stringResource(R.string.chat_attach_gone),
+        ),
+    )
+}
+
+/** Подпись под вложением: длительность голосового и видео, размер документа. */
+private fun detailOf(
+    attachment: ChatAttachmentUi,
+    isCurrent: Boolean,
+    playback: VoicePlayback,
+    context: android.content.Context,
+): String = when {
+    attachment.kind == InlyAttachmentKind.VOICE ->
+        ChatFormat.duration(if (isCurrent) playback.positionMs else attachment.durationMs ?: 0)
+    attachment.kind == InlyAttachmentKind.VIDEO && attachment.durationMs != null ->
+        ChatFormat.duration(attachment.durationMs)
+    attachment.kind == InlyAttachmentKind.FILE -> Formatter.formatShortFileSize(context, attachment.sizeBytes)
+    else -> ""
+}
+
+/** Скорость голосового без хвоста «.0»: «1», «1.5», «2». */
+private fun speedText(speed: Float): String = if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()
+
+/** Картинка вложения: читается в фоне; пока не готова — `null`. */
+@Composable
+private fun rememberThumbnail(attachment: ChatAttachmentUi, fileOf: (String) -> File?): ImageBitmap? {
+    // Только фото и видео со скачанным файлом имеют картинку.
+    val name = attachment.localFile.takeIf {
+        attachment.kind == InlyAttachmentKind.PHOTO || attachment.kind == InlyAttachmentKind.VIDEO
+    }
+    return produceState<ImageBitmap?>(initialValue = null, name, attachment.state) {
+        value = if (name == null || attachment.state != InlyAttachmentState.Ready) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                // Файл вложения и его картинка.
+                val file = fileOf(name)?.takeIf(File::exists)
+                val bitmap = when {
+                    file == null -> null
+                    attachment.kind == InlyAttachmentKind.VIDEO -> ThumbnailDecoder.video(file, THUMBNAIL_SIDE)
+                    else -> ThumbnailDecoder.photo(file, THUMBNAIL_SIDE)
+                }
+                bitmap?.asImageBitmap()
+            }
+        }
+    }.value
+}
+
+/** Пункты меню сообщения по его правам; каждое действие сначала закрывает меню через [close]. */
+@Composable
+private fun rowMenu(
+    row: ChatMessageRow,
+    actions: ChatMessageActions,
+    close: () -> Unit,
+): ImmutableList<InlyMenuItem> {
+    // Подписи пунктов.
+    val reply = stringResource(R.string.chat_menu_reply)
+    val copy = stringResource(R.string.chat_menu_copy)
+    val edit = stringResource(R.string.chat_menu_edit)
+    val forward = stringResource(R.string.chat_menu_forward)
+    val pin = stringResource(if (row.isPinned) R.string.chat_list_unpin else R.string.chat_list_pin)
+    val retry = stringResource(R.string.chat_menu_retry)
+    val share = stringResource(R.string.chat_menu_share)
+    val readAloud = stringResource(
+        if (row.isReadingAloud) R.string.chat_menu_stopReading else R.string.chat_menu_readAloud,
+    )
+    val delete = stringResource(R.string.chat_menu_delete)
+    // Пункты по правам: лямбда сначала закрывает меню.
+    val items = mutableListOf<InlyMenuItem>()
+    val add = { allowed: Boolean, title: String, action: () -> Unit ->
+        if (allowed) {
+            items += InlyMenuItem(title = title, onClick = {
+                close()
+                action()
+            })
+        }
+    }
+    add(row.canReply, reply) { actions.onReply(row) }
+    add(row.copyText != null, copy) { actions.onCopy(row) }
+    add(row.canEdit, edit) { actions.onEdit(row) }
+    add(row.canShare, share) { actions.onShare(row) }
+    add(row.canReadAloud, readAloud) { actions.onReadAloud(row) }
+    add(!row.isDeleted && row.canForward, forward) { actions.onForward(row) }
+    add(!row.isDeleted && row.canPin, pin) { actions.onTogglePin(row) }
+    add(row.canRetry, retry) { actions.onRetry(row) }
+    add(true, delete) { actions.onDelete(row) }
+    return items.toImmutableList()
+}
+
+/** Размер картинки вложения в ленте, пикселей по большей стороне. */
+private const val THUMBNAIL_SIDE = 640
+
+@InlyPreviews
+@Composable
+private fun ChatBubbleItemPreview() {
+    InlyPreviewSurface {
+        ChatBubbleItem(
+            row = ChatPreviewData.incomingRow,
+            playback = VoicePlayback(),
+            fileOf = { null },
+            actions = ChatMessageActions(),
+        )
+    }
+}

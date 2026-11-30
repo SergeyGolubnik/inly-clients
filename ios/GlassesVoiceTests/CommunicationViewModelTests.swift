@@ -1,0 +1,171 @@
+//
+//  CommunicationViewModelTests.swift
+//  Inly · Тесты «Общения»
+//
+//  Что делает: вкладка «Общение» и её сервис — пустое состояние после загрузки, строки с метками и подписями, ошибка
+//  загрузки, «Перезвонить» из недавних, ссылка снаружи открывает лист, начало звонка закрывает листы; погашение
+//  добавляет контакт, удаление стирает метку, блок меняет строку; тихая проверка «мне дозвонятся» (19.10).
+//  Зачем: план «Общение», фаза 4, §11 (`CommunicationViewModelTests`): ни одного пустого списка, ≤ 3 касаний.
+//  Связи: CommunicationViewModel, CommunicationService, ContactsStore, FakeCommunicationBackend, CallEngine (фейки),
+//  ServerFeatures, AppNavigation.
+//
+
+import XCTest
+@testable import GlassesVoice
+
+/// Тесты вкладки «Общение».
+@MainActor
+final class CommunicationViewModelTests: XCTestCase {
+    /// Сервер «Общения».
+    private var backend: FakeCommunicationBackend!
+    /// Сервис «Общения».
+    private var service: CommunicationService!
+    /// Движок звонков.
+    private var engine: CallEngine!
+    /// Флаги сервера.
+    private var features: ServerFeatures!
+    /// Переходы.
+    private var navigation: AppNavigation!
+    /// Модель вкладки.
+    private var model: CommunicationViewModel!
+    /// Имя набора настроек.
+    private let suite = "CommunicationViewModelTests"
+
+    /// Свежие фейки.
+    override func setUp() async throws {
+        backend = FakeCommunicationBackend()
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        service = CommunicationService(backend: backend, store: ContactsStore(defaults: defaults))
+        engine = CallEngine(backend: FakeCallBackend(), audio: FakeCallAudio(), microphone: PreviewMicrophonePermission(granted: true),
+                            makeSignal: { CallSignalClient(transport: FakeCallTransport(), delays: [0], grace: 30) })
+        features = ServerFeatures(client: { nil })
+        features.apply(BackendFeatures(json: ["features": ["calls": true, "messages": true, "attachments": true]]))
+        navigation = AppNavigation()
+        model = CommunicationViewModel(service: service, calls: engine, features: features, navigation: navigation)
+    }
+
+    /// Нет контактов и недавних — пустое состояние (только после загрузки).
+    func testEmptyStateAfterLoad() async {
+        XCTAssertFalse(model.showsEmptyState, "no empty state before the first load")
+        await model.onAppear()
+        XCTAssertTrue(model.showsEmptyState)
+    }
+
+    /// Строки: метка или «Контакт Inly», «давно не в сети».
+    func testContactRows() async {
+        backend.contactsList = [ContactRecord(id: "c1", peerLastSeenAt: Date()),
+                                ContactRecord(id: "c2", peerLastSeenAt: Date(timeIntervalSinceNow: -30 * 86400))]
+        service.store.setLabel("Анна Петрова", for: "c1")
+        await model.onAppear()
+        XCTAssertFalse(model.showsEmptyState)
+        XCTAssertEqual(model.contactRows.map(\.title), ["Анна Петрова", L10n.Communication.contactUnnamed])
+        XCTAssertEqual(model.contactRows.first?.initials, "АП")
+        XCTAssertEqual(model.contactRows.last?.subtitle, L10n.Communication.contactSeenLongAgo)
+    }
+
+    /// Ошибка первой загрузки — карточка с «Повторить».
+    func testLoadFailure() async {
+        backend.failure = .network("offline")
+        await model.onAppear()
+        XCTAssertEqual(model.loadFailureText, L10n.Communication.loadFailed)
+    }
+
+    /// Список «как в WhatsApp»: звонок контакту — подписью в строке контакта, свежие сверху; касание контакта —
+    /// экран контакта push-переходом.
+    func testChatListAndRecall() async {
+        backend.contactsList = [ContactRecord(id: "c1"), ContactRecord(id: "c2")]
+        [RecentCall(id: "r1", outgoing: true, viaLink: false, contactID: "c2", createdAt: Date()),
+                              RecentCall(id: "r2", outgoing: true, viaLink: true)].reversed().forEach(service.record)
+        await model.onAppear()
+        XCTAssertEqual(model.contactRows.map(\.id), ["c2", "c1"], "the contact with the latest call goes first")
+        XCTAssertTrue(model.contactRows.first?.subtitle?.hasPrefix(L10n.Communication.chatCallOutgoing) == true)
+        model.open(contactID: "c1")
+        XCTAssertEqual(model.path, [ContactRoute(contactID: "c1")])
+    }
+
+    /// Поиск по имени (метке) без учёта регистра.
+    func testSearch() async {
+        backend.contactsList = (1...6).map { ContactRecord(id: "c\($0)") }
+        service.store.setLabel("Anna", for: "c1")
+        await model.onAppear()
+        XCTAssertTrue(model.showsSearch)
+        model.searchText = "an"
+        XCTAssertEqual(model.contactRows.map(\.id), ["c1"])
+    }
+
+    /// Ссылка снаружи — лист по коду; звонок начался — листы закрываются.
+    func testPendingLinkAndCallClosesSheets() {
+        navigation.openLink(code: "7K2M9QXA")
+        model.takePendingLink()
+        XCTAssertEqual(model.sheet, .incomingLink(code: "7K2M9QXA"))
+        model.callShown(true)
+        XCTAssertNil(model.sheet)
+    }
+
+    /// Тихая проверка связи (владелец 19.10): предупреждение — только когда iOS запретила уведомления и VoIP нет.
+    func testUnreachableWarningOnlyWhenNothingDelivers() {
+        XCTAssertNil(model.unreachableWarning, "notifications allowed — no warning")
+        model.notificationsDenied = { true }
+        model.callKitToken = { "voip-token" }
+        XCTAssertNil(model.unreachableWarning, "CallKit rings by VoIP push without notifications")
+        model.callKitToken = { nil }
+        XCTAssertEqual(model.unreachableWarning, L10n.Communication.readinessUnreachable)
+    }
+
+    /// Погашение добавляет контакт; удаление стирает его и метку; блок отмечает строку.
+    func testServiceIntents() async throws {
+        backend.redeemResult = (ContactRecord(id: "c9"), "Mark")
+        let result = try await service.redeem(code: "7K2M9QXA", via: .qr)
+        XCTAssertEqual(result.fromLabel, "Mark")
+        XCTAssertEqual(service.contacts.map(\.id), ["c9"])
+        service.store.setLabel("Mark", for: "c9")
+        try await service.setBlocked(true, contactID: "c9")
+        XCTAssertEqual(service.contacts.first?.blocked, true)
+        try await service.delete(contactID: "c9")
+        XCTAssertTrue(service.contacts.isEmpty)
+        XCTAssertNil(service.store.label(for: "c9"))
+        XCTAssertEqual(backend.calls, ["redeem 7K2M9QXA", "block c9 true", "delete c9"])
+    }
+
+    /// Ф9c: закреплённые сверху (не больше трёх — уведомление), архив отдельно и находится поиском, «Без звука» уходит
+    /// на сервер, удаление — только после вопроса.
+    func testPinArchiveMuteDelete() async {
+        backend.contactsList = (1...4).map { ContactRecord(id: "c\($0)") }
+        [RecentCall(id: "r1", outgoing: true, viaLink: false, contactID: "c1", createdAt: Date())].reversed().forEach(service.record)
+        service.store.setLabel("Mark", for: "c4")
+        await model.onAppear()
+        XCTAssertEqual(model.contactRows.first?.id, "c1")
+        model.togglePin(row("c2"))
+        XCTAssertEqual(model.contactRows.first?.id, "c2", "a pinned chat goes first")
+        XCTAssertEqual(model.contactRows.first?.statusLabel, L10n.Chat.listPinned)
+        model.togglePin(row("c3"))
+        XCTAssertEqual(model.contactRows.prefix(2).map(\.id), ["c3", "c2"], "the latest pin is on top")
+        model.togglePin(row("c1"))
+        model.togglePin(row("c4"))
+        XCTAssertEqual(model.chatNotice, L10n.Chat.listPinLimit(ContactsStore.maxPinned))
+        model.toggleArchive(row("c4"))
+        XCTAssertFalse(model.contactRows.contains { $0.id == "c4" })
+        XCTAssertEqual(model.archivedRows.map(\.id), ["c4"])
+        model.searchText = "mar"
+        XCTAssertEqual(model.contactRows.map(\.id), ["c4"], "search finds archived chats too")
+        XCTAssertTrue(model.archivedRows.isEmpty)
+        model.searchText = ""
+        await model.toggleMute(row("c1"))
+        XCTAssertTrue(backend.calls.contains("muted c1 true"))
+        XCTAssertTrue(row("c1").muted)
+        let candidate = row("c1")
+        model.askDelete(candidate)
+        XCTAssertFalse(backend.calls.contains("delete c1"), "nothing is deleted before the answer")
+        model.deleteCandidate = nil
+        await model.confirmDelete(candidate)
+        XCTAssertNil(model.deleteCandidate)
+        XCTAssertTrue(backend.calls.contains("delete c1"))
+        XCTAssertFalse(model.contactRows.contains { $0.id == "c1" })
+    }
+
+    /// Строка чата по id — из списка или из архива.
+    private func row(_ id: String) -> ContactRowModel {
+        (model.contactRows + model.archivedRows).first { $0.id == id }!
+    }
+}

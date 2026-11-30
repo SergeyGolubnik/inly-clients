@@ -1,0 +1,160 @@
+/*
+ * ChatViewModel.kt
+ * Inly Android · Features · Общение · Чат
+ *
+ * Что делает: экран чата с контактом «как в WhatsApp»: шапка («печатает…», «в сети», «Говорит на …»), лента с днями и
+ * «Новые сообщения», закреп, поиск, композер с ответом, изменением и голосовым, вложения, меню сообщения.
+ * Состояние собирает ChatStateBuilder из сервисов и локальных значений; действия делят контроллеры.
+ * Зачем: владелец 12.10 — сначала контакт, в нём всё. Открытый чат помечает входящие прочитанными, черновик
+ * переживает выход.
+ * Связи: ChatDependencies, ChatEnvironment, ChatStateBuilder, контроллеры ChatComposer, ChatMessageMenu,
+ * ChatMessageDialogs, ChatAttachments, ChatVoice, ChatSearch; читает ChatScreen; аналог на iOS —
+ * ContactChatViewModel.swift; тест — ChatViewModelTest.
+ */
+
+package chat.inly.messenger.features.communication.chat
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import chat.inly.messenger.models.communication.AvatarPhoto
+import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.messages.voice.VoicePlayback
+import chat.inly.messenger.services.messages.voice.VoiceRecordingState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+
+/**
+ * ViewModel чата с контактом.
+ *
+ * @property contactId контакт чата.
+ * @property deps сервисы.
+ * @property env окружение: часы, язык, пределы.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+public class ChatViewModel(
+    public val contactId: String,
+    private val deps: ChatDependencies,
+    private val env: ChatEnvironment = ChatEnvironment(),
+) : ViewModel() {
+    /** Локальное состояние экрана. */
+    private val local = MutableStateFlow(ChatLocal())
+
+    /** Основа контроллеров. */
+    private val ctx = ChatContext(contactId, deps, env, viewModelScope, local)
+
+    /** Поле ввода, ответ и изменение. */
+    public val composer: ChatComposer = ChatComposer(ctx)
+
+    /** Действия меню сообщения. */
+    public val menu: ChatMessageMenu = ChatMessageMenu(ctx)
+
+    /** Окна сообщения: удалить, переслать. */
+    public val dialogs: ChatMessageDialogs = ChatMessageDialogs(ctx)
+
+    /** Запись и проигрывание голосовых. */
+    public val voice: ChatVoice = ChatVoice(ctx)
+
+    /** Вложения. */
+    public val attachments: ChatAttachments = ChatAttachments(ctx, voice)
+
+    /** Поиск, переходы и закрытие уведомлений. */
+    public val search: ChatSearch = ChatSearch(ctx)
+
+    /** Построитель состояния. */
+    private val builder = ChatStateBuilder(contactId, env)
+
+    /** Фото собеседника: загружается по версии, не блокируя ленту. */
+    private val photo: Flow<AvatarPhoto?> = deps.communication.state
+        .map { state -> state.contacts.firstOrNull { it.id == contactId } }
+        .distinctUntilChanged()
+        .mapLatest { contact -> contact?.let { deps.avatars.contactPhoto(it) } }
+        .onStart { emit(null) }
+
+    /** Всё, из чего строится состояние, кроме записи, проигрывания и фото. */
+    private val sources: Flow<ChatInputs> = combine(
+        deps.communication.state,
+        deps.preferences.prefs,
+        deps.messages.state,
+        deps.chatPrefs.prefs,
+        local,
+    ) { contacts, labels, messages, prefs, state ->
+        ChatInputs(contacts, labels, messages, prefs, state, VoiceRecordingState(), VoicePlayback())
+    }
+
+    /** Состояние чата. */
+    public val uiState: StateFlow<ChatUiState> = combine(
+        sources,
+        deps.recorder.state,
+        deps.player.state,
+        photo,
+        deps.chat.calls.entries,
+    ) { inputs, recording, playback, picture, calls ->
+        builder.build(
+            inputs.copy(
+                recording = recording,
+                playback = playback,
+                photo = picture,
+                calls = calls.filter { it.contactId == contactId },
+            ),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
+
+    /** Экран появился: «Новые сообщения», черновик, чат открыт (входящие прочитаны), свежие контакты и лента. */
+    public fun onAppear() {
+        // Сообщения чата на момент открытия.
+        val messages = deps.messages.state.value.messages(contactId)
+        local.value = local.value.copy(
+            firstUnreadId = messages.firstOrNull(ChatMessage::isUnread)?.id,
+            composerText = local.value.composerText.ifEmpty { deps.chatPrefs.prefs.value.drafts[contactId].orEmpty() },
+        )
+        deps.messages.openChat(contactId)
+        viewModelScope.launch {
+            deps.communication.refresh()
+            deps.messages.sync()
+        }
+    }
+
+    /** Экран ушёл: запись отменена, проигрывание остановлено, чат закрыт, черновик сохранён. */
+    public fun onDisappear() {
+        if (deps.recorder.state.value.isRecording) voice.onCancel()
+        deps.player.stop()
+        deps.messages.openChat(null)
+        if (local.value.editingId == null) deps.chatPrefs.setDraft(contactId, local.value.composerText)
+    }
+
+    /**
+     * Подставляет присланное другим приложением: текст — в поле ввода, первый файл — в лист «Отправить» (остальные не
+     * берутся: лист готовит один файл за раз).
+     */
+    public fun onShared(share: ChatShare) {
+        share.text?.takeIf(String::isNotBlank)?.let(composer::onTextChange)
+        // Первый файл и его тип.
+        val uri = share.uris.firstOrNull() ?: return
+        val mime = share.mimes.firstOrNull().orEmpty()
+        when {
+            mime.startsWith("image/") -> attachments.onMediaPicked(uri, isVideo = false)
+            mime.startsWith("video/") -> attachments.onMediaPicked(uri, isVideo = true)
+            else -> attachments.onDocumentPicked(uri)
+        }
+    }
+
+    /** Файл вложения по имени в папке вложений: для картинки в ленте, просмотра и «Открыть». */
+    public fun fileOf(name: String): File = deps.messages.files.file(name)
+
+    /** Значения ViewModel. */
+    private companion object {
+        /** Сколько держать подписку после ухода с экрана. */
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}

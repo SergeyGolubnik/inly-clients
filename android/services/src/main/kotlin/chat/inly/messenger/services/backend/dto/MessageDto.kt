@@ -1,0 +1,261 @@
+/*
+ * MessageDto.kt
+ * Inly Android · Services · Сервер Inly · DTO
+ *
+ * Что делает: описывает тела и ответы маршрутов сообщений (`POST|GET /v1/messages`, квитанции, правка, реакция,
+ * закреп) и запись ленты с вложением.
+ * Зачем: имена полей — байт в байт как в контракте (GlassesVoice `backend/API.md`, «Сообщения»); форму проверяют
+ * тесты по фикстурам `messages.request`, `messages.response`, `messages.feed`.
+ * Связи: разбирает и собирает HttpMessagesBackend; в доменные типы превращают `toItem()` и `toSent()`.
+ */
+
+package chat.inly.messenger.services.backend.dto
+
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.services.messages.MessageFeedItem
+import chat.inly.messenger.services.messages.SentMessage
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Вложение в записи ленты.
+ *
+ * @property id id вложения на сервере.
+ * @property kind вид: `image | video | file | voice`.
+ * @property mime тип содержимого.
+ * @property name имя документа.
+ * @property size размер, байт.
+ * @property durationMs длительность, мс.
+ * @property width ширина кадра.
+ * @property height высота кадра.
+ * @property available файл ещё лежит на сервере.
+ */
+@Serializable
+internal data class FeedAttachmentDto(
+    val id: String,
+    val kind: String,
+    val mime: String,
+    val name: String? = null,
+    val size: Long = 0,
+    @SerialName("duration_ms") val durationMs: Int? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val available: Boolean = false,
+) {
+    /** Вложение модели; неизвестный вид — `null`. */
+    fun toAttachment(): ChatAttachment? = AttachmentKind.fromWire(kind)?.let { parsed ->
+        ChatAttachment(
+            kind = parsed,
+            mime = mime,
+            size = size,
+            name = name,
+            durationMs = durationMs,
+            width = width,
+            height = height,
+            serverId = id.lowercase(),
+            available = available,
+        )
+    }
+}
+
+/**
+ * Реакции в записи ленты.
+ *
+ * @property mine моя реакция.
+ * @property peer реакция собеседника.
+ */
+@Serializable
+internal data class ReactionsDto(val mine: String? = null, val peer: String? = null)
+
+/**
+ * Запись ленты сообщений.
+ *
+ * @property id id сообщения.
+ * @property seq курсор ленты.
+ * @property contactId контакт; `null` — контакта у меня нет.
+ * @property direction `in` — чужое, `out` — своё.
+ * @property clientId `client_id` своего сообщения.
+ * @property text тело чужого (до квитанции).
+ * @property srcLang язык оригинала.
+ * @property dstLang язык получателя на момент отправки.
+ * @property replyTo id сообщения, на которое ответ.
+ * @property forwarded переслано.
+ * @property createdAt создано, секунды Unix.
+ * @property editedAt изменено, секунды Unix.
+ * @property deleted удалено у всех.
+ * @property deliveredAt доставлено, секунды Unix.
+ * @property readAt прочитано, секунды Unix.
+ * @property reactions реакции.
+ * @property pinned общий закреп; `null` — сервер без закрепа.
+ * @property attachment вложение.
+ */
+@Serializable
+internal data class FeedItemDto(
+    val id: String,
+    val seq: Long,
+    @SerialName("contact_id") val contactId: String? = null,
+    val direction: String = "in",
+    @SerialName("client_id") val clientId: String? = null,
+    val text: String? = null,
+    @SerialName("src_lang") val srcLang: String? = null,
+    @SerialName("dst_lang") val dstLang: String? = null,
+    @SerialName("reply_to") val replyTo: String? = null,
+    val forwarded: Boolean = false,
+    @SerialName("created_at") val createdAt: Long? = null,
+    @SerialName("edited_at") val editedAt: Long? = null,
+    val deleted: Boolean = false,
+    @SerialName("delivered_at") val deliveredAt: Long? = null,
+    @SerialName("read_at") val readAt: Long? = null,
+    val reactions: ReactionsDto = ReactionsDto(),
+    val pinned: Boolean? = null,
+    val attachment: FeedAttachmentDto? = null,
+    val envelope: EnvelopeInDto? = null,
+) {
+    /** Запись ленты модели приложения; [now] — время, если сервер не прислал `created_at`. */
+    fun toItem(now: Long): MessageFeedItem = MessageFeedItem(
+        id = id.lowercase(),
+        seq = seq,
+        contactId = contactId?.lowercase(),
+        outgoing = direction == DIRECTION_OUT,
+        clientId = clientId,
+        text = text,
+        sourceLanguage = srcLang,
+        targetLanguage = dstLang,
+        replyTo = replyTo?.lowercase(),
+        forwarded = forwarded,
+        createdAt = createdAt ?: now,
+        editedAt = editedAt,
+        deleted = deleted,
+        deliveredAt = deliveredAt,
+        readAt = readAt,
+        reactionMine = reactions.mine,
+        reactionPeer = reactions.peer,
+        pinned = pinned,
+        attachment = attachment?.toAttachment(),
+        envelope = envelope,
+    )
+
+    /** Значения записи. */
+    private companion object {
+        /** Направление «своё». */
+        const val DIRECTION_OUT = "out"
+    }
+}
+
+/**
+ * Ответ `GET /v1/messages`.
+ *
+ * @property messages записи порции.
+ * @property next новый курсор.
+ * @property more есть ещё порции.
+ */
+@Serializable
+internal data class FeedResponseDto(
+    val messages: List<FeedItemDto> = emptyList(),
+    val next: Long = 0,
+    val more: Boolean = false,
+)
+
+/**
+ * Тело `POST /v1/messages`.
+ *
+ * @property clientId ключ идемпотентности.
+ * @property contactId контакт.
+ * @property text текст или подпись.
+ * @property lang язык оригинала.
+ * @property replyTo id сообщения, на которое ответ.
+ * @property forwarded переслано.
+ * @property attachmentId id загруженного вложения.
+ */
+@Serializable
+internal data class SendRequestDto(
+    @SerialName("client_id") val clientId: String,
+    @SerialName("contact_id") val contactId: String,
+    val text: String? = null,
+    val lang: String? = null,
+    @SerialName("reply_to") val replyTo: String? = null,
+    val forwarded: Boolean = false,
+    @SerialName("attachment_id") val attachmentId: String? = null,
+    val envelopes: List<EnvelopeOutDto>? = null,
+)
+
+/**
+ * Ответ `POST /v1/messages`.
+ *
+ * @property id id сообщения на сервере.
+ * @property seq курсор ленты.
+ * @property dstLang язык получателя.
+ */
+@Serializable
+internal data class SendResponseDto(
+    val id: String,
+    val seq: Long? = null,
+    @SerialName("dst_lang") val dstLang: String? = null,
+) {
+    /** Итог отправки модели. */
+    fun toSent(): SentMessage = SentMessage(id = id.lowercase(), seq = seq, targetLanguage = dstLang)
+}
+
+/**
+ * Тело квитанции.
+ *
+ * @property ids id сообщений.
+ * @property read ещё и прочитано.
+ * @property seq курсор ленты: тело стирается, если его версия не новее.
+ */
+@Serializable
+internal data class AckRequestDto(val ids: List<String>, val read: Boolean, val seq: Long? = null)
+
+/**
+ * Ответ на действия над сообщением, из которого нужен только успех: правка, удаление, реакция, закреп, квитанция.
+ * Поля сервера пропускаются.
+ */
+@Serializable
+internal class ActionResponseDto
+
+/**
+ * Тело правки.
+ *
+ * @property text новый текст.
+ */
+@Serializable
+internal data class EditRequestDto(val text: String? = null, val envelopes: List<EnvelopeOutDto>? = null)
+
+/**
+ * Тело закрепа.
+ *
+ * @property pinned закрепить или открепить.
+ */
+@Serializable
+internal data class PinRequestDto(val pinned: Boolean)
+
+/**
+ * Конверт для этого устройства в записи ленты (C-0049, protocol/e2e.md).
+ *
+ * @property type `prekey` | `whisper`.
+ * @property body шифротекст libsignal, base64.
+ * @property senderDeviceNo номер устройства отправителя в его учётной записи.
+ */
+@Serializable
+internal data class EnvelopeInDto(
+    val type: String,
+    val body: String,
+    @SerialName("sender_device_no") val senderDeviceNo: Int,
+)
+
+/**
+ * Конверт отправки: на одно устройство собеседника (`peer`) или моё другое (`self`).
+ *
+ * @property to `peer` | `self`.
+ * @property deviceNo номер устройства.
+ * @property type `prekey` | `whisper`.
+ * @property body шифротекст libsignal, base64.
+ */
+@Serializable
+internal data class EnvelopeOutDto(
+    val to: String,
+    @SerialName("device_no") val deviceNo: Int,
+    val type: String,
+    val body: String,
+)

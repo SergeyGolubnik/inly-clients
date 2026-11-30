@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Манифест приложения. Разрешения объявляют модули, которым они нужны (:services), и сливаются сюда сборкой. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Foreground-сервис идущего разговора и перевода: общий допуск и тип «микрофон» (Android 14+ требует
+         отдельного разрешения на каждый тип). Выдаются без запроса. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Тип «камера»: ассистент «смотрит» и с выключенным экраном; сервис берёт тип, только если камера разрешена. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- Микрофон повторён здесь, хотя его уже объявляет :services: Android Lint проверяет пару «тип сервиса —
+         разрешение» по манифесту модуля, где объявлен сервис, а не по слитому. Запрашивается экраном. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Уведомления (Android 13+): без разрешения уведомление сервиса со «Стоп» видно только в списке активных
+         приложений. Запрашивается экраном в момент нужды. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Звонки (блок E паритета, docs/ios-parity/play-policy.md §8): самоуправляемые звонки через Telecom, foreground-сервис
+         идущего звонка типа «телефонный звонок», экран входящего поверх блокировки и вибрация. Пользователь ничего не
+         подтверждает: разрешения обычные; Play ограничивает только USE_FULL_SCREEN_INTENT (декларация «звонки между
+         людьми»). Тип сервиса и разрешение на него Lint проверяет по манифесту модуля, где объявлен сервис. -->
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-feature
+        android:name="android.software.connectionservice"
+        android:required="false" />
+    <!-- Камера: «Посмотреть» и цена по снимку. Запрашивается экраном при первой кнопке «Посмотреть»; без неё
+         ассистент говорит, что снимок не разрешён. Телефоны без камеры не отсекаются в магазине (required=false). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Системные контакты (C-0018): «Сохранить в контакты» — право спрашивается только по кнопке. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <!-- Аккаунт Inly синхронизируемый: иначе Контакты не показывают его действия (синк-адаптер пустой). -->
+    <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <!-- Рекламный идентификатор не нужен и не собирается (Фаза 6): разрешение, которое добавляет библиотека Firebase
+         Analytics, удаляется из слитого манифеста — декларация «Рекламный ID» в Play остаётся «нет». -->
+    <uses-permission
+        android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove" />
+
+    <!-- Значок — знак совы (адаптивный, со слоем для тематических значков); localeConfig — список языков приложения
+         для системных настроек Android 13+ (на Android 10–12 атрибут не читается, отсюда tools:targetApi). -->
+    <!-- Автобэкап выключен: ключ устройства в Keystore не переносится, а id и токен без него бесполезны (C-0009).
+         На Android 12+ перенос «с телефона на телефон» allowBackup не слушает — его запрещает dataExtractionRules;
+         на Android 10–11 то же самое говорит fullBackupContent. -->
+
+    <application
+        android:name=".InlyApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Inly"
+        tools:targetApi="33">
+
+        <!-- Файлы чата другим приложениям: открыть документ вложения и снимок камеры (блок H). Адрес временный и только
+             на чтение или запись одного файла; доступ к остальным файлам приложения не открывается. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Единственный экран-вход: онбординг, согласие, вкладки. Значок приложения, ярлык и плитка ведут сюда;
+             singleTop — открытое приложение получает интент ярлыка в onNewIntent, а не второй экран. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Ссылки `inly://<место>` (как на iOS, PushLink): событие Google Play, реклама, браузер; открывают то же
+                 место, что пуш сервера (conversation, messages, balance, settings, capabilities, memory …). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="inly" />
+            </intent-filter>
+            <!-- Ссылки приглашения `https://inly.chat/c/<код>` (App Links, блок D): открывают «Добавить в контакты?».
+                 autoVerify проверяет `/.well-known/assetlinks.json` на сервере; пока владелец не отдал отпечаток
+                 подписи приложения, Android спросит, чем открыть ссылку (план паритета, этап L). Запасная схема
+                 `inly://c/<код>` уже покрыта фильтром выше. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="inly.chat" />
+                <data android:pathPrefix="/c/" />
+            </intent-filter>
+            <!-- Действия Inly в карточке контакта телефона (C-0018): data-строка RawContact аккаунта Inly. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.item/vnd.chat.inly.message" />
+                <data android:mimeType="vnd.android.cursor.item/vnd.chat.inly.call" />
+                <data android:mimeType="vnd.android.cursor.item/vnd.chat.inly.video" />
+            </intent-filter>
+            <!-- «Поделиться» из других приложений (блок H): текст, фото, видео и документы; приложение предлагает выбрать
+                 контакта и подставляет содержимое в чат. Тип `*/*` — документы любых видов; что сервер не принимает,
+                 отсекает подготовка файла. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Экран звонка отдельным окном (ERR-0206 iOS): поверх экрана блокировки, включает экран; закрывается, когда
+             звонка нет. singleTop — уведомление и «Ответить» приходят в onNewIntent, а не во второе окно. -->
+        <activity
+            android:name=".call.CallActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+        <!-- Идущий звонок: держит процесс и микрофон, пока звонок идёт (типы «телефонный звонок» и «микрофон»); запускается
+             только самим приложением с видимого окна или из ответа на нажатие уведомления. -->
+        <service
+            android:name=".call.CallForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="phoneCall|microphone" />
+        <!-- Самоуправляемые звонки SovaAI в Telecom; привязать службу может только система. -->
+        <service
+            android:name=".call.InlyConnectionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
+            </intent-filter>
+        </service>
+        <!-- Кнопки «Отклонить» и «Завершить» уведомлений звонка. -->
+        <receiver
+            android:name=".call.CallActionReceiver"
+            android:exported="false" />
+        <!-- Ответ из уведомления сообщения (RemoteInput): отправляет текст контакту без открытия приложения. -->
+        <receiver
+            android:name=".messages.MessageReplyReceiver"
+            android:exported="false" />
+        <!-- Аккаунт Inly и синк-адаптер-заглушка для записей в Контактах (C-0018, ADR-042). -->
+        <service
+            android:name=".contacts.InlyAuthenticatorService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accounts.AccountAuthenticator" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accounts.AccountAuthenticator"
+                android:resource="@xml/authenticator" />
+        </service>
+        <service
+            android:name=".contacts.InlySyncService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.content.SyncAdapter" />
+            </intent-filter>
+            <meta-data
+                android:name="android.content.SyncAdapter"
+                android:resource="@xml/syncadapter" />
+            <meta-data
+                android:name="android.provider.CONTACTS_STRUCTURE"
+                android:resource="@xml/contacts" />
+        </service>
+
+        <!-- Пуши сервера (Фаза 6): сообщения FCM и регистрация устройства. Будит его только Google Play services. -->
+        <service
+            android:name=".push.InlyMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- FCM регистрирует устройство по Firebase Installation ID: с Firebase Messaging 25.1 так вместо токена
+             регистрации (ERR-0027); сервер шлёт пуш в поле `fid`. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+        <!-- Уведомление, которое мог бы показать сам Firebase (сервер шлёт только данные, их показывает приложение):
+             канал «Советы и новости» и значок из кита. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="news" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/sova_ic_notifications_active" />
+        <!-- Аналитика (Фаза 6): сбор выключен до чтения выбора пользователя (FirebaseAnalyticsService включает его по
+             согласию, по умолчанию — да); без рекламного ID, без SSAID (`ANDROID_ID` телефон не покидает, ADR-A20) и
+             без рекламных сигналов. -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_ssaid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_user_data"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+    </application>
+
+</manifest>

@@ -1,0 +1,1 @@
+{ "platform": "android", "token": "<token>", "authorized": true, "marketing": true, "consent_version": 1, "language": "ru-RU", "languages": ["ru-RU", "en-US"], "region": "RU", "timezone": "Europe/Moscow", "app": { "version": "1.1", "build": "2", "variant": "store", "os": "Android 16", "model": "samsung SM-F721N" } }

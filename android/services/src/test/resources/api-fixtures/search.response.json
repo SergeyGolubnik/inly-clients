@@ -1,0 +1,1 @@
+{ "answer": "In Ljubljana it is sunny, 21 °C.", "product": null, "items": [ { "title": "ARSO", "detail": "forecast", "url": "https://meteo.arso.gov.si/", "price": null, "currency": null } ], "charged_cents": 6, "cached": false, "balance": { "cents": 39, "tank": 45, "percent": 87 } }

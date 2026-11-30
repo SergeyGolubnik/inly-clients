@@ -1,0 +1,7 @@
+# Файлы services/core без Android-импортов, но зависящие от Android-файлов (C-0027 Ф2)
+TokenFormatter.kt
+# Звонки (Ф4): Android-реализации, на десктопе — двойники с тем же именем в desktop/src (services/desktop/call)
+CallGraph.kt
+AudioEndpointKind.kt
+CallVideoSurface.kt
+/call/video/webrtc/

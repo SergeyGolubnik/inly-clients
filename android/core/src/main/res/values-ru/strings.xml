@@ -1,0 +1,404 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки интерфейса (ru). Создано scripts/l10n-import-ios.py из строк iOS — руками не править:
+     отличия Android — scripts/l10n/android-overrides.json, строки только Android — strings_android.xml
+     (.tech/conventions.md §7). -->
+<resources>
+
+    <!-- ═══ availability — Функции, которым нужна iOS новее минимальной 18.0 (ADR-0026, 11.10) ═══ -->
+    <string name="backend_error_badResponse">Сервер Inly ответил в неожиданном формате. Попробуй ещё раз позже.</string>
+    <string name="backend_error_http">Сервер Inly ответил ошибкой. Попробуй ещё раз позже.</string>
+
+    <!-- ═══ common — Общее: кнопки, статусы, подписи, повторяющиеся на разных экранах ═══ -->
+    <string name="common_action_cancel">Отмена</string>
+    <string name="common_action_clear">Очистить</string>
+    <string name="common_action_close">Закрыть</string>
+    <string name="common_action_delete">Удалить</string>
+    <string name="common_action_dismissError_accessibility">Скрыть ошибку</string>
+    <string name="common_action_done">Готово</string>
+    <string name="common_action_hide">Скрыть</string>
+    <string name="common_action_next">Далее</string>
+    <string name="common_balance_title">Баланс</string>
+    <string name="common_brand_appName">Inly</string>
+    <string name="common_error_microphoneDenied">Разреши доступ к микрофону в настройках телефона для этого приложения.</string>
+    <string name="common_error_noInternet">Нет подключения к интернету.</string>
+    <string name="common_link_privacy">Конфиденциальность</string>
+    <string name="common_link_terms">Условия</string>
+    <string name="common_screen_settings">Настройки</string>
+    <string name="common_speaker_other">Собеседник</string>
+    <string name="common_speaker_you">Ты</string>
+
+    <!-- ═══ demo — Демо-данные для скриншотов (только DEBUG) ═══ -->
+    <string name="demo_chat_peerLine1">Привет! Созвонимся вечером?</string>
+    <string name="demo_chat_myLine1">Давай, в 8?</string>
+    <string name="demo_chat_peerLine2">Отлично, до встречи!</string>
+
+    <!-- ═══ onboarding — Онбординг (первый запуск) ═══ -->
+    <string name="onboarding_action_skip">Пропустить</string>
+    <string name="onboarding_action_start">Начать</string>
+    <string name="onboarding_invite_text">Аккаунт создаётся сам при первом запуске. Добавляй своих по ссылке или QR-коду.</string>
+    <string name="onboarding_invite_title">Без номера и почты</string>
+    <string name="onboarding_people_text">Семья, друзья и коллеги в одном месте. Пиши и звони, где бы ты ни был(а).</string>
+    <string name="onboarding_people_title">Свои — рядом</string>
+    <string name="onboarding_privacy_text">История хранится на твоих устройствах. Сервер держит сообщение только до доставки.</string>
+    <string name="onboarding_privacy_title">Переписка — у тебя</string>
+    <string name="onboarding_video_text">Видеть и слышать своих в хорошем качестве. Обычный звонок, только ближе.</string>
+    <string name="onboarding_video_title">Голос и видео</string>
+
+    <!-- ═══ paywall — Лист «Баланс»: пакеты и покупки ═══ -->
+    <string name="paywall_action_refresh">Обновить</string>
+    <string name="paywall_action_topUp">Пополнить</string>
+    <string name="paywall_balance_empty">Баланс закончился</string>
+    <string name="paywall_balance_value">На счету %1$s</string>
+    <string name="paywall_pack_badge_popular">популярный</string>
+    <string name="paywall_pack_bonus">+%1$d %%</string>
+    <string name="paywall_reason_lowBalance">На счету %1$s — скоро закончится.</string>
+
+    <!-- ═══ realtime — Соединение с моделью (Realtime) ═══ -->
+    <string name="realtime_error_rateLimited">Inly сейчас перегружен. Подожди немного и попробуй снова.</string>
+
+    <!-- ═══ settings — Экран «Настройки» ═══ -->
+    <string name="settings_appearance_dark_title">Тёмная</string>
+    <string name="settings_appearance_header">Оформление</string>
+    <string name="settings_appearance_light_title">Светлая</string>
+    <string name="settings_appearance_picker">Тема</string>
+    <string name="settings_appearance_system_title">Системная</string>
+    <string name="settings_storage_title">Данные и хранилище</string>
+    <string name="settings_storage_autoDownload">Автозагрузка</string>
+    <string name="settings_storage_photos">Фото</string>
+    <string name="settings_storage_videos">Видео</string>
+    <string name="settings_storage_documents">Документы</string>
+    <string name="settings_storage_always">Wi‑Fi и сотовая</string>
+    <string name="settings_storage_wifi">Только Wi‑Fi</string>
+    <string name="settings_storage_never">Никогда</string>
+    <string name="settings_storage_footer">Голосовые скачиваются всегда. Файлы хранятся только на твоих телефонах — сервер удаляет каждый сразу после доставки.</string>
+    <string name="settings_storage_used">Файлы на этом телефоне</string>
+    <string name="settings_storage_clear">Удалить файлы</string>
+    <string name="settings_storage_clearConfirm">Удалить все фото, видео и документы из чатов на этом телефоне? Сообщения останутся; уже доставленные файлы скачать снова нельзя.</string>
+    <string name="settings_data_delete">Удалить мои данные на сервере</string>
+    <string name="settings_data_deleteConfirm_message">Сотрём твой баланс и историю на сервере. Стартовые токены повторно не начислятся.</string>
+    <string name="settings_data_deleteConfirm_title">Удалить данные устройства на сервере?</string>
+    <string name="settings_data_deleteFailed">Не удалось: %1$s</string>
+    <string name="settings_data_deleted">Данные удалены</string>
+    <string name="settings_data_deleting">Удаляю…</string>
+    <string name="settings_data_header">Мои данные</string>
+    <string name="settings_help_header">Подсказки</string>
+    <string name="settings_help_onboarding">Как пользоваться приложением</string>
+    <string name="settings_privacy_policyLink">Политика конфиденциальности</string>
+
+    <!-- ═══ linked_devices — Настройки → «Связанные устройства» (C-0040, ADR-055) ═══ -->
+    <string name="linked_devices_title">Связанные устройства</string>
+    <string name="linked_devices_thisPhone">Этот телефон</string>
+    <string name="linked_devices_computer">Компьютер</string>
+    <string name="linked_devices_platformAndroid">Android</string>
+    <string name="linked_devices_platformIos">iPhone</string>
+    <string name="linked_devices_linkedAt">Привязано %1$s</string>
+    <string name="linked_devices_lastSeen">Был в сети %1$s</string>
+    <string name="linked_devices_unlink">Отвязать</string>
+    <string name="linked_devices_unlinkConfirmTitle">Отвязать %1$s?</string>
+    <string name="linked_devices_unlinkConfirm">На нём выйдет из Inly и сотрутся сообщения.</string>
+    <string name="linked_devices_link">Привязать устройство</string>
+    <string name="linked_devices_footer">К учётной записи можно привязать до 4 устройств.</string>
+    <string name="linked_devices_scanHint">Открой Inly на компьютере и наведи камеру телефона на QR-код.</string>
+    <string name="linked_devices_errorCodeExpired">Код устарел. Обнови QR на компьютере.</string>
+    <string name="linked_devices_errorTooMany">Можно привязать не больше 4 устройств.</string>
+    <string name="linked_devices_cameraDenied">Нужен доступ к камере.</string>
+    <string name="linked_devices_openSettings">Открыть настройки</string>
+
+    <!-- ═══ memory — Настройки → «Память»: имя, темы, ссылки прошлых разговоров (25.09) ═══ -->
+    <string name="push_consent_navigation">Уведомления</string>
+    <string name="push_consent_title">Inly будет держать тебя в курсе</string>
+    <string name="push_consent_point_actions">Новые сообщения и звонки придут, даже когда экран погашен.</string>
+    <string name="push_consent_point_tips">Подсказки о звонках и сообщениях в Inly.</string>
+    <string name="push_consent_point_news">Новости Inly — редко, днём и не чаще раза в день.</string>
+    <string name="push_consent_footer">Нажимая «Разрешить», ты соглашаешься получать уведомления Inly, в том числе советы и новости. Советы и новости можно выключить в любой момент: Настройки → Уведомления.</string>
+    <string name="push_consent_action_allow">Разрешить</string>
+    <string name="push_consent_action_later">Не сейчас</string>
+    <string name="settings_notifications_header">Уведомления</string>
+    <string name="settings_profile_header">Профиль</string>
+    <string name="settings_calls_header">Звонки</string>
+    <string name="settings_messages_header">Сообщения</string>
+    <string name="settings_notifications_tips">Советы и новости</string>
+    <string name="settings_notifications_footer">Советы и новости приходят редко, днём и не чаще раза в день. Уведомления о новых сообщениях и звонках приходят всегда.</string>
+    <string name="settings_notifications_footerDenied">Уведомления Inly выключены в настройках телефона.</string>
+    <string name="settings_notifications_openSystemSettings">Открыть настройки телефона</string>
+    <string name="settings_notifications_enable">Включить уведомления</string>
+
+    <!-- ═══ communication — Вкладка «Общение»: список, пустое состояние, недавние (2.0) ═══ -->
+    <string name="communication_empty_title">Здесь появятся твои чаты</string>
+    <string name="communication_empty_subtitle">Добавь своих по ссылке или QR-коду</string>
+    <string name="communication_chat_empty">Пока нет звонков — позвони, и здесь появится история</string>
+    <string name="communication_chat_callOutgoing">Исходящий звонок</string>
+    <string name="communication_chat_callIncoming">Входящий звонок</string>
+    <string name="communication_chat_callLabel">Позвонить</string>
+    <string name="communication_settings_startOnSpeaker">Начинать звонок на динамике</string>
+    <string name="communication_settings_startOnSpeakerFooter">Без наушников звонок начинается у уха, как обычный. Включи, чтобы начинать на громкой связи. Переключить можно в любой момент кнопкой «Звук».</string>
+    <string name="communication_action_callByLink">Позвонить по ссылке</string>
+    <string name="communication_action_addContact">Добавить контакт</string>
+    <string name="communication_section_contacts">Контакты</string>
+    <string name="communication_testContact_name">Inly (проверка связи)</string>
+    <string name="communication_contact_unnamed">Контакт Inly</string>
+    <string name="communication_contact_seenLongAgo">Давно не в сети — попроси новый QR</string>
+    <string name="communication_contact_deleted">Контакт удалил свои данные</string>
+    <string name="communication_contact_blocked">Заблокирован</string>
+    <string name="communication_recent_notAnswered">Не ответили</string>
+    <string name="communication_recent_detail">%1$s · %2$s</string>
+    <string name="communication_unavailable">Звонки временно недоступны. Попробуй позже.</string>
+    <string name="communication_loadFailed">Не удалось загрузить контакты.</string>
+    <string name="communication_action_retry">Повторить</string>
+    <string name="communication_testRing_unreachable">Разреши уведомления Inly в настройках телефона, чтобы можно было позвонить на этот телефон</string>
+    <string name="communication_readiness_unreachable">Тебе не смогут дозвониться — разреши уведомления Inly</string>
+
+    <!-- ═══ call — Звонок «Общения»: лист набора, ожидание, звонок, завершение (2.0) ═══ -->
+    <string name="call_setup_titleLink">Звонок по ссылке</string>
+    <string name="call_setup_titleContact">Звонок: %1$s</string>
+    <string name="call_setup_previewName">Показывать моё имя в превью ссылки</string>
+    <string name="call_setup_sendLink">Отправить ссылку</string>
+    <string name="call_setup_call">Позвонить</string>
+    <string name="call_mic_denied">Разреши микрофон в Настройках → Inly, чтобы звонить</string>
+    <string name="call_mic_openSettings">Открыть Настройки</string>
+    <string name="call_state_connecting">Соединяемся…</string>
+    <string name="call_state_ringing">Звоним…</string>
+    <string name="call_state_reconnecting">Связь восстанавливается…</string>
+    <string name="call_state_peerOnHold">Собеседник поставил звонок на удержание</string>
+    <string name="call_waiting_title">Ждём собеседника…</string>
+    <string name="call_waiting_subtitle">Звонок начнётся, как только собеседник откроет ссылку. Или покажи ему этот QR-код.</string>
+    <string name="call_waiting_qrLabel">QR-код ссылки на звонок</string>
+    <string name="call_waiting_shareAgain">Отправить ссылку ещё раз</string>
+    <string name="call_warning_endsSoon">Звонок скоро завершится — можно перезвонить</string>
+    <string name="call_warning_balance">Баланс заканчивается</string>
+    <string name="call_control_mute">Звук выкл.</string>
+    <string name="call_control_end">Завершить</string>
+    <string name="call_control_video">Видео</string>
+    <string name="call_video_flipCamera">Сменить камеру</string>
+    <string name="call_video_connecting">Подключаем видео…</string>
+    <string name="call_video_cameraDenied">Разреши камеру в Настройках → Inly, чтобы включить видео</string>
+    <string name="call_video_openSettings">Открыть Настройки</string>
+    <string name="call_setup_videoCall">Видеозвонок</string>
+    <string name="call_control_audio">Звук</string>
+    <string name="call_route_phone">Телефон</string>
+    <string name="call_route_speaker">Динамик</string>
+    <string name="call_route_wired">Наушники</string>
+    <string name="call_state_onHold">На удержании</string>
+    <string name="call_incoming_videoTitle">Входящий видеозвонок</string>
+    <string name="call_incoming_plain">Звонок Inly</string>
+    <string name="call_incoming_answer">Ответить</string>
+    <string name="call_incoming_decline">Отклонить</string>
+    <string name="call_incoming_unknownName">Inly</string>
+    <string name="call_mic_deniedAnswer">Разреши микрофон в Настройках → Inly, чтобы отвечать на звонки</string>
+    <string name="call_mic_deniedTitle">Пропущенный звонок в Inly</string>
+    <string name="call_peer_guest">Гость по ссылке</string>
+    <string name="call_ended_title">Звонок завершён</string>
+    <string name="call_ended_duration">Длительность: %1$s</string>
+    <string name="call_ended_noAnswer">Не отвечает</string>
+    <string name="call_ended_busy">Сейчас разговаривает</string>
+    <string name="call_ended_declined">Собеседник отклонил звонок</string>
+    <string name="call_ended_unreachable">Не удалось дозвониться. Если собеседник сменил телефон или переустановил Inly — попроси новый QR.</string>
+    <string name="call_ended_waitTimeout">Собеседник пока не открыл ссылку. Она действует ещё час.</string>
+    <string name="call_ended_lostConnection">Связь прервалась</string>
+    <string name="call_ended_maxDuration">Звонок достиг предела длительности — можно перезвонить</string>
+    <string name="call_ended_balanceEmpty">Баланс закончился</string>
+    <string name="call_ended_serverShutdown">Сервис перезапустился — позвони ещё раз</string>
+    <string name="call_ended_recall">Перезвонить</string>
+    <string name="call_ended_recallLink">Перезвонить по той же ссылке</string>
+    <string name="call_ended_blockGuest">Заблокировать на 24 часа</string>
+    <string name="call_failure_callsOff">Звонки временно недоступны</string>
+    <string name="call_failure_serverBusy">Сейчас много звонков — попробуй через минуту</string>
+    <string name="call_failure_tooManyCalls">Слишком много звонков подряд — попробуй позже</string>
+    <string name="call_failure_callerBusy">У тебя уже идёт звонок — сначала заверши его</string>
+    <string name="call_failure_linkExpired">Ссылка на звонок больше не действует — попроси новую</string>
+    <string name="call_failure_callEnded">Звонок уже завершён</string>
+    <string name="call_failure_network">Нет связи с Inly. Проверь интернет.</string>
+    <string name="call_failure_generic">Что-то пошло не так. Попробуй ещё раз.</string>
+
+    <!-- ═══ invite — Приглашение в контакты: «Мой QR», сканер, ручной код, текст для отправки (2.0) ═══ -->
+    <string name="invite_title">Добавить контакт</string>
+    <string name="invite_tab_myQR">Мой QR</string>
+    <string name="invite_tab_scan">Сканировать</string>
+    <string name="invite_myQR_hint">Пусть собеседник наведёт камеру телефона на этот код</string>
+    <string name="invite_myQR_label">QR-код твоего приглашения</string>
+    <string name="invite_myQR_code">Код: %1$s</string>
+    <string name="invite_myQR_loading">Создаём код…</string>
+    <string name="invite_shareLink">Поделиться ссылкой</string>
+    <string name="invite_tiedToPhone">Контакты хранятся на этом телефоне. На новом телефоне добавь их заново по QR-коду.</string>
+    <string name="invite_name_title">Как тебя называть?</string>
+    <string name="invite_name_prompt">Пользователь Inly</string>
+    <string name="invite_name_footnote">Это имя увидит собеседник</string>
+    <string name="invite_name_continue">Продолжить</string>
+    <string name="invite_scan_hint">Наведи камеру на QR-код собеседника</string>
+    <string name="invite_scan_manualTitle">Код приглашения</string>
+    <string name="invite_scan_add">Добавить</string>
+    <string name="invite_scan_codePlaceholder">XXXX-XXXX</string>
+    <string name="invite_scan_cameraDenied">Разреши Inly камеру в настройках телефона, чтобы сканировать QR, — или введи код ниже</string>
+    <string name="invite_scan_invalid">Это не похоже на код Inly</string>
+    <string name="invite_error_own">Это твоё приглашение</string>
+    <string name="invite_error_expired">Приглашение больше не действует — попроси новое</string>
+    <string name="invite_error_notFound">Код не найден — проверь и попробуй ещё раз</string>
+    <string name="invite_error_unreachable">Не удалось добавить контакт</string>
+    <string name="invite_share_callText">Присоединяйся к звонку в Inly — приложение не нужно: %1$s</string>
+    <string name="invite_share_contactText">Добавь меня в Inly: %1$s</string>
+    <string name="invite_list_button">Мои приглашения</string>
+    <string name="invite_list_title">Мои приглашения</string>
+    <string name="invite_list_expires">Действует до %1$s</string>
+    <string name="invite_list_personal">Моя постоянная ссылка · отзови, чтобы получить новую</string>
+    <string name="invite_list_revoke">Отозвать</string>
+    <string name="invite_list_revokeTitle">Отозвать приглашение?</string>
+    <string name="invite_list_revokeMessage">Ссылка и QR перестанут работать.</string>
+    <string name="invite_list_empty">Действующих приглашений нет</string>
+    <string name="invite_list_error">Не удалось загрузить приглашения. Попробуй ещё раз.</string>
+
+    <!-- ═══ contact — Контакт: «Как записать?», карточка, блок, «Заблокированные» (2.0) ═══ -->
+    <string name="contact_name_title">Как записать?</string>
+    <string name="contact_name_footnote">Имя видишь только ты</string>
+    <string name="contact_name_save">Сохранить</string>
+    <string name="contact_detail_call">Позвонить</string>
+    <string name="contact_detail_rename">Переименовать</string>
+    <string name="contact_detail_block">Заблокировать</string>
+    <string name="contact_detail_unblock">Разблокировать</string>
+    <string name="contact_detail_blockConfirm">Больше не сможет тебе звонить и писать</string>
+    <string name="contact_detail_delete">Удалить контакт</string>
+    <!-- Строка «Сохранить в контакты» (C-0018) -->
+    <string name="contact_phone_save">Сохранить в контакты</string>
+    <!-- Пункт выбора: записать новым контактом телефона -->
+    <string name="contact_phone_new">Новый контакт</string>
+    <!-- Пункт выбора: добавить к выбранному контакту телефона -->
+    <string name="contact_phone_existing">Добавить к существующему</string>
+    <!-- Строка «Убрать из контактов телефона»: контакт уже записан -->
+    <string name="contact_phone_unlink">Убрать из контактов телефона</string>
+    <!-- Ошибка: нет права на контакты -->
+    <string name="contact_phone_denied">Нет доступа к контактам — разреши в настройках телефона</string>
+    <!-- Ошибка: запись в Контакты не удалась -->
+    <string name="contact_phone_failed">Не удалось сохранить в контакты</string>
+    <string name="contact_blocked_title">Заблокированные</string>
+    <string name="contact_blocked_empty">Никто не заблокирован</string>
+    <string name="contact_blocked_guest">Гость по ссылке</string>
+    <string name="contact_blocked_guestDetail">%1$s · блок на 24 ч</string>
+
+    <!-- ═══ incoming — Ссылка «Общения», открытая на iPhone с Inly: ответ на звонок, «Добавить в контакты?» (2.0) ═══ -->
+    <string name="incoming_loading">Проверяем ссылку…</string>
+    <string name="incoming_failedTitle">Ссылка не работает</string>
+    <string name="incoming_call_title">%1$s звонит тебе через Inly</string>
+    <string name="incoming_call_titleNoName">Тебе звонят через Inly</string>
+    <string name="incoming_call_answer">Ответить</string>
+    <string name="incoming_call_decline">Отклонить</string>
+    <string name="incoming_contact_title">%1$s хочет добавить тебя в Inly</string>
+    <string name="incoming_contact_titleNoName">Добавить в контакты Inly?</string>
+    <string name="incoming_contact_add">Добавить в контакты</string>
+
+    <!-- ═══ web — Страница собеседника /c/<код> на сайте («Общение», фаза 3; в L10n.swift не попадает — Scripts/l10n-web-export.py) ═══ -->
+    <string name="web_call_videoFailed">Видео не соединилось — звонок продолжается</string>
+    <string name="push_call_missed">Пропущенный звонок в Inly.</string>
+    <string name="push_call_linkOpened">Собеседник открыл твою ссылку — позвонить сейчас?</string>
+    <string name="push_call_peerBack">Собеседник снова на связи — перезвонить?</string>
+    <string name="call_holdResume">Продолжить</string>
+    <string name="chat_you">Ты</string>
+    <string name="chat_empty">Сообщений пока нет — напиши или позвони, и история появится здесь</string>
+    <string name="chat_newMessages">Новые сообщения</string>
+    <string name="chat_day_today">Сегодня</string>
+    <string name="chat_day_yesterday">Вчера</string>
+    <string name="chat_message_deleted">Сообщение удалено</string>
+    <string name="chat_message_metaEdited">%1$s · изменено</string>
+    <string name="chat_message_forwarded">Переслано</string>
+    <string name="chat_status_sending">Отправляется</string>
+    <string name="chat_status_sent">Отправлено</string>
+    <string name="chat_status_delivered">Доставлено</string>
+    <string name="chat_status_read">Прочитано</string>
+    <string name="chat_status_failed">Не отправлено</string>
+    <string name="chat_failure_retry">Не отправлено — коснись, чтобы повторить</string>
+    <string name="chat_failure_blocked">Не отправлено — разблокируй контакт, чтобы написать</string>
+    <string name="chat_failure_outdated">Не отправлено — собеседнику нужно обновить Inly</string>
+    <string name="chat_failure_deleted">Не отправлено — контакт удалил свои данные</string>
+    <string name="chat_failure_rejected">Не отправлено — сообщение нарушает правила</string>
+    <string name="chat_failure_tooLong">Сообщение слишком длинное — сократи его</string>
+    <string name="chat_failure_tooMany">Слишком много сообщений — повтори через минуту</string>
+    <string name="chat_failure_off">Сообщения временно недоступны</string>
+    <string name="chat_action_failed">Не получилось — проверь связь и повтори</string>
+    <string name="chat_composer_placeholder">Сообщение</string>
+    <string name="chat_composer_send">Отправить</string>
+    <string name="chat_composer_editing">Изменение сообщения</string>
+    <string name="chat_composer_replyTo">Ответ: %1$s</string>
+    <string name="chat_composer_blocked">Контакт заблокирован. Разблокируй его в «Инфо», чтобы написать.</string>
+    <string name="chat_composer_peerDeleted">Контакт удалил свои данные — написать ему нельзя</string>
+    <string name="chat_header_typing">печатает…</string>
+    <string name="chat_header_online">в сети</string>
+    <string name="chat_header_lastSeen">был(а) %1$s</string>
+    <string name="chat_menu_reply">Ответить</string>
+    <string name="chat_menu_forward">Переслать</string>
+    <string name="chat_menu_copy">Копировать</string>
+    <string name="chat_menu_share">Поделиться</string>
+    <string name="chat_menu_readAloud">Прочитать вслух</string>
+    <string name="chat_menu_stopReading">Остановить чтение</string>
+    <string name="chat_menu_edit">Изменить</string>
+    <string name="chat_menu_retry">Отправить ещё раз</string>
+    <string name="chat_menu_delete">Удалить</string>
+    <string name="chat_menu_more">Ещё</string>
+    <string name="chat_delete_title">Удалить сообщение?</string>
+    <string name="chat_delete_forMe">Удалить у меня</string>
+    <string name="chat_delete_forEveryone">Удалить у всех</string>
+    <string name="chat_forward_title">Переслать</string>
+    <string name="chat_forward_empty">Других контактов пока нет</string>
+    <string name="chat_preview_you">Ты: %1$s</string>
+    <string name="push_message_new">Новое сообщение в Inly</string>
+    <string name="push_message_reply">Ответить</string>
+    <string name="push_message_replyPlaceholder">Сообщение</string>
+    <string name="chat_list_pin">Закрепить</string>
+    <string name="chat_list_unpin">Открепить</string>
+    <string name="chat_list_mute">Без звука</string>
+    <string name="chat_list_unmute">Со звуком</string>
+    <string name="chat_list_archive">В архив</string>
+    <string name="chat_list_unarchive">Из архива</string>
+    <string name="chat_list_delete">Удалить</string>
+    <string name="chat_list_archiveTitle">Архив</string>
+    <string name="chat_list_pinLimit">Можно закрепить не больше %1$d чатов</string>
+    <string name="chat_list_deleteTitle">Удалить чат с %1$s?</string>
+    <string name="chat_list_deleteMessage">Контакт и переписка удалятся с этого телефона. Если собеседник напишет снова, чат вернётся.</string>
+    <string name="chat_list_deleteConfirm">Удалить чат</string>
+    <string name="chat_list_failed">Не удалось изменить чат. Проверь связь и попробуй ещё раз.</string>
+    <string name="chat_search_action">Поиск</string>
+    <string name="chat_search_prompt">Поиск в чате</string>
+    <string name="chat_search_empty">Ничего не найдено</string>
+    <string name="communication_settings_privacy">Конфиденциальность в чатах</string>
+    <string name="communication_settings_lastSeen">Время посещения</string>
+    <string name="communication_settings_lastSeenFooter">Если выключить, собеседники не увидят, когда ты был(а) в сети, а ты не увидишь их время посещения.</string>
+    <string name="communication_settings_readReceipts">Отчёты о прочтении</string>
+    <string name="communication_settings_readReceiptsFooter">Если выключить, собеседники не увидят, что ты прочитал(а) их сообщения, а ты — что они прочитали твои.</string>
+    <string name="communication_settings_privacyFailed">Настройки недоступны — проверь связь и попробуй ещё раз.</string>
+    <string name="chat_list_title">Чаты</string>
+    <string name="chat_list_newChat">Новый чат</string>
+    <string name="communication_settings_photoChoose">Выбрать фото</string>
+    <string name="communication_settings_photoRemove">Удалить фото</string>
+    <string name="communication_settings_photoFooter">Фото видят твои контакты, а по ссылке — собеседник, если включено «Показывать моё имя».</string>
+    <string name="communication_settings_photoFailed">Не удалось сохранить фото. Проверь связь и попробуй ещё раз.</string>
+    <string name="chat_pinned_title">Закреплённое сообщение</string>
+    <string name="chat_pinned_title_position">Закреплённое %1$d из %2$d</string>
+    <string name="chat_pinned_all">Все закреплённые</string>
+    <string name="chat_pinned_list_title">Закреплённые сообщения</string>
+    <string name="chat_pinned_unpin_all">Открепить все</string>
+    <string name="chat_attach_menu">Прикрепить</string>
+    <string name="chat_attach_photos">Фото и видео</string>
+    <string name="chat_attach_camera">Камера</string>
+    <string name="chat_attach_document">Документ</string>
+    <string name="chat_attach_kindPhoto">Фото</string>
+    <string name="chat_attach_kindVideo">Видео</string>
+    <string name="chat_attach_kindVoice">Голосовое сообщение</string>
+    <string name="chat_attach_download">Скачать</string>
+    <string name="chat_attach_gone">Файл недоступен</string>
+    <string name="chat_attach_hd">HD-качество</string>
+    <string name="chat_attach_captionPrompt">Добавить подпись</string>
+    <string name="chat_attach_failureTooLarge">Можно отправить файл до %1$d МБ</string>
+    <string name="chat_attach_failureType">Этот файл отправить нельзя</string>
+    <string name="chat_attach_failureQuota">Сегодня отправлено слишком много файлов — попробуй завтра</string>
+    <string name="chat_attach_failurePrepare">Не удалось подготовить файл</string>
+    <string name="chat_voice_record">Удерживай, чтобы записать голосовое</string>
+    <string name="chat_voice_slideCancel">Влево — отмена</string>
+    <string name="chat_voice_lock">Записывать без удержания</string>
+    <string name="chat_voice_micDenied">Разреши микрофон в Настройках, чтобы записывать голосовые</string>
+    <string name="chat_attach_cameraDenied">Разреши камеру в Настройках → Inly, чтобы снимать фото и видео для чатов</string>
+    <string name="chat_attach_openSettings">Открыть Настройки</string>
+    <string name="chat_voice_busy">Во время разговора или звонка голосовые не записать и не прослушать</string>
+    <string name="chat_voice_play">Слушать</string>
+    <string name="chat_voice_pause">Пауза</string>
+    <string name="chat_voice_speed">%1$s×</string>
+
+    <string name="call_banner_return">Вернуться к звонку</string>
+    <string name="call_banner_returnTime">Вернуться к звонку · %1$s</string>
+</resources>

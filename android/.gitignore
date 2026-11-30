@@ -1,0 +1,35 @@
+# Сборка
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.ap_
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Среда разработки (общие стили кода — в git)
+.idea/*
+!.idea/codeStyles/
+*.iml
+.DS_Store
+local.properties
+
+# Секреты — никогда в git (ключи API, подпись, Firebase)
+secrets/
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+google-services.json
+.env*
+
+# Журналы и дампы (в них бывают токены и номера — урок UndMe)
+*.log
+full_log.txt
+
+# Личные настройки агента
+.claude/launch.json
+.claude/settings.local.json

@@ -1,0 +1,980 @@
+/*
+  Localizable.strings — английский (язык по умолчанию и эталон набора ключей).
+  Ключи семантические: <экран>.<элемент>.<назначение>. Над каждым ключом — русский комментарий: где и зачем.
+  Новый ключ: сюда + во все xx.lproj → Scripts/l10n-generate.py → Scripts/l10n-check.sh (ADR-0009).
+*/
+
+/* ═══ audio — Аудио: маршруты, устройства, ошибки звука ═══ */
+/* «Микрофон %@» — AudioRouting */
+"audio.port.builtInMic" = "%@ microphone";
+/* «Разговорный динамик %@» — AudioRouting */
+"audio.port.builtInReceiver" = "%@ earpiece";
+/* «Динамик %@» — AudioRouting */
+"audio.port.builtInSpeaker" = "%@ speaker";
+/* «Проводные наушники» — AudioRouting */
+"audio.port.headphones" = "Wired headphones";
+/* «Микрофон проводной гарнитуры» — AudioRouting */
+"audio.port.headsetMic" = "Wired headset microphone";
+
+/* ═══ backend — Сервер Inly: ошибки запросов ═══ */
+/* «Сервер Inly ответил в неожиданном формате. Попробуйте ещё раз позже.» — BackendSessionClient+ClientError */
+"backend.error.badResponse" = "The Inly server answered in an unexpected format. Please try again later.";
+/* «Сервер Inly не узнал это устройство. Попробуйте ещё раз; если не помогает — переустановите приложение.» — BackendSessionClient+ClientError */
+"backend.error.deviceNotRecognized" = "The Inly server did not recognise this device. Try again; if that does not help, reinstall the app.";
+/* «Сервер Inly ответил ошибкой. Попробуйте ещё раз позже.» — BackendSessionClient+ClientError */
+"backend.error.http" = "The Inly server returned an error. Please try again later.";
+/* «Backend не принял токен. Проверьте токен в настройках и APP_TOKEN на сервере (или переустановите приложение).» — BackendSessionClient+ClientError */
+"backend.error.unauthorizedDebug" = "The backend rejected the token. Check the token in Settings and APP_TOKEN on the server (or reinstall the app).";
+/* «Сервер Inly недоступен. Проверьте интернет и попробуйте снова.» — BackendSessionClient */
+"backend.error.unreachable" = "The Inly server can't be reached. Check your internet connection and try again.";
+
+/* ═══ common — Общее: кнопки, статусы, подписи, повторяющиеся на разных экранах ═══ */
+/* «Отмена» — SettingsMyDataSection */
+"common.action.cancel" = "Cancel";
+/* «Очистить» — ConversationNotesCard, ConversationTranscriptCard */
+"common.action.clear" = "Clear";
+/* «Закрыть» — PaywallScreen, CarPlayAlertAction+Display */
+"common.action.close" = "Close";
+/* «Удалить» — SettingsMyDataSection */
+"common.action.delete" = "Delete";
+/* «Готово» — SettingsScreen */
+"common.action.done" = "Done";
+/* «Далее» — OnboardingViewModel */
+"common.action.next" = "Next";
+/* «Нет подключения к интернету.» — BackendSessionClient, DirectOpenAISessionClient, RealtimeSession */
+"common.error.noInternet" = "No internet connection.";
+/* «Конфиденциальность» — ConsentViewModel, PaywallScreen, SettingsPrivacySection */
+"common.link.privacy" = "Privacy";
+/* «Настройки» — ConversationHeader, SettingsScreen, TranslatorHeaderView, TranslatorViewModel */
+"common.screen.settings" = "Settings";
+
+/* ═══ demo — Демо-данные для скриншотов (только DEBUG) ═══ */
+/* «Привет! Созвонимся вечером?» — ChatPreviewData (входящее собеседника, переведено на мой язык) */
+"demo.chat.peerLine1" = "Hi! Shall we call tonight?";
+/* «Давай, в 8?» — ChatPreviewData (мой ответ на моём языке) */
+"demo.chat.myLine1" = "Sure, at 8?";
+/* «Отлично, до встречи!» — ChatPreviewData (входящее собеседника, переведено на мой язык) */
+"demo.chat.peerLine2" = "Perfect, see you later!";
+
+/* ═══ onboarding — Онбординг (первый запуск) ═══ */
+/* «Пропустить» — OnboardingTopBar, OnboardingViewModel */
+"onboarding.action.skip" = "Skip";
+/* «Начать» — OnboardingViewModel */
+"onboarding.action.start" = "Start";
+/* «Аккаунт создаётся сам при первом запуске. Добавляйте своих по ссылке или QR-коду.» — OnboardingPage+Display */
+"onboarding.invite.text" = "Your account is made on first launch. Add your people with a link or a QR code.";
+/* «Без номера и почты» — OnboardingPage+Display */
+"onboarding.invite.title" = "No phone, no email";
+/* «Семья, друзья и коллеги в одном месте. Пишите и звоните, где бы вы ни были.» — OnboardingPage+Display */
+"onboarding.people.text" = "Family, friends and teammates in one place. Write and call wherever you are.";
+/* «Свои — рядом» — OnboardingPage+Display */
+"onboarding.people.title" = "Your people, close";
+/* «История хранится на ваших устройствах. Сервер держит сообщение только до доставки.» — OnboardingPage+Display */
+"onboarding.privacy.text" = "History lives on your devices. The server keeps a message only until it is delivered.";
+/* «Переписка — у вас» — OnboardingPage+Display */
+"onboarding.privacy.title" = "Chats stay with you";
+/* «Видеть и слышать своих в хорошем качестве. Обычный звонок, только ближе.» — OnboardingPage+Display */
+"onboarding.video.text" = "Hear and see your people in good quality. A normal call, only closer.";
+/* «Голос и видео» — OnboardingPage+Display */
+"onboarding.video.title" = "Voice and video";
+
+/* ═══ paywall — Лист «Баланс»: пакеты и покупки ═══ */
+/* «Пополнение пока недоступно. Проверьте связь и попробуйте ещё раз.» — PaywallCatalogueStatusCard, PaywallViewModel, SettingsMyDataSection */
+"paywall.error.unavailable" = "Top-ups aren't available right now. Check your connection and try again.";
+
+/* ═══ realtime — Соединение с моделью (Realtime) ═══ */
+/* Запасной текст ошибки соединения с моделью, если сервер не прислал описания. */
+"realtime.error.unknown" = "Unknown error. Try again.";
+
+/* ═══ settings — Экран «Настройки» ═══ */
+/* «Тёмная» — AppAppearance+Display */
+"settings.appearance.dark.title" = "Dark";
+/* «Оформление» — заголовок раздела темы, SettingsAppearanceSection */
+"settings.appearance.header" = "Appearance";
+/* «Светлая» — AppAppearance+Display */
+"settings.appearance.light.title" = "Light";
+/* «Тема» — подпись выбора темы, SettingsAppearanceSection */
+"settings.appearance.picker" = "Theme";
+/* «Системная» — тема как в системе iPhone, AppAppearance+Display */
+"settings.appearance.system.title" = "System";
+/* Настройки → «Данные и хранилище» (Ф9b) */
+"settings.storage.title" = "Data and storage";
+/* Заголовок: автозагрузка вложений */
+"settings.storage.autoDownload" = "Auto-download";
+/* Автозагрузка: фото */
+"settings.storage.photos" = "Photos";
+/* Автозагрузка: видео */
+"settings.storage.videos" = "Videos";
+/* Автозагрузка: документы */
+"settings.storage.documents" = "Documents";
+/* Правило автозагрузки: всегда */
+"settings.storage.always" = "Wi‑Fi and cellular";
+/* Правило автозагрузки: только Wi‑Fi */
+"settings.storage.wifi" = "Wi‑Fi only";
+/* Правило автозагрузки: никогда */
+"settings.storage.never" = "Never";
+/* Пояснение под автозагрузкой */
+"settings.storage.footer" = "Voice messages are always downloaded. Files stay only on your phones — the server deletes each one as soon as it's delivered.";
+/* Размер файлов вложений на телефоне */
+"settings.storage.used" = "Files on this iPhone";
+/* Кнопка: удалить файлы вложений с телефона */
+"settings.storage.clear" = "Delete files";
+/* Вопрос перед удалением файлов */
+"settings.storage.clearConfirm" = "Delete all photos, videos and documents from chats on this iPhone? Messages stay; files that were already delivered can't be downloaded again.";
+/* «Только для владельца: APP_TOKEN из .env на сервере даёт безлимит. Пусто — приложение само регистрирует устройство и получает стартовый баланс. Хранится в Keychain. Это не ключ OpenAI.» — DeveloperAppTokenSection */
+"settings.backend.appToken.footer" = "Owner only: APP_TOKEN from .env on the server gives unlimited use. Empty — the app registers the device itself and gets the starting balance. Kept in the Keychain. This is not an OpenAI key.";
+/* «Токен приложения» — DeveloperAppTokenSection */
+"settings.backend.appToken.header" = "App token";
+/* «APP_TOKEN с сервера» — DeveloperAppTokenSection */
+"settings.backend.appToken.placeholder" = "APP_TOKEN from the server";
+/* «Адрес сервера Inly. Обычно менять не нужно — только для проверки на своём сервере.» — DeveloperBackendURLSection, SettingsViewModel+Developer */
+"settings.backend.url.footer" = "The Inly server address. You normally don’t need to change it — only for testing on your own server.";
+/* «Адрес backend» — DeveloperBackendURLSection */
+"settings.backend.url.header" = "Backend address";
+/* «Адрес должен начинаться с https:// и содержать имя сервера.» — DeveloperBackendURLSection, SettingsViewModel+Developer */
+"settings.backend.url.invalid" = "The address must start with https:// and contain a server name.";
+/* Подсказка в поле адреса сервера (DEBUG): пример адреса — DeveloperBackendURLSection */
+"settings.backend.url.placeholder" = "https://api.example.com";
+/* «Удалить мои данные на сервере» — SettingsDeleteState+Display */
+"settings.data.delete" = "Delete my data on the server";
+/* «Сотрём ваш баланс и историю на сервере. Стартовые токены повторно не начислятся.» — SettingsMyDataSection */
+"settings.data.deleteConfirm.message" = "Your balance and history on the server will be erased. Starting tokens won't be granted again.";
+/* «Удалить данные устройства на сервере?» — SettingsMyDataSection */
+"settings.data.deleteConfirm.title" = "Delete this device’s data on the server?";
+/* «Не удалось: %@» — SettingsDeleteState+Display */
+"settings.data.deleteFailed" = "Failed: %@";
+/* «Данные удалены» — SettingsDeleteState+Display */
+"settings.data.deleted" = "Data deleted";
+/* «Удаляю…» — SettingsDeleteState+Display */
+"settings.data.deleting" = "Deleting…";
+/* «Аккаунт не нужен. После удаления стартовые токены повторно не начисляются.» — SettingsMyDataSection */
+"settings.data.footer" = "No account needed. Starting tokens are not granted again after deletion.";
+/* «Мои данные» — SettingsMyDataSection */
+"settings.data.header" = "My data";
+/* «Подсказки» — SettingsHelpSection */
+"settings.help.header" = "Tips";
+/* «Как пользоваться приложением» — SettingsHelpSection */
+"settings.help.onboarding" = "How to use the app";
+/* «Оценить Inly в App Store» — SettingsHelpSection */
+"settings.help.rateApp" = "Rate Inly on the App Store";
+/* «Политика конфиденциальности» — SettingsPrivacySection */
+"settings.privacy.policyLink" = "Privacy policy";
+/* Настройки (DEBUG): состояние «настроено». */
+"settings.state.configured" = "Done";
+/* «Не заполнено» — DeveloperStateSection, SettingsViewModel+Developer */
+"settings.state.notConfigured" = "Not set";
+/* «Состояние» — DeveloperStateSection */
+"settings.state.title" = "Status";
+/* Навигационный заголовок листа согласия на уведомления — PushConsentScreen */
+"push.consent.navigation" = "Notifications";
+/* Заголовок листа согласия на уведомления (26.09, ADR-0018) — PushConsentScreen */
+"push.consent.title" = "Let Inly keep you posted";
+/* Пункт листа уведомлений: отложенные звонок и сообщение — PushConsentPoint+Display */
+"push.consent.point.actions" = "New messages and calls reach you even when the screen is off.";
+/* Пункт листа уведомлений: советы о возможностях — PushConsentPoint+Display */
+"push.consent.point.tips" = "Tips about calls and messages in Inly.";
+/* Пункт листа уведомлений: новости редко и днём — PushConsentPoint+Display */
+"push.consent.point.news" = "News from Inly — rarely, in the daytime, at most once a day.";
+/* Текст согласия под пунктами листа уведомлений (явное согласие на советы и новости, Guideline 4.5.4) — PushConsentScreen */
+"push.consent.footer" = "By tapping “Allow”, you agree to receive notifications from Inly, including tips and news. You can turn tips and news off at any time in Settings → Notifications.";
+/* Кнопка «Разрешить» листа уведомлений — PushConsentScreen */
+"push.consent.action.allow" = "Allow";
+/* Кнопка «Не сейчас» листа уведомлений — PushConsentScreen */
+"push.consent.action.later" = "Not now";
+/* Заголовок раздела «Уведомления» в Настройках (26.09) — SettingsNotificationsSection */
+"settings.notifications.header" = "Notifications";
+/* «Профиль» — Заголовок раздела Настроек: фото и имя — SettingsCommunicationSection */
+"settings.profile.header" = "Profile";
+/* «Звонки» — Заголовок раздела Настроек: настройки звонков — SettingsCommunicationSection */
+"settings.calls.header" = "Calls";
+/* «Сообщения» — Заголовок раздела Настроек: перевод входящих, конфиденциальность, хранилище — SettingsCommunicationSection */
+"settings.messages.header" = "Messages";
+/* Выключатель «Советы и новости» в Настройках — SettingsNotificationsSection */
+"settings.notifications.tips" = "Tips and news";
+/* Пояснение раздела «Уведомления», когда iOS разрешает показ — SettingsViewModel */
+"settings.notifications.footer" = "Tips and news come rarely, in the daytime, at most once a day. New messages and calls always arrive as notifications.";
+/* Пояснение раздела «Уведомления», когда показ запрещён в настройках iOS — SettingsViewModel */
+"settings.notifications.footerDenied" = "Notifications for Inly are turned off in the iPhone Settings.";
+/* Кнопка раздела «Уведомления»: открыть настройки iOS — SettingsNotificationsSection */
+"settings.notifications.openSystemSettings" = "Open iPhone Settings";
+/* Кнопка раздела «Уведомления»: системный запрос, если iOS ещё не спрашивала — SettingsNotificationsSection */
+"settings.notifications.enable" = "Turn on notifications";
+
+/* ═══ linkedDevices — Настройки → «Связанные устройства» (C-0040, ADR-055) ═══ */
+/* Заголовок экрана и пункт Настроек — LinkedDevicesScreen, SettingsCommunicationSection */
+"linkedDevices.title" = "Linked devices";
+/* Это устройство в списке — LinkedDevicesScreen */
+"linkedDevices.thisPhone" = "This phone";
+/* Привязанный компьютер без имени — LinkedDevicesViewModel */
+"linkedDevices.computer" = "Computer";
+/* Платформа привязанного телефона: Android — LinkedDevicesViewModel */
+"linkedDevices.platformAndroid" = "Android";
+/* Платформа привязанного телефона: iPhone — LinkedDevicesViewModel */
+"linkedDevices.platformIos" = "iPhone";
+/* Когда устройство привязано; аргумент — дата — LinkedDevicesViewModel */
+"linkedDevices.linkedAt" = "Linked %@";
+/* Когда устройство было в сети; аргумент — дата — LinkedDevicesViewModel */
+"linkedDevices.lastSeen" = "Last seen %@";
+/* Кнопка у привязанного устройства — LinkedDevicesScreen */
+"linkedDevices.unlink" = "Unlink";
+/* Вопрос об отвязке; аргумент — имя устройства — LinkedDevicesScreen */
+"linkedDevices.unlinkConfirmTitle" = "Unlink %@?";
+/* Пояснение под вопросом об отвязке — LinkedDevicesScreen */
+"linkedDevices.unlinkConfirm" = "It will be signed out of Inly and its messages will be erased.";
+/* Кнопка под списком и заголовок листа со сканером — LinkedDevicesScreen */
+"linkedDevices.link" = "Link a device";
+/* Пояснение под списком устройств — LinkedDevicesScreen */
+"linkedDevices.footer" = "Up to 4 devices can be linked to your account.";
+/* Подсказка под окном сканера — LinkedDevicesScreen */
+"linkedDevices.scanHint" = "Open Inly on your computer and point your phone camera at the QR code.";
+/* Отказ: код привязки устарел — LinkedDevicesViewModel */
+"linkedDevices.errorCodeExpired" = "The code has expired. Refresh the QR code on your computer.";
+/* Отказ: привязано 4 устройства — LinkedDevicesViewModel */
+"linkedDevices.errorTooMany" = "You can link at most 4 devices.";
+/* Отказ камеры в листе со сканером — LinkedDevicesScreen */
+"linkedDevices.cameraDenied" = "Camera access is needed.";
+/* Кнопка при отказе камеры — LinkedDevicesScreen */
+"linkedDevices.openSettings" = "Open settings";
+
+/* ═══ communication — Вкладка «Общение»: список, пустое состояние, недавние (2.0) ═══ */
+/* Подпись вкладки «Общение» и заголовок экрана — AppTab+Display, CommunicationScreen */
+"communication.tabTitle" = "Chats";
+/* Пустое состояние вкладки: заголовок — CommunicationEmptyView */
+"communication.empty.title" = "Your chats will appear here";
+/* Пустое состояние: подзаголовок */
+"communication.empty.subtitle" = "Add your people with a link or QR code";
+/* Экран контакта: история пуста */
+"communication.chat.empty" = "No calls yet — make a call and the history will appear here";
+/* Экран контакта: язык собеседника под именем; аргумент — язык */
+/* Лента контакта: исходящий звонок */
+"communication.chat.callOutgoing" = "Outgoing call";
+/* Лента контакта: входящий звонок */
+"communication.chat.callIncoming" = "Incoming call";
+/* Лента контакта: отметка «с переводом» у звонка */
+/* Экран контакта: кнопка «Инфо» (карточка контакта) */
+"communication.chat.info" = "Info";
+/* VoiceOver: кнопка звонка в шапке экрана контакта */
+"communication.chat.callLabel" = "Call";
+/* Список: секция звонков по ссылке */
+/* Поле поиска по контактам */
+"communication.search.prompt" = "Search contacts";
+/* Настройки → Общение: начинать звонок на громкой связи */
+"communication.settings.startOnSpeaker" = "Start calls on speaker";
+/* Пояснение к переключателю */
+"communication.settings.startOnSpeakerFooter" = "Without headphones a call starts at your ear, like a regular phone call. Turn this on to start on speaker. You can switch any time with the Audio button.";
+/* Кнопка «Позвонить по ссылке» — CommunicationEmptyView, CommunicationActionsView */
+"communication.action.callByLink" = "Call by link";
+/* Кнопка «Добавить контакт» */
+"communication.action.addContact" = "Add a contact";
+/* Подсказка под кнопками: кто платит (без цен и минут) */
+/* Заголовок секции «Контакты» */
+"communication.section.contacts" = "Contacts";
+/* Контакт без метки */
+"communication.contact.unnamed" = "Inly contact";
+/* Подпись контакта: был в сети недавно */
+"communication.contact.seenRecently" = "Online recently";
+/* Подпись контакта: давно не в сети (> 14 дней) — подсказка про новый QR */
+"communication.contact.seenLongAgo" = "Not online for a while — ask for a new QR code";
+/* Подпись контакта: собеседник удалил свои данные */
+"communication.contact.deleted" = "Deleted their data";
+/* Подпись контакта: заблокирован */
+"communication.contact.blocked" = "Blocked";
+/* Недавние: исходящий по ссылке */
+"communication.recent.outgoingLink" = "Call by link";
+/* Недавние: исходящий контакту; аргумент — имя */
+"communication.recent.outgoing" = "To %@";
+/* Недавние: входящий; аргумент — имя */
+"communication.recent.incoming" = "From %@";
+/* Недавние: не дозвонились */
+"communication.recent.notAnswered" = "No answer";
+/* Недавние: подпись «дата · длительность»; аргументы — дата и длительность */
+"communication.recent.detail" = "%1$@ · %2$@";
+/* Карточка: звонки выключены на сервере (features.calls = false) */
+"communication.unavailable" = "Calls are temporarily unavailable. Please try again later.";
+/* Карточка: список не загрузился */
+"communication.loadFailed" = "Couldn't load your contacts.";
+/* Кнопка «Повторить» в карточке ошибки */
+"communication.action.retry" = "Try again";
+/* «Вам не смогут дозвониться — разрешите уведомления Inly» — Предупреждение вкладки «Чаты»: iOS запретила уведомления и VoIP нет — входящий не дойдёт — CommunicationScreen.reachabilityBanner */
+"communication.readiness.unreachable" = "People can't reach you — allow notifications for Inly";
+/* Строка карточки контакта «Сохранить в контакты» (C-0018) — ContactDetailSheet */
+"communication.phoneContacts.save" = "Save to contacts";
+/* Пункт выбора: записать новым контактом телефона */
+"communication.phoneContacts.new" = "New contact";
+/* Пункт выбора: добавить к выбранному контакту телефона */
+"communication.phoneContacts.existing" = "Add to existing contact";
+/* Строка «Убрать из контактов телефона»: контакт уже записан — ContactDetailSheet */
+"communication.phoneContacts.unlink" = "Remove from phone contacts";
+/* Ошибка: нет права на контакты — ContactDetailViewModel */
+"communication.phoneContacts.denied" = "No access to contacts — allow it in phone settings";
+/* Ошибка: запись в Контакты не удалась — ContactDetailViewModel */
+"communication.phoneContacts.failed" = "Couldn't save to contacts";
+
+/* ═══ call — Звонок «Общения»: лист набора, ожидание, звонок, завершение (2.0) ═══ */
+/* Заголовок листа набора по ссылке — CallSetupSheet */
+"call.setup.titleLink" = "Call by link";
+/* Заголовок листа набора контакту; аргумент — имя */
+"call.setup.titleContact" = "Call %@";
+/* Чип языка: «Я говорю» */
+/* Чип языка: «Собеседник» */
+/* Галочка: показывать имя в превью ссылки */
+"call.setup.previewName" = "Show my name in the link preview";
+/* Главная кнопка листа по ссылке */
+"call.setup.sendLink" = "Send link";
+/* Главная кнопка листа контакту */
+"call.setup.call" = "Call";
+/* Нет разрешения на микрофон — исходящий не создаётся */
+"call.mic.denied" = "Allow the microphone in Settings → Inly to make calls";
+/* Кнопка «Открыть Настройки» */
+"call.mic.openSettings" = "Open Settings";
+/* Звонок: соединяемся */
+"call.state.connecting" = "Connecting…";
+/* Звонок контакту: звоним */
+"call.state.ringing" = "Ringing…";
+/* Звонок: связь восстанавливается */
+"call.state.reconnecting" = "Reconnecting…";
+/* Собеседник поставил звонок на удержание */
+"call.state.peerOnHold" = "The other person put the call on hold";
+/* Ожидание собеседника по ссылке — CallWaitingView */
+"call.waiting.title" = "Waiting for the other person…";
+/* Ожидание: подсказка */
+"call.waiting.subtitle" = "The call starts as soon as they open the link. Or show them this QR code.";
+/* VoiceOver: QR-код ссылки-звонка */
+"call.waiting.qrLabel" = "QR code of the call link";
+/* Кнопка «Отправить ссылку ещё раз» */
+"call.waiting.shareAgain" = "Send the link again";
+/* Баннер звонка без перевода */
+/* Предупреждение: скоро технический предел звонка */
+"call.warning.endsSoon" = "The call will end soon — you can call again";
+/* Предупреждение: баланс заканчивается */
+"call.warning.balance" = "Balance is running out — top up your account";
+/* Кнопка «Звук выкл.» */
+"call.control.mute" = "Mute";
+/* Кнопка «Завершить» */
+"call.control.end" = "End";
+/* Звонок: кнопка «Видео» на панели — включить или выключить свою камеру */
+"call.control.video" = "Video";
+/* Звонок: кнопка на своём превью в углу — сменить камеру (VoiceOver) */
+"call.video.flipCamera" = "Flip camera";
+/* Звонок: собеседник включил камеру, кадров ещё нет */
+"call.video.connecting" = "Connecting video…";
+/* Звонок: переключатель в баннере перевода — перевод голосом (выкл. — только субтитры, оригинал громче) */
+/* Звонок: камера запрещена в Настройках — видео не включить */
+"call.video.cameraDenied" = "Allow the camera in Settings → Inly to turn on video";
+/* Звонок: кнопка баннера «камера запрещена» — открыть Настройки */
+"call.video.openSettings" = "Open Settings";
+/* Лист набора: главная кнопка видеозвонка контакту */
+"call.setup.videoCall" = "Video call";
+/* Чат контакта: кнопка «Видеозвонок» в шапке (VoiceOver) */
+"communication.chat.videoLabel" = "Video call";
+/* Кнопка «Звук» — выбор, куда идёт звук звонка (SovaAudioRouteButton) */
+"call.control.audio" = "Audio";
+/* Кнопка «Свернуть» звонок в плашку (подпись для VoiceOver) */
+"call.control.minimize" = "Minimize call";
+/* Заголовок меню выбора звука */
+"call.route.menuTitle" = "Play audio through";
+/* Звук: разговорный динамик у уха */
+"call.route.phone" = "Phone";
+/* Звук: громкая связь */
+"call.route.speaker" = "Speaker";
+/* Звук: проводные наушники */
+"call.route.wired" = "Headphones";
+/* Плашка свёрнутого звонка: вернуться к звонку */
+"call.miniBar.return" = "Return to call";
+/* Статус: я на удержании (входящий сотовый) */
+"call.state.onHold" = "On hold";
+/* Экран входящего без CallKit: заголовок */
+"call.incoming.title" = "Incoming call";
+/* Звонок: входящий видеозвонок без CallKit — подпись над кнопками */
+"call.incoming.videoTitle" = "Incoming video call";
+/* Входящий: подпись «с переводом» */
+/* Входящий: подпись без перевода */
+"call.incoming.plain" = "Inly call";
+/* Входящий: кнопка «Ответить» */
+"call.incoming.answer" = "Answer";
+/* Входящий: кнопка «Отклонить» */
+"call.incoming.decline" = "Decline";
+/* Имя входящего, если контакта нет на этом iPhone (системный экран звонка) */
+"call.incoming.unknownName" = "Inly";
+/* Уведомление: входящий не принят — нет доступа к микрофону */
+"call.mic.deniedAnswer" = "Allow the microphone in Settings → Inly to answer calls";
+/* Заголовок того же уведомления */
+"call.mic.deniedTitle" = "Missed call in Inly";
+/* Субтитры: моя реплика */
+"call.subtitle.me" = "You";
+/* Субтитры: реплика собеседника (без имени) */
+"call.subtitle.peer" = "Them";
+/* Имя собеседника по ссылке, пока он не известен */
+"call.peer.guest" = "Link guest";
+/* Звонок завершён — CallEndedView */
+"call.ended.title" = "Call ended";
+/* Длительность звонка; аргумент — время */
+"call.ended.duration" = "Duration: %@";
+/* Причина: не отвечает */
+"call.ended.noAnswer" = "No answer";
+/* Причина: занято */
+"call.ended.busy" = "They're on another call";
+/* Причина: отклонил */
+"call.ended.declined" = "The other person declined";
+/* Причина: не дозвониться (блок не называется) */
+"call.ended.unreachable" = "Couldn't reach them. If they changed phones or reinstalled Inly, ask for a new QR code.";
+/* Причина: не открыл ссылку */
+"call.ended.waitTimeout" = "They haven't opened the link yet. It works for another hour.";
+/* Причина: обрыв связи */
+"call.ended.lostConnection" = "The connection dropped";
+/* Причина: технический предел длительности */
+"call.ended.maxDuration" = "The call reached its time limit — you can call again";
+/* Причина: баланс закончился */
+"call.ended.balanceEmpty" = "Your balance ran out";
+/* Причина: сервер перезапускается */
+"call.ended.serverShutdown" = "The service restarted — please call again";
+/* Кнопка «Перезвонить» */
+"call.ended.recall" = "Call again";
+/* Кнопка «Перезвонить по той же ссылке» */
+"call.ended.recallLink" = "Call again by the same link";
+/* Кнопка «Заблокировать» гостя по ссылке (на 24 ч) */
+"call.ended.blockGuest" = "Block for 24 hours";
+/* Ошибка: звонки выключены */
+"call.failure.callsOff" = "Calls are temporarily unavailable";
+/* Ошибка: не хватает баланса на перевод */
+"call.failure.balance" = "Not enough balance for the call";
+/* Ошибка: язык недоступен для перевода */
+/* Ошибка: сервер на пределе ёмкости */
+"call.failure.serverBusy" = "Busy right now — try again in a minute";
+/* Ошибка: слишком много звонков подряд */
+"call.failure.tooManyCalls" = "Too many calls in a row — try again later";
+"call.failure.callerBusy" = "You're already on a call — end it first";
+/* Ошибка: ссылка не действует */
+"call.failure.linkExpired" = "This call link no longer works — ask for a new one";
+/* Ошибка: звонок уже завершён */
+"call.failure.callEnded" = "This call has already ended";
+/* Ошибка: переводные звонки временно выключены (free_daily_cap) */
+/* Ошибка: нет связи с сервером */
+"call.failure.network" = "No connection to Inly. Check your internet connection.";
+/* Ошибка: прочее */
+"call.failure.generic" = "Something went wrong. Please try again.";
+
+/* ═══ invite — Приглашение в контакты: «Мой QR», сканер, ручной код, текст для отправки (2.0) ═══ */
+/* Заголовок листа «Добавить контакт» — InviteSheet */
+"invite.title" = "Add a contact";
+/* Вкладка листа «Мой QR» */
+"invite.tab.myQR" = "My QR";
+/* Вкладка листа «Сканировать» */
+"invite.tab.scan" = "Scan";
+/* Подсказка под QR */
+"invite.myQR.hint" = "Have the other person point the camera at this code";
+/* VoiceOver: QR-код приглашения */
+"invite.myQR.label" = "QR code of your invitation";
+/* Код приглашения для ручного ввода; аргумент — код XXXX-XXXX */
+"invite.myQR.code" = "Code: %@";
+/* Создаётся код */
+"invite.myQR.loading" = "Creating your code…";
+/* Чип «Язык собеседника» */
+/* Кнопка «Поделиться ссылкой» */
+"invite.shareLink" = "Share link";
+/* «Мой QR»: выбрать контакт iPhone и отправить ему приглашение в «Сообщениях» */
+"invite.sendToContact" = "Send to a contact";
+/* Подсказка: контакты привязаны к iPhone */
+"invite.tiedToPhone" = "Contacts are stored on this iPhone. On a new phone, add them again by QR code.";
+/* Поле «Как вас называть?» */
+"invite.name.title" = "Your name";
+/* Подсказка поля имени и запасное имя */
+"invite.name.prompt" = "Inly user";
+/* Пояснение под полем имени */
+"invite.name.footnote" = "The other person will see this name";
+/* Кнопка после ввода имени */
+"invite.name.continue" = "Continue";
+/* Подсказка сканера */
+"invite.scan.hint" = "Point the camera at the other person's QR code";
+/* Поле ручного ввода кода */
+"invite.scan.manualTitle" = "Invite code";
+/* Кнопка «Добавить» по коду */
+"invite.scan.add" = "Add";
+/* Подсказка в пустом поле ручного кода (формат кода; переводить не нужно) */
+"invite.scan.codePlaceholder" = "XXXX-XXXX";
+/* Нет разрешения на камеру */
+"invite.scan.cameraDenied" = "Allow the camera in Settings → Inly to scan QR codes — or enter the code below";
+/* Отсканирован не код Inly */
+"invite.scan.invalid" = "This doesn't look like an Inly code";
+/* Ошибка: своё приглашение */
+"invite.error.own" = "This is your own invitation";
+/* Ошибка: приглашение не действует */
+"invite.error.expired" = "This invite no longer works — ask for a new one";
+/* Ошибка: код не найден */
+"invite.error.notFound" = "Code not found — check it and try again";
+/* Ошибка: контакт не добавить (блок не называется) */
+"invite.error.unreachable" = "Couldn't add this contact";
+/* Текст ссылки-звонка на языке получателя; аргумент — ссылка */
+"invite.share.callText" = "Join my call in Inly — no app needed: %@";
+/* Текст приглашения в контакты на языке получателя; аргумент — ссылка */
+"invite.share.contactText" = "Add me in Inly: %@";
+/* Заголовок списка «Мои приглашения» — InviteListView */
+"invite.list.title" = "My invitations";
+/* Кнопка «Мои приглашения» на вкладке «Мой QR» */
+"invite.list.open" = "My invitations";
+/* Срок действия кода; аргумент — дата «13 окт., 14:32» */
+"invite.list.expires" = "Valid until %@";
+"invite.list.personal" = "My permanent link · revoke to get a new one";
+/* Кнопка «Отозвать» в строке и в подтверждении */
+"invite.list.revoke" = "Revoke";
+/* Вопрос подтверждения отзыва */
+"invite.list.confirmTitle" = "Revoke this invitation?";
+/* Пояснение под вопросом подтверждения */
+"invite.list.confirmMessage" = "The link and the QR code will stop working.";
+/* Пустой список */
+"invite.list.empty" = "No active invitations";
+/* Кнопка повтора после ошибки загрузки */
+"invite.list.retry" = "Try again";
+
+/* ═══ contact — Контакт: «Как записать?», карточка, блок, «Заблокированные» (2.0) ═══ */
+/* Поле «Как записать?» после погашения — ContactNameSheet */
+"contact.name.title" = "Name this contact";
+/* Пояснение: метка только на устройстве */
+"contact.name.footnote" = "Only you see this name";
+/* Кнопка «Сохранить» */
+"contact.name.save" = "Save";
+/* Контакт добавлен */
+"contact.added" = "Contact added";
+/* Карточка: «Говорит на» */
+/* Язык: автоматически (язык интерфейса собеседника) */
+/* Кнопка «Позвонить» */
+"contact.detail.call" = "Call";
+/* Кнопка «Переименовать» */
+"contact.detail.rename" = "Rename";
+/* Кнопка «Заблокировать» */
+"contact.detail.block" = "Block";
+/* Кнопка «Разблокировать» */
+"contact.detail.unblock" = "Unblock";
+/* Подтверждение блока */
+"contact.detail.blockConfirm" = "They won't be able to call or message you";
+/* Кнопка «Удалить контакт» */
+"contact.detail.delete" = "Delete contact";
+/* Кнопка «Пожаловаться» */
+/* Экран «Заблокированные» — BlockedContactsScreen */
+"contact.blocked.title" = "Blocked";
+/* Пусто */
+"contact.blocked.empty" = "No one is blocked";
+/* Гость по ссылке */
+"contact.blocked.guest" = "Link guest";
+/* Подпись гостя; аргумент — дата блока */
+"contact.blocked.guestDetail" = "%@ · blocked for 24 hours";
+/* «Инфо» контакта: медиа и файлы чата */
+"contact.media.title" = "Media and files";
+/* «Медиа и файлы»: пусто */
+"contact.media.empty" = "Photos, videos and documents from this chat will appear here";
+
+/* ═══ incoming — Ссылка «Общения», открытая на iPhone с Inly: ответ на звонок, «Добавить в контакты?» (2.0) ═══ */
+/* Проверяем ссылку — IncomingLinkSheet */
+"incoming.loading" = "Checking the link…";
+
+/* Ссылка не работает — IncomingLinkSheet, отказ */
+"incoming.failedTitle" = "This link doesn't work";
+/* Звонок по ссылке: заголовок; аргумент — имя звонящего */
+"incoming.call.title" = "%@ is calling you via Inly";
+/* Звонок по ссылке без имени */
+"incoming.call.titleNoName" = "You're being called via Inly";
+/* Подпись: с переводом */
+/* Подпись: без перевода */
+/* Карточка: звук идёт напрямую (WebRTC), без записи */
+/* Кнопка «Ответить» */
+"incoming.call.answer" = "Answer";
+/* Кнопка «Отклонить» */
+"incoming.call.decline" = "Decline";
+/* Приглашение: заголовок; аргумент — имя пригласившего */
+"incoming.contact.title" = "%@ wants to add you on Inly";
+/* Приглашение без имени */
+"incoming.contact.titleNoName" = "Add to your Inly contacts?";
+/* Кнопка «Добавить в контакты» */
+"incoming.contact.add" = "Add to contacts";
+
+/* ═══ web — Страница собеседника /c/<код> на сайте («Общение», фаза 3; в L10n.swift не попадает — Scripts/l10n-web-export.py) ═══ */
+/* Страница звонка: заголовок с именем звонящего; аргумент — имя из приглашения */
+"web.call.title" = "%@ is calling you via Inly";
+/* Страница звонка: заголовок без имени звонящего */
+"web.call.titleNoName" = "You're invited to a call in Inly";
+/* Страница звонка: подпись звонка с переводом */
+/* Страница звонка: подпись звонка без перевода */
+"web.call.plain" = "Call";
+/* Страница звонка: просьба не блокировать экран (Safari усыпляет страницу) */
+"web.call.keepScreenOn" = "Keep the screen on during the call";
+/* Страница звонка: главная кнопка — подключиться к звонку (жест запускает микрофон) */
+"web.call.join" = "Join";
+/* Страница звонка: подключение к звонку */
+"web.call.connecting" = "Connecting…";
+/* Страница звонка: ждём, когда звонящий будет на связи */
+"web.call.waiting" = "Waiting for the other person…";
+/* Страница звонка: идёт разговор */
+"web.call.active" = "On the call";
+/* Страница звонка: связь оборвалась и восстанавливается */
+"web.call.reconnecting" = "Reconnecting…";
+/* Страница звонка: связь собеседника оборвалась, ждём его */
+"web.call.peerAway" = "The other person's connection dropped — waiting…";
+/* Страница звонка: индикатор очереди — можно говорить */
+"web.call.yourTurn" = "Your turn";
+/* Страница звонка: индикатор — собеседник говорит */
+"web.call.speaking" = "Speaking…";
+/* Страница звонка: индикатор — идёт перевод */
+/* Страница звонка: кнопка выключить свой микрофон */
+"web.call.mute" = "Mute";
+/* Страница звонка: кнопка включить свой микрофон */
+"web.call.unmute" = "Unmute";
+/* Страница звонка: кнопка завершить звонок */
+"web.call.hangUp" = "Hang up";
+/* Страница звонка: кнопка «Видео» — включить или выключить свою камеру */
+"web.call.video" = "Video";
+/* Страница звонка: видео в этом браузере не соединилось, звонок идёт дальше */
+"web.call.videoFailed" = "Video didn't connect — the call continues";
+/* Страница звонка: браузер не дал камеру — как включить видео */
+"web.call.cameraDenied" = "Allow the camera for this site in the browser to turn on video";
+/* Страница звонка: звонок завершён */
+"web.call.ended" = "Call ended";
+/* Страница звонка: связь прервалась (после обрыва или ожидания) */
+"web.call.lost" = "The connection was lost";
+/* Страница звонка: кнопка «Позвать снова» — пуш звонящему */
+"web.call.callAgain" = "Call them back";
+/* Страница звонка: звонящему отправлено «собеседник снова на связи» */
+"web.call.callAgainSent" = "We've let them know — wait for the call";
+/* Страница звонка: перевод выключен посреди звонка */
+/* «Звонок скоро завершится. Собеседник сможет перезвонить вам по той же ссылке.» — Страница звонка у гостя: звонок скоро завершится (технический предел); перезванивает звонящий по той же ссылке */
+"web.call.endingSoon" = "The call will end soon. The caller can call you again on the same link.";
+/* Страница звонка: ссылка истекла или не найдена */
+"web.call.linkExpired" = "This call link no longer works — ask for a new one";
+/* Страница звонка: звонок уже закончился */
+"web.call.alreadyEnded" = "The call has already ended";
+/* Страница звонка: к звонку уже подключился другой человек */
+"web.call.busy" = "Someone has already joined this call";
+/* Страница звонка: звонки временно выключены на сервере */
+"web.call.unavailable" = "Calls are temporarily unavailable";
+/* Страница звонка: браузер не дал микрофон */
+"web.call.micDenied" = "Microphone access is blocked";
+/* Страница звонка: как включить микрофон в браузере */
+"web.call.micHowTo" = "Allow the microphone for this site in your browser settings, then reload the page.";
+/* Страница звонка: встроенный браузер мессенджера — откройте в настоящем браузере */
+"web.call.openInBrowser" = "Open this link in Safari or Chrome";
+/* Страница звонка: почему нужен другой браузер */
+"web.call.openInBrowserHint" = "The browser inside this app can't use the microphone.";
+/* Страница звонка: кнопка скопировать ссылку */
+"web.call.copyLink" = "Copy link";
+/* Страница звонка: ссылка скопирована */
+"web.call.copied" = "Copied";
+/* Страница звонка: открыть ссылку в Safari (iPhone) */
+"web.call.openSafari" = "Open in Safari";
+/* Страница звонка: открыть ссылку в Chrome (Android) */
+"web.call.openChrome" = "Open in Chrome";
+/* Страница после звонка: призыв поставить приложение */
+"web.call.cta" = "Get Inly and call in the messenger";
+/* Страница: открыть ссылку в приложении Inly */
+"web.call.openInApp" = "Open in Inly";
+/* Страница после звонка: ссылка пожаловаться */
+"web.call.report" = "Something wrong? Report";
+/* Страница: причина жалобы — спам */
+"web.call.reportSpam" = "Spam";
+/* Страница: причина жалобы — оскорбления */
+"web.call.reportAbuse" = "Abuse";
+/* Страница: причина жалобы — другое */
+"web.call.reportOther" = "Other";
+/* Страница: жалоба отправлена */
+"web.call.reportThanks" = "Thank you, we'll take a look";
+/* Страница звонка: подпись блока субтитров (для VoiceOver) */
+"web.call.subtitles" = "Subtitles";
+/* Страница звонка: ползунок громкости настоящего голоса собеседника под переводом */
+"web.call.originalVolume" = "Their voice in the call";
+/* Страница приглашения в контакты: заголовок; аргумент — имя пригласившего */
+"web.invite.title" = "%@ invites you to Inly";
+/* Страница приглашения в контакты: заголовок без имени */
+"web.invite.titleNoName" = "You're invited to Inly";
+/* Страница приглашения: подпись кода для ручного ввода */
+"web.invite.code" = "Invitation code";
+/* Страница приглашения: кнопка скопировать код для ручного ввода */
+"web.invite.copyCode" = "Copy code";
+/* «После установки: Общение → Добавить контакт → Сканировать → введите код под камерой» — Страница приглашения: где в приложении ввести код (вкладка «Общение», кнопка «Добавить контакт», вкладка «Сканировать», поле «Код из приглашения») */
+"web.invite.steps" = "After installing: Chats → Add a contact → Scan → enter the code under the camera";
+/* Страница приглашения: код уже использован или истёк */
+"web.invite.used" = "This invite no longer works — ask for a new one";
+/* Страница: кнопка App Store */
+"web.store.appStore" = "Download on the App Store";
+/* Страница: кнопка Google Play */
+"web.store.googlePlay" = "Get it on Google Play";
+/* Страница: описание для превью ссылки в мессенджере (OG), без чисел и цен */
+"web.page.description" = "Inly is a messenger for your own people — the other person needs no app";
+
+/* Пуш входящего звонка без CallKit (сервер, loc-key; ERR-0207, 12.10) — call-push.mjs */
+"push.call.incoming" = "Someone is calling you in Inly — open the app to answer.";
+/* Пуш пропущенного звонка (сервер, loc-key; ERR-0207) — call-push.mjs */
+"push.call.missed" = "Missed call in Inly.";
+/* Пуш звонящему: собеседник открыл ссылку звонка (сервер, loc-key; ERR-0207) — call-push.mjs */
+"push.call.linkOpened" = "The person opened your call link — call them now?";
+/* Пуш звонящему: собеседник снова на связи (сервер, loc-key; ERR-0207) — call-push.mjs */
+"push.call.peerBack" = "Your contact is back online — call back?";
+/* Кнопка баннера «На удержании»: снять звонок с удержания (12.10) — CallActiveView */
+"call.holdResume" = "Resume";
+
+/* ---- Сообщения «Общения» (2.0-B, Ф9) ---- */
+/* Чат: «Вы» в цитате ответа и полоске «Ответ …» */
+"chat.you" = "You";
+/* Чат: пустая лента, когда сообщения включены */
+"chat.empty" = "No messages yet — write or call, and the history will appear here";
+/* Чат: разделитель перед первым непрочитанным */
+"chat.newMessages" = "New messages";
+/* Чат: разделитель дня — сегодня */
+"chat.day.today" = "Today";
+/* Чат: разделитель дня — вчера */
+"chat.day.yesterday" = "Yesterday";
+/* Чат: пузырь удалённого у всех сообщения */
+"chat.message.deleted" = "This message was deleted";
+/* Чат: время изменённого сообщения; аргумент — время */
+"chat.message.metaEdited" = "%@ · edited";
+/* Чат: метка пересланного сообщения */
+"chat.message.forwarded" = "Forwarded";
+/* Чат: вместо текста, если конверт сообщения не расшифровался (SealedMessagesBackend) */
+"chat.message.unreadable" = "🔒 Couldn't decrypt this message";
+/* Чат: подпись под пузырём, когда показан оригинал */
+/* Чат: подпись под переведённым пузырём */
+/* Чат: VoiceOver — сообщение отправляется */
+"chat.status.sending" = "Sending";
+/* Чат: VoiceOver — отправлено */
+"chat.status.sent" = "Sent";
+/* Чат: VoiceOver — доставлено */
+"chat.status.delivered" = "Delivered";
+/* Чат: VoiceOver — прочитано */
+"chat.status.read" = "Read";
+/* Чат: VoiceOver — не отправлено */
+"chat.status.failed" = "Not sent";
+/* Чат: под неотправленным — повторить касанием */
+"chat.failure.retry" = "Not sent — tap to try again";
+/* Чат: не отправлено — контакт у меня в блоке */
+"chat.failure.blocked" = "Not sent — unblock this contact to write";
+/* Чат: не отправлено — собеседнику нужно обновить приложение */
+"chat.failure.outdated" = "Not sent — the other person needs to update Inly";
+/* Чат: не отправлено — контакт удалил свои данные */
+"chat.failure.deleted" = "Not sent — the contact deleted their data";
+/* Чат: не отправлено — модерация */
+"chat.failure.rejected" = "Not sent — the message breaks the rules";
+/* Чат: слишком длинное сообщение */
+"chat.failure.tooLong" = "The message is too long — shorten it";
+/* Чат: слишком много сообщений подряд */
+"chat.failure.tooMany" = "Too many messages — try again in a minute";
+/* Чат: сообщения выключены на сервере */
+"chat.failure.off" = "Messages are temporarily unavailable";
+/* Чат: на перевод не хватает токенов — оригинал остаётся */
+/* Чат: перевод сообщений выключен на сервере */
+/* Чат: перевод не удался */
+/* Чат: изменить / удалить не удалось */
+"chat.action.failed" = "Didn't work — check the connection and try again";
+/* Чат: подсказка в пустом поле композера */
+"chat.composer.placeholder" = "Message";
+/* Чат: VoiceOver кнопки «Отправить» */
+"chat.composer.send" = "Send";
+/* Чат: полоска над композером — изменение сообщения */
+"chat.composer.editing" = "Editing message";
+/* Чат: полоска над композером — ответ; аргумент — имя или «Вы» */
+"chat.composer.replyTo" = "Reply to %@";
+/* Чат: вместо композера — контакт в блоке */
+"chat.composer.blocked" = "You blocked this contact. Unblock them in Info to write.";
+/* Чат: вместо композера — контакт удалил данные */
+"chat.composer.peerDeleted" = "The contact deleted their data — you can't write to them";
+/* Чат: шапка и строка чата — собеседник печатает */
+"chat.header.typing" = "typing…";
+/* Чат: шапка — собеседник в сети */
+"chat.header.online" = "online";
+/* Чат: шапка — был(а) в сети; аргумент — дата и время */
+"chat.header.lastSeen" = "last seen %@";
+/* Чат: меню — реакция */
+"chat.menu.react" = "React";
+/* Чат: меню — ответить */
+"chat.menu.reply" = "Reply";
+/* Чат: меню — переслать */
+"chat.menu.forward" = "Forward";
+/* Чат: меню — копировать */
+"chat.menu.copy" = "Copy";
+/* Чат: меню — поделиться текстом (ответ Inly) */
+/* Чат: меню — прочитать ответ Inly вслух системным голосом */
+/* Чат: меню — остановить чтение вслух */
+/* Чат: меню — изменить */
+"chat.menu.edit" = "Edit";
+/* Чат: меню — отправить ещё раз */
+"chat.menu.retry" = "Send again";
+/* Чат: меню — удалить */
+"chat.menu.delete" = "Delete";
+/* Чат: VoiceOver меню «Ещё» в шапке */
+"chat.menu.more" = "More";
+/* Чат: вопрос удаления сообщения */
+"chat.delete.title" = "Delete message?";
+/* Чат: удалить у меня */
+"chat.delete.forMe" = "Delete for me";
+/* Чат: удалить у всех */
+"chat.delete.forEveryone" = "Delete for everyone";
+/* Чат: лист «Переслать» — заголовок */
+"chat.forward.title" = "Forward to";
+/* Чат: лист «Переслать» — других контактов нет */
+"chat.forward.empty" = "No other contacts yet";
+/* Список чатов: превью своего сообщения; аргумент — начало текста */
+"chat.preview.you" = "You: %@";
+/* Звонок: кнопка «Чат» с гостем по ссылке */
+"call.control.chat" = "Chat";
+/* Звонок: кнопка «Чат» с числом непрочитанных; аргумент — число */
+"call.control.chatUnread" = "Chat (%lld)";
+/* Звонок: заголовок листа чата с гостем */
+"call.chat.title" = "Chat";
+/* Звонок: пустой чат с гостем */
+"call.chat.empty" = "Write to the other person — they see messages on the call page";
+/* Звонок: чат только с гостем в браузере */
+"call.chat.unavailable" = "Chat works only with someone who joined from the link in a browser";
+/* Звонок: чат закрыт — звонок завершён */
+"call.chat.ended" = "The call has ended — the chat is closed";
+/* Звонок: реплика не отправлена — собеседник не на связи */
+"call.chat.peerOffline" = "Not sent — the other person isn't connected";
+/* Звонок: реплика не отправлена (прочее) */
+"call.chat.notSent" = "Not sent";
+/* Звонок: реплика ушла без перевода */
+/* Звонок: реплика ушла без перевода — нет токенов */
+/* Пуш сервера «Новое сообщение» (loc-key, без имени и текста) */
+"push.message.new" = "New message in Inly";
+/* Уведомление о сообщении: действие «Ответить» */
+"push.message.reply" = "Reply";
+/* Уведомление о сообщении: кнопка поля ответа */
+"push.message.replySend" = "Send";
+/* Уведомление о сообщении: подсказка поля ответа */
+"push.message.replyPlaceholder" = "Message";
+/* Страница гостя: окно чата */
+"web.call.chat.title" = "Chat";
+/* Страница гостя: пустой чат */
+"web.call.chat.empty" = "Write a message — the other person sees it in the app";
+/* Страница гостя: подсказка поля чата */
+"web.call.chat.placeholder" = "Message";
+/* Страница гостя: кнопка «Отправить» */
+"web.call.chat.send" = "Send";
+/* Страница гостя: реплика не отправлена */
+"web.call.chat.failed" = "Not sent";
+/* Страница гостя: собеседник не на связи */
+"web.call.chat.peerOffline" = "Not sent — the other person isn't connected";
+/* Страница гостя: реплика ушла без перевода */
+/* Страница гостя: модерация */
+"web.call.chat.rejected" = "Not sent — the message breaks the rules";
+/* Страница гостя: слишком длинное */
+"web.call.chat.tooLong" = "Too long — shorten the message";
+/* Страница гостя: слишком много сообщений */
+"web.call.chat.tooMany" = "Too many messages — wait a minute";
+/* Чат: свайп — закрепить чат вверху списка */
+"chat.list.pin" = "Pin";
+/* Чат: свайп — открепить */
+"chat.list.unpin" = "Unpin";
+/* Чат: свайп — без звука (сообщения без уведомлений) */
+"chat.list.mute" = "Mute";
+/* Чат: свайп — снова со звуком */
+"chat.list.unmute" = "Unmute";
+/* Чат: свайп — убрать в архив */
+"chat.list.archive" = "Archive";
+/* Чат: вернуть из архива в список */
+"chat.list.unarchive" = "Unarchive";
+/* Чат: свайп — удалить чат */
+"chat.list.delete" = "Delete";
+/* Чат: VoiceOver — чат закреплён */
+"chat.list.pinned" = "Pinned";
+/* Чат: VoiceOver — чат без звука */
+"chat.list.muted" = "Muted";
+/* Список чатов: раздел «Архив» */
+"chat.list.archiveTitle" = "Archived";
+/* Список чатов: нельзя закрепить больше N чатов */
+"chat.list.pinLimit" = "You can pin up to %d chats";
+/* Список чатов: вопрос «Удалить чат с …?» */
+"chat.list.deleteTitle" = "Delete chat with %@?";
+/* Список чатов: пояснение к удалению чата */
+"chat.list.deleteMessage" = "The contact and the chat history will be removed from this iPhone. If they write again, the chat comes back.";
+/* Список чатов: кнопка подтверждения «Удалить чат» */
+"chat.list.deleteConfirm" = "Delete chat";
+/* Список чатов: действие не удалось */
+"chat.list.failed" = "Couldn’t change the chat. Check the connection and try again.";
+/* Чат: меню шапки — поиск по сообщениям */
+"chat.search.action" = "Search";
+/* Чат: поле поиска по сообщениям */
+"chat.search.prompt" = "Search in chat";
+/* Чат: поиск ничего не нашёл */
+"chat.search.empty" = "Nothing found";
+/* Настройки → Общение: переход «Конфиденциальность в чатах» */
+"communication.settings.privacy" = "Chat privacy";
+/* Конфиденциальность: «был(а) в сети» и «в сети» */
+"communication.settings.lastSeen" = "Last seen & online";
+/* Конфиденциальность: пояснение — взаимно */
+"communication.settings.lastSeenFooter" = "If you turn this off, others won’t see when you were online, and you won’t see theirs.";
+/* Конфиденциальность: отчёты о прочтении */
+"communication.settings.readReceipts" = "Read receipts";
+/* Конфиденциальность: пояснение к отчётам — взаимно */
+"communication.settings.readReceiptsFooter" = "If you turn this off, others won’t see that you read their messages, and you won’t see that they read yours.";
+/* Конфиденциальность: настройки не загрузились или не сохранились */
+"communication.settings.privacyFailed" = "Settings are unavailable — check the connection and try again.";
+/* Вкладка и заголовок списка чатов (как в WhatsApp; владелец 15.10) */
+"chat.list.title" = "Chats";
+/* Список чатов: кнопка «+» (меню «Добавить контакт» / «Позвонить по ссылке») */
+"chat.list.newChat" = "New chat";
+/* Настройки → Общение: фото профиля */
+"communication.settings.photo" = "Profile photo";
+/* Фото профиля: выбрать из галереи */
+"communication.settings.photoChoose" = "Choose photo";
+/* Фото профиля: удалить */
+"communication.settings.photoRemove" = "Remove photo";
+/* Фото профиля: кто видит */
+"communication.settings.photoFooter" = "Your contacts see your photo, and so does the person you call by link if “Show my name” is on.";
+/* Фото профиля: не сохранилось */
+"communication.settings.photoFailed" = "Couldn’t save the photo. Check the connection and try again.";
+/* Чат: плашка закреплённого сообщения под шапкой */
+"chat.pinned.title" = "Pinned message";
+/* Чат: плашка закрепа, когда закреплённых несколько; аргументы — номер текущего и сколько всего (C-0056) */
+"chat.pinned.position" = "Pinned %1$lld of %2$lld";
+/* Чат: кнопка плашки и заголовок листа со всеми закреплёнными (C-0056) */
+"chat.pinned.all" = "Pinned messages";
+/* Чат: лист закреплённых — снять все закрепы чата (C-0056) */
+"chat.pinned.unpinAll" = "Unpin all";
+/* «Прикрепить» — скрепка композера (VoiceOver), Ф9b */
+"chat.attach.menu" = "Attach";
+/* Меню скрепки: фото и видео из галереи */
+"chat.attach.photos" = "Photos and videos";
+/* Меню скрепки: камера */
+"chat.attach.camera" = "Camera";
+/* Меню скрепки и вид вложения: документ */
+"chat.attach.document" = "Document";
+/* Вид вложения в превью чата и цитате: фото */
+"chat.attach.kindPhoto" = "Photo";
+/* Вид вложения: видео */
+"chat.attach.kindVideo" = "Video";
+/* Вид вложения: голосовое сообщение */
+"chat.attach.kindVoice" = "Voice message";
+/* Вложение: открыть (подсказка VoiceOver) */
+"chat.attach.open" = "Open";
+/* Вложение: скачать */
+"chat.attach.download" = "Download";
+/* Вложение: файла уже нет ни на телефоне, ни на сервере */
+"chat.attach.gone" = "File unavailable";
+/* Лист отправки фото и видео: HD-качество */
+"chat.attach.hd" = "HD quality";
+/* Лист отправки: подсказка поля подписи */
+"chat.attach.captionPrompt" = "Add a caption";
+/* Отказ: файл больше предела сервера (%lld — мегабайты) */
+"chat.attach.failureTooLarge" = "Files up to %lld MB can be sent";
+/* Отказ: тип файла не подходит */
+"chat.attach.failureType" = "This file can't be sent";
+/* Отказ: суточный предел файлов */
+"chat.attach.failureQuota" = "Too many files today — try again tomorrow";
+/* Отказ: файл не подготовить (повреждён или формат неизвестен) */
+"chat.attach.failurePrepare" = "Couldn't prepare the file";
+/* Микрофон композера: подпись VoiceOver и подсказка короткого касания */
+"chat.voice.record" = "Hold to record a voice message";
+/* Запись голосового: влево — отмена */
+"chat.voice.slideCancel" = "Slide to cancel";
+/* Запись голосового: замок — без удержания (VoiceOver) */
+"chat.voice.lock" = "Record hands-free";
+/* Нет доступа к микрофону для голосового */
+"chat.voice.micDenied" = "Allow the microphone in Settings to record voice messages";
+/* Нет доступа к камере для вложения в чат (ERR-0241) */
+"chat.attach.cameraDenied" = "Allow the camera in Settings → Inly to take photos and videos for chats";
+/* Кнопка подсказки «нет доступа к камере»: страница Inly в Настройках iPhone (ERR-0241) */
+"chat.attach.openSettings" = "Open Settings";
+/* Во время разговора или звонка голосовое не записать и не прослушать */
+"chat.voice.busy" = "Voice messages can't be recorded or played during a conversation or call";
+/* Голосовое: слушать (VoiceOver) */
+"chat.voice.play" = "Play";
+/* Голосовое: пауза (VoiceOver) */
+"chat.voice.pause" = "Pause";
+/* Голосовое: скорость (%@ — число, «1,5») */
+"chat.voice.speed" = "%@×";
+

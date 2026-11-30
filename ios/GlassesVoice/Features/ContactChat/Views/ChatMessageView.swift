@@ -1,0 +1,108 @@
+//
+//  ChatMessageView.swift
+//  Inly · Экран контакта · Подвью
+//
+//  Что делает: сообщение ленты — пузырь кита и меню долгого нажатия «как в WhatsApp»: реакции, ответить, переслать,
+//  копировать, изменить, отправить ещё раз, удалить; касание «не отправлено» — повтор отправки.
+//  Свайп вправо — «Ответить», влево — «Переслать»; касание цитаты — к исходному; «Закрепить» в меню (приёмка 15.10).
+//  Зачем: 2.0-B, Ф9 (владелец 12.10); пункты меню зависят от `ChatMessageRow` (что можно), действие уходит одним
+//  замыканием.
+//  Связи: InlyMessageBubble, ChatMessageRow, ChatMessageAction, ContactChatScreen.
+//
+
+import SwiftUI
+
+/// Сообщение ленты с меню.
+struct ChatMessageView: View {
+    /// Сообщение.
+    let row: ChatMessageRow
+    /// Намерение.
+    let onAction: (ChatMessageAction) -> Void
+
+    /// Сдвиг пузыря пальцем (вправо — «Ответить», влево — «Переслать»).
+    @State private var swipe: CGFloat = 0
+
+    /// Пузырь с касанием, свайпом и меню.
+    var body: some View {
+        InlyMessageBubble(text: row.text, meta: row.meta, statusSymbol: row.statusSymbol,
+                          statusHighlighted: row.statusHighlighted, statusLabel: row.statusLabel, header: row.header,
+                          quoteTitle: row.quoteTitle, quoteText: row.quoteText, reaction: row.reaction, footnote: row.footnote,
+                          footnoteIsError: row.footnoteIsError, isMine: row.isMine, isMuted: row.isDeleted,
+                          rightToLeft: row.rightToLeft, highlighted: row.highlighted, showsTail: row.showsTail,
+                          onQuoteTap: row.replyToID == nil ? nil : { onAction(.openQuote) }, attachment: row.attachment,
+                          onAttachmentTap: { onAction(.openAttachment) }, onVoicePlay: { onAction(.playVoice) },
+                          onVoiceSpeed: { onAction(.voiceSpeed) })
+            .contentShape(Rectangle())
+            .onTapGesture { onAction(.tap) }
+            .contextMenu { if !row.isDeleted { menu } }
+            .offset(x: swipe)
+            .background(alignment: swipe > 0 ? .leading : .trailing) { swipeIcon }
+            .gesture(InlyHorizontalPan(onChange: dragged, onEnd: released))
+            .sensoryFeedback(.impact(weight: .light), trigger: abs(swipe) >= InlySpacing.messageSwipeThreshold)
+    }
+
+    /// Значок под пузырём, пока его тянут: «Ответить» слева, «Переслать» справа.
+    @ViewBuilder
+    private var swipeIcon: some View {
+        if swipe != 0 {
+            Image(sova: swipe > 0 ? InlySymbol.reply : InlySymbol.forward)
+                .inlyFont(.headline)
+                .foregroundStyle(InlyColor.accent)
+                .opacity(min(1, abs(swipe) / InlySpacing.messageSwipeThreshold))
+                .padding(.horizontal, InlySpacing.m)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Палец двигается: вправо — только если можно ответить, влево — если можно переслать; дальше порога — туго.
+    private func dragged(_ offset: CGFloat) {
+        guard !row.isDeleted, offset > 0 ? row.canReply : row.canReact else { swipe = 0; return }
+        // Сдвиг с «резинкой» за порогом.
+        let limit = InlySpacing.messageSwipeThreshold
+        let distance = abs(offset)
+        let eased = distance <= limit ? distance : limit + (distance - limit) * 0.3
+        swipe = offset > 0 ? eased : -eased
+    }
+
+    /// Палец отпущен: за порогом — ответить / переслать; пузырь возвращается на место.
+    private func released(_ offset: CGFloat, _ velocity: CGFloat) {
+        if swipe >= InlySpacing.messageSwipeThreshold { onAction(.reply) }
+        if swipe <= -InlySpacing.messageSwipeThreshold { onAction(.forward) }
+        withAnimation(.snappy) { swipe = 0 }
+    }
+
+    /// Пункты меню долгого нажатия.
+    @ViewBuilder
+    private var menu: some View {
+        if row.canReact {
+            Menu {
+                ForEach(MessagesTuning.reactions, id: \.self) { emoji in
+                    Button(emoji) { onAction(.react(emoji)) }
+                }
+            } label: {
+                Label(L10n.Chat.menuReact, sova: InlySymbol.reaction)
+            }
+        }
+        if row.canReply { Button { onAction(.reply) } label: { Label(L10n.Chat.menuReply, sova: InlySymbol.reply) } }
+        if row.canReply {
+            Button { onAction(.pin) } label: { Label(row.isPinned ? L10n.Chat.listUnpin : L10n.Chat.listPin, sova: InlySymbol.pinMessage) }
+        }
+        if row.canReact { Button { onAction(.forward) } label: { Label(L10n.Chat.menuForward, sova: InlySymbol.forward) } }
+        if row.copyText != nil { Button { onAction(.copy) } label: { Label(L10n.Chat.menuCopy, sova: InlySymbol.copy) } }
+        if row.canEdit { Button { onAction(.edit) } label: { Label(L10n.Chat.menuEdit, sova: InlySymbol.edit) } }
+        if row.canRetry { Button { onAction(.retry) } label: { Label(L10n.Chat.menuRetry, sova: InlySymbol.refresh) } }
+        Button(role: .destructive) { onAction(.delete) } label: { Label(L10n.Chat.menuDelete, sova: InlySymbol.delete) }
+    }
+}
+
+#if DEBUG
+#Preview("Сообщение с меню") {
+    VStack {
+        ChatMessageView(row: ChatMessageRow(message: ChatPreviewData.messages[0], peerName: String("Anna"), replied: nil)) { _ in }
+        ChatMessageView(row: ChatMessageRow(message: ChatPreviewData.messages[1], peerName: String("Anna"),
+                                            replied: ChatPreviewData.messages[0])) { _ in }
+    }
+    .padding()
+    .inlyPreviewCanvas()
+}
+#endif

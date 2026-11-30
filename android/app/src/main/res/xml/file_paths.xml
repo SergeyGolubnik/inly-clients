@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Папки, которые приложение отдаёт другим приложениям по адресу content://: файлы вложений (открыть документ
+     системой) и снимок камеры (камера пишет в него по адресу, который даёт приложение). -->
+<paths>
+    <files-path name="attachments" path="attachments/" />
+    <cache-path name="camera" path="camera/" />
+</paths>

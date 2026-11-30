@@ -1,0 +1,6 @@
+/* AppShortcuts.strings (ru) — фразы Siri; ключ = английская фраза из AppIntents.swift, ${applicationName} обязателен. */
+"Start a conversation in ${applicationName}" = "Начни разговор в ${applicationName}";
+"Stop the conversation in ${applicationName}" = "Заверши разговор в ${applicationName}";
+"Talk to ${applicationName}" = "Поговорить с ${applicationName}";
+"Call ${contact} in ${applicationName}" = "Позвони ${contact} в ${applicationName}";
+"Call ${contact} with ${applicationName}" = "Звонок ${contact} через ${applicationName}";

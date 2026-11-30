@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки, которых нет на iOS: пишутся руками здесь и в values-de, -es, -fr, -ru, -uk/strings_android.xml.
+     Общие с iOS строки — strings.xml, prompts.xml, plurals.xml: их создаёт scripts/l10n-import-ios.py
+     (.tech/conventions.md §7). -->
+<resources>
+    <!-- Имя приложения под значком и в системных списках; имя собственное, не переводится. -->
+    <string name="app_name" translatable="false">Inly</string>
+    <!-- Канал уведомлений идущего разговора: имя видно в настройках уведомлений Android. -->
+    <string name="notification_session_channel">Conversation</string>
+    <!-- Запрос поиска мест на сервер (не видит пользователь): что искать и город; ответ — названия и адреса (ADR-A13). -->
+    <!-- Экран «Возможности» и ответ модели: навигатор не выбран и не установлен — карты по умолчанию телефона. -->
+    <!-- Окно-объяснение перед системным запросом разрешения (политика Play): перейти к запросу. -->
+    <!-- Окно-объяснение перед системным запросом разрешения: отказаться без запроса. -->
+    <!-- Заголовок объяснения перед запросом доступа к контактам. -->
+    <!-- Объяснение перед запросом контактов: что читается, что уходит модели, что остаётся на телефоне. -->
+    <!-- Заголовок объяснения перед запросом доступа к календарю. -->
+    <!-- Объяснение перед запросом календаря: чтение событий и запись событий и напоминаний. -->
+    <!-- Заголовок объяснения перед запросом приблизительного местоположения. -->
+    <!-- Объяснение перед запросом грубой геолокации: только город, координаты не покидают телефон. -->
+    <!-- Заголовок раздела Настроек «Язык» (язык приложения, Android 13+). -->
+    <string name="settings_language_header">Language</string>
+    <!-- Кнопка раздела «Язык»: системные настройки языка приложения. -->
+    <string name="settings_language_open">App language</string>
+    <!-- Подпись раздела «Язык»: язык интерфейса. -->
+    <string name="settings_language_footer">The app interface language.</string>
+    <!-- Экран «Возможности», раздел «Звонки и сообщения»: правило «только после да» (на Android — без слова «iOS»). -->
+    <!-- Строка разрешения на экране «Возможности»: отказано навсегда — включить в настройках телефона. -->
+    <!-- Настройки, раздел «Баланс»: как начисляются токены (покупка — через Google Play). -->
+    <!-- Настройки, раздел «Мои данные»: что остаётся после удаления (UUID в защищённом хранилище телефона). -->
+    <string name="settings_data_footerAndroid">The device identifier is a random UUID in the phone\'s protected storage (no account). It survives deletion; the starting balance is not granted again. Settings, notes and memory on the phone are erased too.</string>
+    <!-- Промпт: описание инструмента find_places на Android — поиск в интернете у города, без расстояний (ADR-A13). -->
+    <!-- Промпт: ответ find_places на Android — пересказ найденного поиском с адресами и предложение маршрута. -->
+    <!-- Настройки, раздел «Подсказки»: карточка Inly в Google Play (iOS — «в App Store», settings_help_rateApp). -->
+    <string name="settings_help_rateAppAndroid">Rate Inly on Google Play</string>
+    <!-- Настройки, «Конфиденциальность»: выключатель статистики; на Android отчётов о сбоях нет (iOS — settings_privacy_analytics_toggle). -->
+    <!-- Настройки, «Конфиденциальность»: пояснение под выключателем статистики, без отчётов о сбоях (iOS — settings_privacy_analytics_footer). -->
+    <!-- Экран согласия, пункт «аналитика»: без отчётов о сбоях — на Android их нет (iOS — consent_point_analytics). -->
+    <!-- Строка маршрута переводчика: встроенный микрофон словами — Android называет его моделью телефона (iOS — audio_port_builtInMic с «iPhone»). -->
+    <!-- Строка маршрута переводчика: громкий динамик телефона (iOS — audio_port_builtInSpeaker). -->
+    <!-- Строка маршрута переводчика: разговорный динамик у уха (iOS — audio_port_builtInReceiver). -->
+    <!-- Строка маршрута переводчика: две точки через запятую («Два потока»: гарнитура и телефон), как iOS joined(", "). -->
+    <!-- Покупка: Google Play не принимает оплату с аккаунта (BILLING_UNAVAILABLE — страна, способ оплаты); 04.10 аккаунт из России видел «проверьте связь». -->
+    <!-- Покупка: пакет сейчас недоступен в Google Play (ITEM_UNAVAILABLE). -->
+    <!-- Покупка: прочий отказ Google Play с кодом ответа Play Billing — по коду агент находит причину. -->
+    <!-- Карточка контакта: вопрос перед «Удалить контакт» (у iOS подтверждение без текста; блок D паритета). -->
+    <string name="contact_detail_deleteConfirmAndroid">Delete this contact? It disappears from Chats. You can add the person again by QR code or link.</string>
+    <!-- Звонок: в группе звонка уже три участника, `409 call_group_full` (нет в iOS, блок E паритета). -->
+    <string name="call_failure_groupFullAndroid">This call already has the maximum number of people. Call again later.</string>
+    <!-- Звонок: название канала уведомлений о звонках (Android; блок E). -->
+    <string name="call_channel_nameAndroid">Calls</string>
+    <!-- Звонок: описание канала уведомлений о звонках (Android; блок E). -->
+    <string name="call_channel_descriptionAndroid">Incoming and missed calls in Inly.</string>
+    <!-- Звонок: текст уведомления идущего звонка рядом с именем собеседника (Android; блок E). -->
+    <string name="call_notification_ongoingAndroid">Call in progress</string>
+    <!-- Меню «Прикрепить»: снять видео системной камерой (на iOS камера выбирает фото или видео сама). -->
+    <string name="chat_attach_videoAndroid">Record video</string>
+    <!-- Звонок: видео здесь невозможно (нет камеры или H.264, сервер выключил видео) — звонок идёт со звуком -->
+    <string name="call_video_unavailableAndroid">Video isn\'t available on this phone — the call continues with sound</string>
+    <!-- Системные контакты (C-0018): имя аккаунта и действия в карточке контакта телефона -->
+    <string name="contacts_accountAndroid" translatable="false">Inly</string>
+    <string name="contacts_messageAndroid">Message in Inly</string>
+    <string name="contacts_callAndroid">Call in Inly</string>
+    <string name="contacts_videoAndroid">Video in Inly</string>
+</resources>

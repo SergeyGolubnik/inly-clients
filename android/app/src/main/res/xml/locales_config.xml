@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Языки приложения для системных настроек (Android 13+: «Язык приложения»). Их три — английский (базовый), русский
+     и немецкий (ADR-033, H-0033), как и в :core/res/values* и на iOS; новый язык добавляется сюда, в localeFilters
+     (app/build.gradle.kts) и папкой values-<код> в :core. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="ru" />
+    <locale android:name="de" />
+</locale-config>

@@ -1,0 +1,173 @@
+//
+//  CommunicationScreen.swift
+//  Inly · Общение: вкладка
+//
+//  Что делает: первая вкладка «Общение» — заголовок; карточка «временно недоступно» (звонки выключены на сервере) или
+//  ошибки загрузки; пустое состояние с двумя кнопками либо кнопки, контакты и недавние; предупреждение «Вам не смогут
+//  дозвониться», только когда iOS запретила уведомления и нет VoIP (тихая проверка связи, владелец 19.10);
+//  касание контакта — экран контакта push-переходом «как в WhatsApp» (владелец 12.10); листы: набор, «Добавить контакт»,
+//  ссылка, открытая снаружи.
+//  Зачем: звонок в ≤ 3 касания (план «Общение» §5); экран звонка показывает MainTabView поверх любой вкладки.
+//  Связи: CommunicationViewModel, CommunicationEmptyView, CommunicationNewChatMenu, CommunicationContactsSection,
+//  ContactChatScreen, CallSetupSheet, InviteSheet, IncomingLinkSheet, InlyScreenScaffold,
+//  InlyHeroTitle, InlyErrorCard; MainTabView (вкладка), AppContainer.
+//
+
+import SwiftUI
+
+/// Вкладка «Общение».
+struct CommunicationScreen: View {
+    /// Контейнер (листы создают свои модели из него).
+    let container: AppContainer
+    /// Модель вкладки.
+    @State private var viewModel: CommunicationViewModel
+    /// Открыть настройки уведомлений Inly в iOS.
+    @Environment(\.openURL) private var openURL
+
+    /// Вкладка над контейнером приложения.
+    init(container: AppContainer) {
+        self.container = container
+        _viewModel = State(initialValue: CommunicationViewModel(container: container))
+    }
+
+    /// Список чатов в стеке навигации (экран контакта — push), листы.
+    var body: some View {
+        NavigationStack(path: $viewModel.path) {
+            InlyScreenScaffold {
+                header
+                content
+            }
+            .refreshable { await viewModel.refresh() }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: ContactRoute.self) { route in
+                ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: route.contactID))
+            }
+        }
+        .task { await viewModel.onAppear() }
+        .onChange(of: viewModel.pendingLinkCode) { _, code in
+            if code != nil { viewModel.takePendingLink() }
+        }
+        // Ссылка, пришедшая при открытом онбординге, — после его закрытия (ERR-0018).
+        .onChange(of: container.onboarding.present) { _, shown in
+            if !shown, viewModel.pendingLinkCode != nil {
+                Task { @MainActor in
+                    // Полноэкранный онбординг должен уйти с экрана, иначе лист не покажется.
+                    try? await Task.sleep(for: .milliseconds(600))
+                    viewModel.takePendingLink()
+                }
+            }
+        }
+        .onChange(of: viewModel.pendingCallID) { _, id in
+            if id != nil { viewModel.takePendingCall() }
+        }
+        .onChange(of: viewModel.pendingChatID) { _, id in
+            if id != nil { viewModel.takePendingChat() }
+        }
+        .onChange(of: viewModel.isCallShown) { _, shown in viewModel.callShown(shown) }
+        .sheet(item: $viewModel.sheet, onDismiss: { Task { await viewModel.sheetDismissed() } }) { sheet in
+            sheetView(sheet)
+        }
+        // Вопрос по центру экрана (облачко `confirmationDialog` в iOS 26 всплывало у края и терялось); чат — из
+        // `presenting`: закрытие вопроса обнуляет кандидата раньше, чем выполняется кнопка (приёмка 15.10).
+        .alert(viewModel.deleteCandidate.map { L10n.Chat.listDeleteTitle($0.title) } ?? "", isPresented: deleteDialogShown,
+               presenting: viewModel.deleteCandidate) { row in
+            Button(L10n.Chat.listDeleteConfirm, role: .destructive) { Task { await viewModel.confirmDelete(row) } }
+            Button(L10n.Common.actionCancel, role: .cancel) { viewModel.deleteCandidate = nil }
+        } message: { _ in
+            Text(L10n.Chat.listDeleteMessage)
+        }
+    }
+
+    /// Шапка «Чаты» и справа «+» (как в WhatsApp; владелец 15.10): одна кнопка вместо «Позвонить по ссылке» и «Добавить
+    /// контакт»; в пустом состоянии и при выключенных звонках «+» нет — там свои большие кнопки или карточка.
+    private var header: some View {
+        HStack(alignment: .center, spacing: InlySpacing.m) {
+            InlyHeroTitle(L10n.Chat.listTitle)
+            Spacer(minLength: InlySpacing.s)
+            if viewModel.isAvailable, !viewModel.showsEmptyState, viewModel.loadFailureText == nil {
+                CommunicationNewChatMenu(onAddContact: viewModel.addContact, onCallByLink: viewModel.callByLink)
+            }
+        }
+    }
+
+    /// «Вам не смогут дозвониться» — тихая проверка связи нашла то, что исправит только пользователь (владелец 19.10).
+    @ViewBuilder
+    private var reachabilityBanner: some View {
+        if let warning = viewModel.unreachableWarning, let url = CommunicationViewModel.notificationSettingsURL {
+            InlyInlineBanner(symbol: InlySymbol.notifications, message: warning, actionTitle: L10n.Call.micOpenSettings,
+                             tone: .warning) { openURL(url) }
+        }
+    }
+
+    /// Состояние вкладки.
+    @ViewBuilder
+    private var content: some View {
+        if !viewModel.isAvailable {
+            InlyErrorCard(message: L10n.Communication.unavailable) { EmptyView() }
+        } else if let failure = viewModel.loadFailureText {
+            InlyErrorCard(message: failure) {
+                Button(L10n.Communication.actionRetry) { Task { await viewModel.refresh() } }.buttonStyle(.inlySecondary)
+            }
+        } else if viewModel.isLoading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if viewModel.showsEmptyState {
+            reachabilityBanner
+            CommunicationEmptyView(onCallByLink: viewModel.callByLink, onAddContact: viewModel.addContact)
+        } else {
+            reachabilityBanner
+            if let notice = viewModel.chatNotice {
+                InlyInlineBanner(symbol: InlySymbol.errorCircle, message: notice, actionTitle: L10n.Common.actionClose,
+                                 tone: .warning) { viewModel.chatNotice = nil }
+            }
+            if viewModel.showsSearch {
+                InlySearchField(text: $viewModel.searchText, prompt: L10n.Communication.searchPrompt,
+                                clearLabel: L10n.Common.actionClear)
+            }
+            if !viewModel.contactRows.isEmpty {
+                CommunicationContactsSection(rows: viewModel.contactRows, onSelect: viewModel.open(contactID:),
+                                             openSwipeID: $viewModel.openSwipeID, actions: viewModel.chatActions)
+            }
+            let archived = viewModel.archivedRows
+            if !archived.isEmpty {
+                CommunicationArchiveSection(rows: archived, isExpanded: $viewModel.showsArchived, openSwipeID: $viewModel.openSwipeID,
+                                            actions: viewModel.chatActions, onSelect: viewModel.open(contactID:))
+            }
+        }
+    }
+
+    /// Вопрос «Удалить чат с …?» показан, пока есть кандидат.
+    private var deleteDialogShown: Binding<Bool> {
+        Binding(get: { viewModel.deleteCandidate != nil }, set: { if !$0 { viewModel.deleteCandidate = nil } })
+    }
+
+    /// Лист по виду.
+    @ViewBuilder
+    private func sheetView(_ sheet: CommunicationSheet) -> some View {
+        switch sheet {
+        case .callSetup(let target):
+            CallSetupSheet(viewModel: CallSetupViewModel(container: container, target: target))
+        case .invite:
+            InviteSheet(viewModel: InviteViewModel(container: container))
+        case .incomingLink(let code):
+            IncomingLinkSheet(viewModel: IncomingLinkViewModel(container: container, code: code))
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Общение: контакты") {
+    // Контейнер превью с демо-контактами.
+    let container = AppContainer.preview()
+    CommunicationScreen(container: container)
+        .environment(container)
+        .onAppear { CommunicationPreviewData.fill(container.communication) }
+}
+
+#Preview("Общение: пусто") {
+    // Контейнер превью без контактов.
+    let container = AppContainer.preview()
+    CommunicationScreen(container: container)
+        .environment(container)
+        .onAppear { container.communication.loadDemo(contacts: [], recent: []) }
+}
+#endif

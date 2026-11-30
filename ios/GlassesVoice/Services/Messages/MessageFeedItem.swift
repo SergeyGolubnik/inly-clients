@@ -1,0 +1,83 @@
+//
+//  MessageFeedItem.swift
+//  Inly · Сервисы / Сообщения
+//
+//  Что делает: одна запись ленты `GET /v1/messages` (backend/API.md «Сообщения», фикстура `messages.feed`): новое,
+//  доставлено/прочитано, изменено, удалено у всех, реакции. Своё приходит без текста (он есть только на телефоне),
+//  чужое — с текстом, пока квитанция не стёрла тело на сервере.
+//  Зачем: 2.0-B, Ф9 — разбор JSON отдельно от слияния с историей (`ChatMessage+Feed`) проверяется тестом на фикстуре.
+//  Связи: BackendSessionClient+Messages, ChatMessage+Feed, MessagesService.
+//
+
+import Foundation
+
+/// Запись ленты сообщений.
+struct MessageFeedItem: Equatable {
+    /// Id сообщения.
+    let id: String
+    /// Курсор ленты.
+    let seq: Int
+    /// Контакт (моя строка контакта); nil — контакта у меня нет (удалён).
+    let contactID: String?
+    /// Своё сообщение.
+    let outgoing: Bool
+    /// `client_id` своего.
+    let clientID: String?
+    /// Тело чужого (до квитанции).
+    var text: String?
+    /// Ответ на (id).
+    let replyTo: String?
+    /// Переслано.
+    let forwarded: Bool
+    /// Создано.
+    let createdAt: Date
+    /// Изменено.
+    let editedAt: Date?
+    /// Удалено у всех.
+    let deleted: Bool
+    /// Доставлено.
+    let deliveredAt: Date?
+    /// Прочитано (своё — только при взаимных отчётах).
+    let readAt: Date?
+    /// Моя реакция.
+    let reactionMine: String?
+    /// Реакция собеседника.
+    let reactionPeer: String?
+    /// Общий закреп чата (Ф9c часть 2); nil — сервер без закрепа.
+    let pinned: Bool?
+    /// Вложение (Ф9b); nil — без вложения.
+    var attachment: MessageFeedAttachment?
+    /// Конверт для этого устройства (C-0049, protocol/e2e.md); расшифровывает SealedMessagesBackend.
+    var envelope: E2eEnvelopeIn?
+
+    /// Разбор записи; nil — нет id или курсора.
+    init?(json: Any?) {
+        guard let object = json as? [String: Any], let id = object["id"] as? String,
+              let seq = (object["seq"] as? NSNumber)?.intValue else { return nil }
+        self.id = id.lowercased()
+        self.seq = seq
+        contactID = (object["contact_id"] as? String)?.lowercased()
+        outgoing = object["direction"] as? String == "out"
+        clientID = object["client_id"] as? String
+        text = object["text"] as? String
+        replyTo = (object["reply_to"] as? String)?.lowercased()
+        forwarded = object["forwarded"] as? Bool ?? false
+        createdAt = Self.date(object["created_at"]) ?? Date()
+        editedAt = Self.date(object["edited_at"])
+        deleted = object["deleted"] as? Bool ?? false
+        deliveredAt = Self.date(object["delivered_at"])
+        readAt = Self.date(object["read_at"])
+        // Реакции: моя и собеседника.
+        let reactions = object["reactions"] as? [String: Any] ?? [:]
+        reactionMine = reactions["mine"] as? String
+        reactionPeer = reactions["peer"] as? String
+        pinned = object["pinned"] as? Bool
+        attachment = MessageFeedAttachment(json: object["attachment"])
+        envelope = E2eEnvelopeIn(json: object["envelope"])
+    }
+
+    /// Unix-секунды → дата; nil — поля нет или оно `null`.
+    static func date(_ value: Any?) -> Date? {
+        (value as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
+    }
+}

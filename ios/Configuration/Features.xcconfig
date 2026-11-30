@@ -1,0 +1,61 @@
+// Feature switch for the Meta glasses (DAT) integration — one target, one build pipeline.
+//
+// GLASSES_DAT_ENABLED = YES  (default until the App Store release): glasses code compiled (GLASSES_DAT),
+//                            Info.plist with the DAT keys; this is what Debug, device installs and TestFlight get.
+// GLASSES_DAT_ENABLED = NO   (App Store submission while Meta keeps DAT in Developer Preview):
+//                            glasses code compiled out, Info-Store.plist without the DAT activation keys.
+//                            SPM cannot link per configuration, so the MWDAT products are linked weakly and the
+//                            "Strip optional frameworks" phase deletes them from the bundle: no Meta code in the store build.
+// Override without editing: xcodebuild … GLASSES_DAT_ENABLED=NO   /   bundle exec fastlane ios beta glasses:false
+// When Meta allows publishing: flip back to YES and ship an update (Docs/MetaDAT.md — release channel, MetaAppID, ClientToken).
+
+GLASSES_DAT_ENABLED = YES
+
+GLASSES_DAT_FLAG_YES = GLASSES_DAT $(CALLKIT_FLAG_$(CALLKIT_ENABLED)) $(VIDEO_CALLS_FLAG_$(VIDEO_CALLS_ENABLED))
+GLASSES_DAT_FLAG_NO = $(CALLKIT_FLAG_$(CALLKIT_ENABLED)) $(VIDEO_CALLS_FLAG_$(VIDEO_CALLS_ENABLED))
+INFOPLIST_FILE_YES = Configuration/iOS/Info.plist
+INFOPLIST_FILE_NO = Configuration/iOS/Info-Store.plist
+// NO: the DAT products are linked weakly (nothing references them once the glasses code is compiled out), and the
+// build phase "Strip Meta DAT frameworks" removes MWDATCore/MWDATCamera from the bundle — the store build ships no Meta SDK.
+OTHER_LDFLAGS_YES =
+OTHER_LDFLAGS_NO =
+// Entitlements: the glasses build needs Hotspot Configuration + Access Wi‑Fi Information (DAT joins the glasses' Wi‑Fi
+// for camera streaming — without them frames crawl over Bluetooth and iOS never asks for Local Network access).
+//
+// CarPlay (ADR-0011, 24.09): экран SovaAI в машине — категория «Voice Based Conversation», ключ
+// com.apple.developer.carplay-voice-based-conversation (iOS 26.4+). Файлы *-CarPlay.entitlements = базовые + этот ключ.
+// CARPLAY_ENABLED = YES с 24.09: владелец включил capability у App ID, профиль разработки содержит ключ (проверено
+// сборкой на устройство). NO — аварийный откат: без capability ключ ломает подпись на устройство, Archive и
+// `fastlane beta`; с ключом иконку CarPlay видят все тестеры TestFlight (CarPlay Developer Guide, с. 12).
+// В симуляторной сборке ключ виден в GlassesVoice.app-Simulated.xcent (Docs/CarPlay.md). CODE_SIGN_ENTITLEMENTS в pbxproj берёт
+// $(ENTITLEMENTS_FILE_$(GLASSES_DAT_ENABLED)) — поэтому флаг работает без правки проекта.
+CARPLAY_ENABLED = NO // Inly: App ID chat.inly.messenger без CarPlay (C-0011 Ф6)
+ENTITLEMENTS_SUFFIX_CARPLAY_YES = -CarPlay
+ENTITLEMENTS_SUFFIX_CARPLAY_NO =
+ENTITLEMENTS_FILE_YES = Configuration/iOS/GlassesVoice$(ENTITLEMENTS_SUFFIX_CARPLAY_$(CARPLAY_ENABLED)).entitlements
+ENTITLEMENTS_FILE_NO = Configuration/iOS/GlassesVoice-Store$(ENTITLEMENTS_SUFFIX_CARPLAY_$(CARPLAY_ENABLED)).entitlements
+
+// Минимальная iOS приложения (ADR-0026, владелец 11.10): 18.0 для обоих вариантов (очки YES и магазин NO).
+// Таргет GlassesVoice в pbxproj берёт IPHONEOS_DEPLOYMENT_TARGET = $(SOVA_IOS_DEPLOYMENT_TARGET) — число меняется только здесь
+// (Scripts/xcode-set-deployment-target.sh ставит ссылку). Тесты и UI-тесты — 26.0, часы — watchOS 26.0, отдельно.
+// API новее 18.0 — только под #available; недоступное объясняется рядом «Доступно с iOS %@» (.tech/stack.md).
+SOVA_IOS_DEPLOYMENT_TARGET = 18.0
+
+// «Общение», фаза 5 (план 2026-10-11, вопрос 16 — линия отсечения): звонки через CallKit и VoIP-пуши PushKit.
+// CALLKIT_ENABLED = YES — условие компиляции CALLKIT (CallKitPolicy.isBuilt): исходящие и входящие идут через систему,
+//                        приложение регистрирует VoIP-токен (после согласия v4); сервер может выключить CallKit сам
+//                        (`CALLKIT_ENABLED` в .env сервера → `features.callkit`), в Китае CallKit выключен всегда.
+// CALLKIT_ENABLED = NO  — 2.0-A без voip/PushKit: Сова↔Сова только на переднем плане (обычный пуш «Вам звонят»);
+//                        тогда же убрать `voip` из UIBackgroundModes в Configuration/iOS/Info.plist и Info-Store.plist.
+// Переопределение без правки: xcodebuild … CALLKIT_ENABLED=NO
+CALLKIT_ENABLED = YES
+CALLKIT_FLAG_YES = CALLKIT
+CALLKIT_FLAG_NO =
+
+// Видеозвонки (2.0-C, план «Общение» Ф12–Ф13; спайк 17.10, plans/2026-10-17-webrtc-spike.md): YES — пакет stasel/WebRTC
+// и код под `#if VIDEO_CALLS`; NO — код вырезан, WebRTC связан слабо и удаляется из бандла фазой «Strip optional frameworks».
+VIDEO_CALLS_ENABLED = YES
+VIDEO_CALLS_FLAG_YES = VIDEO_CALLS
+VIDEO_CALLS_FLAG_NO =
+VIDEO_CALLS_LDFLAGS_YES =
+VIDEO_CALLS_LDFLAGS_NO = -weak_framework WebRTC

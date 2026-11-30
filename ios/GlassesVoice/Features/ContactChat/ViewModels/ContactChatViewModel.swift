@@ -1,0 +1,298 @@
+//
+//  ContactChatViewModel.swift
+//  Inly · Экран контакта · Модель
+//
+//  Что делает: экран контакта = чат «как в WhatsApp» — шапка (аватар, имя; «печатает…», «в сети», «был(а) …»),
+//  лента сообщений и звонков с разделителями дней и «Новые сообщения», композер с черновиком, ответом и изменением,
+//  «Позвонить» (лист набора), «Инфо». Действия с сообщениями —
+//  `ContactChatViewModel+Messages`.
+//  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с контактом.
+//  Связи: CommunicationService (контакт, недавние, метки), MessagesService (история, отправка), ChatTimelineBuilder,
+//  CallSetupTarget, ContactDetailSheet, ContactChatScreen; ContactChatViewModelTests.
+//
+
+import Foundation
+import Observation
+import PhotosUI
+import SwiftUI
+import UIKit
+
+/// Модель экрана контакта.
+@MainActor
+@Observable
+final class ContactChatViewModel {
+    /// Id контакта.
+    let contactID: String
+    /// Лист набора.
+    var callSetup: CallSetupTarget?
+    /// Лист «Инфо».
+    var showsInfo = false
+    /// Фото профиля (ставит `init(container:)`; nil — тесты без фото).
+    @ObservationIgnored var avatars: AvatarStore?
+    /// Когда проверять, не вернула ли клавиатура отправленный текст в поле (мс от отправки; ERR-0228).
+    static let restoredTextChecks = [0, 150, 400]
+    /// Текст композера (черновик чата и «печатает…» собеседнику).
+    var composerText = "" {
+        didSet { composerChanged(from: oldValue) }
+    }
+    /// Ответ на сообщение (id); nil — не ответ.
+    var replyingToID: String?
+    /// Изменяемое сообщение (id); nil — новое.
+    var editingID: String?
+    /// Короткое уведомление над композером; nil — нет.
+    var notice: String?
+    /// Сообщение, которое спрашиваем удалить.
+    var deleteCandidate: ChatMessageRow?
+    /// Лист «Переслать».
+    var forwardTarget: ChatMessageRow?
+    /// Открыт поиск по чату (Ф9c).
+    var isSearching = false
+    /// Запрос поиска по чату.
+    var searchText = ""
+    /// Строка ленты, к которой прокрутить (найденное сообщение после «показать в чате»); вью сбрасывает.
+    var scrollRequest: String?
+    /// Подсвеченное сообщение (переход из цитаты или закрепа); nil — нет.
+    var highlightedMessageID: String?
+    /// Первое непрочитанное на момент открытия («Новые сообщения» над ним).
+    private(set) var firstUnreadID: String?
+
+    /// «Общение».
+    let service: CommunicationService
+    /// Сообщения (nil — сборка без сообщений: только звонки).
+    let messages: MessagesService?
+    /// Вложения и голосовые (ставит `init(container:)`; nil — тесты и превью без них; Ф9b).
+    @ObservationIgnored var media: ChatMediaContext?
+    /// Галерея открыта.
+    var photoPickerShown = false
+    /// Выбранное в галерее (экран передаёт в `loadPicked`).
+    var photoSelection: [PhotosPickerItem] = []
+    /// Камера открыта.
+    var cameraShown = false
+    /// Выбор документа открыт.
+    var documentPickerShown = false
+    /// Лист «Отправить» с подписью и «HD».
+    var pendingAttachment: PendingAttachment?
+    /// Вложение на весь экран.
+    var viewer: AttachmentViewerTarget?
+    /// Готовится вложение (галерея, сжатие видео).
+    var isPreparing = false
+    /// Запись голосового.
+    @ObservationIgnored let recorder = VoiceRecorder()
+    /// Запись голосового закреплена «замком».
+    var voiceLocked = false
+    /// Сообщения включены на сервере.
+    private let messagesAvailable: () -> Bool
+    /// Предел длины сообщения (знаков).
+    let maxChars: () -> Int
+    /// Видеозвонки доступны (сервер и сборка с WebRTC).
+    let videoAvailable: () -> Bool
+    /// Копирование в буфер обмена (тесты — свой).
+    let copyToPasteboard: (String) -> Void
+    /// Доступ к камере перед «Камерой» (тесты подменяют; ERR-0241).
+    @ObservationIgnored var cameraAccess: () async -> Bool = CameraAccess.request
+
+    /// Модель по id контакта; без побочных эффектов (обновление — `onAppear`).
+    init(contactID: String, service: CommunicationService, messages: MessagesService? = nil,
+         messagesAvailable: @escaping () -> Bool = { true }, maxChars: @escaping () -> Int = { MessagesTuning.fallbackMaxChars },
+         videoAvailable: @escaping () -> Bool = { false },
+         copyToPasteboard: @escaping (String) -> Void = { UIPasteboard.general.string = $0 }) {
+        self.contactID = contactID
+        self.service = service
+        self.messages = messages
+        self.messagesAvailable = messagesAvailable
+        self.maxChars = maxChars
+        self.videoAvailable = videoAvailable
+        self.copyToPasteboard = copyToPasteboard
+    }
+
+    /// Модель над контейнером приложения.
+    convenience init(container: AppContainer, contactID: String) {
+        self.init(contactID: contactID, service: container.communication, messages: container.messages,
+                  messagesAvailable: { [features = container.features] in features.messagesAvailable },
+                  maxChars: { [features = container.features] in features.messageMaxChars },
+                  videoAvailable: { [features = container.features] in VideoSupport.isCompiled && features.videoCallsAvailable })
+        avatars = container.avatars
+        media = ChatMediaContext(thumbnails: container.thumbnails, player: container.voicePlayer,
+                                 attachmentsAvailable: { [features = container.features] in features.attachmentsAvailable },
+                                 maxBytes: { [features = container.features] in features.attachmentMaxBytes },
+                                 audioBusy: { [calls = container.calls] in calls.isActive })
+    }
+
+    // MARK: - Шапка
+
+    /// Контакт (после удаления — `nil`: экран закрывается).
+    var contact: ContactRecord? { service.contact(id: contactID) }
+
+    /// Контакт ещё есть.
+    var exists: Bool { contact != nil }
+
+    /// Имя.
+    var name: String { service.store.label(for: contactID) ?? L10n.Communication.contactUnnamed }
+
+    /// Инициалы.
+    var initials: String { service.store.label(for: contactID).map(InlyAvatar.initials(of:)) ?? "" }
+
+    /// Фото собеседника в шапке; nil — инициалы.
+    var avatar: UIImage? { avatars?.image(for: contactID, version: contact?.avatarVersion) }
+
+    /// Подпись под именем: блок / удаление, «печатает…», «в сети», «был(а) …».
+    var subtitle: String? {
+        guard let contact else { return nil }
+        if contact.deleted { return L10n.Communication.contactDeleted }
+        if contact.blocked { return L10n.Communication.contactBlocked }
+        if messages?.isTyping(contactID) == true { return L10n.Chat.headerTyping }
+        if let presence = messages?.presence[contactID] {
+            if presence.online { return L10n.Chat.headerOnline }
+            if let seen = presence.lastSeenAt { return L10n.Chat.headerLastSeen(seen.shortStamp()) }
+        }
+        return nil
+    }
+
+    /// Можно позвонить.
+    var canCall: Bool { contact.map { !$0.blocked && !$0.deleted } ?? false }
+
+    // MARK: - Сообщения
+
+    /// Сообщения доступны в этой сборке и на сервере.
+    var messagesEnabled: Bool { messages != nil && messagesAvailable() }
+
+    /// Можно писать: сообщения включены, контакт не заблокирован и не удалил данные.
+    var canWrite: Bool { messagesEnabled && canCall }
+
+    /// Подпись, почему писать нельзя (под лентой вместо композера); nil — можно или сообщений нет вовсе.
+    var writeBlockedText: String? {
+        guard messagesEnabled, let contact else { return nil }
+        if contact.deleted { return L10n.Chat.composerPeerDeleted }
+        if contact.blocked { return L10n.Chat.composerBlocked }
+        return nil
+    }
+
+    /// Лента: сообщения и звонки с контактом по времени, с разделителями; при поиске — только найденные сообщения;
+    /// у строк сообщений — подсветка и закреп.
+    var entries: [ChatTimelineEntry] {
+        // Все сообщения чата.
+        let all = messages?.store.messages(for: contactID) ?? []
+        // Лента без отметок.
+        let plain: [ChatTimelineEntry]
+        if isSearching, !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            plain = ChatTimelineBuilder.entries(messages: ChatTimelineBuilder.matching(all, query: searchText), calls: [], peerName: name,
+                                                firstUnreadID: nil)
+        } else {
+            plain = ChatTimelineBuilder.entries(messages: all, calls: service.recent.filter { $0.contactID == contactID }, peerName: name,
+                                                firstUnreadID: firstUnreadID)
+        }
+        // Отметки строк: подсвеченное и закреплённое.
+        let highlighted = highlightedMessageID
+        let pinned = Set(service.store.pinnedMessages[contactID] ?? [])
+        return plain.map { entry in
+            guard case .message(var row) = entry else { return entry }
+            // Вложение: миниатюра и проигрывание голосового (Ф9b).
+            if row.attachment != nil { row = decorated(row) }
+            guard row.id == highlighted || pinned.contains(row.id) else { return .message(row) }
+            row.highlighted = row.id == highlighted
+            row.isPinned = pinned.contains(row.id)
+            return .message(row)
+        }
+    }
+
+    /// Пустая лента: при поиске — «Ничего не найдено»; иначе подсказка (с сообщениями — «напишите или позвоните», без
+    /// них — «позвоните»).
+    var emptyText: String {
+        if isSearching { return L10n.Chat.searchEmpty }
+        return messagesEnabled ? L10n.Chat.empty : L10n.Communication.chatEmpty
+    }
+
+    /// Открыть поиск по чату (меню шапки).
+    func openSearch() {
+        searchText = ""
+        isSearching = true
+    }
+
+    /// Закрыть поиск — снова вся лента.
+    func closeSearch() {
+        isSearching = false
+        searchText = ""
+    }
+
+    /// Касание найденного сообщения: закрыть поиск и прокрутить ленту к нему.
+    func showInChat(messageID: String) {
+        closeSearch()
+        scrollRequest = ChatTimelineEntry.messageEntryID(messageID)
+    }
+
+    /// Подсказка композера.
+    var composerPrompt: String { L10n.Chat.composerPlaceholder }
+
+    /// Можно отправить: есть текст.
+    var canSend: Bool { !composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Полоска над композером: «Изменение сообщения» / «Ответ …»; nil — без неё.
+    var accessoryTitle: String? {
+        if editingID != nil { return L10n.Chat.composerEditing }
+        guard let target = replyingToID.flatMap(message) else { return nil }
+        return L10n.Chat.composerReplyTo(target.outgoing ? L10n.Chat.you : name)
+    }
+
+    /// Цитата в полоске над композером.
+    var accessoryText: String? {
+        guard let target = (editingID ?? replyingToID).flatMap(message) else { return nil }
+        return target.displayText.map(ChatMessageRow.snippet)
+    }
+
+
+    /// Сообщение чата по id.
+    func message(_ id: String) -> ChatMessage? {
+        messages?.store.message(id: id, contactID: contactID)
+    }
+
+    // MARK: - Жизненный цикл
+
+    /// Появление: «Новые сообщения», черновик, открытый чат (входящие — прочитаны), свежие контакты и лента.
+    func onAppear() async {
+        if let messages {
+            firstUnreadID = messages.store.messages(for: contactID).first(where: \.isUnread)?.id
+            if composerText.isEmpty { composerText = messages.store.draft(for: contactID) }
+            messages.openChatID = contactID
+        }
+        await service.refresh()
+        await messages?.sync()
+    }
+
+    /// Уход с экрана: чат больше не открыт, черновик сохранён.
+    func onDisappear() {
+        // Голосовое: запись отменяется, проигрывание останавливается.
+        if recorder.isRecording { cancelVoice() }
+        media?.player.stop()
+        guard let messages else { return }
+        if messages.openChatID == contactID { messages.openChatID = nil }
+        if editingID == nil { messages.store.setDraft(composerText, for: contactID) }
+        messages.sendTyping(false, contactID: contactID)
+    }
+
+    /// «Позвонить»: лист набора.
+    func call() {
+        guard canCall else { return }
+        callSetup = .contact(id: contactID, name: name)
+    }
+
+    /// «Видеозвонок» в шапке: видео включено сервером и есть в сборке (план 2026-10-17-video-calls).
+    var canVideoCall: Bool { canCall && videoAvailable() }
+
+    /// «Видеозвонок»: тот же лист набора, звонок — с камерой.
+    func videoCall() {
+        guard canVideoCall else { return }
+        callSetup = .contact(id: contactID, name: name, video: true)
+    }
+
+    /// «Инфо».
+    func openInfo() {
+        showsInfo = true
+    }
+
+    /// Текст композера изменился: черновик (не при изменении сообщения) и «печатает…».
+    private func composerChanged(from old: String) {
+        guard composerText != old, let messages, editingID == nil else { return }
+        messages.store.setDraft(composerText, for: contactID)
+        if !composerText.isEmpty { messages.userTyped(in: contactID) }
+    }
+}

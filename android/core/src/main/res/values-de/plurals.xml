@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Формы множественного числа (de). Перевод базового plurals.xml 1:1 по ключам — руками не править без
+     сверки с en (.tech/conventions.md §7). В немецком формы две: one / other. -->
+<resources>
+    <plurals name="wallet_tokens">
+        <item quantity="one">%1$d Token</item>
+        <item quantity="other">%1$d Tokens</item>
+    </plurals>
+</resources>

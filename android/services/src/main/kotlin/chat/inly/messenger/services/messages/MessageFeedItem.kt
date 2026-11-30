@@ -1,0 +1,61 @@
+/*
+ * MessageFeedItem.kt
+ * Inly Android · Services · Сообщения
+ *
+ * Что делает: одна запись ленты `GET /v1/messages`: новое, доставлено или прочитано, изменено, удалено у всех,
+ * реакции, закреп. Своё приходит без текста (он есть только на телефоне), чужое — с текстом, пока квитанция не
+ * стёрла тело на сервере.
+ * Зачем: разбор JSON отдельно от слияния с историей (MessageMerge) проверяется тестом на фикстуре `messages.feed`.
+ * Связи: создаёт FeedItemDto; сливает MessageMerge в MessagesStore; аналог на iOS — MessageFeedItem.swift.
+ */
+
+package chat.inly.messenger.services.messages
+
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.services.backend.dto.EnvelopeInDto
+
+/**
+ * Запись ленты сообщений.
+ *
+ * @property id id сообщения.
+ * @property seq курсор ленты.
+ * @property contactId контакт (моя строка контакта); `null` — контакта у меня нет (удалён).
+ * @property outgoing своё сообщение.
+ * @property clientId `client_id` своего.
+ * @property text тело чужого (до квитанции).
+ * @property sourceLanguage язык оригинала.
+ * @property targetLanguage язык получателя на момент отправки.
+ * @property replyTo ответ на (id).
+ * @property forwarded переслано.
+ * @property createdAt создано, секунды Unix.
+ * @property editedAt изменено.
+ * @property deleted удалено у всех.
+ * @property deliveredAt доставлено.
+ * @property readAt прочитано (своё — только при взаимных отчётах).
+ * @property reactionMine моя реакция.
+ * @property reactionPeer реакция собеседника.
+ * @property pinned общий закреп чата; `null` — сервер без закрепа.
+ * @property attachment вложение с данными сервера; `null` — без вложения.
+ */
+internal data class MessageFeedItem(
+    val id: String,
+    val seq: Long,
+    val contactId: String?,
+    val outgoing: Boolean,
+    val clientId: String?,
+    val text: String?,
+    val sourceLanguage: String?,
+    val targetLanguage: String?,
+    val replyTo: String?,
+    val forwarded: Boolean,
+    val createdAt: Long,
+    val editedAt: Long?,
+    val deleted: Boolean,
+    val deliveredAt: Long?,
+    val readAt: Long?,
+    val reactionMine: String?,
+    val reactionPeer: String?,
+    val pinned: Boolean?,
+    val attachment: ChatAttachment?,
+    val envelope: EnvelopeInDto? = null,
+)

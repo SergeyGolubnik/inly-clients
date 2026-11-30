@@ -1,0 +1,549 @@
+/*
+ * AppState.kt
+ * Inly · Десктоп · Состояние окна
+ *
+ * Что делает: держит состояние окна десктопа поверх сервисов DesktopGraph: контакты, сообщения, выбранный чат,
+ * ссылку приглашения, отказ кода, «Нет сети» и сообщение об ошибке; отправляет текст и файлы, скачивает и открывает
+ * вложения, хранит настройки (имя, фото, тема, адрес сервера) и стирает данные; звонит выбранному контакту, отвечает
+ * на входящий, управляет звонком (микрофон, камера) и закрывает экран конца (C-0027 Ф4).
+ * Зачем: панели и содержимое настроек остаются без состояния (их рисует и тест кадров), а сеть и корутины живут
+ * в одном месте — как ViewModel на Android, но без Android API.
+ * Связи: создаёт Main; читают DesktopApp и SettingsDialog; сервисы — DesktopGraph (communication, chat.messages,
+ * chat.preparer, avatars, appearance, communicationPrefs, dataEraser, settings, calls, callLauncher).
+ */
+package chat.inly.desktop.ui
+
+import chat.inly.messenger.models.call.CallTarget
+import chat.inly.messenger.models.communication.AvatarPhoto
+import chat.inly.messenger.models.communication.Contact
+import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.backend.BackendResult
+import chat.inly.messenger.services.call.CallControl
+import chat.inly.messenger.services.call.CallPlacement
+import chat.inly.messenger.services.call.CallState
+import chat.inly.messenger.services.call.video.CallVideoSurfaces
+import chat.inly.messenger.services.communication.CommunicationFailure
+import chat.inly.messenger.services.communication.CommunicationResult
+import chat.inly.messenger.services.desktop.DesktopGraph
+import chat.inly.messenger.services.desktop.DesktopLink
+import chat.inly.messenger.services.devices.HistoryTransferState
+import chat.inly.messenger.services.desktop.DesktopUpdate
+import chat.inly.messenger.services.desktop.DesktopVersion
+import chat.inly.messenger.services.desktop.DesktopPaths
+import chat.inly.messenger.services.messages.MessageFailure
+import chat.inly.messenger.services.messages.MessagesState
+import chat.inly.messenger.services.messages.PrepareFailure
+import chat.inly.messenger.services.messages.PrepareOutcome
+import chat.inly.messenger.services.settings.AppAppearance
+import java.awt.Desktop
+import java.io.File
+import java.io.IOException
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Размер файла, после которого он показывается в мегабайтах. */
+private const val BYTES_IN_KILO = 1024L
+
+/** Мегабайт в байтах: предел показа размера. */
+private const val BYTES_IN_MEGA = BYTES_IN_KILO * BYTES_IN_KILO
+
+/** Сколько миллисекунд висит полоса с ошибкой над чатом. */
+private const val NOTICE_MILLIS = 6_000L
+
+/** Как часто обновляется код QR привязки, мс (код живёт 120 с). */
+private const val LINK_CODE_REFRESH_MILLIS = 100_000L
+
+/** Как часто десктоп на QR спрашивает, привязали ли его, мс. */
+private const val LINK_POLL_MILLIS = 3_000L
+
+/** Наносекунд в миллисекунде: `System.nanoTime` → мс для таймера звонка. */
+private const val NANOS_IN_MILLI = 1_000_000L
+
+/** Расширения, которые уходят фотообработчиком: остальное — как есть, документом. */
+private val PHOTO_EXTENSIONS = setOf("jpg", "jpeg", "png", "heic", "webp")
+
+/** Расширения видео: сервер ждёт MP4, десктоп копирует файл как есть. */
+private val VIDEO_EXTENSIONS = setOf("mp4", "mov")
+
+/**
+ * Состояние окна десктопа.
+ *
+ * @property contacts контакты с сервера (в том числе заблокированные и удалившие данные).
+ * @property messages сообщения: история по контактам, кто печатает, идёт ли синхронизация.
+ * @property selected выбранный контакт; `null` — чат не выбран.
+ * @property rows строки левой панели: имя из метки, последнее сообщение, непрочитанные.
+ * @property invite ссылка приглашения, созданного в диалоге «Пригласить»; `null` — ещё нет.
+ * @property codeRejected введённый код не подошёл.
+ * @property offline нет связи с сервером: последняя загрузка контактов или отправка не прошли.
+ * @property notice ошибка поверх чата (файл не прочитался, не отправился); `null` — ошибки нет.
+ * @property displayName имя в профиле: показывается собеседнику по ссылке.
+ * @property myPhoto своё фото профиля; `null` — его нет.
+ * @property appearance выбранная тема оформления.
+ * @property serverUrl адрес сервера; в окне только показывается, меняется в client-config.
+ * @property callState звонок: фаза, собеседник, звук и видео; `phase = Idle` — звонка нет.
+ * @property videoSurfaces экраны видео текущего звонка; `null` — видео нет или оно ещё не началось.
+ * @property callPeerName имя собеседника звонка для экрана звонка и уведомления в трее.
+ */
+class DesktopAppState(private val graph: DesktopGraph, private val scope: CoroutineScope) {
+    /** Контакты: то же, что `graph.communication.state`, без загрузки и отказа. */
+    val contacts: StateFlow<List<Contact>> = graph.communication.state
+        .map { state -> state.contacts }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Сообщения: лента и «печатает…» из сервиса сообщений. */
+    val messages: StateFlow<MessagesState> = graph.chat.messages.state
+
+    /** Имена контактов на этом устройстве: метки и имена из телефонной книги (ADR-043). */
+    private val names: StateFlow<Map<String, String>> = graph.communicationPrefs.prefs
+        .map { prefs -> prefs.names }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /** Выбранный контакт. */
+    val selected = MutableStateFlow<String?>(null)
+
+    /** Ссылка приглашения для диалога «Пригласить». */
+    val invite = MutableStateFlow<String?>(null)
+
+    /** Введённый код не подошёл: диалог показывает ошибку. */
+    val codeRejected = MutableStateFlow(false)
+
+    /** Отправка не прошла из-за сети: поверх отказа загрузки контактов. */
+    private val sendOffline = MutableStateFlow(false)
+
+    /** Нет связи с сервером: полоса «Нет сети» над панелями. */
+    val offline: StateFlow<Boolean> = combine(
+        graph.communication.state.map { state -> state.failure == CommunicationFailure.NETWORK },
+        sendOffline,
+    ) { loadOffline, sendFailed -> loadOffline || sendFailed }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** Ошибка поверх чата: файл не прочитался или не отправился; сама гаснет через несколько секунд. */
+    val notice = MutableStateFlow<String?>(null)
+
+    /** Имя в профиле: в одну строку, не длиннее `CommunicationPreferences.MAX_NAME_LENGTH`. */
+    val displayName: StateFlow<String> = graph.communicationPrefs.prefs
+        .map { prefs -> prefs.displayName }
+        .stateIn(scope, SharingStarted.Eagerly, "")
+
+    /** Фото контактов по id: своё фото собеседника в Inly; нет фото — нет ключа (в окне — буквы). Перечитываются при
+     *  каждом изменении списка контактов (новая версия фото приходит кадром `profile` → список заново) и снимка фото книги. */
+    val photos = MutableStateFlow<Map<String, AvatarPhoto>>(emptyMap())
+
+    init {
+        scope.launch {
+            // Фото из книги телефона (C-0043) пришли новым снимком — тоже пересчитать.
+            combine(contacts, graph.avatars.phoneBookPhotos) { list, _ -> list }.collect { list ->
+                photos.value = list.mapNotNull { contact -> graph.avatars.contactPhoto(contact)?.let { contact.id to it } }.toMap()
+            }
+        }
+    }
+
+    /** Своё фото профиля: `null` — его нет, кнопка «Убрать» погашена. */
+    val myPhoto: StateFlow<AvatarPhoto?> = graph.avatars.myPhoto
+
+    /** Тема оформления: выбор в настройках перекрашивает окно сразу. */
+    val appearance: StateFlow<AppAppearance> = graph.appearance.appearance
+
+    /** Своя версия десктопа. */
+    val appVersion: String get() = DesktopVersion.current
+
+    /** Новая версия из client-config или null (C-0027 Ф6). */
+    fun desktopUpdate(): DesktopUpdate? = graph.desktopUpdate()
+
+    /** Открыть ссылку в браузере системы. */
+    fun openInBrowser(url: String) {
+        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) }
+    }
+
+    /** Адрес сервера: из client-config, только для показа в настройках. */
+    val serverUrl: StateFlow<String> = graph.settings.backendUrl
+        .stateIn(scope, SharingStarted.Eagerly, "")
+
+    /** Строки левой панели: без заблокированных, свежие переписки сверху; фото — из [photos] (C-0042). */
+    val rows: StateFlow<List<ChatListRow>> = combine(contacts, names, messages, photos) { list, labels, state, pictures ->
+        list.filterNot { contact -> contact.blocked }
+            .sortedByDescending { contact -> activityOf(contact, state) }
+            .map { contact ->
+                val last = state.messages(contact.id).lastOrNull()
+                ChatListRow(
+                    id = contact.id,
+                    title = labels[contact.id] ?: DesktopStrings.unnamedContact,
+                    preview = previewOf(last),
+                    unread = state.unread(contact.id),
+                    photo = pictures[contact.id],
+                )
+            }
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Звонок: фаза, собеседник, звук и видео; экран звонка рисуется по этой фазе. */
+    val callState: StateFlow<CallState> = graph.calls.state
+
+    /**
+     * Экраны видео текущего звонка; `null` — видео в звонке нет. Движок создаёт их на звонке, поэтому читается
+     * свойством, а не запоминается: перерисовку даёт [callState].
+     */
+    val videoSurfaces: CallVideoSurfaces? get() = graph.calls.videoSurfaces
+
+    /** Имя собеседника звонка: метка контакта, имя из ссылки, иначе «Контакт Inly» (ADR-043). */
+    val callPeerName: StateFlow<String> = combine(callState, rows) { call, list ->
+        list.firstOrNull { row -> row.id == call.peerContactId }?.title
+            ?: call.linkCallerName
+            ?: DesktopStrings.unnamedContact
+    }.stateIn(scope, SharingStarted.Eagerly, DesktopStrings.unnamedContact)
+
+    /** Перенос истории с телефона (C-0042): идёт, готово, не удалось — полоса в списке чатов. */
+    val historyTransfer: StateFlow<HistoryTransferState> = graph.historyTransfer.state
+
+    /** Метка контакта [contactId] на этом компьютере и на телефоне (C-0042); пустая — снять. */
+    fun setLabel(contactId: String, label: String) {
+        graph.setLabel(contactId, label.trim())
+    }
+
+    /** Метка контакта, данная здесь или на телефоне; `null` — без имени. */
+    fun labelOf(contactId: String): String? = names.value[contactId]
+
+    /** «Загрузить историю с телефона» в настройках: телефон соберёт пакет заново. */
+    fun requestHistory() {
+        graph.requestHistory()
+    }
+
+    /** Привязка к телефону (C-0040): пока не LINKED, окно показывает QR. */
+    val link: StateFlow<DesktopLink> = graph.link
+
+    /** Содержимое QR привязки; `null` — кода ещё нет. */
+    val linkQr = MutableStateFlow<String?>(null)
+
+    /** Нет связи при получении кода. */
+    val linkOffline = MutableStateFlow(false)
+
+    /** Окно открылось: канал устройства включается; привязан — контакты загружаются, нет — QR, пока телефон не привяжет. */
+    fun start() {
+        graph.chat.messages.activate()
+        scope.launch {
+            while (true) {
+                if (graph.checkLink() == DesktopLink.LINKED) {
+                    graph.communication.refresh()
+                    sendOffline.value = graph.communication.state.value.failure == CommunicationFailure.NETWORK
+                    // Отвязали (с телефона или здесь) — снова QR.
+                    graph.link.first { it != DesktopLink.LINKED }
+                    continue
+                }
+                waitForLink()
+            }
+        }
+    }
+
+    /** QR с кодом, пока компьютер не привяжут: код — раз в [LINK_CODE_REFRESH_MILLIS], проверка — раз в [LINK_POLL_MILLIS]. */
+    private suspend fun waitForLink() {
+        var codeAt = 0L
+        while (graph.link.value != DesktopLink.LINKED) {
+            val now = System.currentTimeMillis()
+            if (linkQr.value == null || now - codeAt > LINK_CODE_REFRESH_MILLIS) {
+                when (val code = graph.linkedDevices.linkCode()) {
+                    is BackendResult.Success -> { linkQr.value = code.value.qr; linkOffline.value = false; codeAt = now }
+                    is BackendResult.Failure -> linkOffline.value = true
+                }
+            }
+            delay(LINK_POLL_MILLIS)
+            graph.checkLink()
+        }
+        linkQr.value = null
+        // Канал переподключится сам (4011 relink); лента — после привязки, метки — у телефона.
+        graph.chat.messages.sync()
+        graph.requestLabels()
+    }
+
+    /** Отвязать этот компьютер: сервер забывает его, данные здесь стираются — снова QR. */
+    fun unlinkThis() {
+        scope.launch {
+            val me = graph.linkedDevices.devices.value.firstOrNull { it.current }?.id
+            if (me != null) graph.linkedDevices.unlink(me)
+            graph.forgetLink()
+        }
+    }
+
+    /** Выбран чат [id]: его входящие сразу «прочитаны», пуш не показывается. */
+    fun select(id: String) {
+        selected.value = id
+        graph.chat.messages.openChat(id)
+    }
+
+    /** Позвонить выбранному контакту: [video] — видеозвонок, иначе голосовой (C-0027 Ф4). */
+    fun startCall(video: Boolean) {
+        val contactId = selected.value ?: return
+        scope.launch { graph.callLauncher.place(CallPlacement(CallTarget.Contact(contactId), video)) }
+    }
+
+    /** «Позвонить по ссылке» (C-0027 Ф5): звонок ждёт гостя в браузере, ссылка — в `callState.linkUrl`. */
+    fun startLinkCall() {
+        scope.launch { graph.callLauncher.place(CallPlacement(CallTarget.Link(), video = false)) }
+    }
+
+    /** «Ответить» на входящий: отказ ответа виден в состоянии звонка (`failure`). */
+    fun answer() {
+        scope.launch { graph.calls.answerIncoming() }
+    }
+
+    /** Положить трубку, отменить вызов или отклонить входящий — решает фаза звонка. */
+    fun hangUp() {
+        graph.calls.hangUp()
+    }
+
+    /** Микрофон: выключить или включить. */
+    fun toggleMute() {
+        graph.calls.perform(CallControl.Mute(!callState.value.isMuted))
+    }
+
+    /** Камера: включить или выключить. */
+    fun toggleCamera() {
+        graph.calls.perform(CallControl.Camera(!callState.value.video.cameraOn))
+    }
+
+    /** «Закрыть» на экране конца звонка: состояние снова «нет звонка». */
+    fun dismissEnded() {
+        graph.calls.dismissEnded()
+    }
+
+    /** Отправить [text] выбранному контакту; пустой текст не уходит. */
+    fun send(text: String) {
+        val contactId = selected.value ?: return
+        if (text.isBlank()) return
+        scope.launch {
+            val failure = graph.chat.messages.send(text.trim(), contactId)
+            sendOffline.value = failure == MessageFailure.NETWORK
+        }
+    }
+
+    /**
+     * Отправить файл [path] выбранному контакту без подписи: фото, видео и документы готовит сервис вложений
+     * (по расширению), отказ подготовки показывается полосой над чатом.
+     */
+    fun sendFile(path: String) {
+        val contactId = selected.value ?: return
+        notice.value = null
+        scope.launch {
+            when (val outcome = prepare(path)) {
+                is PrepareOutcome.Ready -> {
+                    val failure = graph.chat.messages.sendAttachment(outcome.attachment, caption = "", contactId = contactId)
+                    sendOffline.value = failure == MessageFailure.NETWORK
+                }
+                is PrepareOutcome.Failed -> notify(noticeOf(outcome.reason))
+            }
+        }
+    }
+
+    /** Закрепы сообщений по чатам (C-0056): id контакта → id закреплённых; общие для пары, приходят с лентой. */
+    val pinnedMessages: StateFlow<Map<String, List<String>>> = graph.chat.preferences.prefs
+        .map { prefs -> prefs.pinnedMessages }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /** Закрепить ([pinned]) или открепить сообщение [messageId] выбранного чата. */
+    fun pin(messageId: String, pinned: Boolean) {
+        val contactId = selected.value ?: return
+        scope.launch { graph.chat.messages.pin(messageId, contactId, pinned) }
+    }
+
+    /** «Открепить все» в выбранном чате. */
+    fun unpinAll() {
+        val contactId = selected.value ?: return
+        scope.launch { graph.chat.messages.unpinAll(contactId) }
+    }
+
+    /** Скачать вложение сообщения [messageId]: файл ложится в папку вложений, сервер стирает свою копию. */
+    fun download(messageId: String) {
+        val contactId = selected.value ?: return
+        scope.launch { graph.chat.messages.download(messageId, contactId) }
+    }
+
+    /** Открыть вложение сообщения [message] системой: файл берётся из папки вложений этого компьютера. */
+    fun openAttachment(message: ChatMessage) {
+        val local = message.attachment?.localFile ?: return
+        if (!Desktop.isDesktopSupported()) {
+            notify(DesktopStrings.fileUnreadable)
+            return
+        }
+        try {
+            Desktop.getDesktop().open(attachmentFile(local))
+        } catch (_: IOException) {
+            notify(DesktopStrings.fileUnreadable)
+        }
+    }
+
+    /** Запомнить имя профиля [name]; предел длины держит хранилище. */
+    fun setDisplayName(name: String) {
+        graph.communicationPrefs.setDisplayName(name)
+    }
+
+    /** Запомнить тему [value]: окно перекрашивается сразу. */
+    fun setAppearance(value: AppAppearance) {
+        graph.appearance.setAppearance(value)
+    }
+
+    /** Поставить своё фото из файла [path]: байты читаются в фоне, сервис сам обрежет и отправит на сервер. */
+    fun setMyPhoto(path: String) {
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { File(path).readBytes() }.getOrNull()
+            }
+            if (bytes == null || bytes.isEmpty()) {
+                notify(DesktopStrings.fileUnreadable)
+                return@launch
+            }
+            if (!graph.avatars.setMyPhoto(bytes)) notify(DesktopStrings.offline)
+        }
+    }
+
+    /** Убрать своё фото с сервера и с компьютера. */
+    fun removeMyPhoto() {
+        scope.launch { graph.avatars.removeMyPhoto() }
+    }
+
+    /** «Удалить мои данные»: сервер, история, аватары, настройки; ключ устройства остаётся (как на Android). */
+    fun eraseAll() {
+        scope.launch {
+            val result = graph.dataEraser.erase()
+            if (result is BackendResult.Failure) notify(DesktopStrings.eraseFailed)
+            // Привязанный компьютер этим отвязывается (сервер забыл его) — снова QR (C-0040).
+            else graph.forgetLink()
+        }
+    }
+
+    /** Новая ссылка приглашения; `null` — сервер не ответил (диалог покажет «Нет сети»). */
+    suspend fun createInvite(): String? {
+        invite.value = null
+        return when (val result = graph.communication.createInvite()) {
+            is CommunicationResult.Done -> result.value.url.also { url ->
+                invite.value = url
+                watchInvite(result.value.code, url)
+            }
+            is CommunicationResult.Failed -> {
+                sendOffline.value = result.failure == CommunicationFailure.NETWORK
+                null
+            }
+        }
+    }
+
+    /** Опрос выданного приглашения, как на телефоне: собеседник погасил код — список обновляется, его чат выбран. */
+    private var inviteWatch: Job? = null
+
+    private fun watchInvite(code: String, url: String) {
+        inviteWatch?.cancel()
+        inviteWatch = scope.launch {
+            // Личная ссылка не гаснет: новый добавившийся виден по смене contact_id (как InviteViewModel телефона).
+            var seen = (graph.communication.link(code) as? CommunicationResult.Done)?.value?.contactId
+            repeat(INVITE_POLLS) {
+                delay(INVITE_POLL_MILLIS)
+                val link = (graph.communication.link(code) as? CommunicationResult.Done)?.value
+                val joined = link?.contactId?.takeIf { it != seen }
+                if (link?.reusable == true && joined != null) {
+                    seen = joined
+                    graph.communication.refresh()
+                    select(joined)
+                    return@repeat
+                }
+                if (link?.isRedeemed == true) {
+                    graph.communication.refresh()
+                    link.contactId?.let(::select)
+                    if (invite.value == url) invite.value = null
+                    return@launch
+                }
+            }
+        }
+    }
+
+    /** Погасить код [code]: `true` — контакт появился и выбран, `false` — код не подошёл. */
+    suspend fun redeem(code: String): Boolean {
+        codeRejected.value = false
+        return when (val result = graph.communication.redeem(code.trim())) {
+            is CommunicationResult.Done -> {
+                select(result.value.contact.id)
+                true
+            }
+            is CommunicationResult.Failed -> {
+                sendOffline.value = result.failure == CommunicationFailure.NETWORK
+                codeRejected.value = true
+                false
+            }
+        }
+    }
+
+    /** Готовит [path] к отправке: фото, видео или документ — по расширению файла. */
+    private suspend fun prepare(path: String): PrepareOutcome {
+        val extension = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        return when (extension) {
+            in PHOTO_EXTENSIONS -> graph.chat.preparer.photo(path, hd = false)
+            in VIDEO_EXTENSIONS -> graph.chat.preparer.video(path)
+            else -> graph.chat.preparer.document(path)
+        }
+    }
+
+    /** Показать ошибку [text] над чатом; та же ошибка позже снимается сама. */
+    private fun notify(text: String) {
+        notice.value = text
+        scope.launch {
+            delay(NOTICE_MILLIS)
+            if (notice.value == text) notice.value = null
+        }
+    }
+
+    /** Текст отказа подготовки вложения. */
+    private fun noticeOf(reason: PrepareFailure): String = when (reason) {
+        PrepareFailure.UNREADABLE -> DesktopStrings.fileUnreadable
+        PrepareFailure.TOO_LARGE -> DesktopStrings.fileTooLarge
+        PrepareFailure.UNSUPPORTED -> DesktopStrings.fileUnsupported
+    }
+
+    /** Последняя активность чата: сообщение, звонок или создание контакта (как на Android ChatsViewModel). */
+    private fun activityOf(contact: Contact, state: MessagesState): Long = maxOf(
+        state.messages(contact.id).lastOrNull()?.createdAt ?: 0L,
+        contact.lastCallAt ?: contact.createdAt ?: 0L,
+    )
+
+    /** Вторая строка списка: первая строка текста, вид вложения или «Сообщение удалено». */
+    private fun previewOf(message: ChatMessage?): String {
+        if (message == null) return ""
+        // Своё сообщение начинается с «Вы: », как в списке чатов Android.
+        val prefix = if (message.outgoing) DesktopStrings.you else ""
+        val body = when {
+            message.deleted -> DesktopStrings.deletedMessage
+            !message.displayText.isNullOrBlank() -> message.displayText.orEmpty().lineSequence().firstOrNull().orEmpty()
+            message.attachment != null -> DesktopStrings.attachment
+            else -> ""
+        }
+        return prefix + body
+    }
+}
+
+/** Файл вложения [local] в папке вложений этого компьютера (её создаёт DesktopGraph). */
+internal fun attachmentFile(local: String): File = File(DesktopPaths.root, "attachments/$local")
+
+/**
+ * «Сейчас» для таймера звонка, мс: та же монотонная шкала, что у `DesktopClock` (`System.nanoTime`), —
+ * `answeredAtMillis` приходит от часов движка, календарное время с ним не сравнивается.
+ */
+internal fun monotonicMillis(): Long = System.nanoTime() / NANOS_IN_MILLI
+
+/** Размер файла строкой: «125 КБ» или «2,4 МБ». */
+internal fun sizeLabel(bytes: Long): String = if (bytes >= BYTES_IN_MEGA) {
+    String.format(Locale.ROOT, "%.1f %s", bytes / BYTES_IN_MEGA.toDouble(), DesktopStrings.megaBytes)
+} else {
+    "${(bytes / BYTES_IN_KILO).coerceAtLeast(1)} ${DesktopStrings.kiloBytes}"
+}
+
+/** Пауза между опросами приглашения, мс (лимит сервера /v1/links — 30 в минуту с IP). */
+private const val INVITE_POLL_MILLIS = 4_000L
+
+/** Сколько раз опрашивать приглашение: ~10 минут, дольше диалог не держат. */
+private const val INVITE_POLLS = 150

@@ -1,0 +1,1 @@
+{ "client_secret": "ek_example", "expires_at": 1790000000, "model": "gpt-realtime-translate", "kind": "translation", "session_id": "c1a7e0b2-3d4f-4a5b-8c6d-7e8f9a0b1c2d", "balance": { "cents": 45, "tank": 45, "percent": 100 }, "reserved_seconds": 93, "group": "7d1c3e52-8f40-4f6a-b0e2-2c9a5d7e1f30" }

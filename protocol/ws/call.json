@@ -1,0 +1,809 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://inly.chat/protocol/v0/ws/call.json",
+  "title": "Inly v0 · WebSocket звонка /v1/calls/{id}/ws",
+  "description": "Сокет звонка 1:1: сигналинг (JSON) WebRTC: голос и видео — один PeerConnection (ADR-015, C-0012); sdp_offer/sdp_answer/ice ходят в любом звонке, камера — при VIDEO_CALLS_ENABLED; бинарные кадры сервер НЕ пересылает никогда: голос и видео идут в WebRTC (ADR-015), нога-эхо и «Проверка связи» удалены (ADR-033, C-0029). Путь `GET /v1/calls/{id}/ws` (адрес — ws_url из POST /v1/calls или …/answer), подпротокол `inly-call-v1` (`sova-call-v1` сборок до C-0044 тоже принимается), токен — второй подпротокол: токен устройства (роль caller/callee по токену) или гостевой токен ссылки-звонка из POST /v1/guest/join (всегда callee; только с Origin нашего хоста, иначе close 4003 guest_origin; переподключение гостя — GUEST_RECONNECT_GRACE_S, 90 с — C-0027). Повторное подключение тем же токеном заменяет ногу (старой — 4008 replaced), собеседнику — peer_restored. Обрыв → собеседнику peer_degraded; не вернулся за CALL_RECONNECT_GRACE_S (30 с) → ended(lost_connection). Ответ засчитывается, когда вызываемый ответил (HTTP или кадр answer) и обе ноги на связи; ответили без второй ноги — ждём 30 с, иначе lost_connection. Бинарные кадры сервер выбрасывает: 0x01 (PCM) и 0x03 (видео) удалены вместе с «Проверкой связи» (C-0029). Транспорт (lib/ws.mjs, relay-socket.mjs): RFC 6455 без расширений; кадры только целиком (фрагментация → 1009); клиент маскирует, сервер — нет; кадр ≤ RELAY_MAX_FRAME_BYTES (16384) байт; скорость — ведро 60 кадров/с и 65536 Б/с с запасом 4 с (RELAY_*), кадр сверх ведра молча выбрасывается, 3 секунды подряд с выбросом → закрытие 4010. Сервер шлёт WS-ping каждые RELAY_PING_S (25) с; два без pong — сокет рвётся без кадра close (клиент видит 1006). Прикладной пинг: клиент {type:ping, t} → сервер {type:pong, t}. Рукопожатие: `Sec-WebSocket-Protocol: <подпротокол>, <токен>` — 101 отдаётся ДО проверки токена, отказ приходит кодом закрытия. До 101: HTTP 400 — не WebSocket, версия ≠ 13 или первый подпротокол чужой; HTTP 404 — путь не наш. БИНАРНЫЕ КАДРЫ (первый байт — тип, затем данные; ≤ 16384 байт; < 2 байт — выброс): 0x01 pcm16 — удалён, сервер выбрасывает: PCM16 little-endian, 24 кГц, моно; приложение — буферы ≈100 мс; 0x02 opus — Резерв Opus — сервер НЕ пересылает; 0x03 video — удалён, сервер выбрасывает: кусок кадра H.264 Annex B при transport=relay: заголовок 11 байт big-endian — 0x03 | флаги u8 (бит 0 — ключевой) | номер кадра u16 | кусок u8 | всего кусков u8 | поворот u8 (0/90/180/270 ÷ 90) | время мс u32 — затем данные. Своё ведро VIDEO_RELAY_MAX_KBPS (600) и 120 кусков/с, лишнее выбрасывается без закрытия; пересылается только при transport=relay и VIDEO_CALLS_ENABLED. Заголовок разбирают клиенты, сервер смотрит только первый байт; 0x04 original — «Тихий оригинал» перевода Совы — сервер НЕ пересылает: перевода нет (ADR-025). Кадры клиента mode, subtitle (перевод Совы) и message (чат гостя Совы) сервер молча пропускает. КОДЫ ЗАКРЫТИЯ: 1000 <end_reason> | ended — Звонок завершён (через 250 мс после state ended/failed); 1002 reserved bits | unmasked frame | unknown opcode | bad control frame — Нарушение RFC 6455; 1009 fragmented frames are not supported | frame too big — Фрагментация или кадр > 16384 байт; 4001 unauthorized — Неверный токен или устройство не зарегистрировано; 4004 call_ended — Звонка нет среди живых (завершён или не существует); 4008 replaced — Старый сокет устройства вытеснен новым подключением тем же токеном; 4009 call_busy — Устройство не участник звонка; 4010 rate_limited — Частота кадров превышена 3 с подряд (видео 0x03 не считается); 4503 calls_off — Выключен CALLS_ENABLED; 1006 (у клиента) — нет pong или обрыв. План v1 (ADR-015): PCM-реле и бинарные кадры удаляются — сокет остаётся только для сигналинга WebRTC.",
+  "x-path": "/v1/calls/{id}/ws",
+  "x-subprotocol": "inly-call-v1",
+  "x-source": "server/lib/relay.mjs, relay-socket.mjs, ws.mjs, call-legs.mjs, calls.mjs, call-meter.mjs",
+  "x-binary-frames": [
+    {
+      "type": "0x01",
+      "name": "pcm16",
+      "forwarded": false,
+      "format": "Удалён, сервер выбрасывает: PCM16 little-endian, 24 кГц, моно; приложение — буферы ≈100 мс",
+      "deprecated": true,
+      "v1": "удалён (C-0029: «Проверка связи» и нога-эхо убраны)"
+    },
+    {
+      "type": "0x02",
+      "name": "opus",
+      "forwarded": false,
+      "format": "Резерв Opus — сервер НЕ пересылает",
+      "deprecated": false,
+      "v1": "удаляется"
+    },
+    {
+      "type": "0x03",
+      "name": "video",
+      "forwarded": false,
+      "format": "Удалён, сервер выбрасывает: Кусок кадра H.264 Annex B при transport=relay: заголовок 11 байт big-endian — 0x03 | флаги u8 (бит 0 — ключевой) | номер кадра u16 | кусок u8 | всего кусков u8 | поворот u8 (0/90/180/270 ÷ 90) | время мс u32 — затем данные. Своё ведро VIDEO_RELAY_MAX_KBPS (600) и 120 кусков/с, лишнее выбрасывается без закрытия; пересылается только при transport=relay и VIDEO_CALLS_ENABLED. Заголовок разбирают клиенты, сервер смотрит только первый байт",
+      "deprecated": true,
+      "v1": "удалён (C-0029: «Проверка связи» и нога-эхо убраны)"
+    },
+    {
+      "type": "0x04",
+      "name": "original",
+      "forwarded": false,
+      "format": "«Тихий оригинал» перевода Совы — сервер НЕ пересылает: перевода нет (ADR-025)",
+      "deprecated": true,
+      "v1": "Сова: перевод/биллинг — уходит в v1"
+    }
+  ],
+  "x-close-codes": [
+    {
+      "code": 1000,
+      "reason": "<end_reason> | ended",
+      "when": "Звонок завершён (через 250 мс после state ended/failed)"
+    },
+    {
+      "code": 1002,
+      "reason": "reserved bits | unmasked frame | unknown opcode | bad control frame",
+      "when": "Нарушение RFC 6455"
+    },
+    {
+      "code": 1009,
+      "reason": "fragmented frames are not supported | frame too big",
+      "when": "Фрагментация или кадр > 16384 байт"
+    },
+    {
+      "code": 4001,
+      "reason": "unauthorized",
+      "when": "Неверный токен или устройство не зарегистрировано"
+    },
+    {
+      "code": 4004,
+      "reason": "call_ended",
+      "when": "Звонка нет среди живых (завершён или не существует)"
+    },
+    {
+      "code": 4008,
+      "reason": "replaced",
+      "when": "Старый сокет устройства вытеснен новым подключением тем же токеном"
+    },
+    {
+      "code": 4009,
+      "reason": "call_busy",
+      "when": "Устройство не участник звонка"
+    },
+    {
+      "code": 4010,
+      "reason": "rate_limited",
+      "when": "Частота кадров превышена 3 с подряд (видео 0x03 не считается)"
+    },
+    {
+      "code": 4503,
+      "reason": "calls_off",
+      "when": "Выключен CALLS_ENABLED"
+    }
+  ],
+  "$comment": "Корень — anyOf: одинаковые type бывают в обе стороны (typing, video, ice, …); направление выбирайте через $defs/ServerToClient или $defs/ClientToServer",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/ServerToClient"
+    },
+    {
+      "$ref": "#/$defs/ClientToServer"
+    }
+  ],
+  "$defs": {
+    "ServerToClient": {
+      "description": "Кадры сервер → клиент (текстовые, JSON-объект с type)",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ServerHello"
+        },
+        {
+          "$ref": "#/$defs/ServerState"
+        },
+        {
+          "$ref": "#/$defs/ServerPeerJoined"
+        },
+        {
+          "$ref": "#/$defs/ServerPeerRestored"
+        },
+        {
+          "$ref": "#/$defs/ServerPeerDegraded"
+        },
+        {
+          "$ref": "#/$defs/ServerPeerHold"
+        },
+        {
+          "$ref": "#/$defs/ServerPeerResume"
+        },
+        {
+          "$ref": "#/$defs/ServerPeerMute"
+        },
+        {
+          "$ref": "#/$defs/ServerFreeLimitWarning"
+        },
+        {
+          "$ref": "#/$defs/ServerVideo"
+        },
+        {
+          "$ref": "#/$defs/ServerSdpOffer"
+        },
+        {
+          "$ref": "#/$defs/ServerSdpAnswer"
+        },
+        {
+          "$ref": "#/$defs/ServerIce"
+        },
+        {
+          "$ref": "#/$defs/ServerKeyframe"
+        },
+        {
+          "$ref": "#/$defs/ServerPong"
+        }
+      ]
+    },
+    "ClientToServer": {
+      "description": "Кадры клиент → сервер (текстовые, JSON-объект с type; не JSON или без строкового type — пропускается, неизвестный type — игнорируется)",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ClientAnswer"
+        },
+        {
+          "$ref": "#/$defs/ClientDecline"
+        },
+        {
+          "$ref": "#/$defs/ClientHangup"
+        },
+        {
+          "$ref": "#/$defs/ClientHold"
+        },
+        {
+          "$ref": "#/$defs/ClientResume"
+        },
+        {
+          "$ref": "#/$defs/ClientMute"
+        },
+        {
+          "$ref": "#/$defs/ClientVideo"
+        },
+        {
+          "$ref": "#/$defs/ClientSdpOffer"
+        },
+        {
+          "$ref": "#/$defs/ClientSdpAnswer"
+        },
+        {
+          "$ref": "#/$defs/ClientIce"
+        },
+        {
+          "$ref": "#/$defs/ClientKeyframe"
+        },
+        {
+          "$ref": "#/$defs/ClientVideoPath"
+        },
+        {
+          "$ref": "#/$defs/ClientPing"
+        }
+      ]
+    },
+    "ServerHello": {
+      "type": "object",
+      "description": "Сразу после подключения (и после переподключения): поля state + роль, нога собеседника и видео",
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "call_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "created",
+            "ringing",
+            "active",
+            "ended",
+            "failed"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "end_reason (как в REST) или null",
+          "enum": [
+            "hangup_caller",
+            "hangup_callee",
+            "declined",
+            "ring_timeout",
+            "cancelled",
+            "busy",
+            "blocked",
+            "unreachable",
+            "traffic_limit",
+            "max_duration",
+            "lost_connection",
+            "server_shutdown",
+            "error",
+            null
+          ]
+        },
+        "answered_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Unix-секунды"
+        },
+        "max_seconds": {
+          "type": "integer",
+          "description": "Предел звонка от ответа (CALL_MAX_MINUTES = 240 мин)"
+        },
+        "leg": {
+          "type": "string",
+          "enum": [
+            "caller",
+            "callee"
+          ],
+          "description": "Моя роль (по токену)"
+        },
+        "peer": {
+          "type": "string",
+          "description": "Нога собеседника: none — ещё не подключалась; gone — не вернулась за grace",
+          "enum": [
+            "none",
+            "connected",
+            "degraded",
+            "gone"
+          ]
+        },
+        "video": {
+          "type": "object",
+          "properties": {
+            "transport": {
+              "type": "string",
+              "description": "webrtc — P2P/TURN; relay — видео кадрами 0x03 через сервер",
+              "enum": [
+                "webrtc",
+                "relay"
+              ]
+            },
+            "peer_on": {
+              "type": "boolean",
+              "description": "Камера собеседника включена"
+            }
+          },
+          "required": [
+            "transport",
+            "peer_on"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "call_id",
+        "state",
+        "reason",
+        "answered_at",
+        "max_seconds",
+        "leg",
+        "peer",
+        "video"
+      ],
+      "additionalProperties": true
+    },
+    "ServerState": {
+      "type": "object",
+      "description": "Переход звонка (ringing, active, ended/failed) — обеим подключённым ногам. После ended/failed сокеты закрываются через 250 мс кодом 1000 (reason = end_reason)",
+      "properties": {
+        "type": {
+          "const": "state"
+        },
+        "call_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "created",
+            "ringing",
+            "active",
+            "ended",
+            "failed"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "end_reason (как в REST) или null",
+          "enum": [
+            "hangup_caller",
+            "hangup_callee",
+            "declined",
+            "ring_timeout",
+            "cancelled",
+            "busy",
+            "blocked",
+            "unreachable",
+            "traffic_limit",
+            "max_duration",
+            "lost_connection",
+            "server_shutdown",
+            "error",
+            null
+          ]
+        },
+        "answered_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Unix-секунды"
+        },
+        "max_seconds": {
+          "type": "integer",
+          "description": "Предел звонка от ответа (CALL_MAX_MINUTES = 240 мин)"
+        }
+      },
+      "required": [
+        "type",
+        "call_id",
+        "state",
+        "reason",
+        "answered_at",
+        "max_seconds"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPeerJoined": {
+      "type": "object",
+      "description": "Собеседник подключился впервые",
+      "properties": {
+        "type": {
+          "const": "peer_joined"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPeerRestored": {
+      "type": "object",
+      "description": "Собеседник переподключился",
+      "properties": {
+        "type": {
+          "const": "peer_restored"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPeerDegraded": {
+      "type": "object",
+      "description": "Сокет собеседника оборвался; ждём CALL_RECONNECT_GRACE_S (30 с), иначе ended(lost_connection)",
+      "properties": {
+        "type": {
+          "const": "peer_degraded"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPeerHold": {
+      "type": "object",
+      "description": "Собеседник поставил на удержание: сервер перестаёт пересылать бинарные кадры (в обе стороны)",
+      "properties": {
+        "type": {
+          "const": "peer_hold"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPeerResume": {
+      "type": "object",
+      "description": "Удержание снято",
+      "properties": {
+        "type": {
+          "const": "peer_resume"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPeerMute": {
+      "type": "object",
+      "description": "Собеседник выключил/включил микрофон",
+      "properties": {
+        "type": {
+          "const": "peer_mute"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "on"
+      ],
+      "additionalProperties": true
+    },
+    "ServerFreeLimitWarning": {
+      "type": "object",
+      "description": "За CALL_WARNING_S (60 с) до предела звонка (CALL_MAX_MINUTES)",
+      "properties": {
+        "type": {
+          "const": "free_limit_warning"
+        },
+        "seconds_left": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "seconds_left"
+      ],
+      "additionalProperties": true
+    },
+    "ServerVideo": {
+      "type": "object",
+      "description": "Камера собеседника и текущий транспорт видео",
+      "properties": {
+        "type": {
+          "const": "video"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "webrtc",
+            "relay"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "on",
+        "transport"
+      ],
+      "additionalProperties": true
+    },
+    "ServerSdpOffer": {
+      "type": "object",
+      "description": "SDP-предложение звонящего (только вызываемому)",
+      "properties": {
+        "type": {
+          "const": "sdp_offer"
+        },
+        "sdp": {
+          "type": "string",
+          "maxLength": 15000
+        }
+      },
+      "required": [
+        "type",
+        "sdp"
+      ],
+      "additionalProperties": true
+    },
+    "ServerSdpAnswer": {
+      "type": "object",
+      "description": "SDP-ответ вызываемого (только звонящему)",
+      "properties": {
+        "type": {
+          "const": "sdp_answer"
+        },
+        "sdp": {
+          "type": "string",
+          "maxLength": 15000
+        }
+      },
+      "required": [
+        "type",
+        "sdp"
+      ],
+      "additionalProperties": true
+    },
+    "ServerIce": {
+      "type": "object",
+      "description": "Кандидат ICE собеседника (trickle)",
+      "properties": {
+        "type": {
+          "const": "ice"
+        },
+        "candidate": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "mid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32
+        },
+        "index": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "candidate",
+        "mid",
+        "index"
+      ],
+      "additionalProperties": true
+    },
+    "ServerKeyframe": {
+      "type": "object",
+      "description": "Собеседник просит ключевой кадр (видео через реле)",
+      "properties": {
+        "type": {
+          "const": "keyframe"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPong": {
+      "type": "object",
+      "description": "Ответ на прикладной ping",
+      "properties": {
+        "type": {
+          "const": "pong"
+        },
+        "t": {
+          "description": "t из ping или null"
+        }
+      },
+      "required": [
+        "type",
+        "t"
+      ],
+      "additionalProperties": true
+    },
+    "ClientAnswer": {
+      "type": "object",
+      "description": "Ответить (только callee; то же, что POST /v1/calls/{id}/answer). active — когда обе ноги на связи",
+      "properties": {
+        "type": {
+          "const": "answer"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientDecline": {
+      "type": "object",
+      "description": "Отклонить (только callee, до active) → ended(declined)",
+      "properties": {
+        "type": {
+          "const": "decline"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientHangup": {
+      "type": "object",
+      "description": "Завершить: в active — hangup_caller|hangup_callee, до ответа — cancelled|declined",
+      "properties": {
+        "type": {
+          "const": "hangup"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientHold": {
+      "type": "object",
+      "description": "Удержание: сервер перестаёт пересылать бинарные кадры, собеседнику — peer_hold",
+      "properties": {
+        "type": {
+          "const": "hold"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientResume": {
+      "type": "object",
+      "description": "Снять удержание, собеседнику — peer_resume",
+      "properties": {
+        "type": {
+          "const": "resume"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientMute": {
+      "type": "object",
+      "description": "Микрофон выкл/вкл → собеседнику peer_mute",
+      "properties": {
+        "type": {
+          "const": "mute"
+        },
+        "on": {
+          "type": "boolean",
+          "description": "Не true = false"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientVideo": {
+      "type": "object",
+      "description": "Видео-кадры принимаются только в active и при VIDEO_CALLS_ENABLED, иначе молча пропускаются. Камера вкл/выкл; transport меняет только звонящий (ICE не сошёлся за ice_timeout_s → relay). Собеседнику — video{on, transport}",
+      "properties": {
+        "type": {
+          "const": "video"
+        },
+        "on": {
+          "type": "boolean",
+          "description": "Не true = false"
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "webrtc",
+            "relay"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientSdpOffer": {
+      "type": "object",
+      "description": "Видео-кадры принимаются только в active и при VIDEO_CALLS_ENABLED, иначе молча пропускаются. Только звонящий",
+      "properties": {
+        "type": {
+          "const": "sdp_offer"
+        },
+        "sdp": {
+          "type": "string",
+          "maxLength": 15000
+        }
+      },
+      "required": [
+        "type",
+        "sdp"
+      ],
+      "additionalProperties": true
+    },
+    "ClientSdpAnswer": {
+      "type": "object",
+      "description": "Видео-кадры принимаются только в active и при VIDEO_CALLS_ENABLED, иначе молча пропускаются. Только вызываемый",
+      "properties": {
+        "type": {
+          "const": "sdp_answer"
+        },
+        "sdp": {
+          "type": "string",
+          "maxLength": 15000
+        }
+      },
+      "required": [
+        "type",
+        "sdp"
+      ],
+      "additionalProperties": true
+    },
+    "ClientIce": {
+      "type": "object",
+      "description": "Видео-кадры принимаются только в active и при VIDEO_CALLS_ENABLED, иначе молча пропускаются. Кандидат ICE (trickle)",
+      "properties": {
+        "type": {
+          "const": "ice"
+        },
+        "candidate": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "mid": {
+          "type": "string",
+          "description": "Обрезается до 32; не строка → null"
+        },
+        "index": {
+          "type": "integer",
+          "description": "Не целое → 0"
+        }
+      },
+      "required": [
+        "type",
+        "candidate"
+      ],
+      "additionalProperties": true
+    },
+    "ClientKeyframe": {
+      "type": "object",
+      "description": "Видео-кадры принимаются только в active и при VIDEO_CALLS_ENABLED, иначе молча пропускаются. Попросить у собеседника ключевой кадр",
+      "properties": {
+        "type": {
+          "const": "keyframe"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientVideoPath": {
+      "type": "object",
+      "description": "Видео-кадры принимаются только в active и при VIDEO_CALLS_ENABLED, иначе молча пропускаются. Путь видео — только в статистику сервера, не пересылается",
+      "properties": {
+        "type": {
+          "const": "video_path"
+        },
+        "path": {
+          "type": "string",
+          "enum": [
+            "p2p",
+            "turn",
+            "turn-coturn",
+            "relay"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "path"
+      ],
+      "additionalProperties": true
+    },
+    "ClientPing": {
+      "type": "object",
+      "description": "Прикладной пинг",
+      "properties": {
+        "type": {
+          "const": "ping"
+        },
+        "t": {
+          "description": "Любое значение, вернётся в pong"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

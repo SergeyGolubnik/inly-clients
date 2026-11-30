@@ -1,0 +1,227 @@
+/*
+ * ChatsScreen.kt
+ * Inly Android · Чаты · Экран
+ *
+ * Что делает: вкладка «Чаты»: заголовок с «+» (добавить контакт, позвонить по ссылке), список контактов и раздел
+ * «Архив»; пока
+ * контактов нет — приглашение «Говорите с кем угодно на своём языке»; при отказе загрузки — текст и «Повторить».
+ * Зачем: оболочка «как в WhatsApp» (iOS 2.0, ADR-0035): «Чаты» — первая вкладка, «+» — единственный вход в контакты и
+ * звонки. «Добавить контакт» и список — блок D паритета; «Позвонить по ссылке» подключит блок E.
+ * Связи: InlyScreenScaffold, InlyHeroTitle, InlyIconButton, InlyDropdownMenu, InlyCard, InlyContactRow (кит);
+ * ChatsViewModel; открывает AppRoot (приглашение, карточка контакта). Аналог на iOS — вкладка «Общение»
+ * (CommunicationScreen).
+ */
+
+package chat.inly.messenger.features.communication.chats
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import chat.inly.messenger.core.R
+import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
+import chat.inly.messenger.designsystem.components.buttons.InlyQuietButton
+import chat.inly.messenger.designsystem.components.content.InlyCard
+import chat.inly.messenger.designsystem.components.content.InlyConfirmDialog
+import chat.inly.messenger.designsystem.components.controls.InlyDropdownMenu
+import chat.inly.messenger.designsystem.components.controls.InlyMenuItem
+import chat.inly.messenger.designsystem.components.layout.InlyScreenScaffold
+import chat.inly.messenger.designsystem.components.text.InlyHeroTitle
+import chat.inly.messenger.designsystem.components.text.InlyHintText
+import chat.inly.messenger.designsystem.components.text.InlyText
+import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.designsystem.tokens.InlyIcon
+import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.chats.views.ChatsArchiveSection
+import chat.inly.messenger.features.communication.chats.views.ChatsListSection
+import chat.inly.messenger.features.communication.preview.CommunicationPreviewData
+import kotlinx.collections.immutable.persistentListOf
+
+/**
+ * Вкладка «Чаты». [onAddContact] открывает «Добавить контакт», [onOpenContact] — карточку контакта; пункт «Позвонить по
+ * ссылке» создаёт ссылку-звонок (разрешение на микрофон просится в этот момент).
+ */
+@Composable
+public fun ChatsScreen(
+    viewModel: ChatsViewModel,
+    onAddContact: () -> Unit,
+    onOpenContact: (String) -> Unit,
+    onCallByLink: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Состояние вкладки; сбор останавливается, когда экран не виден.
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Вкладка снова на виду: контакты обновляются (собеседник мог погасить код или сменить фото).
+    LifecycleStartEffect(viewModel) {
+        viewModel.onAppear()
+        onStopOrDispose { }
+    }
+    ChatsContent(
+        state = state,
+        onAddContact = onAddContact,
+        onCallByLink = onCallByLink,
+        onOpenContact = onOpenContact,
+        onTogglePin = viewModel::onTogglePin,
+        onRetry = viewModel::onRetry,
+        modifier = modifier,
+        onToggleMute = viewModel::onToggleMute,
+        onToggleArchive = viewModel::onToggleArchive,
+        onDelete = viewModel::onAskDelete,
+    )
+    state.deleteCandidate?.let { candidate ->
+        InlyConfirmDialog(
+            title = stringResource(R.string.chat_list_deleteTitle, candidate.title.resolve()),
+            message = stringResource(R.string.chat_list_deleteMessage),
+            confirmTitle = stringResource(R.string.chat_list_deleteConfirm),
+            dismissTitle = stringResource(R.string.common_action_cancel),
+            onConfirm = { viewModel.onDeleteAnswered(confirmed = true) },
+            onDismiss = { viewModel.onDeleteAnswered(confirmed = false) },
+            destructive = true,
+        )
+    }
+}
+
+/** Вкладка «Чаты» без ViewModel: состояние [state] и лямбды намерений; превьюится отдельно. */
+@Composable
+internal fun ChatsContent(
+    state: ChatsUiState,
+    onAddContact: () -> Unit,
+    onCallByLink: () -> Unit,
+    onOpenContact: (String) -> Unit,
+    onTogglePin: (String) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    onToggleMute: (String) -> Unit = {},
+    onToggleArchive: (String) -> Unit = {},
+    onDelete: (String) -> Unit = {},
+) {
+    // Меню «+» открыто.
+    var menuOpen by remember { mutableStateOf(false) }
+    // Подписи пунктов меню и кнопки на текущем языке.
+    val addContact = stringResource(R.string.communication_action_addContact)
+    val callByLink = stringResource(R.string.communication_action_callByLink)
+    InlyScreenScaffold(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = InlySpacing.m),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            InlyHeroTitle(title = stringResource(R.string.chat_list_title))
+            Box {
+                InlyIconButton(
+                    icon = InlyIcon.ADD,
+                    contentDescription = stringResource(R.string.chat_list_newChat),
+                    onClick = { menuOpen = true },
+                )
+                InlyDropdownMenu(
+                    expanded = menuOpen,
+                    onDismiss = { menuOpen = false },
+                    items = persistentListOf(
+                        InlyMenuItem(title = addContact, onClick = onAddContact),
+                        InlyMenuItem(title = callByLink, onClick = onCallByLink),
+                    ),
+                )
+            }
+        }
+        if (state.rows.isNotEmpty()) {
+            ChatsListSection(
+                rows = state.rows,
+                onOpen = onOpenContact,
+                onTogglePin = onTogglePin,
+                onToggleMute = onToggleMute,
+                onToggleArchive = onToggleArchive,
+                onDelete = onDelete,
+            )
+        }
+        if (state.archived.isNotEmpty()) {
+            ChatsArchiveSection(
+                rows = state.archived,
+                onOpen = onOpenContact,
+                onToggleMute = onToggleMute,
+                onToggleArchive = onToggleArchive,
+                onDelete = onDelete,
+            )
+        }
+        if (state.isEmpty) EmptyChats()
+        state.failure?.let { failure ->
+            InlyCard {
+                Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
+                    InlyHintText(text = failure.resolve())
+                    InlyQuietButton(title = stringResource(R.string.communication_action_retry), onClick = onRetry)
+                }
+            }
+        }
+    }
+}
+
+/** Приглашение, пока контактов нет. */
+@Composable
+private fun EmptyChats() {
+    InlyCard {
+        Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
+            InlyText(
+                text = stringResource(R.string.communication_empty_title),
+                style = InlyTheme.typography.headline,
+            )
+            InlyHintText(text = stringResource(R.string.communication_empty_subtitle))
+        }
+    }
+}
+
+@InlyPreviews
+@Composable
+private fun ChatsScreenPreview() {
+    InlyTheme {
+        ChatsScreen(
+            viewModel = viewModel { CommunicationPreviewData.chatsViewModel() },
+            onAddContact = {},
+            onOpenContact = {},
+            onCallByLink = {},
+        )
+    }
+}
+
+@InlyPreviews
+@Composable
+private fun ChatsContentPreview() {
+    InlyTheme {
+        ChatsContent(
+            state = CommunicationPreviewData.chats,
+            onAddContact = {},
+            onCallByLink = {},
+            onOpenContact = {},
+            onTogglePin = {},
+            onRetry = {},
+        )
+    }
+}
+
+@InlyPreviews
+@Composable
+private fun ChatsEmptyPreview() {
+    InlyTheme {
+        ChatsContent(
+            state = ChatsUiState(isLoaded = true),
+            onAddContact = {},
+            onCallByLink = {},
+            onOpenContact = {},
+            onTogglePin = {},
+            onRetry = {},
+        )
+    }
+}

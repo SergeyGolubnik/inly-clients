@@ -1,0 +1,78 @@
+{
+  "identifier": "A1D2E3F4-0000-4000-8000-0000000000C5",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "6813470150",
+      "localizations": [
+        {
+          "description": "10 мин перевода + 25 мин помощника",
+          "displayName": "Лайт",
+          "locale": "ru"
+        },
+        {
+          "description": "10 min translation + 25 min assistant",
+          "displayName": "Lite",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "chat.inly.messenger.pack.lite",
+      "referenceName": "Лайт (10 + 25 min)",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "6813470353",
+      "localizations": [
+        {
+          "description": "25 мин перевода + 35 мин помощника",
+          "displayName": "Плюс",
+          "locale": "ru"
+        },
+        {
+          "description": "25 min translation + 35 min assistant",
+          "displayName": "Plus",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "chat.inly.messenger.pack.plus",
+      "referenceName": "Плюс (25 + 35 min)",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "19.99",
+      "familyShareable": false,
+      "internalID": "6813470600",
+      "localizations": [
+        {
+          "description": "55 мин перевода + 50 мин помощника",
+          "displayName": "Про",
+          "locale": "ru"
+        },
+        {
+          "description": "55 min translation + 50 min assistant",
+          "displayName": "Pro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "chat.inly.messenger.pack.pro",
+      "referenceName": "Про (55 + 50 min)",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6812529125",
+    "_developerTeamID": "XYRYJ88DZU",
+    "_lastSynced": 0,
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

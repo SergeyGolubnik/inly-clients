@@ -1,0 +1,128 @@
+/*
+ * AppNavHost.kt
+ * Inly Android · App · Навигация
+ *
+ * Что делает: граф навигации приложения: по маршруту показывает экран вкладки, экран из Настроек или экран «Общения».
+ * Зачем: фичи не знают друг о друге — переходы между ними живут здесь (.tech/conventions.md §1). Экраны вкладок
+ * приходят слотами из AppRoot: граф превьюится без ViewModel.
+ * Связи: MainTabScaffold (контроллер и панель, слоты экранов), AppRoute.
+ */
+
+package chat.inly.messenger.app.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.features.communication.chat.ChatShare
+
+/**
+ * Граф навигации: вкладки [chats] и [settings], инструкция [guide] и экраны «Общения»; из Настроек — «Заблокированные»,
+ * «Проверка связи», «Конфиденциальность» и «Данные и хранилище». «Готово», «Начать» и «Назад» возвращают на шаг назад.
+ */
+@Composable
+internal fun AppNavHost(
+    navController: NavHostController,
+    modifier: Modifier = Modifier,
+    chats: @Composable (openInvite: () -> Unit, openContact: (String) -> Unit, callByLink: () -> Unit) -> Unit =
+        { _, _, _ -> },
+    settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
+    guide: @Composable (onDone: () -> Unit) -> Unit = {},
+    sheets: ContactSheets = ContactSheets(),
+) {
+    NavHost(navController = navController, startDestination = AppRoute.Chats, modifier = modifier) {
+        composable<AppRoute.Chats> {
+            chats(
+                { navController.navigate(AppRoute.Invite) { launchSingleTop = true } },
+                { id -> navController.navigate(AppRoute.Chat(id)) { launchSingleTop = true } },
+                { navController.navigate(AppRoute.CallSetup()) { launchSingleTop = true } },
+            )
+        }
+        composable<AppRoute.Settings> {
+            settings(
+                SettingsNavigation(
+                    openGuide = { navController.navigate(AppRoute.Guide) { launchSingleTop = true } },
+                    openBlocked = { navController.navigate(AppRoute.Blocked) { launchSingleTop = true } },
+                    openPrivacy = { navController.navigate(AppRoute.ChatPrivacy) { launchSingleTop = true } },
+                    openStorage = { navController.navigate(AppRoute.Storage) { launchSingleTop = true } },
+                    openLinkedDevices = {
+                        navController.navigate(AppRoute.LinkedDevices) { launchSingleTop = true }
+                    },
+                ),
+            )
+        }
+        composable<AppRoute.Guide> {
+            guide { navController.popBackStack() }
+        }
+        communicationRoutes(navController, sheets)
+    }
+}
+
+/** Экраны «Общения» поверх вкладок: приглашение, карточка, набор звонка, «Заблокированные», ссылка. */
+private fun NavGraphBuilder.communicationRoutes(
+    navController: NavHostController,
+    sheets: ContactSheets,
+) {
+    composable<AppRoute.Invite> {
+        sheets.invite { navController.popBackStack() }
+    }
+    composable<AppRoute.Contact> {
+        sheets.contact(
+            { navController.popBackStack() },
+            { id -> navController.navigate(AppRoute.CallSetup(id)) { launchSingleTop = true } },
+        )
+    }
+    composable<AppRoute.Share> {
+        sheets.share(
+            { navController.popBackStack() },
+            { id, share ->
+                navController.popBackStack()
+                // Чат с присланным содержимым.
+                val chat = AppRoute.Chat(id, share.text, share.uris, share.mimes)
+                navController.navigate(chat) { launchSingleTop = true }
+            },
+        )
+    }
+    composable<AppRoute.Chat> { entry ->
+        // Присланное другим приложением, если чат открыт из выбора получателя.
+        val route = entry.toRoute<AppRoute.Chat>()
+        sheets.chat(
+            { navController.popBackStack() },
+            { id -> navController.navigate(AppRoute.Contact(id)) { launchSingleTop = true } },
+            { id -> navController.navigate(AppRoute.CallSetup(id)) { launchSingleTop = true } },
+            ChatShare(route.shareText, route.shareUris, route.shareMimes),
+        )
+    }
+    composable<AppRoute.CallSetup> {
+        sheets.callSetup { navController.popBackStack() }
+    }
+    composable<AppRoute.Blocked> {
+        sheets.blocked { navController.popBackStack() }
+    }
+    composable<AppRoute.ChatPrivacy> {
+        sheets.privacy { navController.popBackStack() }
+    }
+    composable<AppRoute.Storage> {
+        sheets.storage { navController.popBackStack() }
+    }
+    composable<AppRoute.LinkedDevices> {
+        sheets.linkedDevices { navController.popBackStack() }
+    }
+    composable<AppRoute.IncomingLink> {
+        sheets.incomingLink { navController.popBackStack() }
+    }
+}
+
+@InlyPreviews
+@Composable
+private fun AppNavHostPreview() {
+    InlyTheme {
+        AppNavHost(navController = rememberNavController())
+    }
+}

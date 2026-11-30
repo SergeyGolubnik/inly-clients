@@ -1,0 +1,78 @@
+/*
+ * MessageMerge.kt
+ * Inly Android · Services · Сообщения
+ *
+ * Что делает: сливает запись ленты сервера с сообщением на телефоне: новое чужое берётся из записи; у своего меняются
+ * id и курсор (вместо `client_id`), доставлено и прочитано; изменённое чужое получает новый текст; удалённое у всех
+ * теряет текст и вложение; реакции — как прислал сервер.
+ * Зачем: лента приходит изменениями — одно сообщение может прийти несколько раз; тело своего сообщения сервер отдаёт
+ * только другому устройству учётной записи (C-0042, ADR-056), написавшему его — нет.
+ * Связи: пользуется MessagesStore.apply; аналог на iOS — ChatMessage+Feed.swift; проверяет MessageMergeTest.
+ */
+
+package chat.inly.messenger.services.messages
+
+import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.MessageDelivery
+
+/**
+ * Новое сообщение из записи ленты [item] контакта [contactId]: чужое — с телом, своё
+ * с другого моего устройства — с телом (C-0042).
+ */
+internal fun newMessage(item: MessageFeedItem, contactId: String): ChatMessage =
+    ChatMessage(
+        id = item.id,
+        clientId = item.clientId,
+        contactId = contactId,
+        outgoing = item.outgoing,
+        text = item.text,
+        sourceLanguage = item.sourceLanguage,
+        targetLanguage = item.targetLanguage,
+        replyTo = item.replyTo,
+        forwarded = item.forwarded,
+        createdAt = item.createdAt,
+        attachment = item.attachment,
+    ).merged(item)
+
+/** Сообщение после слияния с записью ленты [item]. */
+internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
+    // Общие поля: id, курсор, состояние отправки; чужое упорядочено по времени сервера, своё — по времени телефона.
+    val base = copy(
+        id = item.id,
+        seq = item.seq,
+        clientId = item.clientId ?: clientId,
+        delivery = MessageDelivery.SENT,
+        failureCode = null,
+        createdAt = if (outgoing) createdAt else item.createdAt,
+        replyTo = item.replyTo,
+        forwarded = item.forwarded,
+        sourceLanguage = item.sourceLanguage ?: sourceLanguage,
+        targetLanguage = item.targetLanguage ?: targetLanguage,
+        deleted = item.deleted,
+    )
+    return base.withBody(item, original = this).copy(
+        editedAt = item.editedAt,
+        deliveredAt = item.deliveredAt ?: deliveredAt,
+        readAt = item.readAt ?: readAt,
+        reactionMine = item.reactionMine,
+        reactionPeer = item.reactionPeer,
+    )
+}
+
+/**
+ * Тело сообщения после слияния: удалено у всех; вложение сервера; чужой текст изменён или пришёл впервые.
+ * [original] — сообщение до слияния: сравнивается текст и берётся прежнее вложение.
+ */
+private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): ChatMessage {
+    // Вложение записи ленты.
+    val remote = item.attachment
+    return when {
+        item.deleted -> copy(text = null, attachment = null)
+        remote != null -> copy(
+            attachment = (original.attachment ?: remote).copy(serverId = remote.serverId, available = remote.available),
+        )
+        // Чужой текст — новый или изменённый; свой приходит с телом только с другого моего устройства (C-0042).
+        item.text != null && item.text != original.text -> copy(text = item.text)
+        else -> this
+    }
+}

@@ -1,0 +1,23 @@
+{
+ "_": "фикстура → схема из openapi.yaml components.schemas; новая фикстура — сюда же (scripts/check-protocol.py)",
+ "blocks.response": "BlockList",
+ "calls.ice_servers.response": "IceServers",
+ "calls.request.contact": "CallCreateRequest",
+ "calls.response.contact": "CallCreated",
+ "calls.state.response": "Call",
+ "delete.response": "DeleteResponse",
+ "error.unauthorized": "Error",
+ "invites.redeem.response": "RedeemResponse",
+ "invites.request": "InviteCreateRequest",
+ "invites.response": "Invite",
+ "links.contact.response": "LinkContactPublic",
+ "messages.feed": "Feed",
+ "messages.request": "MessageSendRequest",
+ "messages.response": "MessageSent",
+ "push.register.request.android": "PushRegisterRequest",
+ "push.register.response": "PushRegisterResponse",
+ "auth.register.request": "AuthRegisterRequest",
+ "auth.register.response": "AuthRegisterResponse",
+ "config.response": "SignedConfig",
+ "config.payload": "ConfigPayload"
+}

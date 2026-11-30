@@ -1,0 +1,142 @@
+# Каталог версий: единственное место, где записаны версии инструментов и библиотек (.tech/stack.md).
+# Версии — последние стабильные на 30.09.2026. Поднимать руками; Kotlin и плагин Compose — одной версией.
+
+[versions]
+# Сборка и проверки
+agp = "9.4.1"
+kotlin = "2.4.20"
+# KSP — генератор кода Room (H-0034); версия независима от Kotlin, 2.3.14 собрана под Kotlin 2.4.
+ksp = "2.3.14"
+detekt = "1.23.8"
+# Уровни Android SDK (ADR-A06). compileSdk 37 требуют Compose 1.12 и lifecycle 2.11; на поведение приложения
+# влияет только targetSdk, он остаётся 36.
+compileSdk = "37"
+targetSdk = "36"
+minSdk = "29"
+# Библиотеки
+coroutines = "1.11.0"
+collectionsImmutable = "0.5.2"
+composeBom = "2026.09.00"
+androidxActivity = "1.13.0"
+androidxFragment = "1.8.9"
+installReferrer = "2.2"
+androidxAnnotation = "1.11.0"
+androidxLifecycle = "2.11.0"
+androidxNavigation = "2.10.2"
+androidxDatastore = "1.2.1"
+# История сообщений в Room (H-0034, ADR-045): последняя стабильная на 19.11.2026
+room = "2.8.5"
+camerax = "1.6.2"
+# Перекодирование видео для чата (Media3 Transformer, паритет H–J): последняя стабильная 1.10.x на 01.11.2026
+media3 = "1.10.1"
+# Видеозвонки (блок G): libwebrtc под Android, ветка M150 (последняя на Maven Central; stasel iOS 154 = M154 для Android не издан — ADR-A47).
+# 150.7871.01 вместо .04 (23.10): правило «версии старше двух недель»
+webrtc = "150.7871.01"
+# QR-коды (блок D): показ и чтение без Google Play services; чистая Java, ~550 КБ; последняя стабильная 3.5.x
+zxing = "3.5.3"
+# Пуши (Фаза 6); последняя стабильная на 02.10.2026. Firebase — через BOM: версии модулей задаёт он;
+# плагин google-services читает app/google-services.json (вне git) и кладёт настройки Firebase в ресурсы.
+firebaseBom = "34.19.0"
+googleServices = "4.5.0"
+serialization = "1.11.0"
+okhttp = "5.5.0"
+# Сквозное шифрование (C-0049, ADR-059, AGPL-3.0): Signal Protocol.
+libsignal = "0.86.5"
+# java.time и прочее для libsignal-android на старых API (core library desugaring).
+desugar = "2.1.5"
+turbine = "1.2.1"
+junit = "4.13.2"
+androidxTestRunner = "1.7.0"
+androidxTestRules = "1.7.0"
+androidxTestExtJunit = "1.3.0"
+androidxTestUiAutomator = "2.3.0"
+# Тесты Room на JVM (H-0034): Robolectric даёт Android-контекст, androidx.test:core — ApplicationProvider
+androidxTestCore = "1.7.0"
+robolectric = "4.18.1"
+
+[libraries]
+# Плагины Gradle как библиотеки — для build-logic
+android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+compose-gradlePlugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
+kotlin-serialization-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
+detekt-gradlePlugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
+detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
+google-services-gradlePlugin = { module = "com.google.gms:google-services", version.ref = "googleServices" }
+
+# Корутины и коллекции
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+webrtc-java = { module = "dev.onvoid.webrtc:webrtc-java", version = "1.0.1" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+# `Task.await()` для задач Google Play services: токен FCM и окно отзыва Play (Фаза 6)
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
+kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "collectionsImmutable" }
+
+# JSON: DTO сервера и маршруты навигации; плагин компилятора — sova.serialization
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+# HTTP к серверу SovaAI (с Фазы 3 — и WebSocket Realtime)
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+libsignal-android = { module = "org.signal:libsignal-android", version.ref = "libsignal" }
+libsignal-client = { module = "org.signal:libsignal-client", version.ref = "libsignal" }
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
+
+# AndroidX
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidxAnnotation" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "androidxFragment" }
+android-installreferrer = { module = "com.android.installreferrer:installreferrer", version.ref = "installReferrer" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidxNavigation" }
+androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "androidxDatastore" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "androidxDatastore" }
+# История сообщений в Room (H-0034, ADR-045): построчное хранение, транзакции, схема в android/services/schemas
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.ref = "androidxLifecycle" }
+androidx-media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
+androidx-media3-effect = { module = "androidx.media3:media3-effect", version.ref = "media3" }
+androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
+androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+webrtc = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+
+# Firebase (Фаза 6): пуши — :services (токен) и :app (InlyMessagingService). Версии — из BOM.
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+
+# Compose: версии задаёт BOM
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+androidx-compose-runtime = { module = "androidx.compose.runtime:runtime" }
+androidx-compose-ui = { module = "androidx.compose.ui:ui" }
+androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+
+# Тесты
+junit = { module = "junit:junit", version.ref = "junit" }
+# Проверка потоков (StateFlow экранов) в юнит-тестах
+turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+# Тесты на устройстве (src/androidTest): запуск, правила разрешений
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+androidx-test-rules = { module = "androidx.test:rules", version.ref = "androidxTestRules" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+# UI-тесты «пультом» (src/androidTest): поиск по тексту и resource-id, жесты, как GlassesVoiceUITests на iOS
+androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "androidxTestUiAutomator" }
+# Тесты Room без устройства (H-0034): Android-контекст на JVM
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+
+[plugins]
+# Compose Multiplatform — только в :desktop (C-0027, ADR-054); на корень не вешать (H-0034)
+compose-multiplatform = { id = "org.jetbrains.compose", version = "1.12.2" }
+# KSP — генератор кода Room; объявлен в корневом build.gradle.kts с `apply false`, включается в :services
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

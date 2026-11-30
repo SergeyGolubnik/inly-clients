@@ -1,0 +1,224 @@
+//
+//  SealedMessagesBackend.swift
+//  Inly · Сквозное шифрование
+//
+//  Что делает: обёртка сервера сообщений: исходящий текст, правку и ключ вложения шифрует конвертами, ленту
+//  расшифровывает; файл вложения шифрует до загрузки (AES-256-GCM по частям) и расшифровывает при скачивании.
+//  Зачем: экраны, история и отправка не знают о шифровании (C-0049, protocol/e2e.md). У собеседника без ключей или при
+//  выключенном E2E — открыто. Формат — как SealedMessagesBackend.kt / SealedAttachments.kt на Android.
+//  Связи: оборачивает BackendMessagesService; шифрует E2eEngine; ключи вложений — Keychain (E2eAttachmentKey),
+//  содержимое конверта — E2eContent.
+//
+
+import CryptoKit
+import Foundation
+
+/// Сервер сообщений со сквозным шифрованием.
+@MainActor
+final class SealedMessagesBackend: MessagesBackendProviding {
+    /// Текст сообщения, которое не удалось расшифровать.
+    static let unreadable = L10n.Chat.messageUnreadable
+    /// Часть файла до шифрования (с тегом 16 байт — меньше предела части сервера 768 КБ).
+    static let chunk = 512 * 1024
+
+    /// Сервер сообщений без шифрования — под ним.
+    private let inner: MessagesBackendProviding
+    /// Движок сквозного шифрования.
+    private let engine: E2eEngine
+    /// Защищённое хранилище для ключей вложений.
+    private let secure: SecureStoring
+
+    /// Запоминает оборачиваемый сервер, движок и хранилище ключей.
+    init(inner: MessagesBackendProviding, engine: E2eEngine, secure: SecureStoring) {
+        self.inner = inner
+        self.engine = engine
+        self.secure = secure
+    }
+
+    // MARK: - Сообщения
+
+    /// Отправляет сообщение: текст и ключ вложения — конвертами, без ключей собеседника — открыто.
+    func send(_ message: OutgoingMessage) async throws -> SentMessage {
+        let key = message.attachmentID.flatMap(attachmentKey)
+        guard !message.text.isEmpty || key != nil else { return try await inner.send(message) }
+        let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key)
+        return try await sealed(contactID: message.contactID, content) { envelopes in
+            var copy = message
+            copy.envelopes = envelopes
+            return try await self.inner.send(copy)
+        }
+    }
+
+    /// Правит сообщение: новый текст — конвертами, без ключей собеседника — открыто.
+    func edit(id: String, text: String, contactID: String) async throws {
+        try await sealed(contactID: contactID, E2eContent(text: text)) { envelopes in
+            if let envelopes { try await self.inner.editSealed(id: id, envelopes: envelopes) } else {
+                try await self.inner.edit(id: id, text: text, contactID: contactID)
+            }
+        }
+    }
+
+    /// Правка готовыми конвертами — как есть, без шифрования.
+    func editSealed(id: String, envelopes: [E2eEnvelopeOut]) async throws {
+        try await inner.editSealed(id: id, envelopes: envelopes)
+    }
+
+    /// Лента с расшифрованными сообщениями; конверт в записи больше не нужен.
+    func feed(since: Int, limit: Int) async throws -> MessageFeedPage {
+        // Ключи публикуются до ленты: устройство, которое ещё не писало, тоже получает шифрованное (ERR-0066).
+        _ = await engine.ready()
+        let page = try await inner.feed(since: since, limit: limit)
+        return MessageFeedPage(items: page.items.map(opened), next: page.next, more: page.more)
+    }
+
+    /// Шифрует и отправляет; devices_mismatch или e2e_required (порог Ф6) — связки заново и один повтор.
+    private func sealed<T>(contactID: String, _ content: E2eContent,
+                           _ send: ([E2eEnvelopeOut]?) async throws -> T) async throws -> T {
+        let bytes = try JSONEncoder().encode(content)
+        for attempt in 0..<2 {
+            let envelopes = await engine.seal(contactID: contactID, bytes)
+            do {
+                return try await send(envelopes)
+            } catch MessageFailure.server(let code, _) where ["devices_mismatch", "e2e_required"].contains(code) && attempt == 0 {
+                engine.forgetDevices(contactID)
+                engine.forgetDevices(E2eEngine.selfName)
+            }
+        }
+        return try await send(await engine.seal(contactID: contactID, bytes))
+    }
+
+    /// Запись ленты с конвертом → с текстом; не вышло — заглушка.
+    private func opened(_ item: MessageFeedItem) -> MessageFeedItem {
+        guard let envelope = item.envelope else { return item }
+        var out = item
+        out.envelope = nil
+        guard !item.deleted else { return out }
+        guard let plain = engine.open(contactID: item.contactID, outgoing: item.outgoing, envelope),
+              let content = try? JSONDecoder().decode(E2eContent.self, from: plain) else {
+            out.text = Self.unreadable
+            return out
+        }
+        out.text = content.text
+        if let key = content.attachment, key.id == item.attachment?.id {
+            storeKey(key)
+            out.attachment?.mime = key.mime
+            out.attachment?.name = key.name
+            out.attachment?.size = key.size
+        }
+        return out
+    }
+
+    // MARK: - Вложения
+
+    /// Создаёт вложение: файл уйдёт шифротекстом, ключ — в конверте сообщения.
+    func createAttachment(_ upload: AttachmentUpload) async throws -> AttachmentSlot {
+        guard await engine.canSeal(contactID: upload.contactID) else { return try await inner.createAttachment(upload) }
+        let plain = upload.attachment
+        let parts = max(1, (plain.size + Self.chunk - 1) / Self.chunk)
+        var hidden = plain
+        hidden.mime = "application/octet-stream"
+        hidden.name = nil
+        hidden.size = plain.size + parts * 16
+        var request = AttachmentUpload(contactID: upload.contactID, attachment: hidden)
+        request.encrypted = true
+        let slot = try await inner.createAttachment(request)
+        let key = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+        storeKey(E2eAttachmentKey(id: slot.id, key: key.base64EncodedString(), mime: plain.mime, name: plain.name,
+                                  size: plain.size, chunk: Self.chunk))
+        return AttachmentSlot(id: slot.id, partBytes: Self.chunk)
+    }
+
+    /// Отправляет часть файла: с ключом вложения — шифрует, без ключа — как есть.
+    func uploadAttachmentPart(id: String, index: Int, data: Data) async throws -> Bool {
+        guard let key = attachmentKey(id), let secret = Data(base64Encoded: key.key) else {
+            return try await inner.uploadAttachmentPart(id: id, index: index, data: data)
+        }
+        return try await inner.uploadAttachmentPart(id: id, index: index, data: try Self.seal(secret, index, data))
+    }
+
+    /// Скачивает вложение: с ключом вложения — расшифровывает, без ключа — как есть.
+    func downloadAttachment(id: String) async throws -> Data {
+        let data = try await inner.downloadAttachment(id: id)
+        guard let key = attachmentKey(id) else { return data }
+        guard let plain = Self.open(data, key) else {
+            AppLog.shared.note(.talk, "e2e: вложение не расшифровано")
+            throw MessageFailure.server(code: "bad_attachment", status: 200)
+        }
+        return plain
+    }
+
+    /// Часть `index`: AES-256-GCM, nonce — 8 нулевых байт и номер части (big-endian), тег — в конце.
+    static func seal(_ key: Data, _ index: Int, _ data: Data) throws -> Data {
+        let box = try AES.GCM.seal(data, using: SymmetricKey(data: key), nonce: try nonce(index))
+        return box.ciphertext + box.tag
+    }
+
+    /// Файл по частям `chunk + 16`; размер не сошёлся или часть испорчена — nil.
+    static func open(_ data: Data, _ key: E2eAttachmentKey) -> Data? {
+        guard let secret = Data(base64Encoded: key.key) else { return nil }
+        let step = key.chunk + 16
+        var out = Data()
+        var offset = data.startIndex
+        var index = 0
+        while offset < data.endIndex {
+            let end = min(data.endIndex, offset + step)
+            let part = data[offset..<end]
+            guard part.count > 16, let box = try? AES.GCM.SealedBox(nonce: nonce(index), ciphertext: part.dropLast(16),
+                                                                    tag: part.suffix(16)),
+                  let plain = try? AES.GCM.open(box, using: SymmetricKey(data: secret)) else { return nil }
+            out.append(plain)
+            offset = end
+            index += 1
+        }
+        return out.count == key.size ? out : nil
+    }
+
+    /// Nonce части: 8 нулевых байт и номер части big-endian — одинаково на всех платформах.
+    private static func nonce(_ index: Int) throws -> AES.GCM.Nonce {
+        var bytes = Data(count: 8)
+        withUnsafeBytes(of: UInt32(index).bigEndian) { bytes.append(contentsOf: $0) }
+        return try AES.GCM.Nonce(data: bytes)
+    }
+
+    /// Ключ вложения из Keychain; nil — вложение шифруется без ключа (открыто).
+    private func attachmentKey(_ id: String) -> E2eAttachmentKey? {
+        secure.string(for: "e2e.att.\(id)").flatMap { try? JSONDecoder().decode(E2eAttachmentKey.self, from: Data($0.utf8)) }
+    }
+
+    /// Кладёт ключ вложения в Keychain под ключом `e2e.att.<номер>`.
+    private func storeKey(_ key: E2eAttachmentKey) {
+        if let data = try? JSONEncoder().encode(key), let text = String(data: data, encoding: .utf8) {
+            secure.set(text, for: "e2e.att.\(key.id)")
+        }
+    }
+
+    // MARK: - Остальное — как есть
+
+    /// Квитанции — без шифрования, как у оборачиваемого сервера.
+    func acknowledge(ids: [String], read: Bool, cursor: Int?) async throws {
+        try await inner.acknowledge(ids: ids, read: read, cursor: cursor)
+    }
+
+    /// Удаление у всех — как у оборачиваемого сервера.
+    func deleteForEveryone(id: String) async throws { try await inner.deleteForEveryone(id: id) }
+
+    /// Реакция — как у оборачиваемого сервера.
+    func react(id: String, emoji: String?) async throws { try await inner.react(id: id, emoji: emoji) }
+
+    /// Закреп — как у оборачиваемого сервера.
+    func pin(id: String, pinned: Bool) async throws { try await inner.pin(id: id, pinned: pinned) }
+
+    /// Подтверждение вложения — как у оборачиваемого сервера.
+    func confirmAttachment(id: String) async throws { try await inner.confirmAttachment(id: id) }
+
+    /// Канал устройства — как у оборачиваемого сервера.
+    func channelTicket() async throws -> DeviceChannelTicket { try await inner.channelTicket() }
+
+    /// Настройки переписки — как у оборачиваемого сервера.
+    func privacy() async throws -> MessagePrivacy { try await inner.privacy() }
+
+    /// Изменение настроек переписки — как у оборачиваемого сервера.
+    func setPrivacy(readReceipts: Bool?, lastSeen: Bool?) async throws -> MessagePrivacy {
+        try await inner.setPrivacy(readReceipts: readReceipts, lastSeen: lastSeen)
+    }
+}

@@ -1,0 +1,175 @@
+/*
+ * ChatScreen.kt
+ * Inly Android · Features · Общение · Чат
+ *
+ * Что делает: экран чата с контактом: шапка, закреп, лента сообщений, поле ввода; окна «Отправить», «Переслать»,
+ * удаление и просмотр фото.
+ * Зачем: переписка с собеседником на языках без языкового барьера; сообщения хранятся только на телефоне.
+ * Связи: ChatViewModel, пакет views; кит — Sova*; открывается по AppRoute.Chat из «Чатов», пуша и карточки контакта.
+ * Аналог на iOS — ContactChatView.
+ */
+
+package chat.inly.messenger.features.communication.chat
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.features.communication.chat.views.ChatComposerActions
+import chat.inly.messenger.features.communication.chat.views.ChatComposerView
+import chat.inly.messenger.features.communication.chat.views.ChatDeleteSheet
+import chat.inly.messenger.features.communication.chat.views.ChatForwardSheet
+import chat.inly.messenger.features.communication.chat.views.ChatHeaderActions
+import chat.inly.messenger.features.communication.chat.views.ChatHeaderView
+import chat.inly.messenger.features.communication.chat.views.ChatMessageActions
+import chat.inly.messenger.features.communication.chat.views.ChatRequestEffect
+import chat.inly.messenger.features.communication.chat.views.ChatRequestResults
+import chat.inly.messenger.features.communication.chat.views.ChatSendSheet
+import chat.inly.messenger.features.communication.chat.views.ChatSheetActions
+import chat.inly.messenger.features.communication.chat.views.ChatTimeline
+import chat.inly.messenger.features.communication.chat.views.ChatViewerHost
+import chat.inly.messenger.features.communication.chat.views.openAppSettings
+import chat.inly.messenger.features.communication.preview.ChatPreviewData
+import chat.inly.messenger.features.communication.preview.ChatPreviewServices
+
+/**
+ * Чат с контактом.
+ *
+ * @param viewModel состояние и намерения чата.
+ * @param onBack закрыть чат.
+ * @param onOpenContact открыть карточку контакта.
+ * @param onCall открыть набор звонка контакту.
+ * @param shared содержимое, присланное другим приложением («Поделиться»): подставляется один раз.
+ */
+@Composable
+public fun ChatScreen(
+    viewModel: ChatViewModel,
+    onBack: () -> Unit,
+    onOpenContact: (String) -> Unit,
+    onCall: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    shared: ChatShare = ChatShare(),
+) {
+    // Состояние чата; сбор останавливается, когда экран не виден.
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // Экран на виду: чат открыт для приёма, ушёл — закрыт, черновик сохранён.
+    LifecycleStartEffect(viewModel) {
+        viewModel.onAppear()
+        onStopOrDispose { viewModel.onDisappear() }
+    }
+    // Присланное другим приложением подставляется один раз, а не при каждом повороте экрана.
+    var sharedApplied by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(shared) {
+        if (!sharedApplied && !shared.isEmpty) viewModel.onShared(shared)
+        sharedApplied = true
+    }
+    // Контакта нет (удалён): чат закрывается.
+    LaunchedEffect(state.isFound) { if (!state.isFound) onBack() }
+    // «Назад» при открытом поиске закрывает поиск, а не чат.
+    BackHandler(enabled = state.isSearching) { viewModel.search.onClose() }
+    // Действия экрана: собираются один раз на ViewModel.
+    val header = remember(viewModel) {
+        ChatHeaderActions.of(viewModel, onBack, { onOpenContact(viewModel.contactId) }, { onCall(viewModel.contactId) })
+    }
+    val composer = remember(viewModel) {
+        ChatComposerActions.of(viewModel, onOpenSettings = { openAppSettings(context) })
+    }
+    ChatContent(
+        state = state,
+        header = header,
+        messages = remember(viewModel) { ChatMessageActions.of(viewModel) },
+        composer = composer,
+        sheets = remember(viewModel) { ChatSheetActions.of(viewModel) },
+        results = remember(viewModel) { ChatRequestResults.of(viewModel) },
+        onScrollHandled = viewModel.search::onScrollHandled,
+        modifier = modifier,
+    )
+}
+
+/** Чат без ViewModel: состояние [state] и наборы действий; превьюится отдельно. */
+@Composable
+internal fun ChatContent(
+    state: ChatUiState,
+    header: ChatHeaderActions,
+    messages: ChatMessageActions,
+    composer: ChatComposerActions,
+    sheets: ChatSheetActions,
+    results: ChatRequestResults,
+    onScrollHandled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(InlyTheme.colors.screenBackground)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        ChatHeaderView(state = state, actions = header)
+        ChatTimeline(
+            state = state,
+            actions = messages,
+            fileOf = results.fileOf,
+            onScrollHandled = onScrollHandled,
+            modifier = Modifier.weight(1f),
+        )
+        ChatComposerView(state = state, actions = composer)
+    }
+    ChatOverlays(state = state, sheets = sheets, results = results)
+}
+
+/** Окна поверх чата: листы, просмотр и обработка просьб к системе. */
+@Composable
+private fun ChatOverlays(state: ChatUiState, sheets: ChatSheetActions, results: ChatRequestResults) {
+    state.pending?.let { ChatSendSheet(pending = it, actions = sheets) }
+    state.forward?.let { ChatForwardSheet(forward = it, actions = sheets) }
+    state.deleteTarget?.let { ChatDeleteSheet(target = it, actions = sheets) }
+    state.viewer?.let { ChatViewerHost(viewer = it, fileOf = results.fileOf, onClose = sheets.onCloseViewer) }
+    ChatRequestEffect(request = state.request, results = results)
+}
+
+@InlyPreviews
+@Composable
+private fun ChatScreenPreview() {
+    InlyTheme {
+        ChatScreen(
+            viewModel = viewModel { ChatPreviewServices.chatViewModel() },
+            onBack = {},
+            onOpenContact = {},
+            onCall = {},
+        )
+    }
+}
+
+@InlyPreviews
+@Composable
+private fun ChatContentPreview() {
+    InlyTheme {
+        ChatContent(
+            state = ChatPreviewData.state,
+            header = ChatHeaderActions(),
+            messages = ChatMessageActions(),
+            composer = ChatComposerActions(),
+            sheets = ChatSheetActions(),
+            results = ChatRequestResults(),
+            onScrollHandled = {},
+        )
+    }
+}

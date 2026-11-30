@@ -1,0 +1,195 @@
+/*
+ * FakeMessagesService.kt
+ * Inly Android · Services · Тестовые фейки
+ *
+ * Что делает: сообщения в памяти для тестов ViewModel: состояние задаётся тестом, каждый вызов записывается, отказ
+ * любой операции задаётся полем.
+ * Зачем: ViewModel чата и списка «Чаты» проверяются без сети, диска и канала.
+ * Связи: подменяет MessagesService; боевая реализация — BackendMessagesService (внутри :services).
+ */
+
+package chat.inly.messenger.services.testing
+
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.services.messages.AttachmentFiles
+import chat.inly.messenger.services.messages.MessageFailure
+import chat.inly.messenger.services.messages.MessagesService
+import chat.inly.messenger.services.messages.MessagesState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Сообщения в памяти.
+ *
+ * @property files папка вложений: по умолчанию пустая в памяти.
+ */
+@Suppress("TooManyFunctions") // фейк повторяет все функции интерфейса MessagesService
+public class FakeMessagesService(override val files: AttachmentFiles = FakeAttachmentFiles()) : MessagesService {
+    /** Состояние; тест может задать его напрямую. */
+    public val mutableState: MutableStateFlow<MessagesState> = MutableStateFlow(MessagesState())
+
+    /** Состояние только для чтения. */
+    override val state: StateFlow<MessagesState> = mutableState
+
+    /** Отправленные тексты: контакт, текст, ответ, «переслано». */
+    public val sentTexts: MutableList<SentText> = mutableListOf()
+
+    /** Отправленные вложения. */
+    public val sentAttachments: MutableList<SentAttachment> = mutableListOf()
+
+    /** Чат, открытый на экране сейчас. */
+    public var openChat: String? = null
+        private set
+
+    /** Отказ отправки; `null` — принимает. */
+    public var sendFailure: MessageFailure? = null
+
+    /** Отказ любого другого действия; `null` — удаётся. */
+    public var actionFailure: MessageFailure? = null
+
+    /** Журнал действий: `имя:аргументы`. */
+    public val calls: MutableList<String> = mutableListOf()
+
+    /** Голосовые, которые можно перевести. */
+
+    /**
+     * Отправленный текст.
+     *
+     * @property contactId контакт.
+     * @property text текст.
+     * @property replyTo ответ на.
+     * @property forwarded переслано.
+     */
+    public data class SentText(val contactId: String, val text: String, val replyTo: String?, val forwarded: Boolean)
+
+    /**
+     * Отправленное вложение.
+     *
+     * @property contactId контакт.
+     * @property attachment вложение.
+     * @property caption подпись.
+     * @property replyTo ответ на.
+     * @property forwarded переслано.
+     */
+    public data class SentAttachment(
+        val contactId: String,
+        val attachment: ChatAttachment,
+        val caption: String,
+        val replyTo: String?,
+        val forwarded: Boolean,
+    )
+
+    /** Включение. */
+    override fun activate() {
+        calls += "activate"
+    }
+
+    /** Выключение. */
+    override fun deactivate() {
+        calls += "deactivate"
+    }
+
+    /** Лента. */
+    override suspend fun sync() {
+        calls += "sync"
+    }
+
+    /** Открытый чат. */
+    override fun openChat(contactId: String?) {
+        openChat = contactId
+        calls += "openChat:$contactId"
+    }
+
+    /** «Печатает…». */
+    override fun userTyped(contactId: String) {
+        calls += "typed:$contactId"
+    }
+
+    /** Очистка чата. */
+    override fun clearChat(contactId: String) {
+        calls += "clear:$contactId"
+    }
+
+    /** Оставить только чаты контактов. */
+    override fun keepOnly(contactIds: Set<String>) {
+        calls += "keepOnly:${contactIds.sorted()}"
+    }
+
+    /** Стереть всё. */
+    override suspend fun eraseAll() {
+        calls += "eraseAll"
+    }
+
+    /** Размер файлов вложений, задаётся тестом. */
+    public var filesSize: Long = 0L
+
+    /** Размер файлов вложений. */
+    override fun localFilesSize(): Long = filesSize
+
+    /** Удалить файлы вложений: размер обнуляется. */
+    override fun forgetLocalFiles() {
+        calls += "forgetLocalFiles"
+        filesSize = 0L
+    }
+
+    /** Отправка текста. */
+    override suspend fun send(text: String, contactId: String, replyTo: String?, forwarded: Boolean): MessageFailure? {
+        sentTexts += SentText(contactId, text.trim(), replyTo, forwarded)
+        return sendFailure
+    }
+
+    /** Отправка вложения. */
+    override suspend fun sendAttachment(
+        attachment: ChatAttachment,
+        caption: String,
+        contactId: String,
+        replyTo: String?,
+        forwarded: Boolean,
+    ): MessageFailure? {
+        sentAttachments += SentAttachment(contactId, attachment, caption.trim(), replyTo, forwarded)
+        return sendFailure
+    }
+
+    /** Повтор. */
+    override suspend fun retry(messageId: String, contactId: String): MessageFailure? {
+        calls += "retry:$messageId"
+        return sendFailure
+    }
+
+    /** Правка. */
+    override suspend fun edit(messageId: String, contactId: String, text: String): MessageFailure? {
+        calls += "edit:$messageId:$text"
+        return actionFailure
+    }
+
+    /** Удаление у себя. */
+    override fun deleteForMe(messageId: String, contactId: String) {
+        calls += "deleteForMe:$messageId"
+    }
+
+    /** Удаление у всех. */
+    override suspend fun deleteForEveryone(messageId: String, contactId: String): MessageFailure? {
+        calls += "deleteForEveryone:$messageId"
+        return actionFailure
+    }
+
+    /** Реакция. */
+    override suspend fun react(messageId: String, contactId: String, emoji: String) {
+        calls += "react:$messageId:$emoji"
+    }
+
+    /** Закреп. */
+    override suspend fun pin(messageId: String, contactId: String, pinned: Boolean) {
+        calls += "pin:$messageId:$pinned"
+    }
+
+    /** «Открепить все». */
+    override suspend fun unpinAll(contactId: String) {
+        calls += "unpinAll:$contactId"
+    }
+
+    /** Скачивание. */
+    override suspend fun download(messageId: String, contactId: String) {
+        calls += "download:$messageId"
+    }
+}

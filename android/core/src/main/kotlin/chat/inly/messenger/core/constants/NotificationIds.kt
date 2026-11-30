@@ -1,0 +1,43 @@
+/*
+ * NotificationIds.kt
+ * Inly Android · Core · Константы
+ *
+ * Что делает: хранит каналы и номера уведомлений «Советы и новости» (пуши сервера), звонков и сообщений.
+ * Зачем: канал создаёт приложение (NotificationChannels в :app), уведомление показывает InlyMessagingService (:app),
+ * а сервис пушей (:services) проверяет, не выключил ли пользователь этот канал, — значение нужно двум модулям.
+ * Канал после выхода приложения не переименовывать: новый идентификатор — новый канал, выбор пользователя потеряется.
+ * Связи: NotificationChannels, InlyMessagingService, AndroidPushSystem. Канал идущей сессии —
+ * NotificationChannels.SESSION.
+ */
+
+package chat.inly.messenger.core.constants
+
+/** Каналы и номера уведомлений пушей, звонков и сообщений. Значения не менять. */
+public object NotificationIds {
+    /** Канал пушей сервера: советы и новости Inly (маркетинг — только с согласием, днём, не чаще раза в день). */
+    public const val NEWS_CHANNEL: String = "news"
+
+    /** Номер уведомления пуша сервера: новый пуш заменяет прежний, а не копится в шторке. */
+    public const val NEWS_NOTIFICATION: Int = 2001
+
+    /** Канал звонков: входящие (мелодия, экран блокировки) и пропущенные. Идущий звонок — в канале сессии. */
+    public const val CALLS_CHANNEL: String = "calls"
+
+    /** Номер уведомления входящего звонка: оно же открывает экран звонка поверх экрана блокировки. */
+    public const val CALL_INCOMING_NOTIFICATION: Int = 2003
+
+    /** Номер уведомления идущего звонка (foreground-сервис `phoneCall`). */
+    public const val CALL_ONGOING_NOTIFICATION: Int = 2004
+
+    /** Номер уведомления пропущенного звонка и сообщений «открыл ссылку» / «снова на связи». */
+    public const val CALL_MISSED_NOTIFICATION: Int = 2005
+
+    /** Номер уведомления «Разрешите микрофон» после входящего без разрешения. */
+    public const val CALL_MICROPHONE_NOTIFICATION: Int = 2006
+
+    /** Канал сообщений: новое сообщение от контакта (звук по умолчанию, видно на экране блокировки без текста). */
+    public const val MESSAGES_CHANNEL: String = "messages"
+
+    /** Номер уведомления «Новое сообщение»; у каждого контакта своя метка, поэтому они не затирают друг друга. */
+    public const val MESSAGE_NOTIFICATION: Int = 2007
+}

@@ -1,0 +1,200 @@
+/*
+ * SealedMessagesBackendTest.kt
+ * Inly Android · Services · Тесты · Сквозное шифрование
+ *
+ * Что проверяет: обёртка сервера сообщений шифрует текст отправки и правки конвертами, а ленту расшифровывает в
+ * обычный текст; у собеседника без ключей — открыто; devices_mismatch — повтор с новыми связками (C-0049).
+ */
+
+package chat.inly.messenger.services.e2e
+
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.services.backend.BackendError
+import chat.inly.messenger.services.backend.BackendErrorCode
+import chat.inly.messenger.services.backend.BackendResult
+import chat.inly.messenger.services.backend.dto.EnvelopeInDto
+import chat.inly.messenger.services.messages.AttachmentUpload
+import chat.inly.messenger.services.messages.FakeAttachmentsBackend
+import chat.inly.messenger.services.messages.FakeMessagesBackend
+import chat.inly.messenger.services.messages.MessageFeedItem
+import chat.inly.messenger.services.messages.MessageFeedPage
+import chat.inly.messenger.services.messages.OutgoingMessage
+import chat.inly.messenger.services.storage.SecureStore
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SealedMessagesBackendTest {
+    /** Хранилище в памяти. */
+    private class Memory : SecureStore {
+        private val map = mutableMapOf<String, String>()
+
+        override fun get(key: String): String? = map[key]
+
+        override fun set(key: String, value: String?) {
+            if (value == null) map.remove(key) else map[key] = value
+        }
+    }
+
+    /** Сервер ключей на две учётные записи по одному устройству. */
+    private class Keys(
+        val account: String,
+        val peer: String,
+        val all: MutableMap<String, KeysUploadDto>
+    ) : E2eKeysBackend {
+        var bundlesAsked = 0
+
+        override suspend fun putKeys(keys: KeysUploadDto): BackendResult<Unit> {
+            all[account] = keys
+            return BackendResult.Success(Unit)
+        }
+
+        override suspend fun addPrekeys(keys: PrekeysUploadDto): BackendResult<Unit> = BackendResult.Success(Unit)
+
+        override suspend fun count(): BackendResult<PrekeyCountDto> = BackendResult.Success(PrekeyCountDto(LOTS, LOTS))
+
+        override suspend fun contactBundles(contactId: String): BackendResult<List<BundleDto>> {
+            bundlesAsked++
+            val k = all[peer] ?: return BackendResult.Success(emptyList())
+            val bundle = BundleDto(
+                1,
+                k.registrationId,
+                k.identityKey,
+                k.signedPrekey,
+                k.kyberLastResort,
+                k.prekeys.firstOrNull()
+            )
+            return BackendResult.Success(listOf(bundle))
+        }
+
+        override suspend fun selfBundles(): BackendResult<List<BundleDto>> = BackendResult.Success(emptyList())
+    }
+
+    private fun item(id: String, envelope: EnvelopeInDto?) = MessageFeedItem(
+        id = id, seq = 1, contactId = "c-alice", outgoing = false, clientId = null, text = null, sourceLanguage = null,
+        targetLanguage = null, replyTo = null, forwarded = false, createdAt = 1, editedAt = null, deleted = false,
+        deliveredAt = null, readAt = null, reactionMine = null, reactionPeer = null, pinned = null, attachment = null,
+        envelope = envelope,
+    )
+
+    @Test
+    fun `лента публикует ключи устройства, которое ещё не писало (ERR-0066)`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        SealedMessagesBackend(FakeMessagesBackend(), bob).feed(0, 100)
+        assertTrue(all.containsKey("bob"))
+    }
+
+    @Test
+    fun `отправка шифруется, лента расшифровывается, mismatch — повтор, без ключей — открыто`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val aliceKeys = Keys("alice", "bob", all)
+        val alice = E2eEngine(E2eStore(Memory()), aliceKeys) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        val aliceServer = FakeMessagesBackend()
+        val sealed = SealedMessagesBackend(aliceServer, alice)
+
+        // У Боба ещё нет ключей — открыто.
+        assertTrue(alice.ready())
+        sealed.send(OutgoingMessage("k1", "c-bob", "открыто", null, null, false, null))
+        assertNull(aliceServer.sent.last().envelopes)
+
+        // Боб загрузил ключи; mismatch на первую попытку (кэш устройств пуст) — повтор.
+        assertTrue(bob.ready())
+        alice.forgetDevices("c-bob")
+        aliceServer.sendFailure = BackendError.Http(409, BackendErrorCode.DEVICES_MISMATCH, "mismatch")
+        sealed.send(OutgoingMessage("k2", "c-bob", "секрет", null, null, false, null))
+        assertEquals(2, aliceServer.sent.size - 1)
+        assertEquals(3, aliceKeys.bundlesAsked) // первый раз — ещё без ключей Боба, затем попытка и повтор
+        // Порог Ф6: e2e_required — тоже повтор с новыми связками.
+        aliceServer.sendFailure = BackendError.Http(409, BackendErrorCode.E2E_REQUIRED, "required")
+        val before = aliceServer.sent.size
+        sealed.send(OutgoingMessage("k2r", "c-bob", "секрет", null, null, false, null))
+        assertEquals(2, aliceServer.sent.size - before)
+        aliceServer.sendFailure = null
+        sealed.send(OutgoingMessage("k3", "c-bob", "секрет", null, null, false, null))
+        val out = aliceServer.sent.last()
+        val envelope = checkNotNull(out.envelopes).single()
+        assertEquals("peer", envelope.to)
+
+        // Лента Боба: конверт → текст.
+        val bobServer = FakeMessagesBackend()
+        bobServer.pages += MessageFeedPage(listOf(item("m1", EnvelopeInDto(envelope.type, envelope.body, 1))), 1, false)
+        val page = (SealedMessagesBackend(bobServer, bob).feed(0, 50) as BackendResult.Success).value
+        assertEquals("секрет", page.items.single().text)
+        assertNull(page.items.single().envelope)
+
+        // Испорченный конверт — заглушка.
+        bobServer.pages += MessageFeedPage(listOf(item("m2", EnvelopeInDto("whisper", "AAAA", 1))), 2, false)
+        val broken = (SealedMessagesBackend(bobServer, bob).feed(1, 50) as BackendResult.Success).value
+        assertEquals(SealedMessagesBackend.UNREADABLE, broken.items.single().text)
+    }
+
+    @Test
+    fun `вложение шифруется по частям, ключ едет в конверте, получатель расшифровывает`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", "bob", all)) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        assertTrue(bob.ready())
+        val aliceKeys = AttachmentKeys(Memory())
+        val server = FakeAttachmentsBackend(partBytes = 768 * 1024)
+        val sealedFiles = SealedAttachmentsBackend(server, alice, aliceKeys)
+        val file = ByteArray(SealedAttachmentsBackend.CHUNK * 2 + 777) { (it % 251).toByte() }
+        val photo = ChatAttachment(
+            kind = AttachmentKind.FILE,
+            mime = "application/pdf",
+            size = file.size.toLong(),
+            name = "отчёт.pdf",
+        )
+
+        val slot = (sealedFiles.create(AttachmentUpload("c-bob", photo)) as BackendResult.Success).value
+        val created = server.created.single()
+        assertTrue(created.encrypted)
+        assertEquals("application/octet-stream", created.attachment.mime)
+        assertNull(created.attachment.name)
+        assertEquals(file.size + 3L * 16, created.attachment.size)
+        assertEquals(SealedAttachmentsBackend.CHUNK, slot.partBytes)
+        file.toList().chunked(slot.partBytes).forEachIndexed { i, part ->
+            sealedFiles.uploadPart(slot.id, i, part.toByteArray())
+        }
+        val stored = server.uploaded.toByteArray()
+        assertEquals(created.attachment.size, stored.size.toLong())
+        assertTrue(stored.copyOfRange(0, 64).toList() != file.copyOfRange(0, 64).toList())
+
+        // Сообщение с вложением без подписи — всё равно в конверте, с ключом.
+        val aliceServer = FakeMessagesBackend()
+        val withFile = OutgoingMessage("k1", "c-bob", "", null, null, false, slot.id)
+        SealedMessagesBackend(aliceServer, alice, aliceKeys).send(withFile)
+        val envelope = checkNotNull(aliceServer.sent.single().envelopes).single()
+
+        // Боб: лента отдаёт настоящие тип, имя и размер; скачивание расшифровывает.
+        val bobKeys = AttachmentKeys(Memory())
+        val bobServer = FakeMessagesBackend()
+        val seen = ChatAttachment(
+            kind = AttachmentKind.FILE,
+            mime = "application/octet-stream",
+            size = stored.size.toLong(),
+            serverId = slot.id,
+        )
+        val incoming = item("m1", EnvelopeInDto(envelope.type, envelope.body, 1)).copy(attachment = seen)
+        bobServer.pages += MessageFeedPage(listOf(incoming), 1, false)
+        val page = SealedMessagesBackend(bobServer, bob, bobKeys).feed(0, 50) as BackendResult.Success
+        val got = page.value.items.single()
+        assertEquals("application/pdf", got.attachment?.mime)
+        assertEquals("отчёт.pdf", got.attachment?.name)
+        assertEquals(file.size.toLong(), got.attachment?.size)
+        val bobFiles = FakeAttachmentsBackend().apply { files[slot.id] = stored }
+        val opened = (SealedAttachmentsBackend(bobFiles, bob, bobKeys).download(slot.id) as BackendResult.Success).value
+        assertTrue(opened.contentEquals(file))
+        // Подменённый байт — отказ.
+        bobFiles.files[slot.id] = stored.copyOf().also { it[10] = (it[10] + 1).toByte() }
+        assertTrue(SealedAttachmentsBackend(bobFiles, bob, bobKeys).download(slot.id) is BackendResult.Failure)
+    }
+
+    private companion object {
+        const val LOTS = 100
+    }
+}

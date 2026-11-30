@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки, которых нет на iOS: перевод values/strings_android.xml по ключам — руками не править без сверки с базой
+     (.tech/conventions.md §7). `app_name` и `contacts_accountAndroid` (translatable="false") сюда не переносятся. -->
+<resources>
+    <!-- Канал уведомлений идущего разговора: имя видно в настройках уведомлений Android. -->
+    <string name="notification_session_channel">Gespräch</string>
+    <!-- Заголовок раздела Настроек «Язык» (язык приложения, Android 13+). -->
+    <string name="settings_language_header">Sprache</string>
+    <!-- Кнопка раздела «Язык»: системные настройки языка приложения. -->
+    <string name="settings_language_open">App-Sprache</string>
+    <!-- Подпись раздела «Язык»: язык интерфейса. -->
+    <string name="settings_language_footer">Die Sprache der Oberfläche.</string>
+    <!-- Настройки, раздел «Мои данные»: что остаётся после удаления (UUID в защищённом хранилище телефона). -->
+    <string name="settings_data_footerAndroid">Die Gerätekennung ist eine zufällige UUID im geschützten Speicher des Telefons (kein Konto). Sie bleibt nach dem Löschen erhalten, das Startguthaben wird nicht erneut gutgeschrieben. Einstellungen, Notizen und Gedächtnis auf dem Telefon werden ebenfalls gelöscht.</string>
+    <!-- Настройки, раздел «Подсказки»: карточка Inly в Google Play (iOS — «в App Store»). -->
+    <string name="settings_help_rateAppAndroid">Inly bei Google Play bewerten</string>
+    <!-- Карточка контакта: вопрос перед «Удалить контакт» (у iOS подтверждение без текста; блок D паритета). -->
+    <string name="contact_detail_deleteConfirmAndroid">Diesen Kontakt löschen? Er verschwindet aus den Chats. Du kannst die Person per QR-Code oder Link wieder hinzufügen.</string>
+    <!-- Звонок: в группе звонка уже максимум участников, `409 call_group_full` (нет в iOS, блок E паритета). -->
+    <string name="call_failure_groupFullAndroid">Die maximale Teilnehmerzahl ist erreicht. Ruf später noch einmal an.</string>
+    <!-- Звонок: название канала уведомлений о звонках (Android; блок E). -->
+    <string name="call_channel_nameAndroid">Anrufe</string>
+    <!-- Звонок: описание канала уведомлений о звонках (Android; блок E). -->
+    <string name="call_channel_descriptionAndroid">Eingehende und verpasste Anrufe in Inly.</string>
+    <!-- Звонок: текст уведомления идущего звонка рядом с именем собеседника (Android; блок E). -->
+    <string name="call_notification_ongoingAndroid">Anruf läuft</string>
+    <!-- Меню «Прикрепить»: снять видео системной камерой (на iOS камера выбирает фото или видео сама). -->
+    <string name="chat_attach_videoAndroid">Video aufnehmen</string>
+    <!-- Звонок: видео здесь невозможно (нет камеры или H.264, сервер выключил видео) — звонок идёт со звуком -->
+    <string name="call_video_unavailableAndroid">Video ist auf diesem Telefon nicht verfügbar — der Anruf läuft mit Ton weiter</string>
+    <!-- Системные контакты (C-0018): действия в карточке контакта телефона -->
+    <string name="contacts_messageAndroid">In Inly schreiben</string>
+    <string name="contacts_callAndroid">In Inly anrufen</string>
+    <string name="contacts_videoAndroid">Video in Inly</string>
+</resources>

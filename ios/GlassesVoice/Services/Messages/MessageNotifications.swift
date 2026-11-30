@@ -1,0 +1,38 @@
+//
+//  MessageNotifications.swift
+//  Inly · Сервисы / Сообщения
+//
+//  Что делает: категория уведомления «Новое сообщение» с действием «Ответить» (поле ввода; на часах — диктовка) и
+//  разбор `contact_id` из тела пуша сервера (`inly: { kind: message, contact_id }`).
+//  Зачем: 2.0-B, Ф9 — ответ из уведомления на iPhone и Apple Watch без открытия приложения: iPhone шлёт
+//  `POST /v1/messages`; сервер ставит категорию в `aps.category` (lib/message-service.mjs).
+//  Связи: ActionNotifications (делегат центра уведомлений, регистрирует категорию), MessagesService
+//  (`replyFromNotification`), AppContainer.
+//
+
+import Foundation
+import UserNotifications
+
+/// Уведомления о сообщениях.
+enum MessageNotifications {
+    /// Категория пуша «Новое сообщение» (то же значение — `MESSAGE_PUSH_CATEGORY` сервера).
+    static let categoryID = "inly.message"
+    /// Действие «Ответить».
+    static let replyActionID = "inly.message.reply"
+
+    /// Категория с действием «Ответить» (текст подписей — на языке интерфейса).
+    static var category: UNNotificationCategory {
+        // Поле ответа: подпись действия, кнопка и подсказка.
+        let reply = UNTextInputNotificationAction(identifier: replyActionID, title: L10n.Push.messageReply, options: [],
+                                                  textInputButtonTitle: L10n.Push.messageReplySend,
+                                                  textInputPlaceholder: L10n.Push.messageReplyPlaceholder)
+        return UNNotificationCategory(identifier: categoryID, actions: [reply], intentIdentifiers: [], options: [])
+    }
+
+    /// Контакт пуша «Новое сообщение» (только UUID); nil — не сообщение.
+    nonisolated static func contactID(from userInfo: [AnyHashable: Any]) -> String? {
+        guard let fields = userInfo["inly"] as? [String: Any], fields["kind"] as? String == "message",
+              let id = fields["contact_id"] as? String, UUID(uuidString: id) != nil else { return nil }
+        return id.lowercased()
+    }
+}

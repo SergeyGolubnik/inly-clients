@@ -1,0 +1,588 @@
+/*
+ * HistoryTransfer.kt
+ * Inly Android · Services · Устройства
+ *
+ * Что делает: перенос истории телефон → привязанное устройство (C-0042, ADR-056, protocol/history-package.md): телефон
+ * собирает пакет из своей истории (чаты и файлы вложений), шифрует ключом пакета по частям и загружает
+ * `POST /v1/devices/history` + `PUT …/parts/{n}`; десктоп скачивает части, расшифровывает, сливает с историей
+ * и стирает пакет.
+ * Зачем: «что видишь на телефоне, то видишь на десктопе» — без хранения истории на сервере (ADR-014).
+ * Связи: шифр — LabelsCipher (ключ пакета), история — MessagesSession.importHistory; общий для Android и десктопа;
+ * тест — HistoryTransferTest; аналог на iOS — HistoryPackage.swift.
+ */
+
+package chat.inly.messenger.services.devices
+
+import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.services.backend.AuthorizedGateway
+import chat.inly.messenger.services.backend.BackendResult
+import chat.inly.messenger.services.backend.dto.BackendJson
+import chat.inly.messenger.services.communication.call
+import chat.inly.messenger.services.messages.AttachmentFiles
+import chat.inly.messenger.services.messages.AttachmentMime
+import chat.inly.messenger.services.messages.LabelsBox
+import chat.inly.messenger.services.messages.LabelsCipher
+import chat.inly.messenger.services.messages.MessagesSession
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.EOFException
+import java.io.File
+import java.io.InputStream
+import java.security.PrivateKey
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/** Миллисекунд в секунде: время в пакете — в секундах. */
+private const val MILLIS_PER_SECOND = 1000L
+
+/** Состояние переноса на этом устройстве. */
+public enum class HistoryTransferState {
+    /** Ничего не идёт. */
+    IDLE,
+
+    /** Телефон собирает и загружает пакет. */
+    SENDING,
+
+    /** Десктоп скачивает и разбирает пакет. */
+    RECEIVING,
+
+    /** Последний перенос завершён. */
+    DONE,
+
+    /** Последний перенос не удался. */
+    FAILED,
+}
+
+/** Перенос истории (обе стороны). */
+public class HistoryTransferService internal constructor(
+    private val gateway: AuthorizedGateway,
+    private val messages: () -> MessagesSession,
+    private val tempDir: File,
+) {
+    private val mutableState = MutableStateFlow(HistoryTransferState.IDLE)
+
+    /** Что сейчас с переносом. */
+    public val state: StateFlow<HistoryTransferState> = mutableState.asStateFlow()
+
+    // ---- телефон ----
+
+    /** Собрать пакет истории и загрузить его устройству [device] (его открытым ключом); true — загружен целиком. */
+    public suspend fun send(device: LinkedDevice): Boolean {
+        if (device.publicKey == null) return false
+        if (mutableState.value == HistoryTransferState.SENDING) return false
+        mutableState.value = HistoryTransferState.SENDING
+        val plain = File.createTempFile("history-", ".plain", tempDir.also { it.mkdirs() })
+        try {
+            val session = messages()
+            HistoryPackage.write(plain, session.state.value.chats, session.attachmentFiles)
+            val size = uploadPackage(device, KIND_HISTORY, plain) ?: return failed("пакет не загрузился")
+            AppLog.note("история: пакет $size Б загружен устройству")
+            mutableState.value = HistoryTransferState.DONE
+            return true
+        } finally {
+            plain.delete()
+        }
+    }
+
+    /**
+     * Снимок фото из книги [photos] (id контакта → байты миниатюры) устройству [device] пакетом `kind: photos`
+     * (C-0043, ADR-057); состояние переноса истории не трогает. true — загружен целиком.
+     */
+    public suspend fun sendPhotos(device: LinkedDevice, photos: Map<String, ByteArray>): Boolean {
+        if (device.publicKey == null) return false
+        val plain = File.createTempFile("photos-", ".plain", tempDir.also { it.mkdirs() })
+        try {
+            PhotosPackage.write(plain, photos)
+            val size = uploadPackage(device, KIND_PHOTOS, plain)
+            AppLog.note(
+                if (size != null) {
+                    "фото книги: снимок ${photos.size} шт., $size Б загружен устройству"
+                } else {
+                    "фото книги: снимок не загрузился"
+                }
+            )
+            return size != null
+        } finally {
+            plain.delete()
+        }
+    }
+
+    /** Зашифровать [plain] ключом пакета и загрузить устройству [device]; размер шифротекста или null. */
+    private suspend fun uploadPackage(device: LinkedDevice, kind: String, plain: File): Long? {
+        val publicKey = device.publicKey ?: return null
+        val key = ByteArray(KEY_BYTES).also(random::nextBytes)
+        val box = LabelsCipher.seal(publicKey, encoder.encodeToString(key))
+        val chunks = ((plain.length() + CHUNK - 1) / CHUNK).toInt()
+        val size = plain.length() + chunks.toLong() * OVERHEAD
+        val created = gateway.call(
+            POST,
+            HISTORY,
+            BackendJson.format.encodeToString(CreateDto.serializer(), CreateDto(device.id, size, BoxDto.of(box), kind)),
+            CreatedDto.serializer(),
+        )
+        val id = (created as? BackendResult.Success)?.value?.id ?: return null
+        plain.inputStream().use { input ->
+            for (index in 0 until chunks) {
+                val part = HistoryCrypto.seal(key, input.readChunk())
+                if (!upload(id, index, part)) return null
+            }
+        }
+        return size
+    }
+
+    private suspend fun upload(id: String, index: Int, part: ByteArray): Boolean {
+        val body = Base64.getEncoder().encodeToString(part)
+        repeat(RETRIES) {
+            if (gateway.send(
+                    PUT,
+                    "$HISTORY/$id/parts/$index",
+                    body,
+                    binary = false,
+                    rawBody = true
+                ) is BackendResult.Success
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // ---- десктоп ----
+
+    /** Готовые пакеты этому устройству (кадр history_ready мог потеряться). */
+    public suspend fun pending(): List<HistoryReady> = pendingOf(HISTORY)
+
+    /** Готовые снимки фото из книги этому устройству (кадр photos_ready мог потеряться, C-0043). */
+    public suspend fun pendingPhotos(): List<HistoryReady> = pendingOf("$HISTORY?kind=$KIND_PHOTOS")
+
+    private suspend fun pendingOf(path: String): List<HistoryReady> =
+        when (val reply = gateway.call(GET, path, null, ListDto.serializer())) {
+            is BackendResult.Success -> reply.value.transfers.map { HistoryReady(it.id, it.parts, it.box.toBox()) }
+            is BackendResult.Failure -> emptyList()
+        }
+
+    /**
+     * Скачать пакет [ready], открыть закрытым ключом устройства [privateKey], слить историю, стереть пакет;
+     * true — импортирован.
+     */
+    public suspend fun receive(ready: HistoryReady, privateKey: PrivateKey): Boolean {
+        if (mutableState.value == HistoryTransferState.RECEIVING) return false
+        mutableState.value = HistoryTransferState.RECEIVING
+        val plain = File.createTempFile("history-", ".plain", tempDir.also { it.mkdirs() })
+        try {
+            download(ready, privateKey, plain)?.let { reason -> return failed(reason) }
+            val session = messages()
+            val chats = plain.inputStream().use { HistoryPackage.read(it, session.attachmentFiles) }
+            session.importHistory(chats)
+            gateway.send(DELETE, "$HISTORY/${ready.id}", null, binary = false)
+            AppLog.note("история: импортировано чатов ${chats.size}, сообщений ${chats.values.sumOf { it.size }}")
+            mutableState.value = HistoryTransferState.DONE
+            return true
+        } finally {
+            plain.delete()
+        }
+    }
+
+    /**
+     * Скачать снимок фото [ready] (C-0043), открыть, стереть на сервере;
+     * id контакта → байты, или null — не удалось.
+     */
+    public suspend fun receivePhotos(ready: HistoryReady, privateKey: PrivateKey): Map<String, ByteArray>? {
+        val plain = File.createTempFile("photos-", ".plain", tempDir.also { it.mkdirs() })
+        try {
+            download(ready, privateKey, plain)?.let { reason ->
+                AppLog.note("фото книги: $reason")
+                return null
+            }
+            val photos = plain.inputStream().use(PhotosPackage::read) ?: return null
+            gateway.send(DELETE, "$HISTORY/${ready.id}", null, binary = false)
+            AppLog.note("фото книги: получено ${photos.size} шт.")
+            return photos
+        } finally {
+            plain.delete()
+        }
+    }
+
+    /** Скачать и расшифровать части [ready] в [plain]; null — удачно, иначе причина. */
+    private suspend fun download(ready: HistoryReady, privateKey: PrivateKey, plain: File): String? {
+        val key = LabelsCipher.open(privateKey, ready.box)?.let(decoder::decode) ?: return "ключ пакета не открылся"
+        plain.outputStream().use { out ->
+            for (index in 0 until ready.parts) {
+                val reply = gateway.send(GET, "$HISTORY/${ready.id}/parts/$index", null, binary = true)
+                val bytes = (reply as? BackendResult.Success)?.value?.let(Base64.getDecoder()::decode)
+                    ?: return "часть $index не скачалась"
+                out.write(HistoryCrypto.open(key, bytes) ?: return "часть $index не расшифровалась")
+            }
+        }
+        return null
+    }
+
+    private fun failed(reason: String): Boolean {
+        AppLog.note("история: $reason")
+        mutableState.value = HistoryTransferState.FAILED
+        return false
+    }
+
+    /** Следующий кусок открытого текста (до [CHUNK] байт). */
+    private fun InputStream.readChunk(): ByteArray {
+        val buffer = ByteArray(CHUNK.toInt())
+        var read = 0
+        while (read < buffer.size) {
+            val n = read(buffer, read, buffer.size - read)
+            if (n < 0) break
+            read += n
+        }
+        return buffer.copyOf(read)
+    }
+
+    private companion object {
+        const val GET = "GET"
+        const val POST = "POST"
+        const val PUT = "PUT"
+        const val DELETE = "DELETE"
+        const val HISTORY = "v1/devices/history"
+        const val KIND_HISTORY = "history"
+        const val KIND_PHOTOS = "photos"
+        const val KEY_BYTES = 32
+        const val CHUNK = 524_288L
+        const val OVERHEAD = 28
+        const val RETRIES = 3
+        val random = SecureRandom()
+        val encoder: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
+        val decoder: Base64.Decoder = Base64.getUrlDecoder()
+    }
+}
+
+/**
+ * Готовый пакет истории.
+ *
+ * @property id id пакета.
+ * @property parts частей.
+ * @property box ключ пакета, ECIES ключом этого устройства.
+ */
+public data class HistoryReady(val id: String, val parts: Int, val box: LabelsBox)
+
+/** Часть пакета: iv(12) ‖ AES-256-GCM ‖ тег(16). */
+internal object HistoryCrypto {
+    private const val IV_BYTES = 12
+    private const val TAG_BITS = 128
+    private val random = SecureRandom()
+
+    fun seal(key: ByteArray, plain: ByteArray): ByteArray {
+        val iv = ByteArray(IV_BYTES).also(random::nextBytes)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
+        return iv + cipher.doFinal(plain)
+    }
+
+    fun open(key: ByteArray, part: ByteArray): ByteArray? = runCatching {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, part, 0, IV_BYTES))
+        cipher.doFinal(part, IV_BYTES, part.size - IV_BYTES)
+    }.getOrNull()
+}
+
+/** Открытый текст пакета — поток кадров `u32 длина ‖ заголовок JSON ‖ тело` (protocol/history-package.md). */
+internal object HistoryPackage {
+    /** Предел файлов вложений в пакете, байт. */
+    const val FILES_LIMIT: Long = 300L * 1024 * 1024
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = true
+        encodeDefaults = true
+    }
+
+    /** Пишет пакет из [chats] в [file]; файлы вложений из [files] — новые первыми до [FILES_LIMIT]. */
+    fun write(
+        file: File,
+        chats: Map<String, List<ChatMessage>>,
+        files: AttachmentFiles?,
+        now: Long = System.currentTimeMillis() / MILLIS_PER_SECOND
+    ) {
+        DataOutputStream(file.outputStream().buffered()).use { out ->
+            out.frame("""{"type":"history","version":1,"created_at":$now}""", ByteArray(0))
+            for ((contactId, list) in chats) {
+                val sent = list.filter { it.delivery == MessageDelivery.SENT }
+                if (sent.isEmpty()) continue
+                val header = json.encodeToString(
+                    ChatFrame.serializer(),
+                    ChatFrame(contactId = contactId, messages = sent.map(HistoryMessage::of))
+                )
+                out.frame(header, ByteArray(0))
+            }
+            if (files == null) return@use
+            var total = 0L
+            val withFiles = chats.values.flatten().filter {
+                it.delivery == MessageDelivery.SENT && it.attachment?.localFile != null
+            }
+                .sortedByDescending(ChatMessage::createdAt)
+            for (message in withFiles) {
+                total = out.fileFrame(message, files, total)
+            }
+        }
+    }
+
+    /** Кадр файла вложения [message]; возвращает занятое место — без файла или сверх [FILES_LIMIT] не растёт. */
+    private fun DataOutputStream.fileFrame(
+        message: ChatMessage,
+        files: AttachmentFiles,
+        total: Long,
+    ): Long {
+        val local = files.file(message.attachment?.localFile ?: return total)
+        if (!local.isFile || total + local.length() > FILES_LIMIT) return total
+        val header = "{\"type\":\"file\",\"contact_id\":\"${message.contactId}\"," +
+            "\"message_id\":\"${message.id}\",\"size\":${local.length()}}"
+        frame(header, local.readBytes())
+        return total + local.length()
+    }
+
+    /** Читает пакет: id контакта → сообщения; файлы пишутся в [files] и привязываются к сообщениям. */
+    fun read(input: InputStream, files: AttachmentFiles?): Map<String, List<ChatMessage>> {
+        val chats = mutableMapOf<String, MutableList<ChatMessage>>()
+        val data = DataInputStream(input.buffered())
+        // Кадры читаются, пока не кончится поток или не испортится пакет.
+        while (readFrame(data, chats, files)) {
+            // Один кадр за вызов.
+        }
+        return chats
+    }
+
+    /** Разбирает один кадр в [chats]; false — поток кончился или пакет испорчен. */
+    private fun readFrame(
+        data: DataInputStream,
+        chats: MutableMap<String, MutableList<ChatMessage>>,
+        files: AttachmentFiles?,
+    ): Boolean {
+        val length = try {
+            data.readInt()
+        } catch (_: EOFException) {
+            return false
+        }
+        // Негодная длина кадра даёт пустой заголовок: разбор ниже его отбросит.
+        val header = if (length in 1..MAX_HEADER) {
+            ByteArray(length).also(data::readFully).toString(Charsets.UTF_8)
+        } else {
+            ""
+        }
+        val obj = runCatching { json.parseToJsonElement(header) as? JsonObject }.getOrNull()
+        if (obj == null) return false
+        val size = (obj["size"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
+        when ((obj["type"] as? JsonPrimitive)?.contentOrNull) {
+            "chat" -> readChat(header, chats)
+            "file" -> readFileFrame(data, obj, size, chats, files)
+            else -> data.skipFully(size)
+        }
+        return true
+    }
+
+    /** Кадр чата: сообщения добавляются к списку своего контакта; неразборчивый кадр — мимо. */
+    private fun readChat(header: String, chats: MutableMap<String, MutableList<ChatMessage>>) {
+        // Разобранный кадр чата.
+        val frame = runCatching {
+            json.decodeFromString(ChatFrame.serializer(), header)
+        }.getOrNull() ?: return
+        // id контакта в нижнем регистре — так он хранится в истории.
+        val contactId = frame.contactId.lowercase()
+        chats.getOrPut(contactId) { mutableListOf() } += frame.messages.mapNotNull { it.toModel(contactId) }
+    }
+
+    /** Кадр файла: байты пишутся в [files] и привязываются к сообщению; чужой кадр — мимо. */
+    private fun readFileFrame(
+        data: DataInputStream,
+        obj: JsonObject,
+        size: Long,
+        chats: MutableMap<String, MutableList<ChatMessage>>,
+        files: AttachmentFiles?,
+    ) {
+        val bytes = ByteArray(size.toInt()).also(data::readFully)
+        val contactId = (obj["contact_id"] as? JsonPrimitive)?.contentOrNull?.lowercase()
+        val messageId = (obj["message_id"] as? JsonPrimitive)?.contentOrNull?.lowercase()
+        val list = contactId?.let(chats::get) ?: return
+        val index = list.indexOfFirst { it.id == messageId }
+        val attachment = list.getOrNull(index)?.attachment ?: return
+        val name = files?.write(
+            bytes,
+            AttachmentMime.extension(attachment.mime, attachment.name),
+            if (attachment.kind == AttachmentKind.FILE) attachment.name else null
+        ) ?: return
+        list[index] = list[index].copy(attachment = attachment.copy(localFile = name))
+    }
+
+    private fun DataInputStream.skipFully(count: Long) {
+        var left = count
+        while (left > 0) {
+            val n = skip(left)
+            if (n <= 0) {
+                if (read() < 0) return
+                left -= 1
+            } else {
+                left -= n
+            }
+        }
+    }
+
+    private fun DataOutputStream.frame(header: String, body: ByteArray) {
+        val bytes = header.toByteArray(Charsets.UTF_8)
+        writeInt(bytes.size)
+        write(bytes)
+        write(body)
+    }
+
+    private const val MAX_HEADER = 64 * 1024 * 1024
+}
+
+@Serializable
+internal data class ChatFrame(
+    val type: String = "chat",
+    @SerialName("contact_id") val contactId: String,
+    val messages: List<HistoryMessage>,
+)
+
+/** Сообщение в пакете истории (protocol/history-package.md). */
+@Serializable
+internal data class HistoryMessage(
+    val id: String,
+    @SerialName("client_id") val clientId: String? = null,
+    val outgoing: Boolean,
+    val text: String? = null,
+    @SerialName("reply_to") val replyTo: String? = null,
+    val forwarded: Boolean = false,
+    @SerialName("created_at") val createdAt: Long,
+    @SerialName("edited_at") val editedAt: Long? = null,
+    val deleted: Boolean = false,
+    @SerialName("delivered_at") val deliveredAt: Long? = null,
+    @SerialName("read_at") val readAt: Long? = null,
+    @SerialName("reaction_mine") val reactionMine: String? = null,
+    @SerialName("reaction_peer") val reactionPeer: String? = null,
+    val attachment: HistoryAttachment? = null,
+) {
+    fun toModel(contactId: String): ChatMessage? {
+        if (id.isBlank()) return null
+        return ChatMessage(
+            id = id.lowercase(),
+            clientId = clientId,
+            contactId = contactId,
+            outgoing = outgoing,
+            text = text,
+            replyTo = replyTo?.lowercase(),
+            forwarded = forwarded,
+            createdAt = createdAt,
+            editedAt = editedAt,
+            deleted = deleted,
+            deliveredAt = deliveredAt,
+            readAt = readAt,
+            reactionMine = reactionMine,
+            reactionPeer = reactionPeer,
+            delivery = MessageDelivery.SENT,
+            attachment = attachment?.toModel(),
+        )
+    }
+
+    companion object {
+        fun of(message: ChatMessage): HistoryMessage = HistoryMessage(
+            id = message.id,
+            clientId = message.clientId,
+            outgoing = message.outgoing,
+            text = message.text,
+            replyTo = message.replyTo,
+            forwarded = message.forwarded,
+            createdAt = message.createdAt,
+            editedAt = message.editedAt,
+            deleted = message.deleted,
+            deliveredAt = message.deliveredAt,
+            readAt = message.readAt,
+            reactionMine = message.reactionMine,
+            reactionPeer = message.reactionPeer,
+            attachment = message.attachment?.let(HistoryAttachment::of),
+        )
+    }
+}
+
+/** Вложение в пакете истории (без файла: файл — отдельным кадром). */
+@Serializable
+internal data class HistoryAttachment(
+    val kind: String,
+    val mime: String,
+    val size: Long,
+    val name: String? = null,
+    @SerialName("duration_ms") val durationMs: Int? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+) {
+    fun toModel(): ChatAttachment? {
+        val kind = AttachmentKind.entries.firstOrNull { it.wire == kind } ?: return null
+        return ChatAttachment(
+            kind = kind,
+            mime = mime,
+            size = size,
+            name = name,
+            durationMs = durationMs,
+            width = width,
+            height = height
+        )
+    }
+
+    companion object {
+        fun of(attachment: ChatAttachment): HistoryAttachment = HistoryAttachment(
+            kind = attachment.kind.wire,
+            mime = attachment.mime,
+            size = attachment.size,
+            name = attachment.name,
+            durationMs = attachment.durationMs,
+            width = attachment.width,
+            height = attachment.height,
+        )
+    }
+}
+
+@Serializable
+internal data class BoxDto(val epk: String, val iv: String, val ct: String) {
+    fun toBox(): LabelsBox = LabelsBox(epk, iv, ct)
+
+    companion object {
+        fun of(box: LabelsBox): BoxDto = BoxDto(box.epk, box.iv, box.ct)
+    }
+}
+
+@Serializable
+internal data class CreateDto(
+    @SerialName(
+        "to_device_id"
+    ) val toDeviceId: String,
+    val size: Long,
+    val box: BoxDto,
+    val kind: String = "history"
+)
+
+@Serializable
+internal data class CreatedDto(val id: String, @SerialName("part_bytes") val partBytes: Int)
+
+@Serializable
+internal data class TransferDto(
+    val id: String,
+    val size: Long,
+    val parts: Int,
+    val box: BoxDto,
+    @SerialName("created_at") val createdAt: Long,
+    val kind: String = "history",
+)
+
+@Serializable
+internal data class ListDto(val transfers: List<TransferDto>)

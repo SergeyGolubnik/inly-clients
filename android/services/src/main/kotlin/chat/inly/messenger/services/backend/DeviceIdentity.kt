@@ -1,0 +1,105 @@
+/*
+ * DeviceIdentity.kt
+ * Inly Android · Services · Сервер Inly
+ *
+ * Что делает: идентичность устройства для сервера Inly (C-0009): ключ устройства в Keystore, id устройства
+ * и токен доступа (24 ч), выданные сервером; id и токен лежат в SecureStore.
+ * Получение токена — одно на все параллельные запросы.
+ * Зачем: UUID-как-пароль Совы можно было скопировать; закрытый ключ из Keystore не извлечь (ADR-013).
+ * Связи: пользуется HttpBackendClient; хранилище — SecureStore; ключи — StorageKeys.Secure. Аналог на iOS —
+ * DeviceIdentity.swift.
+ */
+
+package chat.inly.messenger.services.backend
+
+import chat.inly.messenger.core.constants.StorageKeys
+import chat.inly.messenger.core.util.DispatcherProvider
+import chat.inly.messenger.models.device.DeviceId
+import chat.inly.messenger.services.storage.SecureStore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.Base64
+
+/**
+ * Идентичность устройства.
+ *
+ * @property store секретное хранилище.
+ * @property key ключ устройства.
+ * @property dispatchers диспетчеры: хранилище и ключ — на диспетчере ввода-вывода.
+ */
+internal class DeviceIdentity(
+    private val store: SecureStore,
+    private val key: DeviceKey,
+    private val dispatchers: DispatcherProvider,
+) {
+    /** Замок получения токена: параллельные запросы ждут идущий вход, а не входят сами. */
+    private val registrationLock = Mutex()
+
+    /** Id устройства, выданный сервером; `null` — устройство ещё не регистрировалось. */
+    suspend fun deviceId(): DeviceId? = withContext(dispatchers.io) {
+        store.get(StorageKeys.Secure.DEVICE_ID)?.takeIf { it.isNotEmpty() }?.let(::DeviceId)
+    }
+
+    /** Запоминает id устройства после регистрации; `null` — забыть (сервер устройство не знает). */
+    suspend fun setDeviceId(id: String?) = withContext(dispatchers.io) { store.set(StorageKeys.Secure.DEVICE_ID, id) }
+
+    /** Открытый ключ устройства, base64url без `=`. */
+    suspend fun publicKey(): String = withContext(dispatchers.io) { b64(key.publicKey()) }
+
+    /** Подпись строки входа `inly-auth-v1\n<challenge>\n<subject>`, base64url без `=`. */
+    suspend fun sign(challenge: String, subject: String): String = withContext(dispatchers.io) {
+        b64(key.sign("inly-auth-v1\n$challenge\n$subject".toByteArray()))
+    }
+
+    /** Токен доступа, выданный сервером; `null` — его ещё нет. */
+    suspend fun deviceToken(): String? = withContext(dispatchers.io) {
+        store.get(StorageKeys.Secure.DEVICE_TOKEN)?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Токен: сохранённый или полученный входом «один на всех». Если вход уже идёт, вызов ждёт его
+     * и получает тот же токен.
+     *
+     * @param register вход на сервере; удачный итог — новый токен, он сохраняется.
+     */
+    suspend fun tokenOrRegister(register: suspend () -> BackendResult<String>): BackendResult<String> =
+        registrationLock.withLock {
+            // Токен мог появиться, пока вызов ждал замок.
+            val existing = deviceToken()
+            if (existing != null) return@withLock BackendResult.Success(existing)
+            // Итог входа; удачный — сохраняется.
+            val result = register()
+            if (result is BackendResult.Success) {
+                withContext(dispatchers.io) { store.set(StorageKeys.Secure.DEVICE_TOKEN, result.value) }
+            }
+            result
+        }
+
+    /**
+     * Сбрасывает токен, только если он всё ещё [ifEqual] (его отверг сервер): новый токен, который параллельный
+     * запрос уже получил, не теряется (ERR-0033 iOS).
+     */
+    suspend fun clearToken(ifEqual: String) {
+        registrationLock.withLock {
+            withContext(dispatchers.io) {
+                if (store.get(StorageKeys.Secure.DEVICE_TOKEN) == ifEqual) {
+                    store.set(StorageKeys.Secure.DEVICE_TOKEN, null)
+                }
+            }
+        }
+    }
+
+    /** base64url без `=`. */
+    /** Забыть устройство (отвязка десктопа, C-0040): следующий запрос зарегистрирует ключ заново новым устройством. */
+    suspend fun forget() {
+        registrationLock.withLock {
+            withContext(dispatchers.io) {
+                store.set(StorageKeys.Secure.DEVICE_TOKEN, null)
+                store.set(StorageKeys.Secure.DEVICE_ID, null)
+            }
+        }
+    }
+
+    private fun b64(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+}

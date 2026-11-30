@@ -1,0 +1,29 @@
+# Единый стиль: его читают Android Studio, ktlint (через detekt-formatting) и редакторы.
+root = true
+
+# Все файлы: UTF-8, перевод строки LF, пробелы вместо табуляции, без хвостовых пробелов.
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Kotlin: строка до 120 символов, запятая после последнего элемента разрешена.
+[*.{kt,kts}]
+max_line_length = 120
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+# Стиль — официальный Kotlin (IntelliJ): его же проверяет detekt-formatting (config/detekt/detekt.yml, android: false).
+ktlint_code_style = intellij_idea
+ktlint_function_naming_ignore_when_annotated_with = Composable
+ij_kotlin_imports_layout = *,java.**,javax.**,kotlin.**,^
+
+# Конфиги и разметка: отступ в два пробела.
+[*.{yml,yaml,toml,json,xml}]
+indent_size = 2
+
+# Markdown: два пробела в конце строки — это перенос, их не срезаем.
+[*.md]
+trim_trailing_whitespace = false

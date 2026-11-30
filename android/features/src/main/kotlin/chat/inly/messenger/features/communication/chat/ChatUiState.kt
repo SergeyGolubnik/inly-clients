@@ -1,0 +1,191 @@
+/*
+ * ChatUiState.kt
+ * Inly Android · Features · Общение · Чат
+ *
+ * Что делает: состояние экрана чата: шапка (имя, фото, «печатает…»/«в сети»/«Говорит на…»), лента, закреп, поиск,
+ * композер (текст, ответ/изменение, голосовое), почему писать нельзя, уведомление, окна (удалить, переслать,
+ * отправить вложение, просмотр), просьба к экрану и прокрутка.
+ * Зачем: экран и превью читают одно значение; вложенные типы лежат внутри, потому что нужны только этому состоянию.
+ * Связи: строит ChatStateBuilder; читает ChatScreen; аналог на iOS — вычисляемые свойства ContactChatViewModel.
+ */
+
+package chat.inly.messenger.features.communication.chat
+
+import androidx.compose.runtime.Immutable
+import chat.inly.messenger.core.R
+import chat.inly.messenger.core.l10n.UiText
+import chat.inly.messenger.features.communication.chat.model.ChatEntry
+import chat.inly.messenger.features.communication.chat.model.ChatNotice
+import chat.inly.messenger.features.communication.chat.model.ChatRequest
+import chat.inly.messenger.models.communication.AvatarPhoto
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.services.messages.voice.VoicePlayback
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+
+/**
+ * Состояние чата.
+ *
+ * @property isFound контакт есть в списке: нет — экран закрывается.
+ * @property header шапка.
+ * @property entries лента.
+ * @property emptyText подсказка пустой ленты или «Ничего не найдено».
+ * @property pinned закреплённые сообщения, самые новые первыми (C-0056); пусто — плашки нет.
+ * @property searchText запрос поиска; `null` — поиск закрыт.
+ * @property composer композер.
+ * @property canWrite писать можно: сообщения включены, контакт не заблокирован и не удалил данные.
+ * @property writeBlocked почему писать нельзя; `null` — можно или сообщений нет вовсе.
+ * @property canCall контакту можно позвонить.
+ * @property messagesEnabled сообщения включены на сервере.
+ * @property notice уведомление над композером.
+ * @property deleteTarget вопрос «Удалить сообщение?».
+ * @property forward лист «Переслать».
+ * @property pending вложение, ждущее подписи и отправки.
+ * @property viewer открытое на весь экран фото или видео.
+ * @property request просьба к экрану: выбор файла, разрешение, копирование.
+ * @property scrollRequest id строки, к которой прокрутить ленту.
+ * @property playback проигрывание голосового.
+ */
+@Immutable
+public data class ChatUiState(
+    val isFound: Boolean = true,
+    val header: Header = Header(),
+    val entries: ImmutableList<ChatEntry> = persistentListOf(),
+    val emptyText: UiText = UiText.Res(R.string.chat_empty),
+    val pinned: ImmutableList<Pinned> = persistentListOf(),
+    val searchText: String? = null,
+    val composer: Composer = Composer(),
+    val canWrite: Boolean = false,
+    val writeBlocked: UiText? = null,
+    val canCall: Boolean = false,
+    val messagesEnabled: Boolean = true,
+    val notice: ChatNotice? = null,
+    val deleteTarget: DeleteTarget? = null,
+    val forward: Forward? = null,
+    val pending: Pending? = null,
+    val viewer: Viewer? = null,
+    val request: ChatRequest? = null,
+    val scrollRequest: String? = null,
+    val playback: VoicePlayback = VoicePlayback(),
+) {
+    /** Поиск открыт. */
+    val isSearching: Boolean get() = searchText != null
+
+    /**
+     * Шапка.
+     *
+     * @property name имя собеседника.
+     * @property initials инициалы для аватара без фото.
+     * @property photo фото собеседника.
+     * @property subtitle «печатает…», «в сети» или «был(а) …».
+     */
+    @Immutable
+    public data class Header(
+        val name: UiText = UiText.Res(R.string.communication_contact_unnamed),
+        val initials: String = "",
+        val photo: AvatarPhoto? = null,
+        val subtitle: UiText? = null,
+    )
+
+    /**
+     * Закреплённое сообщение.
+     *
+     * @property id id сообщения.
+     * @property text начало текста или название вложения.
+     */
+    @Immutable
+    public data class Pinned(val id: String, val text: UiText)
+
+    /**
+     * Композер.
+     *
+     * @property text текст поля.
+     * @property canSend можно отправить: есть текст и он не длиннее предела.
+     * @property accessoryTitle полоска над полем: «Ответ …» или «Изменение сообщения».
+     * @property accessoryText полоска: цитата.
+     * @property canAttach «скрепка» доступна: вложения включены и контакт доступен.
+     * @property voice запись голосового: идёт ли и сколько; `null` — записи нет и микрофона нет.
+     * @property placeholder подсказка в пустом поле; `null` — «Сообщение».
+     */
+    @Immutable
+    public data class Composer(
+        val text: String = "",
+        val canSend: Boolean = false,
+        val accessoryTitle: UiText? = null,
+        val accessoryText: String? = null,
+        val canAttach: Boolean = false,
+        val voice: Voice? = null,
+        val placeholder: UiText? = null,
+    )
+
+    /**
+     * Запись голосового.
+     *
+     * @property isRecording идёт запись.
+     * @property isLocked запись закреплена «замком».
+     * @property elapsed сколько записано («0:07»).
+     */
+    @Immutable
+    public data class Voice(val isRecording: Boolean = false, val isLocked: Boolean = false, val elapsed: String = "")
+
+    /**
+     * Вопрос «Удалить сообщение?».
+     *
+     * @property messageId id сообщения.
+     * @property canForEveryone «Удалить у всех» доступно.
+     */
+    @Immutable
+    public data class DeleteTarget(val messageId: String, val canForEveryone: Boolean)
+
+    /**
+     * Лист «Переслать».
+     *
+     * @property messageId id пересылаемого сообщения.
+     * @property rows другие контакты.
+     */
+    @Immutable
+    public data class Forward(val messageId: String, val rows: ImmutableList<ForwardRow>)
+
+    /**
+     * Строка листа «Переслать».
+     *
+     * @property id id контакта.
+     * @property title имя.
+     * @property initials инициалы.
+     * @property photo фото.
+     */
+    @Immutable
+    public data class ForwardRow(
+        val id: String,
+        val title: UiText,
+        val initials: String,
+        val photo: AvatarPhoto? = null,
+    )
+
+    /**
+     * Вложение, готовое к отправке: лист с подписью.
+     *
+     * @property kind вид.
+     * @property fileName имя файла в папке вложений.
+     * @property title имя документа или название вида.
+     * @property detailBytes размер файла, байт.
+     * @property canHd есть переключатель «HD» (фото).
+     */
+    @Immutable
+    public data class Pending(
+        val kind: AttachmentKind,
+        val fileName: String,
+        val title: UiText,
+        val detailBytes: Long,
+        val canHd: Boolean,
+    )
+
+    /**
+     * Фото или видео на весь экран.
+     *
+     * @property kind вид.
+     * @property fileName имя файла в папке вложений.
+     */
+    @Immutable
+    public data class Viewer(val kind: AttachmentKind, val fileName: String)
+}

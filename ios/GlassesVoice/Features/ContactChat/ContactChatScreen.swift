@@ -1,0 +1,335 @@
+//
+//  ContactChatScreen.swift
+//  Inly · Экран контакта
+//
+//  Что делает: экран контакта = чат «как в WhatsApp» (push из списка «Общения»): в шапке — аватар, имя и «печатает…» /
+//  «в сети» / «Говорит на: …» (касание — «Инфо»), справа — «Позвонить» и меню с «Переводить входящие»; лента
+//  сообщений и звонков с разделителями дней и «Новые сообщения»; снизу — композер (ответ, изменение) или подпись,
+//  почему писать нельзя; без сообщений на сервере — «Позвонить», как в 2.0. Листы: набор, «Инфо», «Переслать»;
+//  вопрос «Удалить у меня / у всех»; поиск по чату (меню «Поиск» — поле над лентой, найденное касанием показывается в
+//  чате; Ф9c); клавиатура: лента поднимается к последней строке, касание ленты её убирает (приёмка 15.10).
+//  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с переводом.
+//  Связи: ContactChatViewModel(+Messages), ContactChatHeader, ChatMessageView, InlyComposer, InlyDaySeparator,
+//  InlyEventBubble, CallSetupSheet, ContactDetailSheet, ChatForwardSheet; CommunicationScreen.
+//
+
+import SwiftUI
+
+/// Экран контакта.
+struct ContactChatScreen: View {
+    /// Модель экрана.
+    @State private var viewModel: ContactChatViewModel
+    /// Контейнер (листы создают свои модели).
+    @Environment(AppContainer.self) private var container
+    /// Вернуться к списку (контакт удалён).
+    @Environment(\.dismiss) private var dismiss
+    /// Лента уже прокручена к цели открытия (дальше — только к новой последней строке).
+    @State private var scrolledOnOpen = false
+    /// Лента целиком помещается на экран: явная прокрутка не нужна, низ держит `defaultScrollAnchor` (ERR-0016).
+    @State private var contentFits = true
+    /// Цель открытия, отложенная до первой разметки: геометрия ленты приходит позже первой прокрутки (баг 20.11 — чат открывался вверху).
+    @State private var pendingOpenTarget: ChatTimelineEntry.ScrollTarget?
+    /// Клавиатура открыта (курсор в поле ввода): лента поднимается к последней строке, касание ленты убирает клавиатуру.
+    @State private var composerFocused = false
+    /// Номер закрепа на плашке (0 — самый новый); касание плашки листает к более старому (C-0056).
+    @State private var pinnedIndex = 0
+    /// Открыт лист «Закреплённые сообщения».
+    @State private var showsPinnedList = false
+
+    /// Экран поверх готовой модели.
+    init(viewModel: ContactChatViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    /// Лента, нижняя панель, шапка и листы.
+    var body: some View {
+        timeline
+            .inlyBackdrop()
+            .safeAreaInset(edge: .top) {
+                VStack(spacing: 0) {
+                    searchBar
+                    pinnedBar
+                }
+            }
+            .safeAreaInset(edge: .bottom) { if !viewModel.isSearching { bottomBar } }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .toolbar(.hidden, for: .tabBar)
+            .task { await viewModel.onAppear() }
+            .onDisappear { viewModel.onDisappear() }
+            .onChange(of: viewModel.exists) { _, exists in
+                if !exists { dismiss() }
+            }
+            .chatAttachments(viewModel)
+            .sheet(item: $viewModel.callSetup) { target in
+                CallSetupSheet(viewModel: CallSetupViewModel(container: container, target: target))
+            }
+            .sheet(isPresented: $viewModel.showsInfo) {
+                ContactDetailSheet(viewModel: ContactDetailViewModel(container: container, contactID: viewModel.contactID))
+            }
+            .sheet(isPresented: $showsPinnedList) {
+                ChatPinnedListSheet(rows: viewModel.pinnedMessages, onSelect: { id in
+                    viewModel.showMessage(id)
+                    // Плашка — на следующий после выбранного.
+                    let rows = viewModel.pinnedMessages
+                    if let position = rows.firstIndex(where: { $0.id == id }) { pinnedIndex = (position + 1) % rows.count }
+                }, onUnpin: viewModel.unpin, onUnpinAll: viewModel.unpinAll)
+            }
+            .sheet(item: $viewModel.forwardTarget) { row in
+                ChatForwardSheet(rows: viewModel.forwardCandidates) { id in Task { await viewModel.forward(row, to: id) } }
+            }
+            // Сообщение — из `presenting`: закрытие вопроса обнуляет кандидата раньше, чем выполняется кнопка (приёмка 15.10).
+            .confirmationDialog(L10n.Chat.deleteTitle, isPresented: deleteDialogShown, titleVisibility: .visible,
+                                presenting: viewModel.deleteCandidate) { row in
+                if row.canDeleteForEveryone {
+                    Button(L10n.Chat.deleteForEveryone, role: .destructive) { Task { await viewModel.deleteForEveryone(row) } }
+                }
+                Button(L10n.Chat.deleteForMe, role: .destructive) { viewModel.deleteForMe(row) }
+                Button(L10n.Common.actionCancel, role: .cancel) { viewModel.deleteCandidate = nil }
+            }
+    }
+
+    /// Лента событий у нижнего края: при открытии — к «Новые сообщения» или к последней строке, новая последняя
+    /// строка — к ней (15.10, ERR-0226: ленивые строки разной высоты сдвигали низ `defaultScrollAnchor`).
+    private var timeline: some View {
+        // Строки ленты (вычисляются один раз за проход).
+        let entries = viewModel.entries
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: InlySpacing.s) {
+                    if entries.isEmpty {
+                        InlyHintText(text: viewModel.emptyText, alignment: .center)
+                            .padding(.top, InlySpacing.screen)
+                    }
+                    ForEach(entries) { entry in
+                        switch entry {
+                        case .day(_, let title): InlyDaySeparator(title: title)
+                        case .newMessages: InlyDaySeparator(title: L10n.Chat.newMessages, highlighted: true)
+                        case .call(let item):
+                            InlyEventBubble(symbol: item.symbol, title: item.title, detail: item.detail, isMine: item.isMine,
+                                            showsTail: item.showsTail)
+                        case .message(let row):
+                            if viewModel.isSearching {
+                                // Найденное: касание — показать в чате (меню — после выхода из поиска).
+                                ChatMessageView(row: row) { _ in }
+                                    .allowsHitTesting(false)
+                                    .overlay {
+                                        Color.clear.contentShape(Rectangle())
+                                            .onTapGesture { viewModel.showInChat(messageID: row.id) }
+                                    }
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityAction { viewModel.showInChat(messageID: row.id) }
+                            } else {
+                                ChatMessageView(row: row) { action in Task { await viewModel.perform(action, on: row) } }
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, InlySpacing.m)
+                .inlyReadableWidth()
+            }
+            // Окно чата во всю ширину (владелец 15.10): поля — своей прокрутке.
+            .contentMargins(.horizontal, InlySpacing.chatSideInset, for: .scrollContent)
+            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom <= geo.containerSize.height + 1
+            } action: { _, fits in
+                contentFits = fits
+                // Лента оказалась длиннее экрана уже после открытия — доводим её к цели открытия.
+                if !fits, let target = pendingOpenTarget {
+                    pendingOpenTarget = nil
+                    scroll(proxy, to: target, animated: false)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            // Касание ленты или сообщения убирает клавиатуру, как в WhatsApp (сообщение при этом обрабатывает касание само).
+            .simultaneousGesture(TapGesture().onEnded { composerFocused = false })
+            .onChange(of: composerFocused) { _, focused in
+                // Клавиатура выехала — последняя строка над полем ввода (после анимации клавиатуры).
+                guard focused, !contentFits, let last = entries.last?.id else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(Self.keyboardSettleDelay))
+                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(last, anchor: .bottom) }
+                }
+            }
+            .onChange(of: entries.last?.id, initial: true) { _, last in
+                // Поиск и прокрутка к найденному — сами решают, где лента.
+                guard !viewModel.isSearching, viewModel.scrollRequest == nil else { return }
+                // Первая непустая лента — цель открытия (без анимации); дальше — новая последняя строка (плавно).
+                if scrolledOnOpen {
+                    guard let last else { return }
+                    scroll(proxy, to: ChatTimelineEntry.ScrollTarget(id: last, atTop: false), animated: true)
+                } else if let target = ChatTimelineEntry.openingTarget(in: entries) {
+                    scrolledOnOpen = true
+                    // После первой разметки: тогда уже известно, помещается ли лента (ERR-0016).
+                    // Если геометрия ещё не пришла — прокрутит обработчик геометрии.
+                    pendingOpenTarget = target
+                    Task { @MainActor in
+                        await Task.yield()
+                        guard !contentFits, pendingOpenTarget != nil else { return }
+                        pendingOpenTarget = nil
+                        scroll(proxy, to: target, animated: false)
+                    }
+                }
+            }
+            .onChange(of: viewModel.scrollRequest) { _, request in
+                // Найденное сообщение — в середину экрана, когда вся лента снова на месте.
+                guard let request else { return }
+                scrolledOnOpen = true
+                Task { @MainActor in
+                    await Task.yield()
+                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(request, anchor: .center) }
+                    viewModel.scrollRequest = nil
+                }
+            }
+        }
+    }
+
+    /// Сколько ждать анимации клавиатуры перед прокруткой ленты (мс).
+    private static var keyboardSettleDelay: Int { 350 }
+
+    /// Прокрутка к строке: сразу и ещё раз после разметки (высоты ленивых строк досчитываются позже).
+    private func scroll(_ proxy: ScrollViewProxy, to target: ChatTimelineEntry.ScrollTarget, animated: Bool) {
+        // Край экрана, к которому ставится строка.
+        let anchor: UnitPoint = target.atTop ? .top : .bottom
+        // Короткая лента: scrollTo к нижнему краю уводил строки под поле ввода при открытии (ERR-0016).
+        guard !contentFits else { return }
+        proxy.scrollTo(target.id, anchor: anchor)
+        Task { @MainActor in
+            await Task.yield()
+            if animated {
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(target.id, anchor: anchor) }
+            } else {
+                proxy.scrollTo(target.id, anchor: anchor)
+            }
+        }
+    }
+
+    /// Поиск по чату (Ф9c): поле и «Отменить» над лентой, пока поиск открыт.
+    @ViewBuilder
+    private var searchBar: some View {
+        if viewModel.isSearching {
+            HStack(spacing: InlySpacing.s) {
+                InlySearchField(text: $viewModel.searchText, prompt: L10n.Chat.searchPrompt, clearLabel: L10n.Common.actionClear,
+                                focusOnAppear: true)
+                Button(L10n.Common.actionCancel, action: viewModel.closeSearch)
+                    .buttonStyle(.inlyQuiet)
+            }
+            .padding(.horizontal, InlySpacing.chatSideInset)
+            .padding(.vertical, InlySpacing.s)
+            .background(InlyColor.screenBackground)
+        }
+    }
+
+    /// Закреплённые под шапкой (не при поиске): касание — к текущему сообщению и к следующему (более старому, по кругу);
+    /// один закреп — крестик «Открепить», несколько — «Все закреплённые» (C-0056).
+    @ViewBuilder
+    private var pinnedBar: some View {
+        let pinned = viewModel.pinnedMessages
+        if !viewModel.isSearching, !pinned.isEmpty {
+            // Текущий закреп: список стал короче — номер внутри него.
+            let current = min(pinnedIndex, pinned.count - 1)
+            InlyPinnedMessageBar(title: pinned.count > 1 ? L10n.Chat.pinnedPosition(current + 1, pinned.count) : L10n.Chat.pinnedTitle,
+                                 text: pinned[current].text, unpinLabel: L10n.Chat.listUnpin,
+                                 onTap: {
+                                     viewModel.showMessage(pinned[current].id)
+                                     pinnedIndex = (current + 1) % pinned.count
+                                 },
+                                 onUnpin: { viewModel.unpin(pinned[current].id) },
+                                 count: pinned.count, position: current, allLabel: L10n.Chat.pinnedAll,
+                                 onShowAll: { showsPinnedList = true })
+        }
+    }
+
+    /// Низ экрана: уведомление, композер или подпись; без сообщений — «Позвонить».
+    @ViewBuilder
+    private var bottomBar: some View {
+        VStack(spacing: 0) {
+            if let notice = viewModel.notice {
+                InlyInlineBanner(symbol: InlySymbol.errorCircle, message: notice,
+                                 actionTitle: viewModel.noticeOpensSettings ? L10n.Chat.attachOpenSettings : L10n.Common.actionClose,
+                                 tone: .warning) {
+                    if viewModel.noticeOpensSettings { viewModel.openSettings() } else { viewModel.notice = nil }
+                }
+                    .padding(.horizontal, InlySpacing.chatSideInset)
+            }
+            if viewModel.canWrite {
+                InlyComposer(text: $viewModel.composerText, prompt: viewModel.composerPrompt, sendLabel: L10n.Chat.composerSend,
+                             canSend: viewModel.canSend, accessoryTitle: viewModel.accessoryTitle, accessoryText: viewModel.accessoryText,
+                             cancelLabel: L10n.Common.actionCancel, onCancelAccessory: viewModel.cancelAccessory,
+                             isFocused: $composerFocused, attachLabel: viewModel.canAttach ? L10n.Chat.attachMenu : nil,
+                             attachMenu: attachMenu, voice: viewModel.voiceControl) {
+                    Task { await viewModel.send() }
+                }
+            } else if let blocked = viewModel.writeBlockedText {
+                InlyHintText(text: blocked, alignment: .center)
+                    .padding(.vertical, InlySpacing.screenPadding)
+                    .padding(.horizontal, InlySpacing.chatSideInset)
+                    .frame(maxWidth: .infinity)
+                    .background(InlyColor.screenBackground)
+            } else if viewModel.canCall {
+                Button(action: viewModel.call) { Label(L10n.Contact.detailCall, sova: InlySymbol.call) }
+                    .buttonStyle(.inlyPrimary(.wide))
+                    .padding(.horizontal, InlySpacing.chatSideInset)
+                    .padding(.top, InlySpacing.s)
+                    .padding(.bottom, InlySpacing.s + InlySpacing.bottomControls)
+                    .background(InlyColor.screenBackground)
+            }
+        }
+    }
+
+    /// Шапка, «Позвонить» и меню.
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            ContactChatHeader(name: viewModel.name, initials: viewModel.initials, image: viewModel.avatar, subtitle: viewModel.subtitle,
+                              infoLabel: L10n.Communication.chatInfo, onTap: viewModel.openInfo)
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if viewModel.canVideoCall {
+                InlyIconButton(symbol: InlySymbol.video, accessibilityLabel: L10n.Communication.chatVideoLabel, action: viewModel.videoCall)
+                    .accessibilityIdentifier(AccessibilityID.contactChatVideoCall)
+            }
+            if viewModel.canCall {
+                InlyIconButton(symbol: InlySymbol.call, accessibilityLabel: L10n.Communication.chatCallLabel, action: viewModel.call)
+            }
+            if viewModel.messagesEnabled {
+                Menu {
+                    Button(action: viewModel.openSearch) { Label(L10n.Chat.searchAction, sova: InlySymbol.search) }
+                    Button(action: viewModel.openInfo) { Label(L10n.Communication.chatInfo, sova: InlySymbol.contacts) }
+                } label: {
+                    Image(sova: InlySymbol.more).accessibilityLabel(L10n.Chat.menuMore)
+                }
+            }
+        }
+    }
+
+    /// Меню «скрепки»: галерея, камера, документ (Ф9b).
+    private var attachMenu: [InlyMenuItem] {
+        [InlyMenuItem(title: L10n.Chat.attachPhotos, symbol: InlySymbol.gallery, action: viewModel.chooseGallery),
+         InlyMenuItem(title: L10n.Chat.attachCamera, symbol: InlySymbol.camera, action: viewModel.chooseCamera),
+         InlyMenuItem(title: L10n.Chat.attachDocument, symbol: InlySymbol.document, action: viewModel.chooseDocument)]
+    }
+
+    /// Вопрос «Удалить» показан.
+    private var deleteDialogShown: Binding<Bool> {
+        Binding(get: { viewModel.deleteCandidate != nil }, set: { shown in if !shown { viewModel.deleteCandidate = nil } })
+    }
+}
+
+#if DEBUG
+#Preview("Чат с контактом") {
+    // Контейнер превью с демо-контактами и перепиской.
+    let container = AppContainer.preview()
+    NavigationStack {
+        ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: CommunicationPreviewData.anna.id))
+    }
+    .environment(container)
+    .preferredColorScheme(.dark)
+    .onAppear {
+        CommunicationPreviewData.fill(container.communication)
+        ChatPreviewData.fill(container.messages)
+    }
+}
+#endif

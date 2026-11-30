@@ -1,0 +1,222 @@
+{
+  "_comment": "Отличия строк Android от iOS для переноса строк. skip — начала ключей iOS, которые на Android не переносятся; replace — ключ iOS → {язык: значение в формате iOS (%@, %lld)}; языки — en и ru (ADR-033). Правится по мере переноса экранов: «iPhone» → «телефон» и т. п.",
+  "skip": [
+    "watch.",
+    "car.",
+    "intent.",
+    "prompt.watch.",
+    "availability."
+  ],
+  "replace": {
+    "onboarding.welcome.text": {
+      "en": "Tap “Start conversation” and talk as usual; you can interrupt the answer. Headphones or a headset are picked up automatically.",
+      "ru": "Нажмите «Начать разговор» и говорите как обычно; ответ можно перебить. Наушники или гарнитура подхватываются сами."
+    },
+    "common.error.microphoneDenied": {
+      "en": "Allow microphone access for this app in the phone settings.",
+      "ru": "Разрешите доступ к микрофону в настройках телефона для этого приложения."
+    },
+    "live.error.openSystemSettings": {
+      "en": "App permissions",
+      "ru": "Разрешения приложения"
+    },
+    "audio.error.noMicrophone": {
+      "en": "The phone provided no usable audio input.",
+      "ru": "Телефон не предоставил доступный аудиовход."
+    },
+    "live.route.noHeadset": {
+      "en": "none — phone microphone and speaker",
+      "ru": "нет — микрофон и динамик телефона"
+    },
+    "live.route.headsetMissing.hint": {
+      "en": "No headset connected — the conversation uses the phone microphone and speaker. Earphones or a headset are picked up automatically as soon as you connect them.",
+      "ru": "Гарнитура не подключена — разговор идёт через микрофон и динамик телефона. Наушники или гарнитура подхватятся сами, как только вы их подключите."
+    },
+    "live.route.headsetConnected.hint": {
+      "en": "Headset connected: %@. The conversation uses its microphone and speakers.",
+      "ru": "Гарнитура подключена: %@. Разговор идёт через её микрофон и динамики."
+    },
+    "camera.source.phone": {
+      "en": "phone camera",
+      "ru": "камеры телефона"
+    },
+    "camera.phone.error.denied": {
+      "en": "Allow camera access for this app in the phone settings.",
+      "ru": "Разрешите доступ к камере в настройках телефона для этого приложения."
+    },
+    "camera.phone.error.unavailable": {
+      "en": "The phone camera is unavailable.",
+      "ru": "Камера телефона недоступна."
+    },
+    "translate.audioMode.dual.hint": {
+      "en": "Your voice — the headset microphone, the translation for the other person — the phone speaker; their voice — the phone microphone, the translation for you — in the headset. No language detection, you can talk at the same time (Android 12+, headset connected and checked).",
+      "ru": "Ваш голос — микрофон гарнитуры, перевод собеседнику — динамик телефона; его голос — микрофон телефона, перевод вам — в гарнитуру. Без определения языка, можно говорить одновременно (Android 12+, гарнитура подключена и проверена)."
+    },
+    "translate.audioMode.headset.hint": {
+      "en": "Microphone and sound — headset; the other person does not hear the translation.",
+      "ru": "Микрофон и звук — гарнитура; собеседник перевода не слышит."
+    },
+    "translate.chip.dualOther.accessibility": {
+      "en": "Other person: %@, phone microphone",
+      "ru": "Собеседник: %@, микрофон телефона"
+    },
+    "translate.chip.dualYou.accessibility": {
+      "en": "You: %@, headset microphone",
+      "ru": "Вы: %@, микрофон гарнитуры"
+    },
+    "translate.dual.noHeadset": {
+      "en": "No headset with a microphone connected — this mode will not start.",
+      "ru": "Гарнитура с микрофоном не подключена — режим не запустится."
+    },
+    "translate.footer.dual": {
+      "en": "Two streams: no language detection — your microphone is in the headset, the other person’s is the phone. Speech goes to SovaAI and is not stored on the phone.",
+      "ru": "Два потока: язык не определяется — ваш микрофон в гарнитуре, микрофон собеседника в телефоне. Речь уходит в SovaAI и не сохраняется на телефоне."
+    },
+    "translate.hint.dualActive": {
+      "en": "Speak — you into the headset, the other person into the phone; the translation appears here.",
+      "ru": "Говорите — вы в гарнитуру, собеседник в телефон; перевод появится здесь."
+    },
+    "translate.status.waitingForGlassesRoute": {
+      "en": "Waiting for the headset in the audio route…",
+      "ru": "Жду гарнитуру в маршруте…"
+    },
+    "translate.audioMode.phone.hint": {
+      "en": "Phone microphone and speaker; take turns — the language of each phrase is detected automatically.",
+      "ru": "Микрофон и динамик телефона; говорите по очереди — язык реплики определяется автоматически."
+    },
+    "backend.error.invalidTransaction": {
+      "en": "Google Play did not confirm this purchase. If the payment went through, the balance will update later.",
+      "ru": "Google Play не подтвердил эту покупку. Если оплата прошла, баланс обновится позже."
+    },
+    "paywall.explanation": {
+      "en": "Tokens never expire and add up. You only pay to buy tokens, through Google Play; on a Google Play refund the pack's tokens are deducted. No account: the tokens are tied to this device.",
+      "ru": "Токены не сгорают и складываются. Деньги — только за покупку токенов, через Google Play; при возврате через Google Play токены пакета списываются. Без аккаунта: токены привязаны к этому устройству."
+    },
+    "paywall.purchase.pending": {
+      "en": "The purchase is awaiting payment or approval (for example, from a family manager). The tokens are credited once Google Play confirms it.",
+      "ru": "Покупка ждёт оплаты или одобрения (например, администратора семейной группы). Токены зачислятся, когда Google Play её подтвердит."
+    },
+    "settings.notifications.footerDenied": {
+      "en": "Notifications for SovaAI are turned off in the phone settings.",
+      "ru": "Уведомления SovaAI выключены в настройках телефона."
+    },
+    "settings.notifications.openSystemSettings": {
+      "en": "Open phone settings",
+      "ru": "Открыть настройки телефона"
+    },
+    "invite.myQR.hint": {
+      "en": "Let the other person point their phone camera at this code",
+      "ru": "Пусть собеседник наведёт камеру телефона на этот код"
+    },
+    "invite.tiedToPhone": {
+      "en": "Contacts are tied to this phone. On a new phone, add them again by QR.",
+      "ru": "Контакты привязаны к этому телефону. На новом телефоне добавьте их заново по QR."
+    },
+    "invite.scan.cameraDenied": {
+      "en": "Allow the camera for SovaAI in the phone settings to scan QR codes — or enter the code below",
+      "ru": "Разрешите SovaAI камеру в настройках телефона, чтобы сканировать QR, — или введите код ниже"
+    },
+    "communication.testRing.unreachable": {
+      "en": "Allow notifications for SovaAI in the phone settings so Sova can call this phone",
+      "ru": "Разрешите уведомления SovaAI в настройках телефона, чтобы Сова могла позвонить на этот телефон"
+    },
+    "sovaChat.emptyHint": {
+      "en": "Write a question or send a photo or a document — SovaAI answers right here. The chat is stored only on this phone.",
+      "ru": "Напишите вопрос или пришлите фото или документ — SovaAI ответит прямо здесь. Чат хранится только на этом телефоне."
+    },
+    "sovaChat.clear.message": {
+      "en": "Messages are deleted only on this phone.",
+      "ru": "Сообщения удалятся только на этом телефоне."
+    },
+    "sovaChat.voice.unsupported": {
+      "en": "This phone can't recognise speech in this language — type your question",
+      "ru": "Этот телефон не распознаёт речь на этом языке — напишите вопрос текстом"
+    },
+    "settings.storage.used": {
+      "en": "Files on this phone",
+      "ru": "Файлы на этом телефоне"
+    },
+    "settings.storage.clearConfirm": {
+      "en": "Delete all photos, videos and documents from chats on this phone? Messages stay; files that were already delivered can't be downloaded again.",
+      "ru": "Удалить все фото, видео и документы из чатов на этом телефоне? Сообщения останутся; уже доставленные файлы скачать снова нельзя."
+    },
+    "chat.list.deleteMessage": {
+      "en": "The contact and the chat history will be removed from this phone. If they write again, the chat comes back.",
+      "ru": "Контакт и переписка удалятся с этого телефона. Если собеседник напишет снова, чат вернётся."
+    }
+  },
+  "add": {
+    "onboarding.balance.text": {
+      "en": "Starting tokens are already there; no subscription, no account. Speech and photos are never stored.",
+      "ru": "Стартовые токены уже на счёте; без подписки и без аккаунта. Речь и снимки нигде не хранятся."
+    },
+    "onboarding.balance.title": {
+      "en": "Tokens, no account",
+      "ru": "Токены без аккаунта"
+    },
+    "onboarding.look.text": {
+      "en": "Point the camera: “what is this?”, “read this”. Ask about the news and places nearby — Sova searches the web and answers aloud.",
+      "ru": "Наведите камеру: «что это?», «прочитай». Спросите о новостях и местах рядом — Сова найдёт в интернете и ответит голосом."
+    },
+    "onboarding.look.title": {
+      "en": "Sees and knows",
+      "ru": "Смотрит и знает"
+    },
+    "onboarding.welcome.text": {
+      "en": "Tap “Start conversation” and talk as usual; you can interrupt the answer. Glasses, AirPods, the car or the watch are picked up automatically.",
+      "ru": "Нажмите «Начать разговор» и говорите как обычно; ответ можно перебить. Очки, AirPods, машина или часы подхватываются сами."
+    },
+    "onboarding.welcome.title": {
+      "en": "Talk. Sova listens.",
+      "ru": "Говорите. Сова слушает."
+    },
+    "paywall.costAssistant": {
+      "en": "Conversation with the assistant",
+      "ru": "Разговор с ассистентом"
+    },
+    "paywall.costExample": {
+      "en": "10 minutes of conversation — %@",
+      "ru": "10 минут разговора — %@"
+    },
+    "paywall.costFooter": {
+      "en": "Conversation and translation are charged by the second while they run; search — per answered request, a repeat within 10 minutes is free.",
+      "ru": "Разговор и перевод списываются посекундно, пока включены; поиск — за отвеченный запрос, повтор в течение 10 минут бесплатно."
+    },
+    "paywall.costHeader": {
+      "en": "Cost in tokens",
+      "ru": "Стоимость в токенах"
+    },
+    "paywall.costPerMinute": {
+      "en": "%@ / min",
+      "ru": "%@ / мин"
+    },
+    "paywall.costPerRequest": {
+      "en": "%@ each",
+      "ru": "%@ за запрос"
+    },
+    "paywall.costPrice": {
+      "en": "Product price lookup",
+      "ru": "Цена товара"
+    },
+    "paywall.costSearch": {
+      "en": "Internet search",
+      "ru": "Поиск в интернете"
+    },
+    "paywall.costTranslation": {
+      "en": "Live translation",
+      "ru": "Перевод вживую"
+    },
+    "paywall.rate.assistant": {
+      "en": "Assistant %@",
+      "ru": "Помощник %@"
+    },
+    "paywall.rate.perMinute": {
+      "en": "%@/min",
+      "ru": "%@/мин"
+    },
+    "paywall.rate.translation": {
+      "en": "Translation %@",
+      "ru": "Перевод %@"
+    }
+  }
+}

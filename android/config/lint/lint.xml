@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android Lint: общие настройки для всех модулей (.tech/conventions.md §10). -->
+<lint>
+    <!-- Строки: нет перевода, текст литералом в разметке, неиспользуемый ресурс — ошибки, а не предупреждения. -->
+    <issue id="MissingTranslation" severity="error" />
+    <issue id="HardcodedText" severity="error" />
+    <issue id="UnusedResources" severity="error">
+        <!-- Строки iOS переносит скрипт целиком (21 язык): экраны паритета (блоки D–J) подключают их по мере появления,
+             поэтому созданные файлы не проверяются на неиспользуемость; остальные ресурсы и strings_android — проверяются. -->
+        <ignore path="**/res/values*/strings.xml" />
+        <ignore path="**/res/values*/prompts.xml" />
+        <ignore path="**/res/values*/plurals.xml" />
+    </issue>
+    <!-- Значок приложения лежит в mipmap-anydpi-v26: без «-v26» сборка ресурсов его не находит (ERR-0007),
+         поэтому совет «папка v26 не нужна при minSdk 29» для неё отключён. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore regexp="mipmap-anydpi-v26" />
+    </issue>
+    <!-- Советы обновить версии: версии поднимаются руками по .tech/stack.md, а не по подсказке. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+</lint>

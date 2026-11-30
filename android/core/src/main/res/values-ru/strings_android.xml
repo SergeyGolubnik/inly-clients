@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки, которых нет на iOS: пишутся руками здесь и в остальных values*/strings_android.xml
+     (.tech/conventions.md §7). -->
+<resources>
+    <!-- Имя приложения под значком и в системных списках; имя собственное, на русском пишется так же. -->
+    <string name="app_name">Inly</string>
+    <!-- Канал уведомлений идущего разговора и перевода: имя видно в настройках уведомлений Android. -->
+    <string name="notification_session_channel">Разговор</string>
+    <string name="settings_language_header">Язык</string>
+    <string name="settings_language_open">Язык приложения</string>
+    <string name="settings_language_footer">Язык интерфейса приложения.</string>
+    <string name="settings_data_footerAndroid">Идентификатор устройства — случайный UUID в защищённом хранилище телефона (без аккаунта). После удаления он сохраняется, стартовый баланс повторно не начисляется. Настройки, заметки и память на телефоне тоже стираются.</string>
+    <string name="settings_help_rateAppAndroid">Оценить Inly в Google Play</string>
+    <!-- Строка маршрута переводчика: встроенный микрофон словами — Android называет его моделью телефона (iOS — audio_port_builtInMic с «iPhone»). -->
+    <!-- Строка маршрута переводчика: громкий динамик телефона (iOS — audio_port_builtInSpeaker). -->
+    <!-- Строка маршрута переводчика: разговорный динамик у уха (iOS — audio_port_builtInReceiver). -->
+    <!-- Покупка: Google Play не принимает оплату с аккаунта (BILLING_UNAVAILABLE — страна, способ оплаты); 04.10 аккаунт из России видел «проверьте связь». -->
+    <!-- Покупка: пакет сейчас недоступен в Google Play (ITEM_UNAVAILABLE). -->
+    <!-- Покупка: прочий отказ Google Play с кодом ответа Play Billing — по коду агент находит причину. -->
+    <!-- Карточка контакта: вопрос перед «Удалить контакт» (у iOS подтверждение без текста; блок D паритета). -->
+    <string name="contact_detail_deleteConfirmAndroid">Удалить этот контакт? Он исчезнет из «Чатов». Человека можно добавить снова по QR или ссылке.</string>
+    <!-- Звонок: в группе звонка уже три сессии перевода, `409 call_group_full` (нет в iOS, блок E паритета). -->
+    <string name="call_failure_groupFullAndroid">В этом звонке уже максимум участников. Позвони позже.</string>
+    <!-- Звонок: название канала уведомлений о звонках (Android; блок E). -->
+    <string name="call_channel_nameAndroid">Звонки</string>
+    <!-- Звонок: описание канала уведомлений о звонках (Android; блок E). -->
+    <string name="call_channel_descriptionAndroid">Входящие и пропущенные звонки в Inly.</string>
+    <!-- Звонок: текст уведомления идущего звонка рядом с именем собеседника (Android; блок E). -->
+    <string name="call_notification_ongoingAndroid">Идёт звонок</string>
+    <!-- Меню «Прикрепить»: снять видео системной камерой (на iOS камера выбирает фото или видео сама). -->
+    <string name="chat_attach_videoAndroid">Снять видео</string>
+    <!-- Звонок: видео здесь невозможно (нет камеры или H.264, сервер выключил видео) — звонок идёт со звуком -->
+    <string name="call_video_unavailableAndroid">Видео недоступно на этом телефоне — звонок продолжается со звуком</string>
+    <!-- Системные контакты (C-0018): имя аккаунта и действия в карточке контакта телефона -->
+    <string name="contacts_messageAndroid">Написать в Inly</string>
+    <string name="contacts_callAndroid">Позвонить в Inly</string>
+    <string name="contacts_videoAndroid">Видео в Inly</string>
+</resources>

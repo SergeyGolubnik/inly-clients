@@ -1,0 +1,329 @@
+// Тексты экранов десктопа (C-0027 Ф3): русский на «ты», немецкий или английский по языку системы.
+// Locale читается при каждом обращении — кэша нет; где смысл совпал с словарём мобильных клиентов,
+// текст взят дословно (H-0052): android/core/src/main/res/values-XX/strings.xml.
+package chat.inly.desktop.ui
+
+import java.util.Locale
+
+/** Тексты десктопа: `ru` → русский на «ты» (H-0049), `de` → немецкий, любой другой язык → английский. */
+object DesktopStrings {
+    /** Язык на момент чтения: `Locale.getDefault()` спрашивается в геттере, кэша нет. */
+    private val language: String get() = Locale.getDefault().language
+
+    /** Текст на языке системы. */
+    private fun pick(ru: String, en: String, de: String): String = when (language) {
+        "ru" -> ru
+        "de" -> de
+        else -> en
+    }
+
+    /** Заголовок списка. */
+    val chats: String get() = pick("Чаты", "Chats", "Chats")
+
+    /** Пустой список контактов: как пригласить первого. */
+    val emptyChats: String
+        get() = pick(
+            "Пока никого. Пригласи по ссылке или введи код",
+            "Nobody here yet. Invite by link or enter a code",
+            "Noch niemand hier. Lade per Link ein oder gib einen Code ein",
+        )
+
+    /** Кнопка «Пригласить». */
+    val invite: String get() = pick("Пригласить", "Invite", "Einladen")
+
+    /** Кнопка «Ввести код». */
+    val enterCode: String get() = pick("Ввести код", "Enter code", "Code eingeben")
+
+    /** Кнопка отправки сообщения. */
+    val send: String get() = pick("Отправить", "Send", "Senden")
+
+    /** Подсказка поля ввода. */
+    val messageHint: String get() = pick("Сообщение", "Message", "Nachricht")
+
+    /** Чат не выбран. */
+    val pickChat: String get() = pick("Выбери чат слева", "Pick a chat on the left", "Wähle links einen Chat")
+
+    /** Ошибка сети: дословно `common_error_noInternet`, с точкой в конце. */
+    val offline: String get() = pick("Нет подключения к интернету.", "No internet connection.", "Keine Internetverbindung.")
+
+    /** Код не подошёл. */
+    val codeRejected: String get() = pick("Код не подошёл", "Code didn't match", "Code stimmt nicht")
+
+    /** Имя контакта, которого пользователь ещё не записал: на сервере имён нет (ADR-034). */
+    val unnamedContact: String get() = pick("Контакт Inly", "Inly contact", "Inly-Kontakt")
+
+    /** Кнопка буфера обмена в диалоге приглашения. */
+    val copy: String get() = pick("Копировать", "Copy", "Kopieren")
+
+    /** Дословно `communication_action_callByLink` (C-0027 Ф5). */
+    val callByLink: String get() = pick("Позвонить по ссылке", "Call by link", "Per Link anrufen")
+
+    /** Ссылка скопирована. */
+    val copied: String get() = pick("Скопировано", "Copied", "Kopiert")
+
+    /** Экран привязки (C-0040): заголовок. */
+    val linkTitle: String get() = pick("Inly на компьютере", "Inly on your computer", "Inly auf dem Computer")
+
+    /** Экран привязки: шаги. */
+    val linkSteps: String get() = pick(
+        "1. Откройте Inly на телефоне\n2. Настройки → Связанные устройства → Привязать\n3. Наведите камеру на этот код",
+        "1. Open Inly on your phone\n2. Settings → Linked devices → Link a device\n3. Point the camera at this code",
+        "1. Öffnen Sie Inly auf dem Telefon\n2. Einstellungen → Verknüpfte Geräte → Gerät verknüpfen\n3. Richten Sie die Kamera auf diesen Code",
+    )
+
+    /** Экран привязки: код ещё не получен. */
+    val linkLoading: String get() = pick("Получаем код…", "Getting a code…", "Code wird geladen…")
+
+    /** Экран привязки: нет сети. */
+    val linkOffline: String get() = pick("Нет связи с сервером. Повторим через несколько секунд.", "No connection. Retrying shortly.", "Keine Verbindung. Neuer Versuch gleich.")
+
+    /** Кнопка отвязки этого компьютера в настройках. */
+    val unlinkThis: String get() = pick("Отвязать этот компьютер", "Unlink this computer", "Diesen Computer trennen")
+
+    /** Кнопка закрытия диалога. */
+    val close: String get() = pick("Закрыть", "Close", "Schließen")
+
+    /** Кнопка подтверждения в диалоге кода. */
+    val done: String get() = pick("Готово", "Done", "Fertig")
+
+    /** Заголовок диалога приглашения. */
+    val inviteTitle: String get() = pick("Приглашение", "Invitation", "Einladung")
+
+    /** Заголовок диалога кода. */
+    val codeTitle: String get() = pick("Ввести код", "Enter code", "Code eingeben")
+
+    /** Подсказка поля кода. */
+    val codeHint: String get() = pick("Код или ссылка", "Code or link", "Code oder Link")
+
+    /** Вторая строка списка для своего сообщения: `chat_you` («Ты») плюс «: ». */
+    val you: String get() = pick("Ты: ", "You: ", "Du: ")
+
+    /** Сообщение удалено у всех: в списке вместо текста. */
+    val deletedMessage: String get() = pick("Сообщение удалено", "This message was deleted", "Diese Nachricht wurde gelöscht")
+
+    /** Плашка закрепа: одно закреплённое (C-0056). */
+    val pinnedTitle: String get() = pick("Закреплённое сообщение", "Pinned message", "Angeheftete Nachricht")
+
+    /** Плашка закрепа: номер текущего из всех. */
+    fun pinnedPosition(position: Int, count: Int): String =
+        pick("Закреплённое $position из $count", "Pinned $position of $count", "Angeheftet $position von $count")
+
+    /** Кнопка плашки: список всех закреплённых. */
+    val pinnedAll: String get() = pick("Все закреплённые", "All pinned", "Alle angehefteten")
+
+    /** Закрепить сообщение (меню правого клика). */
+    val pin: String get() = pick("Закрепить", "Pin", "Anheften")
+
+    /** Открепить сообщение. */
+    val unpin: String get() = pick("Открепить", "Unpin", "Lösen")
+
+    /** Открепить все закреплённые чата. */
+    val unpinAll: String get() = pick("Открепить все", "Unpin all", "Alle lösen")
+
+    /** Вложение без подписи: в списке вместо текста. */
+    val attachment: String get() = pick("Вложение", "Attachment", "Anhang")
+
+    /** Ждём ответа сервера: приглашение создаётся. */
+    val loading: String get() = pick("Загружаем…", "Loading…", "Wird geladen…")
+
+    /** Кнопка выбора файла у поля ввода: знак «+» с этой подписью для чтения с экрана. */
+    val attach: String get() = pick("Прикрепить", "Attach", "Anhängen")
+
+    /** Кнопка скачивания файла в пузыре. */
+    val download: String get() = pick("Скачать", "Download", "Laden")
+
+    /** Заголовок окна настроек и кнопка в шапке списка. */
+    val settings: String get() = pick("Настройки", "Settings", "Einstellungen")
+
+    /** Пункт меню окна: «Настройки…» (Cmd+,). */
+    val settingsMenu: String get() = pick("Настройки…", "Settings…", "Einstellungen…")
+
+    /** Поле имени в настройках. */
+    val name: String get() = pick("Имя", "Name", "Name")
+
+    /** Подпись раздела фото в настройках. */
+    val profilePhoto: String get() = pick("Фото профиля", "Profile photo", "Profilfoto")
+
+    /** Кнопка выбора своего фото. */
+    val choosePhoto: String get() = pick("Выбрать фото", "Choose photo", "Foto wählen")
+
+    /** Кнопка удаления своего фото: дословно `communication_settings_photoRemove`. */
+    val remove: String get() = pick("Удалить фото", "Remove photo", "Foto entfernen")
+
+    /** Подпись раздела темы. */
+    val theme: String get() = pick("Тема", "Theme", "Design")
+
+    /** Тема как в системе. */
+    val themeSystem: String get() = pick("Системная", "System", "System")
+
+    /** Светлая тема. */
+    val themeLight: String get() = pick("Светлая", "Light", "Hell")
+
+    /** Тёмная тема. */
+    val themeDark: String get() = pick("Тёмная", "Dark", "Dunkel")
+
+    /** Подпись адреса сервера: меняется в client-config, в окне только показывается. */
+    val server: String get() = pick("Сервер", "Server", "Server")
+
+    /** Раздел «Версия» в настройках. */
+    val version: String get() = pick("Версия", "Version", "Version")
+
+    /** Есть новая версия: подпись к кнопке скачивания. */
+    fun updateAvailable(version: String): String =
+        pick("Доступна версия $version", "Version $version is available", "Version $version ist verfügbar")
+
+    /** Подпись раздела «История» в настройках (C-0042). */
+    val historySection: String get() = pick("История", "History", "Verlauf")
+
+    /** Кнопка «Загрузить историю с телефона». */
+    val historyReload: String get() = pick("Загрузить историю с телефона", "Load history from phone", "Verlauf vom Telefon laden")
+
+    /** Подсказка под кнопкой истории: телефон должен быть на связи. */
+    val historyHint: String
+        get() = pick(
+            "Телефон должен быть в сети с открытым Inly",
+            "Your phone must be online with Inly open",
+            "Das Telefon muss online sein und Inly geöffnet haben",
+        )
+
+    /** Полоса над списком чатов: десктоп принимает историю с телефона. */
+    val historyLoading: String
+        get() = pick("Загружаем историю с телефона…", "Loading history from your phone…", "Verlauf wird vom Telefon geladen…")
+
+    /** Полоса над списком чатов: перенос истории не удался. */
+    val historyFailed: String
+        get() = pick(
+            "История с телефона не загрузилась",
+            "History from your phone didn't load",
+            "Der Verlauf vom Telefon wurde nicht geladen",
+        )
+
+    /** Кнопка повтора переноса истории. */
+    val retry: String get() = pick("Повторить", "Retry", "Wiederholen")
+
+    /** Кнопка стирания своих данных. */
+    val eraseData: String get() = pick("Удалить мои данные", "Delete my data", "Meine Daten löschen")
+
+    /** Подтверждение стирания: что именно пропадёт. */
+    val eraseConfirm: String
+        get() = pick(
+            "Удалить всё? Чаты и контакты пропадут с этого компьютера и с сервера.",
+            "Delete everything? Chats and contacts will disappear from this computer and from the server.",
+            "Alles löschen? Chats und Kontakte verschwinden von diesem Computer und vom Server.",
+        )
+
+    /** Подтверждение стирания. */
+    val erase: String get() = pick("Удалить", "Delete", "Löschen")
+
+    /** Отказ от стирания. */
+    val cancel: String get() = pick("Отмена", "Cancel", "Abbrechen")
+
+    /** Сервер не принял стирание: данные остались на месте. */
+    val eraseFailed: String get() = pick("Удалить не получилось", "Couldn't delete", "Löschen fehlgeschlagen")
+
+    /** Файл не читается или пустой. */
+    val fileUnreadable: String get() = pick("Файл не прочитался", "Couldn't read the file", "Die Datei konnte nicht gelesen werden")
+
+    /** Файл больше предела сервера. */
+    val fileTooLarge: String get() = pick("Файл слишком большой", "The file is too large", "Die Datei ist zu groß")
+
+    /** Тип файла сервер не принимает. */
+    val fileUnsupported: String
+        get() = pick("Этот файл отправить нельзя", "This file can't be sent", "Diese Datei kann nicht gesendet werden")
+
+    /** Единица размера файла: килобайты. */
+    val kiloBytes: String get() = pick("КБ", "KB", "KB")
+
+    /** Единица размера файла: мегабайты. */
+    val megaBytes: String get() = pick("МБ", "MB", "MB")
+
+    /** Кнопка «Позвонить» в шапке чата: дословно `call_setup_call`. */
+    val call: String get() = pick("Позвонить", "Call", "Anrufen")
+
+    /** Кнопка «Видео» рядом с «Позвонить»: дословно `call_control_video`. */
+    val videoCall: String get() = pick("Видео", "Video", "Video")
+
+    /** Кнопка «Переименовать» в шапке чата: имя контакта на всех устройствах учётной записи (C-0042). */
+    val rename: String get() = pick("Переименовать", "Rename", "Umbenennen")
+
+    /** Заголовок диалога имени: и в шапке чата, и сразу после ввода кода (C-0042). */
+    val nameTitle: String get() = pick("Как записать?", "Name this contact", "Wie speichern?")
+
+    /** Кнопка диалога имени: записать имя. */
+    val save: String get() = pick("Сохранить", "Save", "Speichern")
+
+    /** Подсказка под QR приглашения (C-0042). */
+    val inviteQrHint: String
+        get() = pick(
+            "Наведи камеру телефона друга",
+            "Point your friend's phone camera here",
+            "Richte die Kamera des Handys deines Freundes hierauf",
+        )
+
+    /** Статус звонка, пока он не начался: создаём (Starting) или вызываем (Ringing). */
+    val calling: String get() = pick("Вызов…", "Calling…", "Rufe an…")
+
+    /** Статус входящего звонка (фаза Incoming). */
+    val incomingCall: String get() = pick("Входящий звонок", "Incoming call", "Eingehender Anruf")
+
+    /** Кнопка «Ответить» на входящий: дословно `call_incoming_answer`. */
+    val answer: String get() = pick("Ответить", "Answer", "Annehmen")
+
+    /** Кнопка «Отклонить» входящий: дословно `call_incoming_decline`. */
+    val decline: String get() = pick("Отклонить", "Decline", "Ablehnen")
+
+    /** Кнопка микрофона в звонке: выключен — кнопка залита, как включённый режим. */
+    val microphone: String get() = pick("Микрофон", "Microphone", "Mikrofon")
+
+    /** Кнопка камеры в видеозвонке. */
+    val camera: String get() = pick("Камера", "Camera", "Kamera")
+
+    /** Кнопка «Завершить»: дословно `call_control_end`. */
+    val endCall: String get() = pick("Завершить", "End", "Beenden")
+
+    /** Статус: связь с реле оборвалась, переподключаемся (фаза Reconnecting). */
+    val reconnecting: String get() = pick("Восстанавливаю связь…", "Reconnecting…", "Neu verbinden…")
+
+    /** Статус конца звонка: дословно `call_ended_title`. */
+    val callEnded: String get() = pick("Звонок завершён", "Call ended", "Anruf beendet")
+
+    /** Причина конца: собеседник отклонил — дословно `call_ended_declined`. */
+    val callDeclined: String
+        get() = pick("Собеседник отклонил звонок", "The other person declined", "Das Gegenüber hat abgelehnt")
+
+    /** Причина конца: собеседник занят — дословно `call_ended_busy`. */
+    val callBusy: String get() = pick("Сейчас разговаривает", "They're on another call", "Ist in einem anderen Anruf")
+
+    /** Причина конца: не ответил — дословно `call_ended_noAnswer`. */
+    val callNoAnswer: String get() = pick("Не отвечает", "No answer", "Keine Antwort")
+
+    /** Причина конца: связь прервалась — дословно `call_ended_lostConnection`. */
+    val callLostConnection: String
+        get() = pick("Связь прервалась", "The connection dropped", "Die Verbindung ist abgebrochen")
+
+    /** Причина конца: предел длительности — дословно `call_ended_maxDuration`. */
+    val callMaxDuration: String
+        get() = pick(
+            "Звонок достиг предела длительности — можно перезвонить",
+            "The call reached its time limit — you can call again",
+            "Der Anruf hat das Zeitlimit erreicht — du kannst neu anrufen",
+        )
+
+    /** Причина конца: баланс кончился — дословно `call_ended_balanceEmpty`. */
+    val callBalanceEmpty: String
+        get() = pick("Баланс закончился", "Your balance ran out", "Dein Guthaben ist aufgebraucht")
+
+    /** Причина конца: сервис перезапускался — дословно `call_ended_serverShutdown`. */
+    val callServerShutdown: String
+        get() = pick(
+            "Сервис перезапустился — позвони ещё раз",
+            "The service restarted — please call again",
+            "Der Dienst wurde neu gestartet — ruf bitte noch einmal an",
+        )
+
+    /** Пункт меню трея: показать окно Inly. */
+    val openApp: String get() = pick("Открыть Inly", "Open Inly", "Inly öffnen")
+
+    /** Пункт меню трея и меню окна: выйти из приложения. */
+    val quit: String get() = pick("Выйти", "Quit", "Beenden")
+}

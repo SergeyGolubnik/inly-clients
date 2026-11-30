@@ -1,0 +1,129 @@
+/*
+ * AppContainer.kt
+ * Inly Android · App · Корень композиции
+ *
+ * Что делает: один раз собирает граф сервисов и общие зависимости приложения: диспетчеры, часы, область приложения и
+ * режим (боевой сервер или заглушка).
+ * Зачем: ручное внедрение зависимостей без фреймворка (ADR-A03): те же режимы и та же простота, что на iOS.
+ * Связи: создаёт InlyApplication; отдаёт зависимости Activity и InlyViewModelFactory; при создании запускает
+ * звонки и пуши.
+ */
+
+package chat.inly.messenger.app.di
+
+import android.content.Context
+import chat.inly.messenger.app.call.CallCoordinator
+import chat.inly.messenger.app.call.CallPushHandler
+import chat.inly.messenger.app.call.TelecomCallSystem
+import chat.inly.messenger.app.messages.ChatOpenInbox
+import chat.inly.messenger.app.messages.MessagePushHandler
+import chat.inly.messenger.app.share.ShareInbox
+import chat.inly.messenger.core.contracts.LaunchOption
+import chat.inly.messenger.core.contracts.LaunchOptions
+import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.core.util.Clock
+import chat.inly.messenger.core.util.DefaultDispatcherProvider
+import chat.inly.messenger.core.util.DispatcherProvider
+import chat.inly.messenger.core.util.MonotonicClock
+import chat.inly.messenger.services.ServicesConfig
+import chat.inly.messenger.services.ServicesGraph
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
+
+/**
+ * Контейнер зависимостей приложения.
+ *
+ * @param context контекст приложения.
+ * @param launchOptions отладочные флаги запуска; в магазинной сборке их нет.
+ */
+class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOptions.NONE) {
+    /** Диспетчеры корутин. */
+    val dispatchers: DispatcherProvider = DefaultDispatcherProvider()
+
+    /** Монотонные часы. */
+    val clock: Clock = MonotonicClock()
+
+    /** Область приложения: живёт до конца процесса; сбой одной задачи не отменяет остальные. */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatchers.default)
+
+    /** Режим приложения: боевой сервер или заглушка по флагу запуска. */
+    val mode: AppMode =
+        if (launchOptions.isPresent(LaunchOption.STUB_BACKEND)) AppMode.STUBBED_BACKEND else AppMode.LIVE
+
+    /** Системный звонок (Telecom): гарнитура, Bluetooth-кнопка и входящий сотовый работают со звонком как с телефонным.
+     * */
+    private val callSystem: TelecomCallSystem = TelecomCallSystem(context.applicationContext)
+
+    /** Граф сервисов: наружу — только интерфейсы (ADR-A10). */
+    val services: ServicesGraph = ServicesGraph(
+        context,
+        ServicesConfig(
+            dispatchers = dispatchers,
+            clock = clock,
+            scope = appScope,
+            mode = mode.servicesMode,
+            launchOptions = launchOptions,
+            callSystem = callSystem,
+        ),
+    )
+
+    /** Область звонков: главный диспетчер — уведомления, окна и сервис трогаются с главного потока. */
+    private val callScope: CoroutineScope = appScope + dispatchers.main
+
+    /** Пуши звонка: входящий, пропущенный; их присылает FCM и сервер-заглушка. */
+    val callPush: CallPushHandler = CallPushHandler(
+        context = context.applicationContext,
+        calls = services.calls,
+        preferences = services.communicationPrefs,
+        scope = callScope,
+    )
+
+    /** Присланное другими приложениями («Поделиться») до выбора получателя. */
+    val shareInbox: ShareInbox = ShareInbox()
+
+    /** Просьба «открыть чат» от касания уведомления сообщения: забирает корень интерфейса. */
+    val chatOpenInbox: ChatOpenInbox = ChatOpenInbox()
+
+    /** Просьба «позвонить» из карточки контакта телефона (C-0018): забирает корень интерфейса. */
+    val callOpenInbox: ChatOpenInbox = ChatOpenInbox()
+
+    /** Записи Inly в Контактах телефона (C-0018, ADR-042). */
+    val phoneContacts: chat.inly.messenger.app.contacts.PhoneContacts =
+        chat.inly.messenger.app.contacts.PhoneContacts(context.applicationContext)
+
+    /** Имена и фото связанных карточек телефонной книги (C-0018, ADR-043). */
+    val phoneBook: chat.inly.messenger.app.contacts.PhoneBookSync =
+        chat.inly.messenger.app.contacts.PhoneBookSync(phoneContacts, services.communicationPrefs, services.avatars)
+            .also { sync -> appScope.launch { sync.refresh() } }
+
+    /** Приложение на виду (между `onStart` и `onStop` окна): пуш сообщения тогда не показывает уведомление. */
+    @Volatile
+    var inForeground: Boolean = false
+
+    /** Пуши сообщений: забирают ленту, а при скрытом приложении показывают уведомление. */
+    val messagePush: MessagePushHandler = MessagePushHandler(
+        context = context.applicationContext,
+        messages = services.chat.messages,
+        preferences = services.communicationPrefs,
+        scope = appScope,
+        isForeground = { inForeground },
+    )
+
+    /** Наблюдатель звонка: уведомление входящего, сервис и окно звонка. */
+    private val callCoordinator: CallCoordinator = CallCoordinator(
+        context = context.applicationContext,
+        calls = services.calls,
+        preferences = services.communicationPrefs,
+        scope = callScope,
+    )
+
+    init {
+        if (mode == AppMode.STUBBED_BACKEND) AppLog.note("режим: сервер-заглушка, боевой сервер не используется")
+        // Звонки: окно, сервис и уведомления идут за состоянием звонка.
+        callCoordinator.start()
+        // Пуши: согласие и разрешение с диска, адрес FCM и профиль на сервер (Фаза 6).
+        services.push.start()
+    }
+}

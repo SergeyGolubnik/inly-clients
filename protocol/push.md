@@ -1,0 +1,120 @@
+<!-- ЧИТАТЬ КОГДА: шлёшь или разбираешь пуш (APNs, PushKit, FCM) на сервере, в Android или iOS. -->
+# Пуши протокола v0 (снимок Совы)
+
+Источник — `server/lib/message-service.mjs` (сообщения), `server/lib/call-push.mjs` (звонки), обёртки `apns.mjs`, `fcm.mjs`
+(коммит 8a7b1dd). Профиль пушей — `POST /v1/push/register` (openapi.yaml). Маркетинговых пушей нет (C-0007-srv).
+
+## Общее
+- **Пуш не несёт ни текста сообщения, ни имён** — только идентификаторы и ключ текста (`loc-key`), который локализует
+  приложение. Имя звонящего/отправителя приложение берёт из своей метки контакта по `contact_id`.
+- `contact_id` в пуше — id строки контакта **получателя** (его собственной строки о собеседнике).
+- Канал выбирается по `platform` профиля: `ios` → APNs, `android` → FCM.
+- Пуш сообщения идёт в оба канала (C-0011): iOS — alert APNs (ниже § APNs п. 1), Android — data FCM (§ FCM п. 3).
+  После пуша приложение само забирает ленту `GET /v1/messages` (ADR-016).
+- Недействительный токен: APNs 410 или `Unregistered | BadDeviceToken | DeviceTokenNotForTopic | ExpiredToken` → профиль
+  помечается `invalid_at` (VoIP — `voip_token` стирается); FCM `UNREGISTERED | SENDER_ID_MISMATCH` или `INVALID_ARGUMENT`
+  о токене → `invalid_at`. Новый токен в `POST /v1/push/register` снимает пометку.
+
+## APNs (iOS)
+Заголовки: `apns-topic` = `APNS_TOPIC` | `chat.inly.messenger` (VoIP — `<topic>.voip`),
+`apns-push-type`, `apns-priority: 10`, `apns-id` (UUID), `apns-expiration` и `apns-collapse-id` — как ниже. Окружение —
+`environment` профиля; на `400 BadDeviceToken` сервер один раз пробует другое окружение.
+
+### 1. Новое сообщение — alert
+Когда: `POST /v1/messages` контакту, если получатель не заблокировал отправителя, у него iOS-профиль с токеном,
+`authorized = true`, токен не помечен недействительным, контакт не «Без звука» (`muted`). Заголовки: `alert`,
+`apns-collapse-id: msg-<message_id>`, без `apns-expiration`.
+```json
+{
+  "aps": {
+    "alert": { "loc-key": "push.message.new" },
+    "sound": "default",
+    "category": "inly.message",
+    "thread-id": "<contact_id>",
+    "mutable-content": 1
+  },
+  "inly": { "link": "messages", "kind": "message", "message_id": "<uuid>", "contact_id": "<uuid> | null" }
+}
+```
+`thread-id` есть только при `contact_id`. `mutable-content: 1` — расширение уведомлений iOS подставляет в заголовок имя контакта с телефона (C-0038; сервер имён не знает). `category: inly.message` — действие «Ответить» (iPhone и часы) шлёт
+`POST /v1/messages`. Изменение, удаление, реакция, закреп, квитанции пуша не дают (только `sync` в `/v1/ws`).
+
+### 2. Входящий звонок — VoIP (PushKit)
+Когда: `POST /v1/calls` контакту, если на сервере `CALLKIT_ENABLED` и в профиле есть
+`voip_token`. Заголовки: `apns-push-type: voip`, `apns-topic: <topic>.voip`, `apns-expiration: 0`, без collapse-id.
+Приложение обязано сразу сообщить CallKit о входящем.
+```json
+{
+  "aps": {},
+  "inly": {
+    "kind": "call", "call_id": "<uuid>", "contact_id": "<uuid> | null",
+    "caller": "contact", "video": false
+  }
+}
+```
+«Проверки связи» и ноги-эха больше нет (C-0029): `caller` всегда `contact`, `contact_id` — строка получателя.
+Полей перевода `translated`, `lang` больше нет (ADR-025, C-0007-srv). VoIP не принят APNs → обычный пуш
+`push.call.incoming` (ниже).
+
+### 3. Звонок — alert
+Когда: входящий без VoIP (нет `voip_token`, CallKit выключен или VoIP не принят), пропущенный (`ring_timeout`).
+Только при `authorized = true`. Заголовки: `alert`, `apns-collapse-id: call-<call_id>`;
+`apns-expiration` = сейчас + 60 с — только у `push.call.incoming`.
+```json
+{
+  "aps": { "alert": { "loc-key": "push.call.incoming" }, "sound": "default" },
+  "inly": { "link": "communication", "kind": "call", "call_id": "<uuid>" }
+}
+```
+| `loc-key` | Когда |
+|---|---|
+| `push.call.incoming` | входящий без VoIP («Вам звонят — откройте приложение») |
+| `push.call.missed` | вызываемому после `ring_timeout` (CALL_RING_TIMEOUT_S = 45 с) |
+
+`loc-args` в коде предусмотрен, но сейчас не передаётся ни одним пушем.
+
+## FCM (Android)
+HTTP v1, только `data` (уведомление строит приложение), все значения — строки:
+```json
+{ "message": { "fid": "<FID>", "data": { … }, "android": { "priority": "HIGH", "ttl": "60s", "collapse_key": "call-<call_id>" } } }
+```
+`fid` — если токен — Firebase Installation ID (`^[cdef][A-Za-z0-9_-]{21}$`), иначе поле `token` (старый токен
+`…:APA91b…`). `ttl` — только когда у пуша есть срок; без него FCM хранит пуш по умолчанию.
+
+### 1. Входящий звонок — data HIGH, ttl 60 с
+Когда: как VoIP на iOS. Шлётся без проверки CallKit; допуск к звонку (`callee_unreachable`) требует FCM на сервере,
+токен, `authorized = true` и неотмеченный токен.
+```json
+{
+  "inly_kind": "call", "inly_call_id": "<uuid>", "inly_contact_id": "<uuid> | ''",
+  "inly_caller": "contact", "inly_video": "0 | 1", "inly_link": "communication"
+}
+```
+Пустые значения — пустая строка, булевы — `"0"`/`"1"`. Полей перевода `inly_translated`, `inly_lang` больше нет (ADR-025).
+
+### 2. Звонок — data HIGH (тот же `collapse_key`)
+```json
+{ "inly_kind": "call_missed", "inly_call_id": "<uuid>", "inly_link": "communication" }
+```
+| `inly_kind` | Когда | `ttl` |
+|---|---|---|
+| `call_missed` | после `ring_timeout` | нет |
+
+### 3. Новое сообщение — data HIGH, без ttl
+Когда: те же условия, что у APNs п. 1 (не блок, токен, `authorized = true`, не помечен, не «Без звука»).
+`collapse_key: msg-<message_id>`. Уведомление строит приложение: текст по ключу `push.message.new` из своих ресурсов,
+заголовок — метка контакта по `inly_contact_id`; тап открывает чат.
+```json
+{ "inly_kind": "message", "inly_message_id": "<uuid>", "inly_contact_id": "<uuid> | ''", "inly_link": "messages" }
+```
+
+Вид `call` у alert-пуша тоже есть в таблице кода, но Android-входящий всегда уходит data-пушем из п. 1.
+
+## Удалено (C-0007-srv)
+Маркетинговых пушей нет: цепочки по дням установки и рассылок владельца, FCM `sova_title`, `sova_body`, `sova_send`,
+`sova_campaign`, APNs `sova: { send, link, campaign }`, `POST /v1/push/opened`, `/v1/admin/push/*` удалены. Поля профиля
+`marketing`, `consent_version`, `language`, `languages`, `region`, `timezone` сервер принимает и не хранит.
+
+## План v1 (частично: подпротоколы inly-* — C-0044; поле channel не нужно — сервер знает платформу устройства)
+`channel: apns | fcm | rustore` в профиле; пуш только будит, приложение
+само забирает новое (ADR-016) — поля перевода убираются.

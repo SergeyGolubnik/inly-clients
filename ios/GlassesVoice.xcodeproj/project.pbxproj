@@ -1,0 +1,945 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5AFB72F7B59E03430B8D35A2 /* NotificationNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67725E7198D9B2F31B3C95AB /* NotificationNames.swift */; };
+		5EC1521BE78C3CF33FDD3123 /* LibSignalClient in Frameworks */ = {isa = PBXBuildFile; productRef = 7F608582F8A08E8DA151C33A /* LibSignalClient */; };
+		6ACC1B7F719B6B14976A78BC /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DAC138A45CEC766EB274D302 /* Foundation.framework */; };
+		771D651A1E8EA9E129D78802 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131F781433CD534B54EEC401 /* NotificationService.swift */; };
+		8B151FCD813C982FBEA39148 /* InlyNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D044EF6CD33A904719D1FECC /* InlyNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A7E0000000000000000000B3 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = A7E0000000000000000000B2 /* WebRTC */; };
+		A7E0000000000000000000C3 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A7E0000000000000000000C2 /* GRDB */; };
+		D4C863A0FBAF8A6AD5872AB9 /* NotificationNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67725E7198D9B2F31B3C95AB /* NotificationNames.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0786E609B5B711B74B393D25 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F6F4DA8D93E88A08220E03B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BF672E61A265F9B9F302989D;
+			remoteInfo = InlyNotificationService;
+		};
+		2E70B14D4852947609C81ADD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F6F4DA8D93E88A08220E03B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C7256F4900EC0B31C72FEDE4;
+			remoteInfo = GlassesVoice;
+		};
+		78173E9E969BD8C091D676A5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F6F4DA8D93E88A08220E03B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C7256F4900EC0B31C72FEDE4;
+			remoteInfo = GlassesVoice;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5FBEE1F9704EAD0DA3919462 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				8B151FCD813C982FBEA39148 /* InlyNotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0A4F3BB300A1D64A0691C6E7 /* GlassesVoiceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GlassesVoiceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0CA53EC733EDFC79D14D94C9 /* Info-Store.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "Info-Store.plist"; sourceTree = "<group>"; };
+		131F781433CD534B54EEC401 /* NotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		31F96BF40F990167374F90FA /* GlassesVoice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlassesVoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3B8FC82894ED0462971ACF75 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		3DF6149E086EB249A1506347 /* GlassesVoiceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GlassesVoiceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4F3D0EA5344306F25D7CCD8F /* GlassesVoice-Store.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = "GlassesVoice-Store.entitlements"; sourceTree = "<group>"; };
+		4F8AC6A101442D082B59A375 /* Features.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Features.xcconfig; sourceTree = "<group>"; };
+		63F2D0D76D65ED6169DB2562 /* Products.storekit */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; path = Products.storekit; sourceTree = "<group>"; };
+		67725E7198D9B2F31B3C95AB /* NotificationNames.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationNames.swift; sourceTree = "<group>"; };
+		68A4194227BE4AB74BC3D323 /* Docs */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Docs; sourceTree = "<group>"; };
+		69E27356EF629022720D868A /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		8B6A289A897CAF37C67728CC /* backend */ = {isa = PBXFileReference; lastKnownFileType = folder; path = backend; sourceTree = "<group>"; };
+		92A6433DFFFDB1AA7B05B8D5 /* InlyNotificationService.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = InlyNotificationService.entitlements; sourceTree = "<group>"; };
+		D044EF6CD33A904719D1FECC /* InlyNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = InlyNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D2F74BF74156999B4C6236B7 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		DAC138A45CEC766EB274D302 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		E703F549FCE78C0DD16F6F46 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F41DD3D7B458DCC5BE900AC1 /* GlassesVoice.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = GlassesVoice.entitlements; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		058F598ED0634D3D791AEC41 /* Models */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		133CA84689F481F003F4B2AE /* Core */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		1F4E5D377D795CBEF06F57E5 /* DesignSystem */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		385BB039517CA2E8353D04B2 /* GlassesVoiceUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = GlassesVoiceUITests;
+			sourceTree = "<group>";
+		};
+		499787336D731D27D4F8F284 /* Contracts */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Contracts;
+			sourceTree = "<group>";
+		};
+		51A37F9D7E6584427156EB4D /* Services */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		52BBF90546EEFC6959D8F423 /* Features */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		86DD9518791A893E3AA52A98 /* Core */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		916D2344F2C992BA16636773 /* Resources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		970299C994C12BC0AA3F307C /* Resources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		C0B3E957BFD43A887753FBEB /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		C36E47F6C550202847E639FC /* Services */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		F2CBDC2468E5E93580EFDC63 /* GlassesVoiceTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = GlassesVoiceTests;
+			sourceTree = "<group>";
+		};
+		FFF86810DB32884B65FA0DD0 /* DesignSystem */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		75A89FC964AD2D7CB549E9B0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47F069956A0EF25575D128B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6ACC1B7F719B6B14976A78BC /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7E1DEDCE98E0AD7E905EA92 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7E0000000000000000000B3 /* WebRTC in Frameworks */,
+				A7E0000000000000000000C3 /* GRDB in Frameworks */,
+				5EC1521BE78C3CF33FDD3123 /* LibSignalClient in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FA1DD9484C24E6718E47BC52 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		62BCE9422FF2D14F69AB80A1 = {
+			isa = PBXGroup;
+			children = (
+				EECE926B099579EA9085F776 /* GlassesVoice */,
+				DD840DA75D6EF98B30C3424C /* Shared */,
+				499787336D731D27D4F8F284 /* Contracts */,
+				F2CBDC2468E5E93580EFDC63 /* GlassesVoiceTests */,
+				385BB039517CA2E8353D04B2 /* GlassesVoiceUITests */,
+				E0D85FAAD0F8FFD3BDB3B15F /* Configuration */,
+				68A4194227BE4AB74BC3D323 /* Docs */,
+				8B6A289A897CAF37C67728CC /* backend */,
+				69E27356EF629022720D868A /* README.md */,
+				FE0A091FDBFB3E9C31B7A1BD /* Products */,
+				6AAF1798ED6ACB3D74DC4C2C /* Frameworks */,
+				D27F2C1CEE957CB4BCD970D3 /* InlyNotificationService */,
+			);
+			sourceTree = "<group>";
+		};
+		6AAF1798ED6ACB3D74DC4C2C /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				CA34AA321D84A1E227B318AC /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		B55C3B99E807DE9E65F8D8CD /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				3B8FC82894ED0462971ACF75 /* Info.plist */,
+				0CA53EC733EDFC79D14D94C9 /* Info-Store.plist */,
+				F41DD3D7B458DCC5BE900AC1 /* GlassesVoice.entitlements */,
+				4F3D0EA5344306F25D7CCD8F /* GlassesVoice-Store.entitlements */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		CA34AA321D84A1E227B318AC /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				DAC138A45CEC766EB274D302 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		D27F2C1CEE957CB4BCD970D3 /* InlyNotificationService */ = {
+			isa = PBXGroup;
+			children = (
+				131F781433CD534B54EEC401 /* NotificationService.swift */,
+				67725E7198D9B2F31B3C95AB /* NotificationNames.swift */,
+				E703F549FCE78C0DD16F6F46 /* Info.plist */,
+				92A6433DFFFDB1AA7B05B8D5 /* InlyNotificationService.entitlements */,
+			);
+			path = InlyNotificationService;
+			sourceTree = "<group>";
+		};
+		DD840DA75D6EF98B30C3424C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				FFF86810DB32884B65FA0DD0 /* DesignSystem */,
+				C36E47F6C550202847E639FC /* Services */,
+				058F598ED0634D3D791AEC41 /* Models */,
+				86DD9518791A893E3AA52A98 /* Core */,
+				970299C994C12BC0AA3F307C /* Resources */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		E0D85FAAD0F8FFD3BDB3B15F /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				4F8AC6A101442D082B59A375 /* Features.xcconfig */,
+				63F2D0D76D65ED6169DB2562 /* Products.storekit */,
+				B55C3B99E807DE9E65F8D8CD /* iOS */,
+				F9F5C24ADCC28898D0EB35C2 /* Watch */,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
+		EECE926B099579EA9085F776 /* GlassesVoice */ = {
+			isa = PBXGroup;
+			children = (
+				C0B3E957BFD43A887753FBEB /* App */,
+				52BBF90546EEFC6959D8F423 /* Features */,
+				1F4E5D377D795CBEF06F57E5 /* DesignSystem */,
+				51A37F9D7E6584427156EB4D /* Services */,
+				133CA84689F481F003F4B2AE /* Core */,
+				916D2344F2C992BA16636773 /* Resources */,
+			);
+			path = GlassesVoice;
+			sourceTree = "<group>";
+		};
+		F9F5C24ADCC28898D0EB35C2 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				D2F74BF74156999B4C6236B7 /* Info.plist */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		FE0A091FDBFB3E9C31B7A1BD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				31F96BF40F990167374F90FA /* GlassesVoice.app */,
+				0A4F3BB300A1D64A0691C6E7 /* GlassesVoiceTests.xctest */,
+				3DF6149E086EB249A1506347 /* GlassesVoiceUITests.xctest */,
+				D044EF6CD33A904719D1FECC /* InlyNotificationService.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BF672E61A265F9B9F302989D /* InlyNotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DAB0E9F1D2BEF9903D087807 /* Build configuration list for PBXNativeTarget "InlyNotificationService" */;
+			buildPhases = (
+				43B3F903AF2FCFDB8135D6B6 /* Sources */,
+				B47F069956A0EF25575D128B /* Frameworks */,
+				7B42AC8D2459D41710D4EB59 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = InlyNotificationService;
+			productName = InlyNotificationService;
+			productReference = D044EF6CD33A904719D1FECC /* InlyNotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C7256F4900EC0B31C72FEDE4 /* GlassesVoice */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE8DECE03FC4D8FBEFB720F9 /* Build configuration list for PBXNativeTarget "GlassesVoice" */;
+			buildPhases = (
+				743D632517629AE2FE9A064A /* Sources */,
+				918ADAB8E02908DA07FDDB8A /* Resources */,
+				B7E1DEDCE98E0AD7E905EA92 /* Frameworks */,
+				C1F0000000000000000000A1 /* Strip optional frameworks (GLASSES_DAT_ENABLED or VIDEO_CALLS_ENABLED = NO) */,
+				5FBEE1F9704EAD0DA3919462 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5F52EBB00B61551928A8AC95 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				058F598ED0634D3D791AEC41 /* Models */,
+				133CA84689F481F003F4B2AE /* Core */,
+				1F4E5D377D795CBEF06F57E5 /* DesignSystem */,
+				499787336D731D27D4F8F284 /* Contracts */,
+				51A37F9D7E6584427156EB4D /* Services */,
+				52BBF90546EEFC6959D8F423 /* Features */,
+				86DD9518791A893E3AA52A98 /* Core */,
+				916D2344F2C992BA16636773 /* Resources */,
+				970299C994C12BC0AA3F307C /* Resources */,
+				C0B3E957BFD43A887753FBEB /* App */,
+				C36E47F6C550202847E639FC /* Services */,
+				FFF86810DB32884B65FA0DD0 /* DesignSystem */,
+			);
+			name = GlassesVoice;
+			packageProductDependencies = (
+				A7E0000000000000000000B2 /* WebRTC */,
+				A7E0000000000000000000C2 /* GRDB */,
+				7F608582F8A08E8DA151C33A /* LibSignalClient */,
+			);
+			productName = GlassesVoice;
+			productReference = 31F96BF40F990167374F90FA /* GlassesVoice.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D9E9C75035140D4BD9CACF64 /* GlassesVoiceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 408597DBD201A933FB134438 /* Build configuration list for PBXNativeTarget "GlassesVoiceTests" */;
+			buildPhases = (
+				FA7F9CFC3B99FFBFAB6189B4 /* Sources */,
+				13212AF0AAED5B8BDBB6520D /* Resources */,
+				FA1DD9484C24E6718E47BC52 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FDE95F28CA8AA7B23910F3F3 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F2CBDC2468E5E93580EFDC63 /* GlassesVoiceTests */,
+			);
+			name = GlassesVoiceTests;
+			productName = GlassesVoiceTests;
+			productReference = 0A4F3BB300A1D64A0691C6E7 /* GlassesVoiceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E9163E5F596018479E9C2BC0 /* GlassesVoiceUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C4696946E67223A7447798DB /* Build configuration list for PBXNativeTarget "GlassesVoiceUITests" */;
+			buildPhases = (
+				32AB5218DC606E70DB63D6B9 /* Sources */,
+				2B802C1C3F7A64B0717ABEA2 /* Resources */,
+				75A89FC964AD2D7CB549E9B0 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E30F4994CF6CF7AECF47FD10 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				385BB039517CA2E8353D04B2 /* GlassesVoiceUITests */,
+				499787336D731D27D4F8F284 /* Contracts */,
+			);
+			name = GlassesVoiceUITests;
+			productName = GlassesVoiceUITests;
+			productReference = 3DF6149E086EB249A1506347 /* GlassesVoiceUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F6F4DA8D93E88A08220E03B7 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					C7256F4900EC0B31C72FEDE4 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+				};
+			};
+			buildConfigurationList = 5D7731714D3E69D68AA8D7ED /* Build configuration list for PBXProject "GlassesVoice" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ru,
+				de,
+				Base,
+			);
+			mainGroup = 62BCE9422FF2D14F69AB80A1;
+			packageReferences = (
+				A7E0000000000000000000B1 /* XCRemoteSwiftPackageReference "WebRTC" */,
+				A7E0000000000000000000C1 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
+				CA58473290082F0315FA79E2 /* XCLocalSwiftPackageReference "LibSignalClient" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = FE0A091FDBFB3E9C31B7A1BD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C7256F4900EC0B31C72FEDE4 /* GlassesVoice */,
+				D9E9C75035140D4BD9CACF64 /* GlassesVoiceTests */,
+				E9163E5F596018479E9C2BC0 /* GlassesVoiceUITests */,
+				BF672E61A265F9B9F302989D /* InlyNotificationService */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		13212AF0AAED5B8BDBB6520D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2B802C1C3F7A64B0717ABEA2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7B42AC8D2459D41710D4EB59 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		918ADAB8E02908DA07FDDB8A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		C1F0000000000000000000A1 /* Strip optional frameworks (GLASSES_DAT_ENABLED or VIDEO_CALLS_ENABLED = NO) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Strip optional frameworks (GLASSES_DAT_ENABLED or VIDEO_CALLS_ENABLED = NO)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Store variant (GLASSES_DAT_ENABLED=NO): the glasses code is compiled out and the Meta DAT products are linked weakly,\n# so the frameworks can be removed from the bundle before it is signed - the App Store build ships no Meta SDK\n# (no ExternalAccessory/MFi, no mbedtls, no third-party privacy-manifest gap). With YES nothing happens.\nset -eu\nif [ \"${GLASSES_DAT_ENABLED:-YES}\" = \"NO\" ]; then\n  for f in \"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}\"/MWDAT*.framework; do\n    [ -e \"$f\" ] || continue\n    rm -rf \"$f\"\n    echo \"note: GLASSES_DAT_ENABLED=NO - removed $(basename \"$f\") from the bundle\"\n  done\n  if [ -n \"$(find \"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}\" -maxdepth 1 -iname 'MWDAT*' 2>/dev/null)\" ]; then\n    echo \"error: MWDAT frameworks are still in the bundle\"; exit 1\n  fi\nelse\n  echo \"note: GLASSES_DAT_ENABLED=${GLASSES_DAT_ENABLED:-YES} - Meta DAT frameworks kept\"\nfi\n# Video calls off (VIDEO_CALLS_ENABLED=NO): the video code is compiled out and WebRTC is linked weakly - remove it too.\nif [ \"${VIDEO_CALLS_ENABLED:-YES}\" = \"NO\" ]; then\n  f=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/WebRTC.framework\"\n  if [ -e \"$f\" ]; then rm -rf \"$f\"; echo \"note: VIDEO_CALLS_ENABLED=NO - removed WebRTC.framework from the bundle\"; fi\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		32AB5218DC606E70DB63D6B9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		43B3F903AF2FCFDB8135D6B6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				771D651A1E8EA9E129D78802 /* NotificationService.swift in Sources */,
+				D4C863A0FBAF8A6AD5872AB9 /* NotificationNames.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		743D632517629AE2FE9A064A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5AFB72F7B59E03430B8D35A2 /* NotificationNames.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FA7F9CFC3B99FFBFAB6189B4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5F52EBB00B61551928A8AC95 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = InlyNotificationService;
+			target = BF672E61A265F9B9F302989D /* InlyNotificationService */;
+			targetProxy = 0786E609B5B711B74B393D25 /* PBXContainerItemProxy */;
+		};
+		E30F4994CF6CF7AECF47FD10 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C7256F4900EC0B31C72FEDE4 /* GlassesVoice */;
+			targetProxy = 2E70B14D4852947609C81ADD /* PBXContainerItemProxy */;
+		};
+		FDE95F28CA8AA7B23910F3F3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C7256F4900EC0B31C72FEDE4 /* GlassesVoice */;
+			targetProxy = 78173E9E969BD8C091D676A5 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		07C913F0796D52B0D8BF2D53 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				MARKETING_VERSION = 2.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = GlassesVoice;
+			};
+			name = Debug;
+		};
+		1D8C0C6B1D22EA8C7669B263 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4F8AC6A101442D082B59A375 /* Features.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
+				ONLY_ACTIVE_ARCH = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(GLASSES_DAT_FLAG_$(GLASSES_DAT_ENABLED))";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		4632A3C62C04F09BCB8FB711 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				MARKETING_VERSION = 2.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassesVoice.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassesVoice";
+			};
+			name = Debug;
+		};
+		65354529118C6125677C1B83 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				MARKETING_VERSION = 2.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassesVoice.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassesVoice";
+			};
+			name = Release;
+		};
+		7F091B66538C5DE1C401FA64 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				MARKETING_VERSION = 2.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = GlassesVoice;
+			};
+			name = Release;
+		};
+		8C268F1436D0560FB659AB9B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_ENTITLEMENTS = "$(ENTITLEMENTS_FILE_$(GLASSES_DAT_ENABLED))";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEVELOPMENT_TEAM = XYRYJ88DZU;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "$(INFOPLIST_FILE_$(GLASSES_DAT_ENABLED))";
+				IPHONEOS_DEPLOYMENT_TARGET = "$(SOVA_IOS_DEPLOYMENT_TARGET)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				MARKETING_VERSION = 2.1.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"$(OTHER_LDFLAGS_$(GLASSES_DAT_ENABLED))",
+					"$(VIDEO_CALLS_LDFLAGS_$(VIDEO_CALLS_ENABLED))",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8D7F0DFBB3DCA8ABED0B9085 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_ENTITLEMENTS = "$(ENTITLEMENTS_FILE_$(GLASSES_DAT_ENABLED))";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = XYRYJ88DZU;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "$(INFOPLIST_FILE_$(GLASSES_DAT_ENABLED))";
+				IPHONEOS_DEPLOYMENT_TARGET = "$(SOVA_IOS_DEPLOYMENT_TARGET)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				MARKETING_VERSION = 2.1.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"$(OTHER_LDFLAGS_$(GLASSES_DAT_ENABLED))",
+					"$(VIDEO_CALLS_LDFLAGS_$(VIDEO_CALLS_ENABLED))",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		95CE0A747F1F1DDEC2F09CE8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = InlyNotificationService/InlyNotificationService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEVELOPMENT_TEAM = XYRYJ88DZU;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = InlyNotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BFD315016DE16320F7E2120C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4F8AC6A101442D082B59A375 /* Features.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(GLASSES_DAT_FLAG_$(GLASSES_DAT_ENABLED))";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		F433F8866A078D751A9A26DD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = InlyNotificationService/InlyNotificationService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 58;
+				DEVELOPMENT_TEAM = XYRYJ88DZU;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = InlyNotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = chat.inly.messenger.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		408597DBD201A933FB134438 /* Build configuration list for PBXNativeTarget "GlassesVoiceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4632A3C62C04F09BCB8FB711 /* Debug */,
+				65354529118C6125677C1B83 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5D7731714D3E69D68AA8D7ED /* Build configuration list for PBXProject "GlassesVoice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BFD315016DE16320F7E2120C /* Debug */,
+				1D8C0C6B1D22EA8C7669B263 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C4696946E67223A7447798DB /* Build configuration list for PBXNativeTarget "GlassesVoiceUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				07C913F0796D52B0D8BF2D53 /* Debug */,
+				7F091B66538C5DE1C401FA64 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CE8DECE03FC4D8FBEFB720F9 /* Build configuration list for PBXNativeTarget "GlassesVoice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8D7F0DFBB3DCA8ABED0B9085 /* Debug */,
+				8C268F1436D0560FB659AB9B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DAB0E9F1D2BEF9903D087807 /* Build configuration list for PBXNativeTarget "InlyNotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F433F8866A078D751A9A26DD /* Release */,
+				95CE0A747F1F1DDEC2F09CE8 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		CA58473290082F0315FA79E2 /* XCLocalSwiftPackageReference "LibSignalClient" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/LibSignalClient;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A7E0000000000000000000B1 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC";
+			requirement = {
+				kind = exactVersion;
+				version = 154.0.0;
+			};
+		};
+		A7E0000000000000000000C1 /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/groue/GRDB.swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7F608582F8A08E8DA151C33A /* LibSignalClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA58473290082F0315FA79E2 /* XCLocalSwiftPackageReference "LibSignalClient" */;
+			productName = LibSignalClient;
+		};
+		A7E0000000000000000000B2 /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A7E0000000000000000000B1 /* XCRemoteSwiftPackageReference "WebRTC" */;
+			productName = WebRTC;
+		};
+		A7E0000000000000000000C2 /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A7E0000000000000000000C1 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
+			productName = GRDB;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F6F4DA8D93E88A08220E03B7 /* Project object */;
+}

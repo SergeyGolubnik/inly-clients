@@ -1,0 +1,55 @@
+//
+//  ChatMessage+Feed.swift
+//  Inly · Сервисы / Сообщения
+//
+//  Что делает: слияние записи ленты сервера с сообщением на телефоне: новое чужое — из записи; своё — id и курсор
+//  вместо `client_id`, доставлено/прочитано; изменённое чужое — новый текст; удалённое у всех — без текста;
+//  реакции — как прислал сервер.
+//  Зачем: 2.0-B, Ф9 — лента приходит изменениями (одно сообщение может прийти несколько раз), а тело своего сообщения
+//  сервер не возвращает: его текст хранит только телефон.
+//  Связи: ChatMessage, MessageFeedItem, MessagesStore (`apply`), MessagesStoreTests.
+//
+
+import Foundation
+
+/// Слияние с лентой сервера.
+extension ChatMessage {
+    /// Новое сообщение из записи ленты (чужое — с телом; своё с другого моего устройства — с телом, C-0042).
+    init(item: MessageFeedItem, contactID: String) {
+        self.init(id: item.id, clientID: item.clientID, contactID: contactID, outgoing: item.outgoing, text: item.text,
+                  replyTo: item.replyTo, forwarded: item.forwarded, createdAt: item.createdAt)
+        attachment = item.attachment?.attachment
+        apply(item)
+    }
+
+    /// Обновляет сообщение по записи ленты.
+    mutating func apply(_ item: MessageFeedItem) {
+        id = item.id
+        seq = item.seq
+        if let clientID = item.clientID { self.clientID = clientID }
+        delivery = .sent
+        failureCode = nil
+        // Своё упорядочено по времени телефона (сразу при отправке), чужое — по времени сервера.
+        if !outgoing { createdAt = item.createdAt }
+        replyTo = item.replyTo
+        forwarded = item.forwarded
+        deleted = item.deleted
+        if item.deleted {
+            text = nil
+            attachment = nil
+        } else if let remote = item.attachment {
+            // Вложение: своё — файл уже здесь (сервер даёт id и «лежит ли»), чужое — пузырь по данным сервера.
+            if attachment == nil { attachment = remote.attachment }
+            attachment?.serverID = remote.id
+            attachment?.available = remote.available
+        } else if let body = item.text, body != text {
+            // Чужое изменено (или пришло впервые) или своё с другого моего устройства (C-0042, ADR-056): новый текст.
+            text = body
+        }
+        editedAt = item.editedAt
+        deliveredAt = item.deliveredAt ?? deliveredAt
+        readAt = item.readAt ?? readAt
+        reactionMine = item.reactionMine
+        reactionPeer = item.reactionPeer
+    }
+}

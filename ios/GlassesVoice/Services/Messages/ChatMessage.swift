@@ -1,0 +1,67 @@
+//
+//  ChatMessage.swift
+//  Inly · Сервисы / Сообщения
+//
+//  Что делает: одно сообщение чата с контактом, как его хранит телефон: текст, ответ с цитатой, «переслано»,
+//  изменено/удалено у всех, доставлено/прочитано, реакции, состояние отправки своего.
+//  Зачем: 2.0-B, Ф9 — сервер хранит тело только до доставки (ADR-0027, исключение 11b), история живёт только на
+//  телефоне (`MessagesStore`).
+//  Связи: ChatMessage+Feed (разбор ленты сервера), MessagesStore, MessagesService, ChatMessageRow (отображение).
+//
+
+import Foundation
+
+/// Сообщение чата.
+struct ChatMessage: Identifiable, Equatable, Codable {
+    /// Состояние своего сообщения на пути к серверу.
+    enum Delivery: String, Codable {
+        /// Отправляется (ответа сервера ещё нет).
+        case sending
+        /// Сервер принял.
+        case sent
+        /// Не отправлено (код отказа — `failureCode`).
+        case failed
+    }
+
+    /// Id сообщения на сервере; своё до ответа сервера — `client_id`.
+    var id: String
+    /// Ключ идемпотентности своего сообщения (`client_id`); чужое — nil.
+    var clientID: String?
+    /// Контакт (своя строка контакта на сервере).
+    let contactID: String
+    /// Своё сообщение.
+    let outgoing: Bool
+    /// Оригинал (своё — как написал; чужое — тело с сервера); nil — удалено или тело ещё не пришло.
+    var text: String?
+    /// Ответ на сообщение (id).
+    var replyTo: String?
+    /// Переслано.
+    var forwarded = false
+    /// Когда создано.
+    var createdAt: Date
+    /// Когда изменено; nil — не менялось.
+    var editedAt: Date?
+    /// Удалено у всех.
+    var deleted = false
+    /// Доставлено собеседнику (своё) / квитанция ушла (чужое).
+    var deliveredAt: Date?
+    /// Прочитано собеседником (своё, если отчёты включены у обоих) / мной (чужое).
+    var readAt: Date?
+    /// Моя реакция.
+    var reactionMine: String?
+    /// Реакция собеседника.
+    var reactionPeer: String?
+    /// Состояние отправки своего.
+    var delivery: Delivery = .sent
+    /// Код отказа сервера (`peer_blocked`, `message_rejected`…), если не отправлено.
+    var failureCode: String?
+    /// Курсор ленты сервера, на котором сообщение последний раз менялось.
+    var seq: Int?
+    /// Вложение (Ф9b): фото, видео, документ или голосовое; текст тогда — подпись.
+    var attachment: ChatAttachment?
+
+    /// Текст для показа; nil — сообщение удалено у всех.
+    var displayText: String? {
+        deleted ? nil : text
+    }
+}

@@ -1,0 +1,94 @@
+//
+//  ChatTimelineBuilder.swift
+//  Inly · Экран контакта · Отображение
+//
+//  Что делает: собирает ленту чата: сообщения и звонки по времени, разделитель перед каждым новым днём («Сегодня»,
+//  «Вчера», «12 окт.»), «Новые сообщения» перед первым непрочитанным на момент открытия чата; хвостик пузыря — у первого
+//  сообщения подряд с одной стороны (16.10).
+//  Зачем: 2.0-B, Ф9 — лента «как в WhatsApp» (владелец 12.10); чистая функция без состояния проверяется тестом.
+//  Связи: ChatTimelineEntry, ChatMessageRow, ChatTimelineItem, ContactChatViewModel; ChatTimelineBuilderTests.
+//
+
+import Foundation
+
+/// Сборка ленты чата.
+enum ChatTimelineBuilder {
+    /// Лента: `messages` и `calls` контакта, `peerName` — для цитат, `firstUnreadID` — первое непрочитанное при открытии.
+    static func entries(messages: [ChatMessage], calls: [RecentCall], peerName: String,
+                        firstUnreadID: String?, now: Date = Date(), calendar: Calendar = .current) -> [ChatTimelineEntry] {
+        // Сообщения по id — для цитат.
+        let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // События ленты с временем.
+        var events: [(date: Date, entry: ChatTimelineEntry)] = messages.map { message in
+            let replied = message.replyTo.flatMap { byID[$0] }
+            let row = ChatMessageRow(message: message, peerName: peerName, replied: replied)
+            return (message.createdAt, .message(row))
+        }
+        for call in calls {
+            let item = ChatTimelineItem(call: call)
+            events.append((item.date ?? .distantPast, .call(item)))
+        }
+        events.sort { $0.date < $1.date }
+        // Лента с разделителями.
+        var result: [ChatTimelineEntry] = []
+        var lastDay: Date?
+        for event in events {
+            let day = calendar.startOfDay(for: event.date)
+            if day != lastDay {
+                result.append(.day(id: String(Int(day.timeIntervalSince1970)), title: dayTitle(day, now: now, calendar: calendar)))
+                lastDay = day
+            }
+            if case .message(let row) = event.entry, row.id == firstUnreadID { result.append(.newMessages) }
+            result.append(event.entry)
+        }
+        return withTails(result)
+    }
+
+    /// Хвостик — только у первого пузыря подряд с одной стороны, как в WhatsApp (владелец 16.10); разделитель дня и
+    /// «Новые сообщения» начинают группу заново.
+    static func withTails(_ entries: [ChatTimelineEntry]) -> [ChatTimelineEntry] {
+        // Сторона предыдущего пузыря (`true` — своё); nil — перед ним разделитель или начало ленты.
+        var previousMine: Bool?
+        return entries.map { entry in
+            switch entry {
+            case .message(var row):
+                row.showsTail = previousMine != row.isMine
+                previousMine = row.isMine
+                return .message(row)
+            case .call(var item):
+                item.showsTail = previousMine != item.isMine
+                previousMine = item.isMine
+                return .call(item)
+            case .day, .newMessages:
+                previousMine = nil
+                return entry
+            }
+        }
+    }
+
+    /// Заголовок дня: «Сегодня», «Вчера», дата без года (год — если не текущий).
+    static func dayTitle(_ day: Date, now: Date, calendar: Calendar) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return L10n.Chat.dayToday }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) {
+            return L10n.Chat.dayYesterday
+        }
+        // Формат дня по языку устройства.
+        let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: now)
+        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
+        return sameYear ? day.formatted(style) : day.formatted(style.year())
+    }
+}
+
+/// Поиск по чату (Ф9c).
+extension ChatTimelineBuilder {
+    /// Сообщения, где запрос есть в тексте (без учёта регистра); удалённые не ищутся.
+    static func matching(_ messages: [ChatMessage], query: String) -> [ChatMessage] {
+        // Запрос без пробелов по краям.
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        return messages.filter { message in
+            guard !message.deleted else { return false }
+            return [message.text].compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(needle) }
+        }
+    }
+}

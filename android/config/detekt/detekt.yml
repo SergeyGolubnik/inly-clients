@@ -1,0 +1,65 @@
+# Правила detekt поверх стандартного набора (buildUponDefaultConfig = true в InlyQualityPlugin).
+# Здесь только отличия от умолчаний. Железные правила проекта (шапки, KDoc, кит, строки) — scripts/lint.py.
+
+comments:
+  # Контракт модуля описан словами: у всего публичного есть KDoc (.tech/conventions.md §8).
+  UndocumentedPublicClass:
+    active: true
+  UndocumentedPublicFunction:
+    active: true
+  UndocumentedPublicProperty:
+    active: true
+
+complexity:
+  # Больше 300 строк или больше 10 публичных методов — делить (.tech/conventions.md §3).
+  LargeClass:
+    threshold: 300
+  TooManyFunctions:
+    thresholdInFiles: 11
+    thresholdInClasses: 11
+    thresholdInInterfaces: 11
+    thresholdInObjects: 11
+    thresholdInEnums: 11
+    ignorePrivate: true
+  # Длинные списки параметров: функции Compose и параметры со значением по умолчанию не считаются.
+  LongParameterList:
+    functionThreshold: 7
+    constructorThreshold: 8
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+
+coroutines:
+  # Запреты .tech/kotlin.md: без GlobalScope, без сна в корутинах, диспетчеры — через DispatcherProvider.
+  GlobalCoroutineUsage:
+    active: true
+  SuspendFunSwallowedCancellation:
+    active: true
+
+naming:
+  # Функции Compose называются с большой буквы — это соглашение Compose, а не ошибка.
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+
+style:
+  # Длина строки — 120, как в .editorconfig.
+  MaxLineLength:
+    maxLineLength: 120
+  # Проверки в начале функции (ранние выходы) не считаются; остальных return — не больше трёх.
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true
+  # Функции превью вызывает студия, а не код: «неиспользуемыми» они не считаются.
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview', 'InlyPreviews']
+  # Числа в элементах enum и в превью — не «магические»; остальные выносятся в именованные константы.
+  MagicNumber:
+    ignoreEnums: true
+    ignoreAnnotated: ['Preview', 'InlyPreviews']
+
+formatting:
+  # Правила ktlint. Стиль — официальный Kotlin (IntelliJ): импорты java/javax/kotlin идут в конце списка.
+  android: false
+  # Линтер только сообщает: код он сам не переписывает.
+  autoCorrect: false
+  MaximumLineLength:
+    maxLineLength: 120

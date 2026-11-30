@@ -1,0 +1,36 @@
+/*
+ * ChatServices.kt
+ * Inly Android · Services · Сообщения
+ *
+ * Что делает: собирает в одно значение всё, что экранам чатов даёт граф сообщений: сообщения, локальные данные чатов,
+ * подготовку вложений, запись и проигрывание голосовых.
+ * Зачем: ServicesGraph отдаёт чаты одним свойством, а не пятью (предел класса в detekt); приложение берёт нужное из
+ * этого значения.
+ * Связи: создаёт MessagesGraph; читают AppContainer и InlyViewModelFactory.
+ */
+
+package chat.inly.messenger.services.messages
+
+import chat.inly.messenger.services.call.CallJournal
+import chat.inly.messenger.services.call.NoCallJournal
+import chat.inly.messenger.services.messages.voice.VoicePlayer
+import chat.inly.messenger.services.messages.voice.VoiceRecorder
+
+/**
+ * Сервисы чатов.
+ *
+ * @property messages сообщения: лента, отправка, действия, вложения.
+ * @property preferences локальные данные чатов: черновики, «Переводить входящие», закрепы, автозагрузка.
+ * @property preparer подготовка вложений к отправке.
+ * @property recorder запись голосовых.
+ * @property player проигрывание голосовых.
+ * @property calls журнал звонков с контактами: лента чата показывает их вперемешку с сообщениями.
+ */
+public class ChatServices(
+    public val messages: MessagesService,
+    public val preferences: ChatPreferences,
+    public val preparer: AttachmentPreparer,
+    public val recorder: VoiceRecorder,
+    public val player: VoicePlayer,
+    public val calls: CallJournal = NoCallJournal,
+)

@@ -1,0 +1,93 @@
+{
+  "cursor": 42,
+  "chats": {
+    "c-anna": [
+      {
+        "id": "m-anna-1",
+        "clientId": "cl-anna-1",
+        "contactId": "c-anna",
+        "outgoing": true,
+        "text": "Привет, Анна!",
+        "translatedText": "Hallo, Anna!",
+        "translatedTo": "de",
+        "sourceLanguage": "ru",
+        "targetLanguage": "de",
+        "replyTo": "m-anna-0",
+        "forwarded": true,
+        "createdAt": 1700000001,
+        "editedAt": 1700000002,
+        "deleted": false,
+        "deliveredAt": 1700000003,
+        "readAt": 1700000004,
+        "reactionMine": "👍",
+        "reactionPeer": "❤",
+        "delivery": "sent",
+        "seq": 7,
+        "attachment": {
+          "kind": "image",
+          "mime": "image/jpeg",
+          "size": 204800,
+          "name": "photo.jpg",
+          "width": 1920,
+          "height": 1080,
+          "localFile": "att-1.jpg",
+          "translatedFile": "att-1.de.m4a",
+          "serverId": "srv-att-1",
+          "available": true
+        }
+      },
+      {
+        "id": "m-anna-2",
+        "contactId": "c-anna",
+        "outgoing": false,
+        "text": "Как дела?",
+        "createdAt": 1700000005,
+        "deleted": true,
+        "delivery": "failed",
+        "failureCode": "network",
+        "seq": 8
+      }
+    ],
+    "c-boris": [
+      {
+        "id": "m-boris-1",
+        "clientId": "cl-boris-1",
+        "contactId": "c-boris",
+        "outgoing": false,
+        "translatedText": "Привет",
+        "translatedTo": "ru",
+        "sourceLanguage": "de",
+        "targetLanguage": "ru",
+        "createdAt": 1700000010,
+        "readAt": 1700000011,
+        "reactionPeer": "🔥",
+        "delivery": "sent",
+        "attachment": {
+          "kind": "voice",
+          "mime": "audio/mp4",
+          "size": 4096,
+          "durationMs": 3200,
+          "localFile": "voice-1.m4a",
+          "available": false
+        }
+      },
+      {
+        "id": "m-boris-2",
+        "contactId": "c-boris",
+        "outgoing": false,
+        "text": "Документ",
+        "createdAt": 1700000020,
+        "delivery": "sent",
+        "attachment": {
+          "kind": "file",
+          "mime": "application/pdf",
+          "size": 1024,
+          "name": "plan.pdf",
+          "localFile": "plan.pdf",
+          "serverId": "srv-att-2",
+          "available": true
+        }
+      }
+    ]
+  }
+}

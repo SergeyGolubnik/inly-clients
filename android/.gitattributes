@@ -1,0 +1,5 @@
+# Концы строк: в репозитории — LF; пакетный файл Windows остаётся с CRLF, иначе он не запустится.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary

@@ -1,0 +1,95 @@
+/*
+ * ContactSheetsFactory.kt
+ * Inly Android · App · Корень
+ *
+ * Что делает: создаёт экраны «Общения» поверх вкладок с их ViewModel из фабрики приложения.
+ * Зачем: AppRoot остаётся короче предела длины функции (detekt), а привязка экранов блока D лежит в одном месте.
+ * Связи: пользуется AppRoot; ContactSheets — navigation; экраны — features/communication.
+ */
+
+package chat.inly.messenger.app.root
+
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import chat.inly.messenger.app.contacts.rememberPhoneContactActions
+import chat.inly.messenger.app.navigation.ContactSheets
+import chat.inly.messenger.app.share.ShareRequestsViewModel
+import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.features.communication.callsetup.CallSetupScreen
+import chat.inly.messenger.features.communication.callsetup.CallSetupViewModel
+import chat.inly.messenger.features.communication.chat.ChatScreen
+import chat.inly.messenger.features.communication.chat.ChatViewModel
+import chat.inly.messenger.features.communication.chats.ChatsViewModel
+import chat.inly.messenger.features.communication.contact.BlockedScreen
+import chat.inly.messenger.features.communication.contact.BlockedViewModel
+import chat.inly.messenger.features.communication.contact.ContactScreen
+import chat.inly.messenger.features.communication.contact.ContactViewModel
+import chat.inly.messenger.features.communication.invite.InviteScreen
+import chat.inly.messenger.features.communication.invite.InviteViewModel
+import chat.inly.messenger.features.communication.link.IncomingLinkScreen
+import chat.inly.messenger.features.communication.link.IncomingLinkViewModel
+import chat.inly.messenger.features.communication.settings.privacy.ChatPrivacyScreen
+import chat.inly.messenger.features.communication.settings.privacy.ChatPrivacyViewModel
+import chat.inly.messenger.features.communication.settings.storage.StorageScreen
+import chat.inly.messenger.features.communication.settings.storage.StorageViewModel
+import chat.inly.messenger.features.communication.share.ShareScreen
+import chat.inly.messenger.features.settings.devices.LinkedDevicesScreen
+import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
+
+/** Экраны «Общения» поверх вкладок: каждый показ получает свою ViewModel записи навигации. */
+internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = ContactSheets(
+    invite = { onClose ->
+        InviteScreen(viewModel = viewModel<InviteViewModel>(factory = factory), onClose = onClose)
+    },
+    contact = { onClose, onCall ->
+        val contactViewModel = viewModel<ContactViewModel>(factory = factory)
+        // Имя для записи в Контакты телефона (C-0018) — как в шапке карточки.
+        val name = contactViewModel.uiState.collectAsStateWithLifecycle().value.title.resolve()
+        ContactScreen(
+            viewModel = contactViewModel,
+            onClose = onClose,
+            onCall = onCall,
+            phoneContact = rememberPhoneContactActions(contactViewModel.contactId, name),
+        )
+    },
+    chat = { onBack, onOpenContact, onCall, shared ->
+        ChatScreen(
+            viewModel = viewModel<ChatViewModel>(factory = factory),
+            onBack = onBack,
+            onOpenContact = onOpenContact,
+            onCall = onCall,
+            shared = shared,
+        )
+    },
+    share = { onClose, onChoose ->
+        // Присланное содержимое: уходит выбранному контакту или пропадает при закрытии.
+        val requests = viewModel<ShareRequestsViewModel>(factory = factory)
+        ShareScreen(
+            viewModel = viewModel<ChatsViewModel>(factory = factory),
+            onChoose = { id -> onChoose(id, requests.take()) },
+            onClose = {
+                requests.onCancel()
+                onClose()
+            },
+        )
+    },
+    callSetup = { onClose ->
+        CallSetupScreen(viewModel = viewModel<CallSetupViewModel>(factory = factory), onClose = onClose)
+    },
+    blocked = { onBack ->
+        BlockedScreen(viewModel = viewModel<BlockedViewModel>(factory = factory), onBack = onBack)
+    },
+    privacy = { onBack ->
+        ChatPrivacyScreen(viewModel = viewModel<ChatPrivacyViewModel>(factory = factory), onBack = onBack)
+    },
+    storage = { onBack ->
+        StorageScreen(viewModel = viewModel<StorageViewModel>(factory = factory), onBack = onBack)
+    },
+    linkedDevices = { onBack ->
+        LinkedDevicesScreen(viewModel = viewModel<LinkedDevicesViewModel>(factory = factory), onBack = onBack)
+    },
+    incomingLink = { onClose ->
+        IncomingLinkScreen(viewModel = viewModel<IncomingLinkViewModel>(factory = factory), onClose = onClose)
+    },
+)

@@ -1,0 +1,38 @@
+/*
+ * MessagesEnvironment.kt
+ * Inly Android · Services · Сообщения
+ *
+ * Что делает: собирает то, что сервису сообщений подсказывает остальное приложение: свой язык, есть ли контакт
+ * в списке, включены ли сообщения на сервере, Wi‑Fi ли сейчас.
+ * Зачем: сервис не знает ни контактов, ни настроек, ни сети — граф сервисов подставляет функции, а тесты — свои.
+ * Связи: создаёт ServicesGraph; читают MessagesSyncer и AttachmentTransfersImpl.
+ */
+
+package chat.inly.messenger.services.messages
+
+/**
+ * Окружение сервиса сообщений.
+ *
+ * @property myLanguage мой язык (язык интерфейса).
+ * @property knowsContact контакт есть в списке (удалённый чат возвращается новым сообщением).
+ * @property onUnknownSender пришло сообщение от контакта, которого нет в списке: обновить контакты.
+ * @property onProfile фото профиля контакта сменилось (id контакта, версия; `null` — удалено).
+ * @property isUnmetered сеть без счётчика трафика (Wi‑Fi): от неё зависит автозагрузка видео и документов.
+ * @property isAvailable сообщения включены на сервере (`features.messages`).
+ * @property onCall входящий звонок кадром канала (C-0027): нужен только десктопу, мобильные получают звонок пушем.
+ * @property onConnected канал открыт (кадр hello): десктоп просит метки у телефона (C-0040).
+ * @property onAccount кадры учётной записи (C-0040): привязка, отвязка, ответ на другом устройстве, метки.
+ * @property onKeysChanged ключи шифрования собеседника (`null` — моих устройств) сменились или кончаются (C-0049).
+ */
+internal class MessagesEnvironment(
+    val myLanguage: () -> String,
+    val knowsContact: (String) -> Boolean = { true },
+    val onUnknownSender: () -> Unit = {},
+    val onProfile: (String, Int?) -> Unit = { _, _ -> },
+    val isUnmetered: () -> Boolean = { true },
+    val isAvailable: () -> Boolean = { true },
+    val onCall: (DeviceChannelEvent.Call) -> Unit = {},
+    val onAccount: (DeviceChannelEvent) -> Unit = {},
+    val onKeysChanged: (String?) -> Unit = {},
+    val onConnected: () -> Unit = {},
+)

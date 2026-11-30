@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Формы множественного числа (en). Создано scripts/l10n-import-ios.py из строк iOS — руками не править:
+     отличия Android — scripts/l10n/android-overrides.json, строки только Android — strings_android.xml
+     (.tech/conventions.md §7). -->
+<resources>
+    <plurals name="wallet_tokens">
+        <item quantity="one">%1$d token</item>
+        <item quantity="other">%1$d tokens</item>
+    </plurals>
+</resources>

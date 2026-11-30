@@ -1,0 +1,1 @@
+{ "code": "balance_empty", "error": "Баланс исчерпан. Пополните счёт.", "balance": { "cents": 0, "tank": 45, "percent": 0 } }

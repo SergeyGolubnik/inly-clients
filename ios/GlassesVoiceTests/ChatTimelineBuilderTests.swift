@@ -1,0 +1,137 @@
+//
+//  ChatTimelineBuilderTests.swift
+//  Inly · Тесты экрана контакта
+//
+//  Что делает: лента чата — сообщения и звонки по времени, разделитель перед каждым днём, «Новые сообщения» перед
+//  первым непрочитанным; строка сообщения — галочки, «изменено», цитата ответа, что можно сделать; куда открыть ленту
+//  (ERR-0226).
+//  Зачем: 2.0-B, Ф9 — лента «как в WhatsApp» (владелец 12.10).
+//  Связи: ChatTimelineBuilder, ChatMessageRow, ChatTimelineEntry, ChatMessage.
+//
+
+import XCTest
+@testable import GlassesVoice
+
+/// Тесты ленты чата.
+@MainActor
+final class ChatTimelineBuilderTests: XCTestCase {
+    /// Календарь UTC (дни не зависят от пояса симулятора).
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    /// Сообщение для ленты.
+    private func message(_ id: String, at seconds: TimeInterval, outgoing: Bool = false, read: Bool = true) -> ChatMessage {
+        ChatMessage(id: id, contactID: "c1", outgoing: outgoing, text: id, createdAt: Date(timeIntervalSince1970: seconds),
+                    readAt: read ? Date(timeIntervalSince1970: seconds) : nil)
+    }
+
+    /// Два дня, звонок между сообщениями, «Новые сообщения» перед первым непрочитанным.
+    func testDaysCallsAndNewMessages() {
+        let day1 = 1_760_500_000.0
+        let day2 = day1 + 86_400
+        let now = Date(timeIntervalSince1970: day2 + 60)
+        let entries = ChatTimelineBuilder.entries(
+            messages: [message("a", at: day1), message("b", at: day2, read: false)],
+            calls: [RecentCall(id: "call", outgoing: true, viaLink: false, contactID: "c1", createdAt: Date(timeIntervalSince1970: day1 + 60))],
+            peerName: "Anna", firstUnreadID: "b", now: now, calendar: calendar)
+        XCTAssertEqual(entries.map(\.id).filter { !$0.hasPrefix("day-") }, ["message-a", "call-call", "new-messages", "message-b"])
+        XCTAssertEqual(entries.filter { if case .day = $0 { return true } else { return false } }.count, 2, "one separator per day")
+        guard case .day(_, let title) = entries.dropFirst(3).first(where: { if case .day = $0 { return true } else { return false } }) else {
+            return XCTFail("second day separator")
+        }
+        XCTAssertEqual(title, L10n.Chat.dayToday)
+    }
+
+    /// Хвостик — у первого пузыря подряд с одной стороны; разделитель дня начинает группу заново (16.10).
+    func testTailsOnFirstBubbleOfRun() {
+        let day1 = 1_760_500_000.0
+        let day2 = day1 + 86_400
+        let entries = ChatTimelineBuilder.entries(
+            messages: [message("a", at: day1), message("b", at: day1 + 10), message("c", at: day1 + 20, outgoing: true),
+                       message("d", at: day1 + 30, outgoing: true), message("e", at: day2, outgoing: true)],
+            calls: [], peerName: "Anna", firstUnreadID: nil, now: Date(timeIntervalSince1970: day2 + 60), calendar: calendar)
+        // Хвостики сообщений по порядку.
+        let tails = entries.compactMap { entry -> Bool? in if case .message(let row) = entry { return row.showsTail } else { return nil } }
+        XCTAssertEqual(tails, [true, false, true, false, true])
+    }
+
+    /// Открытие чата (ERR-0226): есть непрочитанные — к «Новые сообщения» у верха, иначе к последней строке у низа.
+    func testOpeningScrollTarget() {
+        let day = 1_760_500_000.0
+        let now = Date(timeIntervalSince1970: day + 600)
+        let unread = ChatTimelineBuilder.entries(messages: [message("a", at: day), message("b", at: day + 60, read: false)], calls: [],
+                                                 peerName: "Anna", firstUnreadID: "b", now: now, calendar: calendar)
+        XCTAssertEqual(ChatTimelineEntry.openingTarget(in: unread), ChatTimelineEntry.ScrollTarget(id: "new-messages", atTop: true))
+        let read = ChatTimelineBuilder.entries(
+            messages: [message("a", at: day)],
+            calls: [RecentCall(id: "call", outgoing: true, viaLink: true, contactID: "c1", createdAt: Date(timeIntervalSince1970: day + 120))],
+            peerName: "Anna", firstUnreadID: nil, now: now, calendar: calendar)
+        XCTAssertEqual(ChatTimelineEntry.openingTarget(in: read), ChatTimelineEntry.ScrollTarget(id: "call-call", atTop: false))
+        XCTAssertNil(ChatTimelineEntry.openingTarget(in: []))
+    }
+
+    /// Своё: галочки по состоянию; «не отправлено» — подпись и повтор; изменённое — «изменено».
+    func testOwnMessageStatus() {
+        var own = message("o", at: 1_760_500_000, outgoing: true)
+        own.readAt = nil
+        XCTAssertEqual(ChatMessageRow(message: own, peerName: "Anna", replied: nil).statusSymbol, InlySymbol.messageSent)
+        own.deliveredAt = Date()
+        XCTAssertEqual(ChatMessageRow(message: own, peerName: "Anna", replied: nil).statusSymbol, InlySymbol.messageDelivered)
+        own.readAt = Date()
+        let read = ChatMessageRow(message: own, peerName: "Anna", replied: nil)
+        XCTAssertEqual(read.statusSymbol, InlySymbol.messageRead)
+        XCTAssertTrue(read.statusHighlighted)
+        XCTAssertTrue(read.canEdit && read.canDeleteForEveryone)
+        own.delivery = .failed
+        own.failureCode = "network"
+        let failed = ChatMessageRow(message: own, peerName: "Anna", replied: nil)
+        XCTAssertEqual(failed.footnote, L10n.Chat.failureRetry)
+        XCTAssertTrue(failed.canRetry)
+        XCTAssertFalse(failed.canEdit, "an unsent message cannot be edited on the server")
+        own.failureCode = "peer_blocked"
+        XCTAssertFalse(ChatMessageRow(message: own, peerName: "Anna", replied: nil).canRetry, "a block is not retried")
+        var edited = message("e", at: 1_760_500_000, outgoing: true)
+        edited.editedAt = Date()
+        let time = edited.createdAt.formatted(date: .omitted, time: .shortened)
+        XCTAssertEqual(ChatMessageRow(message: edited, peerName: "Anna", replied: nil).meta, L10n.Chat.messageMetaEdited(time))
+    }
+
+    /// Чужое сообщение: текст в пузыре; цитата ответа — имя собеседника или «Вы».
+    func testMessageAndQuote() {
+        let incoming = message("Hola", at: 1_760_500_000)
+        let shown = ChatMessageRow(message: incoming, peerName: "Anna", replied: nil)
+        XCTAssertEqual(shown.text, "Hola", "в пузыре то, что отдал сервер")
+        XCTAssertNil(shown.footnote)
+        let reply = ChatMessageRow(message: message("r", at: 1_760_500_100, outgoing: true), peerName: "Anna", replied: incoming)
+        XCTAssertEqual(reply.quoteTitle, "Anna")
+        XCTAssertEqual(reply.quoteText, "Hola")
+        XCTAssertEqual(ChatMessageRow(message: message("Bonjour", at: 1), peerName: "Anna", replied: nil).text, "Bonjour")
+    }
+
+    /// Направление письма строки — по самому тексту (ar/he справа налево), языка сообщения сервер не отдаёт (ADR-025).
+    func testRightToLeftComesFromText() {
+        XCTAssertTrue(ChatMessageRow(message: message("مرحبا", at: 1), peerName: "Anna", replied: nil).rightToLeft)
+        XCTAssertTrue(ChatMessageRow(message: message("שלום", at: 1), peerName: "Anna", replied: nil).rightToLeft)
+        XCTAssertFalse(ChatMessageRow(message: message("Hello", at: 1), peerName: "Anna", replied: nil).rightToLeft)
+        // Удалённое у всех — текста нет, письмо не определяется: слева направо.
+        var deleted = message("مرحبا", at: 1)
+        deleted.deleted = true
+        XCTAssertFalse(ChatMessageRow(message: deleted, peerName: "Anna", replied: nil).rightToLeft)
+    }
+
+    /// Поиск по чату (Ф9c): запрос в тексте, без учёта регистра и пробелов по краям; удалённые не ищутся.
+    func testSearchMatching() {
+        let hola = message("hola", at: 10)
+        var gone = message("hello-gone", at: 20)
+        gone.deleted = true
+        let hello = message("Hello there", at: 15)
+        let all = [message("other", at: 1), hola, hello, gone]
+        // Ищется сам текст сообщения: «hola» не считается, даже если в другом сообщении есть «Hello there».
+        XCTAssertEqual(ChatTimelineBuilder.matching(all, query: " HELLO ").map(\.id), ["Hello there"])
+        XCTAssertEqual(ChatTimelineBuilder.matching(all, query: "oth").map(\.id), ["other"])
+        XCTAssertTrue(ChatTimelineBuilder.matching(all, query: "  ").isEmpty)
+    }
+}

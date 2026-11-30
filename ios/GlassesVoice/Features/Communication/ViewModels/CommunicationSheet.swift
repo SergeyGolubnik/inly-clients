@@ -1,0 +1,30 @@
+//
+//  CommunicationSheet.swift
+//  Inly · Общение · Модель
+//
+//  Что делает: какой лист открыт над вкладкой «Общение»: набор (по ссылке или контакту), «Добавить контакт», ссылка,
+//  открытая снаружи (ответ на звонок или «Добавить в контакты?»); контакт открывается push-переходом (`ContactRoute`).
+//  Зачем: один `.sheet(item:)` вместо нескольких флагов — два листа сразу не откроются.
+//  Связи: CommunicationViewModel (`sheet`), CommunicationScreen, CallSetupTarget.
+//
+
+import Foundation
+
+/// Лист вкладки «Общение».
+enum CommunicationSheet: Identifiable, Equatable {
+    /// Лист набора.
+    case callSetup(CallSetupTarget)
+    /// «Добавить контакт» (Мой QR / Сканировать).
+    case invite
+    /// Ссылка `/c/<код>`, открытая снаружи.
+    case incomingLink(code: String)
+
+    /// Идентичность листа.
+    var id: String {
+        switch self {
+        case .callSetup(let target): return "setup-\(target.id)"
+        case .invite: return "invite"
+        case .incomingLink(let code): return "link-\(code)"
+        }
+    }
+}

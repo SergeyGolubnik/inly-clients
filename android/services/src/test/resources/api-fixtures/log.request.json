@@ -1,0 +1,1 @@
+{ "entries": [ { "at": 1790000000, "category": "error", "text": "сокет закрылся: 1006" } ], "app": { "version": "1.1", "build": "1", "variant": "store", "os": "Android 16", "model": "Pixel 9a", "platform": "android" } }

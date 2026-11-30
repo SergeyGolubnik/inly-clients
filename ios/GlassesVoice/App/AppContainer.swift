@@ -1,0 +1,393 @@
+//
+//  AppContainer.swift
+//  Inly · Оболочка: контейнер зависимостей
+//
+//  Что делает: создаёт один раз все сервисы приложения (звонки, «Общение», сообщения, фото профиля, пуши, флаги
+//  сервера) и связывает их через init и замыкания; раздаёт экранам через окружение SwiftUI; запускает побочные
+//  эффекты старта (пуши, CallKit, звонки).
+//  Зачем: синглтоны `.shared` заменены внедрением (ADR-0009, фаза 4). Режимы: `live` — приложение; `testHost` — хост
+//  юнит-тестов (XCTest): не регистрирует устройство на сервере и не слушает пуши — хост
+//  инертен (ERR-0025); `stubbedBackend` — DEBUG `-stubBackend` для UI-тестов: сервер без сети; `preview` — холсты
+//  Xcode (`AppContainer.preview`, только DEBUG).
+//  Inly без ИИ, биллинга и часов (ADR-024, ADR-025) и без сторонней аналитики (ADR-026): ассистента, перевода,
+//  кошелька, очков, синхронизации с часами и Firebase в контейнере нет.
+//  Связи: GlassesVoiceApp (`@State`), AppRootView и экраны (`@Environment`), все сервисы Services/, AppSettings,
+//  SessionClientFactory, LogReporter, LaunchArgument; AppContainer+Preview (DEBUG).
+//
+
+import Foundation
+import Observation
+import StoreKit
+import UIKit
+
+/// Контейнер зависимостей приложения iPhone.
+@MainActor
+@Observable
+final class AppContainer {
+    /// Режим запуска контейнера.
+    enum Mode: Equatable {
+        /// Обычное приложение.
+        case live
+        /// Хост юнит-тестов: без сети, StoreKit и пушей.
+        case testHost
+        /// DEBUG `-stubBackend`: сервер без сети для UI-тестов.
+        case stubbedBackend
+        /// Холсты Xcode (DEBUG).
+        case preview
+    }
+
+    /// Режим запуска.
+    let mode: Mode
+    /// Настройки приложения: адрес сервера, токен владельца, тема.
+    let settings: AppSettings
+    /// Онбординг.
+    let onboarding: OnboardingService
+    /// «Сейчас играет» (машина, гарнитура).
+    let nowPlaying: NowPlayingBridge
+    /// «Экран не гаснет» во время звонка (один владелец флага, ERR-0016).
+    let idleTimer: IdleTimerService
+    /// Движок звонков «Общения»: свой звуковой конвейер, сервер — только по действию пользователя.
+    let calls: CallEngine
+    /// «Общение»: контакты, недавние, блоки; метки и имя — в его `store`.
+    let communication: CommunicationService
+    /// Фото профиля: своё и контактов.
+    let avatars: AvatarStore
+    /// Сообщения «Общения»: история на телефоне, лента, канал устройства.
+    let messages: MessagesService
+    /// Связанные устройства (C-0040, ADR-055): компьютер по QR, список, отвязка; метки — привязанным.
+    let linkedDevices: LinkedDevicesService
+    /// Снимок фото из книги привязанным (C-0043).
+    let phonePhotos: PhonePhotosPublisher
+    /// Миниатюры фото и видео в пузырях.
+    let thumbnails: AttachmentThumbnails
+    /// Проигрыватель голосовых.
+    let voicePlayer = VoicePlayer()
+    /// Сеть: Wi‑Fi или сотовая — автозагрузка вложений.
+    let networkPath = NetworkPath()
+    /// Правило CallKit: флаг сборки, сервер, магазин.
+    let callPolicy: CallKitPolicy
+    /// Мост к CallKit (nil — сборка без CallKit, превью и тесты).
+    let callKit: CallKitBridge?
+    /// VoIP-пуши входящих звонков (PushKit).
+    let voip: VoIPPushService
+    /// Пуш-уведомления: согласие, токен APNs, профиль на сервере, касания (26.09, ADR-0018).
+    let push: PushService
+    /// Делегат центра уведомлений: баннер сообщения, касание, ответ из уведомления.
+    let notices: PushNotificationDelegate
+    /// Возможности сервера из подписанного `GET /v1/config` (звонки, чат, вложения, видео).
+    let features: ServerFeatures
+    /// Переходы по приложению не из экранов: вкладка, «Настройки» (касание пуша).
+    let navigation: AppNavigation
+    /// Записи Inly в «Контактах» телефона (C-0018, ADR-042).
+    let phoneContacts = PhoneContactsStore()
+    /// Маршрутизатор команд старта/остановки.
+    let router: AppCommandRouter
+    /// Фабрика клиентов сервера.
+    private let clients: any SessionClientMaking
+
+    /// Собирает граф зависимостей (побочных эффектов нет — они в `launch()`).
+    init(mode: Mode, settings: AppSettings, defaults: UserDefaults, clients: any SessionClientMaking,
+         microphone: any MicrophonePermissionProviding) {
+        self.mode = mode
+        self.settings = settings
+        self.clients = clients
+        let onboarding = OnboardingService(defaults: defaults)
+        self.onboarding = onboarding
+        nowPlaying = NowPlayingBridge()
+        idleTimer = mode == .preview ? IdleTimerService(apply: { _ in }) : IdleTimerService()
+        // Есть ли устройство (сеть, пуши, звонки): не в тестах и не в превью.
+        let hasDevice = mode == .live || mode == .stubbedBackend
+        // Пуш-уведомления (26.09, ADR-0018): профиль уходит только настоящему серверу.
+        let push = PushService(defaults: defaults, backend: mode == .live ? { [clients] in clients.makeBackendClient() } : { nil },
+                               system: .live)
+        // Вкладка при запуске: новая установка — «Общение», прежняя — последняя своя (превью — без запоминания).
+        let navigation = AppNavigation(defaults: mode == .preview ? nil : defaults, isExistingInstall: onboarding.isExistingInstall)
+        push.onLink = { [weak navigation] link in navigation?.open(link) }
+        self.push = push
+        self.navigation = navigation
+        // Делегат уведомлений: касание — чат контакта, ответ из уведомления — отправка.
+        notices = PushNotificationDelegate()
+        // Контакты «Общения»: метки, имя, громкость звонка — общие для звонка и вкладки.
+        let contactsStore = ContactsStore(defaults: defaults)
+        // Звук звонка — только WebRTC (ADR-015, C-0029); без видео в сборке звука звонка нет (H-0031).
+        #if VIDEO_CALLS
+        let callAudio: any CallAudio = WebRTCCallAudio()
+        #else
+        let callAudio: any CallAudio = NoCallAudio()
+        #endif
+        calls = CallEngine(backend: BackendCallService(client: { [clients] in clients.makeBackendClient() }), audio: callAudio,
+                           microphone: microphone)
+        // Видео звонка (план 2026-10-17-video-calls): флаг сервера и WebRTC в сборке (`VIDEO_CALLS_ENABLED`).
+        #if VIDEO_CALLS
+        calls.makeVideo = { context in
+            // Видеосессия звонка: голос и видео только WebRTC (C-0029).
+            VideoCallSession(context: context)
+        }
+        #endif
+        // Сервер «Общения»; DEBUG `-stubBackend` — без сети, пустые списки (Ф6: звонки в заглушке включены, как на проде).
+        var communicationBackend: any CommunicationBackendProviding = BackendCommunicationService(client: { [clients] in clients.makeBackendClient() })
+        #if DEBUG
+        if mode == .stubbedBackend { communicationBackend = StubCommunicationBackend() }
+        #endif
+        let communication = CommunicationService(backend: communicationBackend, store: contactsStore)
+        self.communication = communication
+        // Журнал звонков на iPhone (ADR-051): сервер историю не хранит.
+        calls.onCallEnded = { [weak communication] call in communication?.record(call) }
+        // Фото профиля: сервер (DEBUG `-stubBackend` — без сети), кэш контактов и своё фото — только на боевом.
+        var avatarBackend: any AvatarBackendProviding = BackendAvatarService(client: { [clients] in clients.makeBackendClient() })
+        #if DEBUG
+        if mode == .stubbedBackend { avatarBackend = StubAvatarBackend() }
+        #endif
+        avatars = AvatarStore(backend: avatarBackend, cacheDirectory: mode == .live ? AvatarStore.defaultCacheDirectory() : nil,
+                              myFileURL: mode == .live ? AvatarStore.defaultMyFileURL() : nil)
+        // Возможности сервера: флаги из подписанного `GET /v1/config` (C-0010) — без кошелька (ADR-025).
+        let features = ServerFeatures(client: { [clients] in clients.makeBackendClient() })
+        self.features = features
+        #if DEBUG
+        // `-stubBackend`: сервера нет — звонки и сообщения включены, как на проде (UI-тесты, ERR-0011).
+        if mode == .stubbedBackend {
+            var stubbed = BackendFeatures()
+            stubbed.callsAvailable = true
+            stubbed.messagesAvailable = true
+            features.apply(stubbed)
+            features.isPinned = true
+        }
+        #endif
+        messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication)
+        thumbnails = AttachmentThumbnails(files: messages.store.files)
+        let linkedDevices = LinkedDevicesService(client: { [clients] in clients.makeBackendClient() },
+                                                 sendFrame: { [weak messages] frame in messages?.sendChannelFrame(frame) })
+        self.linkedDevices = linkedDevices
+        let phonePhotos = PhonePhotosPublisher(devices: linkedDevices, client: { [clients] in clients.makeBackendClient() }, defaults: defaults)
+        self.phonePhotos = phonePhotos
+        // Метки привязанным: при правке и когда устройство привязали; список — при отвязке.
+        let names: () -> [String: String] = { [weak communication] in
+            guard let store = communication?.store else { return [:] }
+            return store.labels.merging(store.phoneNames) { _, phone in phone }
+        }
+        let previousLabelsChange = communication.store.onLabelsChange
+        communication.store.onLabelsChange = { [weak linkedDevices] in
+            previousLabelsChange?()
+            linkedDevices?.publishLabels(names())
+        }
+        messages.onAccount = { [weak linkedDevices, weak communication, weak messages, weak phonePhotos, clients, calls] event in
+            switch event {
+            case .deviceLinked, .deviceUnlinked, .labelsRequest:
+                Task { @MainActor in
+                    await linkedDevices?.refresh()
+                    linkedDevices?.publishLabels(names())
+                }
+            case .callAnsweredElsewhere(let callID):
+                calls.endAnsweredElsewhere(callID: callID)
+            case .labelsSet(_, let iv, let ct):
+                // Метка, данная на десктопе (C-0042): применить здесь и разослать привязанным.
+                guard let (contactID, label) = linkedDevices?.openLabel(iv: iv, ct: ct) else { return }
+                communication?.store.setLabel(label ?? "", for: contactID)
+                linkedDevices?.publishLabels(names())
+                Task { @MainActor in await communication?.refresh() }
+            case .contactsChanged:
+                Task { @MainActor in await communication?.refresh() }
+            case .photosRequest(let deviceID):
+                // Десктоп ждёт снимок фото из книги (C-0043).
+                phonePhotos?.request(from: deviceID)
+            case .historyRequest(let deviceID):
+                // Десктоп просит историю (C-0042): пакет его открытым ключом.
+                Task { @MainActor in
+                    await linkedDevices?.refresh()
+                    guard let device = linkedDevices?.linked.first(where: { $0.id == deviceID }), let key = device.publicKey,
+                          let store = messages?.store, let client = clients.makeBackendClient() else { return }
+                    let ok = await HistoryUploader.send(chats: store.archive.chats, files: store.files, deviceID: deviceID,
+                                                        publicKey: key, client: client)
+                    AppLog.shared.note(.talk, "история: пакет десктопу \(ok ? "загружен" : "не загрузился")")
+                }
+            default: break
+            }
+        }
+        // Автозагрузка вложений: правило «Данных и хранилища» и сеть сейчас.
+        messages.shouldAutoDownload = { [weak communication, networkPath] kind in
+            communication?.store.autoDownloadRule(for: kind).allows(onWiFi: networkPath.onWiFi) ?? false
+        }
+        // Доступность чата и вложений — только из флагов сервера.
+        messages.isAvailable = { [weak features] in features?.messagesAvailable ?? false }
+        features.onRefresh = { [weak messages] in messages?.availabilityChanged() }
+        router = AppCommandRouter(call: calls)
+        // CallKit и VoIP-пуши (фаза 5): мост — только на устройстве и в сборке с CALLKIT_ENABLED.
+        let callPolicy = CallKitPolicy(defaults: defaults)
+        let callKit = CallKitPolicy.isBuilt && hasDevice ? CallKitBridge() : nil
+        let voip = VoIPPushService()
+        self.callPolicy = callPolicy
+        self.callKit = callKit
+        self.voip = voip
+        AppContainer.wireCalls(calls, store: contactsStore, live: hasDevice)
+        if let callKit { calls.attachSystemUI(callKit, enabled: { callPolicy.isEnabled }) }
+        voip.onIncoming = { [calls] call, completion in calls.receiveVoIP(call, completion: completion) }
+        voip.onToken = { [weak push] _ in Task { await push?.sync(force: true) } }
+        // Токен VoIP — без согласия, как токен APNs (владелец 12.10, ERR-0204).
+        push.voipToken = { [weak voip] in callPolicy.isEnabled ? voip?.token : nil }
+        push.onCall = { [calls] callID in Task { await calls.receiveAlert(callID: callID) } }
+        // Флаг CallKit с сервера: сменился — запомнить и обновить профиль пушей.
+        features.onCallKit = { [weak push] allows in
+            guard allows != callPolicy.serverAllows else { return }
+            callPolicy.remember(serverAllows: allows)
+            AppLog.shared.note(.talk, "звонки: сервер \(allows ? "включил" : "выключил") CallKit")
+            Task { await push?.sync(force: true) }
+        }
+        // Уведомления: касание — чат контакта; ответ — отправка без открытия приложения.
+        AppContainer.wireNotices(notices, messages: messages, navigation: navigation)
+        nowPlaying.handler = router
+    }
+
+    /// Сообщения (2.0-B, Ф9): история — файл только у живого приложения (тесты и превью — в памяти), канал
+    /// устройства — только у живого приложения; `-stubBackend` — без сети. Удалённый контакт уносит свой чат.
+    private static func makeMessages(mode: Mode, clients: any SessionClientMaking,
+                                     communication: CommunicationService) -> MessagesService {
+        // Сервер сообщений.
+        var backend: any MessagesBackendProviding = BackendMessagesService(client: { [clients] in clients.makeBackendClient() })
+        #if DEBUG
+        if mode == .stubbedBackend { backend = StubMessagesBackend() }
+        #endif
+        let live = mode == .live
+        // Сквозное шифрование (C-0049, ADR-059): ключи — в Keychain, шифрует отправку, ленту и файлы вложений.
+        var e2e: E2eEngine?
+        if live {
+            let secure = KeychainStore()
+            let engine = E2eEngine(store: E2eStore(secure: secure),
+                                   backend: HTTPE2eKeysBackend(client: { [clients] in clients.makeBackendClient() }))
+            backend = SealedMessagesBackend(inner: backend, engine: engine, secure: secure)
+            e2e = engine
+        }
+        // Канал устройства «печатает…», «в сети», «забери ленту».
+        let channel = live ? DeviceChannel(transport: CallWebSocket(subprotocol: MessagesTuning.deviceProtocol),
+                                           ticket: { [backend] in try await backend.channelTicket() }) : nil
+        // Папка вложений — у боевого сервера.
+        let store = MessagesStore(fileURL: live ? MessagesStore.defaultFileURL() : nil,
+                                  files: (live ? AttachmentFiles.defaultDirectory() : nil).map(AttachmentFiles.init(directory:)))
+        let messages = MessagesService(backend: backend, store: store, channel: channel)
+        messages.onKeysChanged = { [weak e2e] contactID in e2e?.forgetDevices(contactID ?? E2eEngine.selfName) }
+        messages.onProfile = { [weak communication] id, version in communication?.setAvatarVersion(version, for: id) }
+        messages.knowsContact = { [weak communication] id in communication?.contact(id: id) != nil }
+        messages.onPinned = { [weak communication] contactID, messageID, pinned in
+            communication?.store.applyServerPin(messageID: messageID, contactID: contactID, pinned: pinned)
+        }
+        messages.onUnknownSender = { [weak communication] in Task { await communication?.refresh() } }
+        communication.onContactDeleted = { [weak store] id in store?.clear(contactID: id) }
+        return messages
+    }
+
+    /// Уведомления: пуш о сообщении — лента сразу, касание — чат контакта, ответ — отправка без открытия приложения.
+    private static func wireNotices(_ notices: PushNotificationDelegate, messages: MessagesService, navigation: AppNavigation) {
+        notices.onMessage = { [weak messages] in Task { await messages?.sync() } }
+        notices.onOpenChat = { [weak navigation] contactID in navigation?.openChat(contactID: contactID) }
+        notices.onReply = { [weak messages] contactID, text, done in
+            Task { @MainActor in
+                _ = await messages?.replyFromNotification(text: text, contactID: contactID)
+                done()
+            }
+        }
+        notices.shouldPresent = { [weak messages] userInfo in
+            guard let contactID = MessageNotifications.contactID(from: userInfo), let messages else { return true }
+            Task { await messages.sync() }
+            return messages.openChatID != contactID
+        }
+    }
+
+    /// Звонки на устройстве: метки контактов, звук при старте («у уха» / «Динамик»), датчик приближения, уведомление
+    /// об отказе микрофона (превью и тесты — без датчика и уведомлений).
+    private static func wireCalls(_ calls: CallEngine, store: ContactsStore, live: Bool) {
+        calls.contactLabel = { store.label(for: $0) }
+        calls.startsOnSpeaker = { store.callStartsOnSpeaker }
+        calls.hasReceiver = UIDevice.current.userInterfaceIdiom == .phone
+        guard live else { return }
+        calls.setProximity = { UIDevice.current.isProximityMonitoringEnabled = $0 }
+        calls.notifyMicrophoneDenied = { CallNotices.microphoneDenied() }
+        calls.canAskMicrophone = { UIApplication.shared.applicationState == .active }
+    }
+
+    /// Контейнер приложения: режим определяется окружением (XCTest) и аргументами запуска (DEBUG `-stubBackend`).
+    static func live() -> AppContainer {
+        // Процесс — хост юнит-тестов.
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        #if DEBUG
+        // Режим этого запуска: хост тестов, сервер без сети (UI-тест, `-stubBackend`) или настоящий.
+        let mode: Mode = isTestHost ? .testHost : (LaunchArgument.stubBackend.isPresent ? .stubbedBackend : .live)
+        #else
+        // Режим этого запуска: в Release заглушки сервера нет.
+        let mode: Mode = isTestHost ? .testHost : .live
+        #endif
+        // Настройки приложения (UserDefaults и Keychain).
+        let settings = AppSettings()
+        // Фабрика клиентов по настройкам.
+        let factory = SessionClientFactory(settings: settings)
+        // Фабрика клиентов этого режима.
+        var clients: any SessionClientMaking = factory
+        switch mode {
+        case .live, .preview:
+            break
+        case .testHost:
+            // Хост юнит-тестов не регистрирует устройство (ERR-0025).
+            clients = NoClientFactory()
+        case .stubbedBackend:
+            #if DEBUG
+            clients = StubSessionClientFactory()
+            #endif
+        }
+        return AppContainer(mode: mode, settings: settings, defaults: .standard, clients: clients,
+                            microphone: MicrophonePermission())
+    }
+
+    /// Побочные эффекты старта: уведомления, пуши, CallKit, звонки.
+    func launch() {
+        guard mode != .preview else { return }
+        guard mode != .testHost else { return }
+        router.listen()
+        nowPlaying.configure()
+        notices.configure()
+        // Пуши: токен APNs, разрешение, профиль на сервер (26.09).
+        push.start()
+        // VoIP-пуши звонков (фаза 5): реестр — при каждом запуске (пуш мог разбудить приложение); страна магазина —
+        // для правила «в Китае без CallKit» к следующему звонку.
+        #if DEBUG
+        // Проверки звонков на iPhone без касаний (аргументы запуска) и автоответ — до VoIP-реестра.
+        CallDeviceChecks.install(self)
+        #endif
+        if callKit != nil, callPolicy.acceptsVoIP { voip.start() }
+        Task { [callPolicy] in callPolicy.remember(storefront: await Storefront.current?.countryCode) }
+        // Подписанный конфиг (C-0010): адреса серверов и флаги — при старте и раз в 6 ч.
+        Task { [features] in await features.refresh() }
+        features.keepFresh()
+        #if DEBUG
+        // Скриншоты магазина: `-demoChat` / `-demoChats` — контакты и переписка без сервера.
+        if LaunchArgument.demoChat.isPresent || LaunchArgument.demoChats.isPresent {
+            CommunicationPreviewData.fill(communication)
+            ChatPreviewData.fill(messages)
+            if LaunchArgument.demoChat.isPresent { navigation.openChat(contactID: CommunicationPreviewData.anna.id) }
+        }
+        #endif
+    }
+
+    /// Вызывается корневым экраном при появлении и при каждом изменении настроек сервера: флаги возможностей и журнал
+    /// заново оценивают режим.
+    /// Имена и фото связанных карточек телефонной книги → «Общение» (C-0018, ADR-043): при каждом открытии и после
+    /// сохранения или снятия связки. Книга читается не на главном потоке.
+    func refreshPhoneBook() async {
+        let phone = phoneContacts
+        let cards = await Task.detached(priority: .utility) { phone.readLinked() }.value
+        communication.store.setPhoneNames(cards.mapValues(\.name))
+        avatars.setPhoneImages(cards.compactMapValues { $0.image.flatMap(UIImage.init(data:)) })
+        phonePhotos.update(cards.compactMapValues(\.image))
+    }
+
+    func settingsChanged() {
+        Task { [features] in await features.refresh() }
+        // Отправка журнала — только настоящему серверу.
+        let logClient: () -> BackendSessionClient? = mode == .live ? { [clients] in clients.makeBackendClient() } : { nil }
+        LogReporter.shared.configure(client: logClient)
+    }
+}
+
+/// Фабрика без клиента: хост юнит-тестов не ходит в сеть (ERR-0025).
+@MainActor
+struct NoClientFactory: SessionClientMaking {
+    /// Клиента нет.
+    func makeBackendClient() -> BackendSessionClient? { nil }
+}

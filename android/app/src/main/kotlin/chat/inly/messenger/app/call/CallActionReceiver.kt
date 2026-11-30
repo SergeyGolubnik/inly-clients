@@ -1,0 +1,28 @@
+/*
+ * CallActionReceiver.kt
+ * Inly Android · App · Звонки
+ *
+ * Что делает: принимает кнопки уведомлений звонка «Отклонить» и «Завершить» и передаёт их движку звонков.
+ * Зачем: эти кнопки не открывают экран: звонок должен кончиться сразу, даже если приложение в фоне.
+ * Связи: объявлен в AndroidManifest.xml; интенты строит CallIntents; движок —
+ * InlyApplication.container.services.calls.
+ */
+
+package chat.inly.messenger.app.call
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import chat.inly.messenger.app.InlyApplication
+import chat.inly.messenger.core.logging.AppLog
+
+/** Кнопки уведомлений звонка. */
+class CallActionReceiver : BroadcastReceiver() {
+    /** «Отклонить» и «Завершить» — одно движение: положить трубку. */
+    override fun onReceive(context: Context, intent: Intent) {
+        AppLog.note("уведомление звонка: ${intent.action}")
+        if (intent.action == CallIntents.ACTION_DECLINE || intent.action == CallIntents.ACTION_HANG_UP) {
+            (context.applicationContext as InlyApplication).container.services.calls.hangUp()
+        }
+    }
+}

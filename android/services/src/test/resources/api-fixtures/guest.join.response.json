@@ -1,0 +1,1 @@
+{ "call_id": "0b8f3c1a-2d4e-4f60-9a7b-8c9d0e1f2a3b", "guest_token": "g1.eyJjIjoiMGI4ZiJ9.sig", "ws_url": "wss://inly.chat/v1/calls/0b8f3c1a-2d4e-4f60-9a7b-8c9d0e1f2a3b/ws", "notice": { "text": "SovaAI traduce esta llamada…", "lang": "es", "variant": "translated" }, "caller_label": "Аня", "translated": true, "max_seconds": 3300 }

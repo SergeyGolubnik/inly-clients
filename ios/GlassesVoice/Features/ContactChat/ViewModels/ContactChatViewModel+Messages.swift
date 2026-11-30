@@ -1,0 +1,170 @@
+//
+//  ContactChatViewModel+Messages.swift
+//  Inly · Экран контакта · Модель
+//
+//  Что делает: намерения ленты и композера — отправить или сохранить изменение, ответить, изменить, копировать,
+//  удалить у себя / у всех, реакция, касание пузыря (оригинал / повтор), переслать (жалоб в личных чатах нет —
+//  ADR-024).
+//  Зачем: 2.0-B, Ф9 — «как в WhatsApp» (владелец 12.10): долгое нажатие — ответить / переслать / копировать / изменить /
+//  удалить / реакция / показать оригинал; вью только пересылает намерения (ADR-0009).
+//  Связи: ContactChatViewModel, MessagesService(+Actions), ChatMessageRow, MessageFailure+Display.
+//
+
+import Foundation
+
+/// Действия с сообщениями экрана контакта.
+extension ContactChatViewModel {
+    /// «Отправить»: новое сообщение (с цитатой, если отвечаем) или сохранить изменение.
+    func send() async {
+        let text = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canWrite, !text.isEmpty, let messages else { return }
+        guard text.count <= maxChars() else {
+            notice = L10n.Chat.failureTooLong
+            return
+        }
+        notice = nil
+        if let editingID {
+            self.editingID = nil
+            composerText = messages.store.draft(for: contactID)
+            if let failure = await messages.edit(messageID: editingID, contactID: contactID, text: text) { notice = failure.noticeText }
+            return
+        }
+        // Ответ на (до очистки полоски).
+        let replyTo = replyingToID.flatMap(message)?.id
+        replyingToID = nil
+        composerText = ""
+        clearAgainIfRestored(text)
+        await messages.send(text: text, to: contactID, replyTo: replyTo)
+    }
+
+    /// Клавиатура iOS иногда возвращает отправленный текст в поле (автоисправление дописывает слово после очистки —
+    /// первая отправка, приёмка 15.10, ERR-0228): если в поле снова он — очистить ещё раз (сразу, через 150 и 400 мс).
+    func clearAgainIfRestored(_ sent: String) {
+        Task { @MainActor [weak self] in
+            for delay in Self.restoredTextChecks {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard let self else { return }
+                if self.composerText.trimmingCharacters(in: .whitespacesAndNewlines) == sent { self.composerText = "" }
+            }
+        }
+    }
+
+    /// Крестик полоски: отменить ответ или изменение (при изменении вернуть черновик).
+    func cancelAccessory() {
+        if editingID != nil {
+            editingID = nil
+            composerText = messages?.store.draft(for: contactID) ?? ""
+        }
+        replyingToID = nil
+    }
+
+    /// «Ответить».
+    func reply(_ row: ChatMessageRow) {
+        guard row.canReply else { return }
+        editingID = nil
+        replyingToID = row.id
+    }
+
+    /// «Изменить»: текст сообщения в композер (черновик остаётся в истории).
+    func edit(_ row: ChatMessageRow) {
+        guard row.canEdit, let original = message(row.id)?.text else { return }
+        messages?.store.setDraft(composerText, for: contactID)
+        replyingToID = nil
+        editingID = row.id
+        composerText = original
+    }
+
+    /// «Копировать».
+    func copy(_ row: ChatMessageRow) {
+        guard let text = row.copyText else { return }
+        copyToPasteboard(text)
+    }
+
+    /// «Удалить»: спросить «у меня / у всех».
+    func askDelete(_ row: ChatMessageRow) {
+        deleteCandidate = row
+    }
+
+    /// «Удалить у меня».
+    func deleteForMe(_ row: ChatMessageRow) {
+        deleteCandidate = nil
+        messages?.deleteForMe(messageID: row.id, contactID: contactID)
+    }
+
+    /// «Удалить у всех».
+    func deleteForEveryone(_ row: ChatMessageRow) async {
+        guard row.canDeleteForEveryone else { return }
+        deleteCandidate = nil
+        if let failure = await messages?.deleteForEveryone(messageID: row.id, contactID: contactID) { notice = failure.noticeText }
+    }
+
+    /// Реакция (та же ещё раз — снять).
+    func react(_ row: ChatMessageRow, emoji: String) async {
+        guard row.canReact else { return }
+        await messages?.react(messageID: row.id, contactID: contactID, emoji: emoji)
+    }
+
+    /// Касание пузыря: «не отправлено» — повторить.
+    func tap(_ row: ChatMessageRow) async {
+        guard row.canRetry else { return }
+        await messages?.retry(messageID: row.id, contactID: contactID)
+    }
+
+    /// «Отправить ещё раз».
+    func retry(_ row: ChatMessageRow) async {
+        guard row.canRetry else { return }
+        await messages?.retry(messageID: row.id, contactID: contactID)
+    }
+
+    /// «Переслать»: лист выбора контакта.
+    func forward(_ row: ChatMessageRow) {
+        guard row.canReact else { return }
+        forwardTarget = row
+    }
+
+    /// Кому можно переслать: контакты, которым можно писать (кроме этого).
+    var forwardCandidates: [ContactRowModel] {
+        service.contacts.filter { !$0.blocked && !$0.deleted && $0.id != contactID }
+            .map { ContactRowModel(contact: $0, label: service.store.label(for: $0.id)) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    /// Пересылает выбранное сообщение контакту (видимый текст, метка «Переслано»).
+    /// `row` — из листа: `dismiss()` обнуляет `forwardTarget` раньше, чем выполнится Task (ERR-0060).
+    func forward(_ row: ChatMessageRow? = nil, to targetID: String) async {
+        guard let row = row ?? forwardTarget else { return }
+        forwardTarget = nil
+        // Вложение (Ф9b): копия файла уходит заново, подпись — вместе с ним.
+        if let attachment = copiedAttachment(of: row) {
+            if let failure = await messages?.send(attachment: attachment, caption: row.copyText ?? "", to: targetID, forwarded: true) {
+                notice = failure.sendText
+            }
+            return
+        }
+        guard let text = row.copyText else { return }
+        if let failure = await messages?.send(text: text, to: targetID, forwarded: true) { notice = failure.sendText }
+    }
+
+}
+
+/// Одно намерение пузыря.
+extension ContactChatViewModel {
+    /// Выполняет намерение над сообщением.
+    func perform(_ action: ChatMessageAction, on row: ChatMessageRow) async {
+        switch action {
+        case .tap: await tap(row)
+        case .reply: reply(row)
+        case .copy: copy(row)
+        case .edit: edit(row)
+        case .delete: askDelete(row)
+        case .retry: await retry(row)
+        case .forward: forward(row)
+        case .react(let emoji): await react(row, emoji: emoji)
+        case .openQuote: if let id = row.replyToID { showMessage(id) }
+        case .pin: togglePin(row)
+        case .openAttachment: await openAttachment(row)
+        case .playVoice: playVoice(row)
+        case .voiceSpeed: media?.player.cycleRate()
+        }
+    }
+}

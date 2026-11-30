@@ -1,0 +1,1326 @@
+//
+//  L10n.swift
+//  SovaAI · Локализация
+//
+//  Что делает: типизированный доступ ко всем строкам интерфейса — свойство или функция на каждый ключ.
+//  Зачем: строки UI только через L10n (ADR-0009): опечатка в ключе — ошибка компиляции, а не сырой ключ на экране.
+//  Связи: СГЕНЕРИРОВАНО Scripts/l10n-generate.py из Shared/Resources/Localization/en.lproj — руками не править;
+//         значения отдаёт Localizer (текущий язык с откатом на английский).
+//
+
+import Foundation
+
+/// Все строки интерфейса SovaAI; вложенный раздел = первый сегмент ключа (`live.button.start` → `L10n.Live.buttonStart`).
+enum L10n {
+    /// Все ключи таблицы `Localizable.strings` — тест сверяет их с файлами каждого языка.
+    static let allKeys: [String] = [
+        "audio.port.builtInMic",
+        "audio.port.builtInReceiver",
+        "audio.port.builtInSpeaker",
+        "audio.port.headphones",
+        "audio.port.headsetMic",
+        "backend.error.badResponse",
+        "backend.error.deviceNotRecognized",
+        "backend.error.http",
+        "backend.error.unauthorizedDebug",
+        "backend.error.unreachable",
+        "common.action.cancel",
+        "common.action.clear",
+        "common.action.close",
+        "common.action.delete",
+        "common.action.done",
+        "common.action.next",
+        "common.error.noInternet",
+        "common.link.privacy",
+        "common.screen.settings",
+        "demo.chat.peerLine1",
+        "demo.chat.myLine1",
+        "demo.chat.peerLine2",
+        "onboarding.action.skip",
+        "onboarding.action.start",
+        "onboarding.invite.text",
+        "onboarding.invite.title",
+        "onboarding.people.text",
+        "onboarding.people.title",
+        "onboarding.privacy.text",
+        "onboarding.privacy.title",
+        "onboarding.video.text",
+        "onboarding.video.title",
+        "paywall.error.unavailable",
+        "realtime.error.unknown",
+        "settings.appearance.dark.title",
+        "settings.appearance.header",
+        "settings.appearance.light.title",
+        "settings.appearance.picker",
+        "settings.appearance.system.title",
+        "settings.storage.title",
+        "settings.storage.autoDownload",
+        "settings.storage.photos",
+        "settings.storage.videos",
+        "settings.storage.documents",
+        "settings.storage.always",
+        "settings.storage.wifi",
+        "settings.storage.never",
+        "settings.storage.footer",
+        "settings.storage.used",
+        "settings.storage.clear",
+        "settings.storage.clearConfirm",
+        "settings.backend.appToken.footer",
+        "settings.backend.appToken.header",
+        "settings.backend.appToken.placeholder",
+        "settings.backend.url.footer",
+        "settings.backend.url.header",
+        "settings.backend.url.invalid",
+        "settings.backend.url.placeholder",
+        "settings.data.delete",
+        "settings.data.deleteConfirm.message",
+        "settings.data.deleteConfirm.title",
+        "settings.data.deleteFailed",
+        "settings.data.deleted",
+        "settings.data.deleting",
+        "settings.data.footer",
+        "settings.data.header",
+        "settings.help.header",
+        "settings.help.onboarding",
+        "settings.help.rateApp",
+        "settings.privacy.policyLink",
+        "settings.state.configured",
+        "settings.state.notConfigured",
+        "settings.state.title",
+        "push.consent.navigation",
+        "push.consent.title",
+        "push.consent.point.actions",
+        "push.consent.point.tips",
+        "push.consent.point.news",
+        "push.consent.footer",
+        "push.consent.action.allow",
+        "push.consent.action.later",
+        "settings.notifications.header",
+        "settings.profile.header",
+        "settings.calls.header",
+        "settings.messages.header",
+        "settings.notifications.tips",
+        "settings.notifications.footer",
+        "settings.notifications.footerDenied",
+        "settings.notifications.openSystemSettings",
+        "settings.notifications.enable",
+        "linkedDevices.title",
+        "linkedDevices.thisPhone",
+        "linkedDevices.computer",
+        "linkedDevices.platformAndroid",
+        "linkedDevices.platformIos",
+        "linkedDevices.linkedAt",
+        "linkedDevices.lastSeen",
+        "linkedDevices.unlink",
+        "linkedDevices.unlinkConfirmTitle",
+        "linkedDevices.unlinkConfirm",
+        "linkedDevices.link",
+        "linkedDevices.footer",
+        "linkedDevices.scanHint",
+        "linkedDevices.errorCodeExpired",
+        "linkedDevices.errorTooMany",
+        "linkedDevices.cameraDenied",
+        "linkedDevices.openSettings",
+        "communication.tabTitle",
+        "communication.empty.title",
+        "communication.empty.subtitle",
+        "communication.chat.empty",
+        "communication.chat.callOutgoing",
+        "communication.chat.callIncoming",
+        "communication.chat.info",
+        "communication.chat.callLabel",
+        "communication.search.prompt",
+        "communication.settings.startOnSpeaker",
+        "communication.settings.startOnSpeakerFooter",
+        "communication.action.callByLink",
+        "communication.action.addContact",
+        "communication.section.contacts",
+        "communication.contact.unnamed",
+        "communication.contact.seenRecently",
+        "communication.contact.seenLongAgo",
+        "communication.contact.deleted",
+        "communication.contact.blocked",
+        "communication.recent.outgoingLink",
+        "communication.recent.outgoing",
+        "communication.recent.incoming",
+        "communication.recent.notAnswered",
+        "communication.recent.detail",
+        "communication.unavailable",
+        "communication.loadFailed",
+        "communication.action.retry",
+        "communication.readiness.unreachable",
+        "communication.phoneContacts.save",
+        "communication.phoneContacts.new",
+        "communication.phoneContacts.existing",
+        "communication.phoneContacts.unlink",
+        "communication.phoneContacts.denied",
+        "communication.phoneContacts.failed",
+        "call.setup.titleLink",
+        "call.setup.titleContact",
+        "call.setup.previewName",
+        "call.setup.sendLink",
+        "call.setup.call",
+        "call.mic.denied",
+        "call.mic.openSettings",
+        "call.state.connecting",
+        "call.state.ringing",
+        "call.state.reconnecting",
+        "call.state.peerOnHold",
+        "call.waiting.title",
+        "call.waiting.subtitle",
+        "call.waiting.qrLabel",
+        "call.waiting.shareAgain",
+        "call.warning.endsSoon",
+        "call.warning.balance",
+        "call.control.mute",
+        "call.control.end",
+        "call.control.video",
+        "call.video.flipCamera",
+        "call.video.connecting",
+        "call.video.cameraDenied",
+        "call.video.openSettings",
+        "call.setup.videoCall",
+        "communication.chat.videoLabel",
+        "call.control.audio",
+        "call.control.minimize",
+        "call.route.menuTitle",
+        "call.route.phone",
+        "call.route.speaker",
+        "call.route.wired",
+        "call.miniBar.return",
+        "call.state.onHold",
+        "call.incoming.title",
+        "call.incoming.videoTitle",
+        "call.incoming.plain",
+        "call.incoming.answer",
+        "call.incoming.decline",
+        "call.incoming.unknownName",
+        "call.mic.deniedAnswer",
+        "call.mic.deniedTitle",
+        "call.subtitle.me",
+        "call.subtitle.peer",
+        "call.peer.guest",
+        "call.ended.title",
+        "call.ended.duration",
+        "call.ended.noAnswer",
+        "call.ended.busy",
+        "call.ended.declined",
+        "call.ended.unreachable",
+        "call.ended.waitTimeout",
+        "call.ended.lostConnection",
+        "call.ended.maxDuration",
+        "call.ended.balanceEmpty",
+        "call.ended.serverShutdown",
+        "call.ended.recall",
+        "call.ended.recallLink",
+        "call.ended.blockGuest",
+        "call.failure.callsOff",
+        "call.failure.balance",
+        "call.failure.serverBusy",
+        "call.failure.tooManyCalls",
+        "call.failure.callerBusy",
+        "call.failure.linkExpired",
+        "call.failure.callEnded",
+        "call.failure.network",
+        "call.failure.generic",
+        "invite.title",
+        "invite.tab.myQR",
+        "invite.tab.scan",
+        "invite.myQR.hint",
+        "invite.myQR.label",
+        "invite.myQR.code",
+        "invite.myQR.loading",
+        "invite.shareLink",
+        "invite.sendToContact",
+        "invite.tiedToPhone",
+        "invite.name.title",
+        "invite.name.prompt",
+        "invite.name.footnote",
+        "invite.name.continue",
+        "invite.scan.hint",
+        "invite.scan.manualTitle",
+        "invite.scan.add",
+        "invite.scan.codePlaceholder",
+        "invite.scan.cameraDenied",
+        "invite.scan.invalid",
+        "invite.error.own",
+        "invite.error.expired",
+        "invite.error.notFound",
+        "invite.error.unreachable",
+        "invite.share.callText",
+        "invite.share.contactText",
+        "invite.list.title",
+        "invite.list.open",
+        "invite.list.expires",
+        "invite.list.personal",
+        "invite.list.revoke",
+        "invite.list.confirmTitle",
+        "invite.list.confirmMessage",
+        "invite.list.empty",
+        "invite.list.retry",
+        "contact.name.title",
+        "contact.name.footnote",
+        "contact.name.save",
+        "contact.added",
+        "contact.detail.call",
+        "contact.detail.rename",
+        "contact.detail.block",
+        "contact.detail.unblock",
+        "contact.detail.blockConfirm",
+        "contact.detail.delete",
+        "contact.blocked.title",
+        "contact.blocked.empty",
+        "contact.blocked.guest",
+        "contact.blocked.guestDetail",
+        "contact.media.title",
+        "contact.media.empty",
+        "incoming.loading",
+        "incoming.failedTitle",
+        "incoming.call.title",
+        "incoming.call.titleNoName",
+        "incoming.call.answer",
+        "incoming.call.decline",
+        "incoming.contact.title",
+        "incoming.contact.titleNoName",
+        "incoming.contact.add",
+        "web.call.title",
+        "web.call.titleNoName",
+        "web.call.plain",
+        "web.call.keepScreenOn",
+        "web.call.join",
+        "web.call.connecting",
+        "web.call.waiting",
+        "web.call.active",
+        "web.call.reconnecting",
+        "web.call.peerAway",
+        "web.call.yourTurn",
+        "web.call.speaking",
+        "web.call.mute",
+        "web.call.unmute",
+        "web.call.hangUp",
+        "web.call.video",
+        "web.call.videoFailed",
+        "web.call.cameraDenied",
+        "web.call.ended",
+        "web.call.lost",
+        "web.call.callAgain",
+        "web.call.callAgainSent",
+        "web.call.endingSoon",
+        "web.call.linkExpired",
+        "web.call.alreadyEnded",
+        "web.call.busy",
+        "web.call.unavailable",
+        "web.call.micDenied",
+        "web.call.micHowTo",
+        "web.call.openInBrowser",
+        "web.call.openInBrowserHint",
+        "web.call.copyLink",
+        "web.call.copied",
+        "web.call.openSafari",
+        "web.call.openChrome",
+        "web.call.cta",
+        "web.call.openInApp",
+        "web.call.report",
+        "web.call.reportSpam",
+        "web.call.reportAbuse",
+        "web.call.reportOther",
+        "web.call.reportThanks",
+        "web.call.subtitles",
+        "web.call.originalVolume",
+        "web.invite.title",
+        "web.invite.titleNoName",
+        "web.invite.code",
+        "web.invite.copyCode",
+        "web.invite.steps",
+        "web.invite.used",
+        "web.store.appStore",
+        "web.store.googlePlay",
+        "web.page.description",
+        "push.call.incoming",
+        "push.call.missed",
+        "push.call.linkOpened",
+        "push.call.peerBack",
+        "call.holdResume",
+        "chat.you",
+        "chat.empty",
+        "chat.newMessages",
+        "chat.day.today",
+        "chat.day.yesterday",
+        "chat.message.deleted",
+        "chat.message.metaEdited",
+        "chat.message.forwarded",
+        "chat.message.unreadable",
+        "chat.status.sending",
+        "chat.status.sent",
+        "chat.status.delivered",
+        "chat.status.read",
+        "chat.status.failed",
+        "chat.failure.retry",
+        "chat.failure.blocked",
+        "chat.failure.outdated",
+        "chat.failure.deleted",
+        "chat.failure.rejected",
+        "chat.failure.tooLong",
+        "chat.failure.tooMany",
+        "chat.failure.off",
+        "chat.action.failed",
+        "chat.composer.placeholder",
+        "chat.composer.send",
+        "chat.composer.editing",
+        "chat.composer.replyTo",
+        "chat.composer.blocked",
+        "chat.composer.peerDeleted",
+        "chat.header.typing",
+        "chat.header.online",
+        "chat.header.lastSeen",
+        "chat.menu.react",
+        "chat.menu.reply",
+        "chat.menu.forward",
+        "chat.menu.copy",
+        "chat.menu.edit",
+        "chat.menu.retry",
+        "chat.menu.delete",
+        "chat.menu.more",
+        "chat.delete.title",
+        "chat.delete.forMe",
+        "chat.delete.forEveryone",
+        "chat.forward.title",
+        "chat.forward.empty",
+        "chat.preview.you",
+        "call.control.chat",
+        "call.control.chatUnread",
+        "call.chat.title",
+        "call.chat.empty",
+        "call.chat.unavailable",
+        "call.chat.ended",
+        "call.chat.peerOffline",
+        "call.chat.notSent",
+        "push.message.new",
+        "push.message.reply",
+        "push.message.replySend",
+        "push.message.replyPlaceholder",
+        "web.call.chat.title",
+        "web.call.chat.empty",
+        "web.call.chat.placeholder",
+        "web.call.chat.send",
+        "web.call.chat.failed",
+        "web.call.chat.peerOffline",
+        "web.call.chat.rejected",
+        "web.call.chat.tooLong",
+        "web.call.chat.tooMany",
+        "chat.list.pin",
+        "chat.list.unpin",
+        "chat.list.mute",
+        "chat.list.unmute",
+        "chat.list.archive",
+        "chat.list.unarchive",
+        "chat.list.delete",
+        "chat.list.pinned",
+        "chat.list.muted",
+        "chat.list.archiveTitle",
+        "chat.list.pinLimit",
+        "chat.list.deleteTitle",
+        "chat.list.deleteMessage",
+        "chat.list.deleteConfirm",
+        "chat.list.failed",
+        "chat.search.action",
+        "chat.search.prompt",
+        "chat.search.empty",
+        "communication.settings.privacy",
+        "communication.settings.lastSeen",
+        "communication.settings.lastSeenFooter",
+        "communication.settings.readReceipts",
+        "communication.settings.readReceiptsFooter",
+        "communication.settings.privacyFailed",
+        "chat.list.title",
+        "chat.list.newChat",
+        "communication.settings.photo",
+        "communication.settings.photoChoose",
+        "communication.settings.photoRemove",
+        "communication.settings.photoFooter",
+        "communication.settings.photoFailed",
+        "chat.pinned.title",
+        "chat.pinned.position",
+        "chat.pinned.all",
+        "chat.pinned.unpinAll",
+        "chat.attach.menu",
+        "chat.attach.photos",
+        "chat.attach.camera",
+        "chat.attach.document",
+        "chat.attach.kindPhoto",
+        "chat.attach.kindVideo",
+        "chat.attach.kindVoice",
+        "chat.attach.open",
+        "chat.attach.download",
+        "chat.attach.gone",
+        "chat.attach.hd",
+        "chat.attach.captionPrompt",
+        "chat.attach.failureTooLarge",
+        "chat.attach.failureType",
+        "chat.attach.failureQuota",
+        "chat.attach.failurePrepare",
+        "chat.voice.record",
+        "chat.voice.slideCancel",
+        "chat.voice.lock",
+        "chat.voice.micDenied",
+        "chat.attach.cameraDenied",
+        "chat.attach.openSettings",
+        "chat.voice.busy",
+        "chat.voice.play",
+        "chat.voice.pause",
+        "chat.voice.speed",
+    ]
+
+    /// Ключи с формами множественного числа (`Localizable.stringsdict`).
+    static let pluralKeys: [String] = []
+
+    /// Аудио: маршруты, устройства, ошибки звука.
+    enum Audio {
+        /// «Микрофон %@» — AudioRouting (en: «%@ microphone»)
+        static func portBuiltInMic(_ arg1: String) -> String { Localizer.format("audio.port.builtInMic", arg1) }
+        /// «Разговорный динамик %@» — AudioRouting (en: «%@ earpiece»)
+        static func portBuiltInReceiver(_ arg1: String) -> String { Localizer.format("audio.port.builtInReceiver", arg1) }
+        /// «Динамик %@» — AudioRouting (en: «%@ speaker»)
+        static func portBuiltInSpeaker(_ arg1: String) -> String { Localizer.format("audio.port.builtInSpeaker", arg1) }
+        /// «Проводные наушники» — AudioRouting (en: «Wired headphones»)
+        static var portHeadphones: String { Localizer.string("audio.port.headphones") }
+        /// «Микрофон проводной гарнитуры» — AudioRouting (en: «Wired headset microphone»)
+        static var portHeadsetMic: String { Localizer.string("audio.port.headsetMic") }
+    }
+
+    /// Сервер Inly: ошибки запросов.
+    enum Backend {
+        /// «Сервер Inly ответил в неожиданном формате. Попробуйте ещё раз позже.» — BackendSessionClient+ClientError (en: «The Inly server answered in an unexpected format. Please try again later.»)
+        static var errorBadResponse: String { Localizer.string("backend.error.badResponse") }
+        /// «Сервер Inly не узнал это устройство. Попробуйте ещё раз; если не помогает — переустановите приложение.» — BackendSessionClient+ClientError (en: «The Inly server did not recognise this device. Try again; if that does not help, reinst…»)
+        static var errorDeviceNotRecognized: String { Localizer.string("backend.error.deviceNotRecognized") }
+        /// «Сервер Inly ответил ошибкой. Попробуйте ещё раз позже.» — BackendSessionClient+ClientError (en: «The Inly server returned an error. Please try again later.»)
+        static var errorHttp: String { Localizer.string("backend.error.http") }
+        /// «Backend не принял токен. Проверьте токен в настройках и APP_TOKEN на сервере (или переустановите приложение).» — BackendSessionClient+ClientError (en: «The backend rejected the token. Check the token in Settings and APP_TOKEN on the server…»)
+        static var errorUnauthorizedDebug: String { Localizer.string("backend.error.unauthorizedDebug") }
+        /// «Сервер Inly недоступен. Проверьте интернет и попробуйте снова.» — BackendSessionClient (en: «The Inly server can't be reached. Check your internet connection and try again.»)
+        static var errorUnreachable: String { Localizer.string("backend.error.unreachable") }
+    }
+
+    /// Звонок «Общения»: лист набора, ожидание, звонок, завершение (2.0).
+    enum Call {
+        /// Звонок: пустой чат с гостем (en: «Write to the other person — they see messages on the call page»)
+        static var chatEmpty: String { Localizer.string("call.chat.empty") }
+        /// Звонок: чат закрыт — звонок завершён (en: «The call has ended — the chat is closed»)
+        static var chatEnded: String { Localizer.string("call.chat.ended") }
+        /// Звонок: реплика не отправлена (прочее) (en: «Not sent»)
+        static var chatNotSent: String { Localizer.string("call.chat.notSent") }
+        /// Звонок: реплика не отправлена — собеседник не на связи (en: «Not sent — the other person isn't connected»)
+        static var chatPeerOffline: String { Localizer.string("call.chat.peerOffline") }
+        /// Звонок: заголовок листа чата с гостем (en: «Chat»)
+        static var chatTitle: String { Localizer.string("call.chat.title") }
+        /// Звонок: чат только с гостем в браузере (en: «Chat works only with someone who joined from the link in a browser»)
+        static var chatUnavailable: String { Localizer.string("call.chat.unavailable") }
+        /// Кнопка «Звук» — выбор, куда идёт звук звонка (SovaAudioRouteButton) (en: «Audio»)
+        static var controlAudio: String { Localizer.string("call.control.audio") }
+        /// Звонок: кнопка «Чат» с гостем по ссылке (en: «Chat»)
+        static var controlChat: String { Localizer.string("call.control.chat") }
+        /// Звонок: кнопка «Чат» с числом непрочитанных; аргумент — число (en: «Chat (%lld)»)
+        static func controlChatUnread(_ arg1: Int) -> String { Localizer.format("call.control.chatUnread", arg1) }
+        /// Кнопка «Завершить» (en: «End»)
+        static var controlEnd: String { Localizer.string("call.control.end") }
+        /// Кнопка «Свернуть» звонок в плашку (подпись для VoiceOver) (en: «Minimize call»)
+        static var controlMinimize: String { Localizer.string("call.control.minimize") }
+        /// Кнопка «Звук выкл.» (en: «Mute»)
+        static var controlMute: String { Localizer.string("call.control.mute") }
+        /// Звонок: кнопка «Видео» на панели — включить или выключить свою камеру (en: «Video»)
+        static var controlVideo: String { Localizer.string("call.control.video") }
+        /// Причина: баланс закончился (en: «Your balance ran out»)
+        static var endedBalanceEmpty: String { Localizer.string("call.ended.balanceEmpty") }
+        /// Кнопка «Заблокировать» гостя по ссылке (на 24 ч) (en: «Block for 24 hours»)
+        static var endedBlockGuest: String { Localizer.string("call.ended.blockGuest") }
+        /// Причина: занято (en: «They're on another call»)
+        static var endedBusy: String { Localizer.string("call.ended.busy") }
+        /// Причина: отклонил (en: «The other person declined»)
+        static var endedDeclined: String { Localizer.string("call.ended.declined") }
+        /// Длительность звонка; аргумент — время (en: «Duration: %@»)
+        static func endedDuration(_ arg1: String) -> String { Localizer.format("call.ended.duration", arg1) }
+        /// Причина: обрыв связи (en: «The connection dropped»)
+        static var endedLostConnection: String { Localizer.string("call.ended.lostConnection") }
+        /// Причина: технический предел длительности (en: «The call reached its time limit — you can call again»)
+        static var endedMaxDuration: String { Localizer.string("call.ended.maxDuration") }
+        /// Причина: не отвечает (en: «No answer»)
+        static var endedNoAnswer: String { Localizer.string("call.ended.noAnswer") }
+        /// Кнопка «Перезвонить» (en: «Call again»)
+        static var endedRecall: String { Localizer.string("call.ended.recall") }
+        /// Кнопка «Перезвонить по той же ссылке» (en: «Call again by the same link»)
+        static var endedRecallLink: String { Localizer.string("call.ended.recallLink") }
+        /// Причина: сервер перезапускается (en: «The service restarted — please call again»)
+        static var endedServerShutdown: String { Localizer.string("call.ended.serverShutdown") }
+        /// Звонок завершён — CallEndedView (en: «Call ended»)
+        static var endedTitle: String { Localizer.string("call.ended.title") }
+        /// Причина: не дозвониться (блок не называется) (en: «Couldn't reach them. If they changed phones or reinstalled Inly, ask for a new QR code.»)
+        static var endedUnreachable: String { Localizer.string("call.ended.unreachable") }
+        /// Причина: не открыл ссылку (en: «They haven't opened the link yet. It works for another hour.»)
+        static var endedWaitTimeout: String { Localizer.string("call.ended.waitTimeout") }
+        /// Ошибка: не хватает баланса на перевод (en: «Not enough balance for the call»)
+        static var failureBalance: String { Localizer.string("call.failure.balance") }
+        /// Ошибка: звонок уже завершён (en: «This call has already ended»)
+        static var failureCallEnded: String { Localizer.string("call.failure.callEnded") }
+        /// Текст (en: «You're already on a call — end it first»).
+        static var failureCallerBusy: String { Localizer.string("call.failure.callerBusy") }
+        /// Ошибка: звонки выключены (en: «Calls are temporarily unavailable»)
+        static var failureCallsOff: String { Localizer.string("call.failure.callsOff") }
+        /// Ошибка: прочее (en: «Something went wrong. Please try again.»)
+        static var failureGeneric: String { Localizer.string("call.failure.generic") }
+        /// Ошибка: ссылка не действует (en: «This call link no longer works — ask for a new one»)
+        static var failureLinkExpired: String { Localizer.string("call.failure.linkExpired") }
+        /// Ошибка: нет связи с сервером (en: «No connection to Inly. Check your internet connection.»)
+        static var failureNetwork: String { Localizer.string("call.failure.network") }
+        /// Ошибка: сервер на пределе ёмкости (en: «Busy right now — try again in a minute»)
+        static var failureServerBusy: String { Localizer.string("call.failure.serverBusy") }
+        /// Ошибка: слишком много звонков подряд (en: «Too many calls in a row — try again later»)
+        static var failureTooManyCalls: String { Localizer.string("call.failure.tooManyCalls") }
+        /// Кнопка баннера «На удержании»: снять звонок с удержания (12.10) — CallActiveView (en: «Resume»)
+        static var holdResume: String { Localizer.string("call.holdResume") }
+        /// Входящий: кнопка «Ответить» (en: «Answer»)
+        static var incomingAnswer: String { Localizer.string("call.incoming.answer") }
+        /// Входящий: кнопка «Отклонить» (en: «Decline»)
+        static var incomingDecline: String { Localizer.string("call.incoming.decline") }
+        /// Входящий: подпись без перевода (en: «Inly call»)
+        static var incomingPlain: String { Localizer.string("call.incoming.plain") }
+        /// Экран входящего без CallKit: заголовок (en: «Incoming call»)
+        static var incomingTitle: String { Localizer.string("call.incoming.title") }
+        /// Имя входящего, если контакта нет на этом iPhone (системный экран звонка) (en: «Inly»)
+        static var incomingUnknownName: String { Localizer.string("call.incoming.unknownName") }
+        /// Звонок: входящий видеозвонок без CallKit — подпись над кнопками (en: «Incoming video call»)
+        static var incomingVideoTitle: String { Localizer.string("call.incoming.videoTitle") }
+        /// Нет разрешения на микрофон — исходящий не создаётся (en: «Allow the microphone in Settings → Inly to make calls»)
+        static var micDenied: String { Localizer.string("call.mic.denied") }
+        /// Уведомление: входящий не принят — нет доступа к микрофону (en: «Allow the microphone in Settings → Inly to answer calls»)
+        static var micDeniedAnswer: String { Localizer.string("call.mic.deniedAnswer") }
+        /// Заголовок того же уведомления (en: «Missed call in Inly»)
+        static var micDeniedTitle: String { Localizer.string("call.mic.deniedTitle") }
+        /// Кнопка «Открыть Настройки» (en: «Open Settings»)
+        static var micOpenSettings: String { Localizer.string("call.mic.openSettings") }
+        /// Плашка свёрнутого звонка: вернуться к звонку (en: «Return to call»)
+        static var miniBarReturn: String { Localizer.string("call.miniBar.return") }
+        /// Имя собеседника по ссылке, пока он не известен (en: «Link guest»)
+        static var peerGuest: String { Localizer.string("call.peer.guest") }
+        /// Заголовок меню выбора звука (en: «Play audio through»)
+        static var routeMenuTitle: String { Localizer.string("call.route.menuTitle") }
+        /// Звук: разговорный динамик у уха (en: «Phone»)
+        static var routePhone: String { Localizer.string("call.route.phone") }
+        /// Звук: громкая связь (en: «Speaker»)
+        static var routeSpeaker: String { Localizer.string("call.route.speaker") }
+        /// Звук: проводные наушники (en: «Headphones»)
+        static var routeWired: String { Localizer.string("call.route.wired") }
+        /// Главная кнопка листа контакту (en: «Call»)
+        static var setupCall: String { Localizer.string("call.setup.call") }
+        /// Галочка: показывать имя в превью ссылки (en: «Show my name in the link preview»)
+        static var setupPreviewName: String { Localizer.string("call.setup.previewName") }
+        /// Главная кнопка листа по ссылке (en: «Send link»)
+        static var setupSendLink: String { Localizer.string("call.setup.sendLink") }
+        /// Заголовок листа набора контакту; аргумент — имя (en: «Call %@»)
+        static func setupTitleContact(_ arg1: String) -> String { Localizer.format("call.setup.titleContact", arg1) }
+        /// Заголовок листа набора по ссылке — CallSetupSheet (en: «Call by link»)
+        static var setupTitleLink: String { Localizer.string("call.setup.titleLink") }
+        /// Лист набора: главная кнопка видеозвонка контакту (en: «Video call»)
+        static var setupVideoCall: String { Localizer.string("call.setup.videoCall") }
+        /// Звонок: соединяемся (en: «Connecting…»)
+        static var stateConnecting: String { Localizer.string("call.state.connecting") }
+        /// Статус: я на удержании (входящий сотовый) (en: «On hold»)
+        static var stateOnHold: String { Localizer.string("call.state.onHold") }
+        /// Собеседник поставил звонок на удержание (en: «The other person put the call on hold»)
+        static var statePeerOnHold: String { Localizer.string("call.state.peerOnHold") }
+        /// Звонок: связь восстанавливается (en: «Reconnecting…»)
+        static var stateReconnecting: String { Localizer.string("call.state.reconnecting") }
+        /// Звонок контакту: звоним (en: «Ringing…»)
+        static var stateRinging: String { Localizer.string("call.state.ringing") }
+        /// Субтитры: моя реплика (en: «You»)
+        static var subtitleMe: String { Localizer.string("call.subtitle.me") }
+        /// Субтитры: реплика собеседника (без имени) (en: «Them»)
+        static var subtitlePeer: String { Localizer.string("call.subtitle.peer") }
+        /// Звонок: камера запрещена в Настройках — видео не включить (en: «Allow the camera in Settings → Inly to turn on video»)
+        static var videoCameraDenied: String { Localizer.string("call.video.cameraDenied") }
+        /// Звонок: собеседник включил камеру, кадров ещё нет (en: «Connecting video…»)
+        static var videoConnecting: String { Localizer.string("call.video.connecting") }
+        /// Звонок: кнопка на своём превью в углу — сменить камеру (VoiceOver) (en: «Flip camera»)
+        static var videoFlipCamera: String { Localizer.string("call.video.flipCamera") }
+        /// Звонок: кнопка баннера «камера запрещена» — открыть Настройки (en: «Open Settings»)
+        static var videoOpenSettings: String { Localizer.string("call.video.openSettings") }
+        /// VoiceOver: QR-код ссылки-звонка (en: «QR code of the call link»)
+        static var waitingQrLabel: String { Localizer.string("call.waiting.qrLabel") }
+        /// Кнопка «Отправить ссылку ещё раз» (en: «Send the link again»)
+        static var waitingShareAgain: String { Localizer.string("call.waiting.shareAgain") }
+        /// Ожидание: подсказка (en: «The call starts as soon as they open the link. Or show them this QR code.»)
+        static var waitingSubtitle: String { Localizer.string("call.waiting.subtitle") }
+        /// Ожидание собеседника по ссылке — CallWaitingView (en: «Waiting for the other person…»)
+        static var waitingTitle: String { Localizer.string("call.waiting.title") }
+        /// Предупреждение: баланс заканчивается (en: «Balance is running out — top up your account»)
+        static var warningBalance: String { Localizer.string("call.warning.balance") }
+        /// Предупреждение: скоро технический предел звонка (en: «The call will end soon — you can call again»)
+        static var warningEndsSoon: String { Localizer.string("call.warning.endsSoon") }
+    }
+
+    /// Раздел chat.
+    enum Chat {
+        /// Чат: изменить / удалить не удалось (en: «Didn't work — check the connection and try again»)
+        static var actionFailed: String { Localizer.string("chat.action.failed") }
+        /// Меню скрепки: камера (en: «Camera»)
+        static var attachCamera: String { Localizer.string("chat.attach.camera") }
+        /// Нет доступа к камере для вложения в чат (ERR-0241) (en: «Allow the camera in Settings → Inly to take photos and videos for chats»)
+        static var attachCameraDenied: String { Localizer.string("chat.attach.cameraDenied") }
+        /// Лист отправки: подсказка поля подписи (en: «Add a caption»)
+        static var attachCaptionPrompt: String { Localizer.string("chat.attach.captionPrompt") }
+        /// Меню скрепки и вид вложения: документ (en: «Document»)
+        static var attachDocument: String { Localizer.string("chat.attach.document") }
+        /// Вложение: скачать (en: «Download»)
+        static var attachDownload: String { Localizer.string("chat.attach.download") }
+        /// Отказ: файл не подготовить (повреждён или формат неизвестен) (en: «Couldn't prepare the file»)
+        static var attachFailurePrepare: String { Localizer.string("chat.attach.failurePrepare") }
+        /// Отказ: суточный предел файлов (en: «Too many files today — try again tomorrow»)
+        static var attachFailureQuota: String { Localizer.string("chat.attach.failureQuota") }
+        /// Отказ: файл больше предела сервера (%lld — мегабайты) (en: «Files up to %lld MB can be sent»)
+        static func attachFailureTooLarge(_ arg1: Int) -> String { Localizer.format("chat.attach.failureTooLarge", arg1) }
+        /// Отказ: тип файла не подходит (en: «This file can't be sent»)
+        static var attachFailureType: String { Localizer.string("chat.attach.failureType") }
+        /// Вложение: файла уже нет ни на телефоне, ни на сервере (en: «File unavailable»)
+        static var attachGone: String { Localizer.string("chat.attach.gone") }
+        /// Лист отправки фото и видео: HD-качество (en: «HD quality»)
+        static var attachHd: String { Localizer.string("chat.attach.hd") }
+        /// Вид вложения в превью чата и цитате: фото (en: «Photo»)
+        static var attachKindPhoto: String { Localizer.string("chat.attach.kindPhoto") }
+        /// Вид вложения: видео (en: «Video»)
+        static var attachKindVideo: String { Localizer.string("chat.attach.kindVideo") }
+        /// Вид вложения: голосовое сообщение (en: «Voice message»)
+        static var attachKindVoice: String { Localizer.string("chat.attach.kindVoice") }
+        /// «Прикрепить» — скрепка композера (VoiceOver), Ф9b (en: «Attach»)
+        static var attachMenu: String { Localizer.string("chat.attach.menu") }
+        /// Вложение: открыть (подсказка VoiceOver) (en: «Open»)
+        static var attachOpen: String { Localizer.string("chat.attach.open") }
+        /// Кнопка подсказки «нет доступа к камере»: страница Inly в Настройках iPhone (ERR-0241) (en: «Open Settings»)
+        static var attachOpenSettings: String { Localizer.string("chat.attach.openSettings") }
+        /// Меню скрепки: фото и видео из галереи (en: «Photos and videos»)
+        static var attachPhotos: String { Localizer.string("chat.attach.photos") }
+        /// Чат: вместо композера — контакт в блоке (en: «You blocked this contact. Unblock them in Info to write.»)
+        static var composerBlocked: String { Localizer.string("chat.composer.blocked") }
+        /// Чат: полоска над композером — изменение сообщения (en: «Editing message»)
+        static var composerEditing: String { Localizer.string("chat.composer.editing") }
+        /// Чат: вместо композера — контакт удалил данные (en: «The contact deleted their data — you can't write to them»)
+        static var composerPeerDeleted: String { Localizer.string("chat.composer.peerDeleted") }
+        /// Чат: подсказка в пустом поле композера (en: «Message»)
+        static var composerPlaceholder: String { Localizer.string("chat.composer.placeholder") }
+        /// Чат: полоска над композером — ответ; аргумент — имя или «Вы» (en: «Reply to %@»)
+        static func composerReplyTo(_ arg1: String) -> String { Localizer.format("chat.composer.replyTo", arg1) }
+        /// Чат: VoiceOver кнопки «Отправить» (en: «Send»)
+        static var composerSend: String { Localizer.string("chat.composer.send") }
+        /// Чат: разделитель дня — сегодня (en: «Today»)
+        static var dayToday: String { Localizer.string("chat.day.today") }
+        /// Чат: разделитель дня — вчера (en: «Yesterday»)
+        static var dayYesterday: String { Localizer.string("chat.day.yesterday") }
+        /// Чат: удалить у всех (en: «Delete for everyone»)
+        static var deleteForEveryone: String { Localizer.string("chat.delete.forEveryone") }
+        /// Чат: удалить у меня (en: «Delete for me»)
+        static var deleteForMe: String { Localizer.string("chat.delete.forMe") }
+        /// Чат: вопрос удаления сообщения (en: «Delete message?»)
+        static var deleteTitle: String { Localizer.string("chat.delete.title") }
+        /// Чат: пустая лента, когда сообщения включены (en: «No messages yet — write or call, and the history will appear here»)
+        static var empty: String { Localizer.string("chat.empty") }
+        /// Чат: не отправлено — контакт у меня в блоке (en: «Not sent — unblock this contact to write»)
+        static var failureBlocked: String { Localizer.string("chat.failure.blocked") }
+        /// Чат: не отправлено — контакт удалил свои данные (en: «Not sent — the contact deleted their data»)
+        static var failureDeleted: String { Localizer.string("chat.failure.deleted") }
+        /// Чат: сообщения выключены на сервере (en: «Messages are temporarily unavailable»)
+        static var failureOff: String { Localizer.string("chat.failure.off") }
+        /// Чат: не отправлено — собеседнику нужно обновить приложение (en: «Not sent — the other person needs to update Inly»)
+        static var failureOutdated: String { Localizer.string("chat.failure.outdated") }
+        /// Чат: не отправлено — модерация (en: «Not sent — the message breaks the rules»)
+        static var failureRejected: String { Localizer.string("chat.failure.rejected") }
+        /// Чат: под неотправленным — повторить касанием (en: «Not sent — tap to try again»)
+        static var failureRetry: String { Localizer.string("chat.failure.retry") }
+        /// Чат: слишком длинное сообщение (en: «The message is too long — shorten it»)
+        static var failureTooLong: String { Localizer.string("chat.failure.tooLong") }
+        /// Чат: слишком много сообщений подряд (en: «Too many messages — try again in a minute»)
+        static var failureTooMany: String { Localizer.string("chat.failure.tooMany") }
+        /// Чат: лист «Переслать» — других контактов нет (en: «No other contacts yet»)
+        static var forwardEmpty: String { Localizer.string("chat.forward.empty") }
+        /// Чат: лист «Переслать» — заголовок (en: «Forward to»)
+        static var forwardTitle: String { Localizer.string("chat.forward.title") }
+        /// Чат: шапка — был(а) в сети; аргумент — дата и время (en: «last seen %@»)
+        static func headerLastSeen(_ arg1: String) -> String { Localizer.format("chat.header.lastSeen", arg1) }
+        /// Чат: шапка — собеседник в сети (en: «online»)
+        static var headerOnline: String { Localizer.string("chat.header.online") }
+        /// Чат: шапка и строка чата — собеседник печатает (en: «typing…»)
+        static var headerTyping: String { Localizer.string("chat.header.typing") }
+        /// Чат: свайп — убрать в архив (en: «Archive»)
+        static var listArchive: String { Localizer.string("chat.list.archive") }
+        /// Список чатов: раздел «Архив» (en: «Archived»)
+        static var listArchiveTitle: String { Localizer.string("chat.list.archiveTitle") }
+        /// Чат: свайп — удалить чат (en: «Delete»)
+        static var listDelete: String { Localizer.string("chat.list.delete") }
+        /// Список чатов: кнопка подтверждения «Удалить чат» (en: «Delete chat»)
+        static var listDeleteConfirm: String { Localizer.string("chat.list.deleteConfirm") }
+        /// Список чатов: пояснение к удалению чата (en: «The contact and the chat history will be removed from this iPhone. If they write again,…»)
+        static var listDeleteMessage: String { Localizer.string("chat.list.deleteMessage") }
+        /// Список чатов: вопрос «Удалить чат с …?» (en: «Delete chat with %@?»)
+        static func listDeleteTitle(_ arg1: String) -> String { Localizer.format("chat.list.deleteTitle", arg1) }
+        /// Список чатов: действие не удалось (en: «Couldn’t change the chat. Check the connection and try again.»)
+        static var listFailed: String { Localizer.string("chat.list.failed") }
+        /// Чат: свайп — без звука (сообщения без уведомлений) (en: «Mute»)
+        static var listMute: String { Localizer.string("chat.list.mute") }
+        /// Чат: VoiceOver — чат без звука (en: «Muted»)
+        static var listMuted: String { Localizer.string("chat.list.muted") }
+        /// Список чатов: кнопка «+» (меню «Добавить контакт» / «Позвонить по ссылке») (en: «New chat»)
+        static var listNewChat: String { Localizer.string("chat.list.newChat") }
+        /// Чат: свайп — закрепить чат вверху списка (en: «Pin»)
+        static var listPin: String { Localizer.string("chat.list.pin") }
+        /// Список чатов: нельзя закрепить больше N чатов (en: «You can pin up to %d chats»)
+        static func listPinLimit(_ arg1: Int) -> String { Localizer.format("chat.list.pinLimit", arg1) }
+        /// Чат: VoiceOver — чат закреплён (en: «Pinned»)
+        static var listPinned: String { Localizer.string("chat.list.pinned") }
+        /// Вкладка и заголовок списка чатов (как в WhatsApp; владелец 15.10) (en: «Chats»)
+        static var listTitle: String { Localizer.string("chat.list.title") }
+        /// Чат: вернуть из архива в список (en: «Unarchive»)
+        static var listUnarchive: String { Localizer.string("chat.list.unarchive") }
+        /// Чат: свайп — снова со звуком (en: «Unmute»)
+        static var listUnmute: String { Localizer.string("chat.list.unmute") }
+        /// Чат: свайп — открепить (en: «Unpin»)
+        static var listUnpin: String { Localizer.string("chat.list.unpin") }
+        /// Чат: меню — копировать (en: «Copy»)
+        static var menuCopy: String { Localizer.string("chat.menu.copy") }
+        /// Чат: меню — удалить (en: «Delete»)
+        static var menuDelete: String { Localizer.string("chat.menu.delete") }
+        /// Чат: меню — изменить (en: «Edit»)
+        static var menuEdit: String { Localizer.string("chat.menu.edit") }
+        /// Чат: меню — переслать (en: «Forward»)
+        static var menuForward: String { Localizer.string("chat.menu.forward") }
+        /// Чат: VoiceOver меню «Ещё» в шапке (en: «More»)
+        static var menuMore: String { Localizer.string("chat.menu.more") }
+        /// Чат: меню — реакция (en: «React»)
+        static var menuReact: String { Localizer.string("chat.menu.react") }
+        /// Чат: меню — ответить (en: «Reply»)
+        static var menuReply: String { Localizer.string("chat.menu.reply") }
+        /// Чат: меню — отправить ещё раз (en: «Send again»)
+        static var menuRetry: String { Localizer.string("chat.menu.retry") }
+        /// Чат: пузырь удалённого у всех сообщения (en: «This message was deleted»)
+        static var messageDeleted: String { Localizer.string("chat.message.deleted") }
+        /// Чат: метка пересланного сообщения (en: «Forwarded»)
+        static var messageForwarded: String { Localizer.string("chat.message.forwarded") }
+        /// Чат: время изменённого сообщения; аргумент — время (en: «%@ · edited»)
+        static func messageMetaEdited(_ arg1: String) -> String { Localizer.format("chat.message.metaEdited", arg1) }
+        /// Чат: вместо текста, если конверт сообщения не расшифровался (SealedMessagesBackend) (en: «🔒 Couldn't decrypt this message»)
+        static var messageUnreadable: String { Localizer.string("chat.message.unreadable") }
+        /// Чат: разделитель перед первым непрочитанным (en: «New messages»)
+        static var newMessages: String { Localizer.string("chat.newMessages") }
+        /// Чат: кнопка плашки и заголовок листа со всеми закреплёнными (C-0056) (en: «Pinned messages»)
+        static var pinnedAll: String { Localizer.string("chat.pinned.all") }
+        /// Чат: плашка закрепа, когда закреплённых несколько; аргументы — номер текущего и сколько всего (C-0056) (en: «Pinned %1$lld of %2$lld»)
+        static func pinnedPosition(_ arg1: Int, _ arg2: Int) -> String { Localizer.format("chat.pinned.position", arg1, arg2) }
+        /// Чат: плашка закреплённого сообщения под шапкой (en: «Pinned message»)
+        static var pinnedTitle: String { Localizer.string("chat.pinned.title") }
+        /// Чат: лист закреплённых — снять все закрепы чата (C-0056) (en: «Unpin all»)
+        static var pinnedUnpinAll: String { Localizer.string("chat.pinned.unpinAll") }
+        /// Список чатов: превью своего сообщения; аргумент — начало текста (en: «You: %@»)
+        static func previewYou(_ arg1: String) -> String { Localizer.format("chat.preview.you", arg1) }
+        /// Чат: меню шапки — поиск по сообщениям (en: «Search»)
+        static var searchAction: String { Localizer.string("chat.search.action") }
+        /// Чат: поиск ничего не нашёл (en: «Nothing found»)
+        static var searchEmpty: String { Localizer.string("chat.search.empty") }
+        /// Чат: поле поиска по сообщениям (en: «Search in chat»)
+        static var searchPrompt: String { Localizer.string("chat.search.prompt") }
+        /// Чат: VoiceOver — доставлено (en: «Delivered»)
+        static var statusDelivered: String { Localizer.string("chat.status.delivered") }
+        /// Чат: VoiceOver — не отправлено (en: «Not sent»)
+        static var statusFailed: String { Localizer.string("chat.status.failed") }
+        /// Чат: VoiceOver — прочитано (en: «Read»)
+        static var statusRead: String { Localizer.string("chat.status.read") }
+        /// Чат: VoiceOver — сообщение отправляется (en: «Sending»)
+        static var statusSending: String { Localizer.string("chat.status.sending") }
+        /// Чат: VoiceOver — отправлено (en: «Sent»)
+        static var statusSent: String { Localizer.string("chat.status.sent") }
+        /// Во время разговора или звонка голосовое не записать и не прослушать (en: «Voice messages can't be recorded or played during a conversation or call»)
+        static var voiceBusy: String { Localizer.string("chat.voice.busy") }
+        /// Запись голосового: замок — без удержания (VoiceOver) (en: «Record hands-free»)
+        static var voiceLock: String { Localizer.string("chat.voice.lock") }
+        /// Нет доступа к микрофону для голосового (en: «Allow the microphone in Settings to record voice messages»)
+        static var voiceMicDenied: String { Localizer.string("chat.voice.micDenied") }
+        /// Голосовое: пауза (VoiceOver) (en: «Pause»)
+        static var voicePause: String { Localizer.string("chat.voice.pause") }
+        /// Голосовое: слушать (VoiceOver) (en: «Play»)
+        static var voicePlay: String { Localizer.string("chat.voice.play") }
+        /// Микрофон композера: подпись VoiceOver и подсказка короткого касания (en: «Hold to record a voice message»)
+        static var voiceRecord: String { Localizer.string("chat.voice.record") }
+        /// Запись голосового: влево — отмена (en: «Slide to cancel»)
+        static var voiceSlideCancel: String { Localizer.string("chat.voice.slideCancel") }
+        /// Голосовое: скорость (%@ — число, «1,5») (en: «%@×»)
+        static func voiceSpeed(_ arg1: String) -> String { Localizer.format("chat.voice.speed", arg1) }
+        /// Чат: «Вы» в цитате ответа и полоске «Ответ …» (en: «You»)
+        static var you: String { Localizer.string("chat.you") }
+    }
+
+    /// Общее: кнопки, статусы, подписи, повторяющиеся на разных экранах.
+    enum Common {
+        /// «Отмена» — SettingsMyDataSection (en: «Cancel»)
+        static var actionCancel: String { Localizer.string("common.action.cancel") }
+        /// «Очистить» — ConversationNotesCard, ConversationTranscriptCard (en: «Clear»)
+        static var actionClear: String { Localizer.string("common.action.clear") }
+        /// «Закрыть» — PaywallScreen, CarPlayAlertAction+Display (en: «Close»)
+        static var actionClose: String { Localizer.string("common.action.close") }
+        /// «Удалить» — SettingsMyDataSection (en: «Delete»)
+        static var actionDelete: String { Localizer.string("common.action.delete") }
+        /// «Готово» — SettingsScreen (en: «Done»)
+        static var actionDone: String { Localizer.string("common.action.done") }
+        /// «Далее» — OnboardingViewModel (en: «Next»)
+        static var actionNext: String { Localizer.string("common.action.next") }
+        /// «Нет подключения к интернету.» — BackendSessionClient, DirectOpenAISessionClient, RealtimeSession (en: «No internet connection.»)
+        static var errorNoInternet: String { Localizer.string("common.error.noInternet") }
+        /// «Конфиденциальность» — ConsentViewModel, PaywallScreen, SettingsPrivacySection (en: «Privacy»)
+        static var linkPrivacy: String { Localizer.string("common.link.privacy") }
+        /// «Настройки» — ConversationHeader, SettingsScreen, TranslatorHeaderView, TranslatorViewModel (en: «Settings»)
+        static var screenSettings: String { Localizer.string("common.screen.settings") }
+    }
+
+    /// Вкладка «Общение»: список, пустое состояние, недавние (2.0).
+    enum Communication {
+        /// Кнопка «Добавить контакт» (en: «Add a contact»)
+        static var actionAddContact: String { Localizer.string("communication.action.addContact") }
+        /// Кнопка «Позвонить по ссылке» — CommunicationEmptyView, CommunicationActionsView (en: «Call by link»)
+        static var actionCallByLink: String { Localizer.string("communication.action.callByLink") }
+        /// Кнопка «Повторить» в карточке ошибки (en: «Try again»)
+        static var actionRetry: String { Localizer.string("communication.action.retry") }
+        /// Лента контакта: входящий звонок (en: «Incoming call»)
+        static var chatCallIncoming: String { Localizer.string("communication.chat.callIncoming") }
+        /// VoiceOver: кнопка звонка в шапке экрана контакта (en: «Call»)
+        static var chatCallLabel: String { Localizer.string("communication.chat.callLabel") }
+        /// Лента контакта: исходящий звонок (en: «Outgoing call»)
+        static var chatCallOutgoing: String { Localizer.string("communication.chat.callOutgoing") }
+        /// Экран контакта: история пуста (en: «No calls yet — make a call and the history will appear here»)
+        static var chatEmpty: String { Localizer.string("communication.chat.empty") }
+        /// Экран контакта: кнопка «Инфо» (карточка контакта) (en: «Info»)
+        static var chatInfo: String { Localizer.string("communication.chat.info") }
+        /// Чат контакта: кнопка «Видеозвонок» в шапке (VoiceOver) (en: «Video call»)
+        static var chatVideoLabel: String { Localizer.string("communication.chat.videoLabel") }
+        /// Подпись контакта: заблокирован (en: «Blocked»)
+        static var contactBlocked: String { Localizer.string("communication.contact.blocked") }
+        /// Подпись контакта: собеседник удалил свои данные (en: «Deleted their data»)
+        static var contactDeleted: String { Localizer.string("communication.contact.deleted") }
+        /// Подпись контакта: давно не в сети (> 14 дней) — подсказка про новый QR (en: «Not online for a while — ask for a new QR code»)
+        static var contactSeenLongAgo: String { Localizer.string("communication.contact.seenLongAgo") }
+        /// Подпись контакта: был в сети недавно (en: «Online recently»)
+        static var contactSeenRecently: String { Localizer.string("communication.contact.seenRecently") }
+        /// Контакт без метки (en: «Inly contact»)
+        static var contactUnnamed: String { Localizer.string("communication.contact.unnamed") }
+        /// Пустое состояние: подзаголовок (en: «Add your people with a link or QR code»)
+        static var emptySubtitle: String { Localizer.string("communication.empty.subtitle") }
+        /// Пустое состояние вкладки: заголовок — CommunicationEmptyView (en: «Your chats will appear here»)
+        static var emptyTitle: String { Localizer.string("communication.empty.title") }
+        /// Карточка: список не загрузился (en: «Couldn't load your contacts.»)
+        static var loadFailed: String { Localizer.string("communication.loadFailed") }
+        /// Ошибка: нет права на контакты — ContactDetailViewModel (en: «No access to contacts — allow it in phone settings»)
+        static var phoneContactsDenied: String { Localizer.string("communication.phoneContacts.denied") }
+        /// Пункт выбора: добавить к выбранному контакту телефона (en: «Add to existing contact»)
+        static var phoneContactsExisting: String { Localizer.string("communication.phoneContacts.existing") }
+        /// Ошибка: запись в Контакты не удалась — ContactDetailViewModel (en: «Couldn't save to contacts»)
+        static var phoneContactsFailed: String { Localizer.string("communication.phoneContacts.failed") }
+        /// Пункт выбора: записать новым контактом телефона (en: «New contact»)
+        static var phoneContactsNew: String { Localizer.string("communication.phoneContacts.new") }
+        /// Строка карточки контакта «Сохранить в контакты» (C-0018) — ContactDetailSheet (en: «Save to contacts»)
+        static var phoneContactsSave: String { Localizer.string("communication.phoneContacts.save") }
+        /// Строка «Убрать из контактов телефона»: контакт уже записан — ContactDetailSheet (en: «Remove from phone contacts»)
+        static var phoneContactsUnlink: String { Localizer.string("communication.phoneContacts.unlink") }
+        /// «Вам не смогут дозвониться — разрешите уведомления Inly» — Предупреждение вкладки «Чаты»: iOS запретила уведомления и VoIP нет — входящий не дойдёт — CommunicationScreen.reachabilityBanner (en: «People can't reach you — allow notifications for Inly»)
+        static var readinessUnreachable: String { Localizer.string("communication.readiness.unreachable") }
+        /// Недавние: подпись «дата · длительность»; аргументы — дата и длительность (en: «%1$@ · %2$@»)
+        static func recentDetail(_ arg1: String, _ arg2: String) -> String { Localizer.format("communication.recent.detail", arg1, arg2) }
+        /// Недавние: входящий; аргумент — имя (en: «From %@»)
+        static func recentIncoming(_ arg1: String) -> String { Localizer.format("communication.recent.incoming", arg1) }
+        /// Недавние: не дозвонились (en: «No answer»)
+        static var recentNotAnswered: String { Localizer.string("communication.recent.notAnswered") }
+        /// Недавние: исходящий контакту; аргумент — имя (en: «To %@»)
+        static func recentOutgoing(_ arg1: String) -> String { Localizer.format("communication.recent.outgoing", arg1) }
+        /// Недавние: исходящий по ссылке (en: «Call by link»)
+        static var recentOutgoingLink: String { Localizer.string("communication.recent.outgoingLink") }
+        /// Поле поиска по контактам (en: «Search contacts»)
+        static var searchPrompt: String { Localizer.string("communication.search.prompt") }
+        /// Заголовок секции «Контакты» (en: «Contacts»)
+        static var sectionContacts: String { Localizer.string("communication.section.contacts") }
+        /// Конфиденциальность: «был(а) в сети» и «в сети» (en: «Last seen & online»)
+        static var settingsLastSeen: String { Localizer.string("communication.settings.lastSeen") }
+        /// Конфиденциальность: пояснение — взаимно (en: «If you turn this off, others won’t see when you were online, and you won’t see theirs.»)
+        static var settingsLastSeenFooter: String { Localizer.string("communication.settings.lastSeenFooter") }
+        /// Настройки → Общение: фото профиля (en: «Profile photo»)
+        static var settingsPhoto: String { Localizer.string("communication.settings.photo") }
+        /// Фото профиля: выбрать из галереи (en: «Choose photo»)
+        static var settingsPhotoChoose: String { Localizer.string("communication.settings.photoChoose") }
+        /// Фото профиля: не сохранилось (en: «Couldn’t save the photo. Check the connection and try again.»)
+        static var settingsPhotoFailed: String { Localizer.string("communication.settings.photoFailed") }
+        /// Фото профиля: кто видит (en: «Your contacts see your photo, and so does the person you call by link if “Show my name”…»)
+        static var settingsPhotoFooter: String { Localizer.string("communication.settings.photoFooter") }
+        /// Фото профиля: удалить (en: «Remove photo»)
+        static var settingsPhotoRemove: String { Localizer.string("communication.settings.photoRemove") }
+        /// Настройки → Общение: переход «Конфиденциальность в чатах» (en: «Chat privacy»)
+        static var settingsPrivacy: String { Localizer.string("communication.settings.privacy") }
+        /// Конфиденциальность: настройки не загрузились или не сохранились (en: «Settings are unavailable — check the connection and try again.»)
+        static var settingsPrivacyFailed: String { Localizer.string("communication.settings.privacyFailed") }
+        /// Конфиденциальность: отчёты о прочтении (en: «Read receipts»)
+        static var settingsReadReceipts: String { Localizer.string("communication.settings.readReceipts") }
+        /// Конфиденциальность: пояснение к отчётам — взаимно (en: «If you turn this off, others won’t see that you read their messages, and you won’t see …»)
+        static var settingsReadReceiptsFooter: String { Localizer.string("communication.settings.readReceiptsFooter") }
+        /// Настройки → Общение: начинать звонок на громкой связи (en: «Start calls on speaker»)
+        static var settingsStartOnSpeaker: String { Localizer.string("communication.settings.startOnSpeaker") }
+        /// Пояснение к переключателю (en: «Without headphones a call starts at your ear, like a regular phone call. Turn this on t…»)
+        static var settingsStartOnSpeakerFooter: String { Localizer.string("communication.settings.startOnSpeakerFooter") }
+        /// Подпись вкладки «Общение» и заголовок экрана — AppTab+Display, CommunicationScreen (en: «Chats»)
+        static var tabTitle: String { Localizer.string("communication.tabTitle") }
+        /// Карточка: звонки выключены на сервере (features.calls = false) (en: «Calls are temporarily unavailable. Please try again later.»)
+        static var unavailable: String { Localizer.string("communication.unavailable") }
+    }
+
+    /// Контакт: «Как записать?», карточка, блок, «Заблокированные» (2.0).
+    enum Contact {
+        /// Контакт добавлен (en: «Contact added»)
+        static var added: String { Localizer.string("contact.added") }
+        /// Пусто (en: «No one is blocked»)
+        static var blockedEmpty: String { Localizer.string("contact.blocked.empty") }
+        /// Гость по ссылке (en: «Link guest»)
+        static var blockedGuest: String { Localizer.string("contact.blocked.guest") }
+        /// Подпись гостя; аргумент — дата блока (en: «%@ · blocked for 24 hours»)
+        static func blockedGuestDetail(_ arg1: String) -> String { Localizer.format("contact.blocked.guestDetail", arg1) }
+        /// Экран «Заблокированные» — BlockedContactsScreen (en: «Blocked»)
+        static var blockedTitle: String { Localizer.string("contact.blocked.title") }
+        /// Кнопка «Заблокировать» (en: «Block»)
+        static var detailBlock: String { Localizer.string("contact.detail.block") }
+        /// Подтверждение блока (en: «They won't be able to call or message you»)
+        static var detailBlockConfirm: String { Localizer.string("contact.detail.blockConfirm") }
+        /// Кнопка «Позвонить» (en: «Call»)
+        static var detailCall: String { Localizer.string("contact.detail.call") }
+        /// Кнопка «Удалить контакт» (en: «Delete contact»)
+        static var detailDelete: String { Localizer.string("contact.detail.delete") }
+        /// Кнопка «Переименовать» (en: «Rename»)
+        static var detailRename: String { Localizer.string("contact.detail.rename") }
+        /// Кнопка «Разблокировать» (en: «Unblock»)
+        static var detailUnblock: String { Localizer.string("contact.detail.unblock") }
+        /// «Медиа и файлы»: пусто (en: «Photos, videos and documents from this chat will appear here»)
+        static var mediaEmpty: String { Localizer.string("contact.media.empty") }
+        /// «Инфо» контакта: медиа и файлы чата (en: «Media and files»)
+        static var mediaTitle: String { Localizer.string("contact.media.title") }
+        /// Пояснение: метка только на устройстве (en: «Only you see this name»)
+        static var nameFootnote: String { Localizer.string("contact.name.footnote") }
+        /// Кнопка «Сохранить» (en: «Save»)
+        static var nameSave: String { Localizer.string("contact.name.save") }
+        /// Поле «Как записать?» после погашения — ContactNameSheet (en: «Name this contact»)
+        static var nameTitle: String { Localizer.string("contact.name.title") }
+    }
+
+    /// Демо-данные для скриншотов (только DEBUG).
+    enum Demo {
+        /// «Давай, в 8?» — ChatPreviewData (мой ответ на моём языке) (en: «Sure, at 8?»)
+        static var chatMyLine1: String { Localizer.string("demo.chat.myLine1") }
+        /// «Привет! Созвонимся вечером?» — ChatPreviewData (входящее собеседника, переведено на мой язык) (en: «Hi! Shall we call tonight?»)
+        static var chatPeerLine1: String { Localizer.string("demo.chat.peerLine1") }
+        /// «Отлично, до встречи!» — ChatPreviewData (входящее собеседника, переведено на мой язык) (en: «Perfect, see you later!»)
+        static var chatPeerLine2: String { Localizer.string("demo.chat.peerLine2") }
+    }
+
+    /// Ссылка «Общения», открытая на iPhone с Inly: ответ на звонок, «Добавить в контакты?» (2.0).
+    enum Incoming {
+        /// Кнопка «Ответить» (en: «Answer»)
+        static var callAnswer: String { Localizer.string("incoming.call.answer") }
+        /// Кнопка «Отклонить» (en: «Decline»)
+        static var callDecline: String { Localizer.string("incoming.call.decline") }
+        /// Звонок по ссылке: заголовок; аргумент — имя звонящего (en: «%@ is calling you via Inly»)
+        static func callTitle(_ arg1: String) -> String { Localizer.format("incoming.call.title", arg1) }
+        /// Звонок по ссылке без имени (en: «You're being called via Inly»)
+        static var callTitleNoName: String { Localizer.string("incoming.call.titleNoName") }
+        /// Кнопка «Добавить в контакты» (en: «Add to contacts»)
+        static var contactAdd: String { Localizer.string("incoming.contact.add") }
+        /// Приглашение: заголовок; аргумент — имя пригласившего (en: «%@ wants to add you on Inly»)
+        static func contactTitle(_ arg1: String) -> String { Localizer.format("incoming.contact.title", arg1) }
+        /// Приглашение без имени (en: «Add to your Inly contacts?»)
+        static var contactTitleNoName: String { Localizer.string("incoming.contact.titleNoName") }
+        /// Ссылка не работает — IncomingLinkSheet, отказ (en: «This link doesn't work»)
+        static var failedTitle: String { Localizer.string("incoming.failedTitle") }
+        /// Проверяем ссылку — IncomingLinkSheet (en: «Checking the link…»)
+        static var loading: String { Localizer.string("incoming.loading") }
+    }
+
+    /// Приглашение в контакты: «Мой QR», сканер, ручной код, текст для отправки (2.0).
+    enum Invite {
+        /// Ошибка: приглашение не действует (en: «This invite no longer works — ask for a new one»)
+        static var errorExpired: String { Localizer.string("invite.error.expired") }
+        /// Ошибка: код не найден (en: «Code not found — check it and try again»)
+        static var errorNotFound: String { Localizer.string("invite.error.notFound") }
+        /// Ошибка: своё приглашение (en: «This is your own invitation»)
+        static var errorOwn: String { Localizer.string("invite.error.own") }
+        /// Ошибка: контакт не добавить (блок не называется) (en: «Couldn't add this contact»)
+        static var errorUnreachable: String { Localizer.string("invite.error.unreachable") }
+        /// Пояснение под вопросом подтверждения (en: «The link and the QR code will stop working.»)
+        static var listConfirmMessage: String { Localizer.string("invite.list.confirmMessage") }
+        /// Вопрос подтверждения отзыва (en: «Revoke this invitation?»)
+        static var listConfirmTitle: String { Localizer.string("invite.list.confirmTitle") }
+        /// Пустой список (en: «No active invitations»)
+        static var listEmpty: String { Localizer.string("invite.list.empty") }
+        /// Срок действия кода; аргумент — дата «13 окт., 14:32» (en: «Valid until %@»)
+        static func listExpires(_ arg1: String) -> String { Localizer.format("invite.list.expires", arg1) }
+        /// Кнопка «Мои приглашения» на вкладке «Мой QR» (en: «My invitations»)
+        static var listOpen: String { Localizer.string("invite.list.open") }
+        /// Текст (en: «My permanent link · revoke to get a new one»).
+        static var listPersonal: String { Localizer.string("invite.list.personal") }
+        /// Кнопка повтора после ошибки загрузки (en: «Try again»)
+        static var listRetry: String { Localizer.string("invite.list.retry") }
+        /// Кнопка «Отозвать» в строке и в подтверждении (en: «Revoke»)
+        static var listRevoke: String { Localizer.string("invite.list.revoke") }
+        /// Заголовок списка «Мои приглашения» — InviteListView (en: «My invitations»)
+        static var listTitle: String { Localizer.string("invite.list.title") }
+        /// Код приглашения для ручного ввода; аргумент — код XXXX-XXXX (en: «Code: %@»)
+        static func myQRCode(_ arg1: String) -> String { Localizer.format("invite.myQR.code", arg1) }
+        /// Подсказка под QR (en: «Have the other person point the camera at this code»)
+        static var myQRHint: String { Localizer.string("invite.myQR.hint") }
+        /// VoiceOver: QR-код приглашения (en: «QR code of your invitation»)
+        static var myQRLabel: String { Localizer.string("invite.myQR.label") }
+        /// Создаётся код (en: «Creating your code…»)
+        static var myQRLoading: String { Localizer.string("invite.myQR.loading") }
+        /// Кнопка после ввода имени (en: «Continue»)
+        static var nameContinue: String { Localizer.string("invite.name.continue") }
+        /// Пояснение под полем имени (en: «The other person will see this name»)
+        static var nameFootnote: String { Localizer.string("invite.name.footnote") }
+        /// Подсказка поля имени и запасное имя (en: «Inly user»)
+        static var namePrompt: String { Localizer.string("invite.name.prompt") }
+        /// Поле «Как вас называть?» (en: «Your name»)
+        static var nameTitle: String { Localizer.string("invite.name.title") }
+        /// Кнопка «Добавить» по коду (en: «Add»)
+        static var scanAdd: String { Localizer.string("invite.scan.add") }
+        /// Нет разрешения на камеру (en: «Allow the camera in Settings → Inly to scan QR codes — or enter the code below»)
+        static var scanCameraDenied: String { Localizer.string("invite.scan.cameraDenied") }
+        /// Подсказка в пустом поле ручного кода (формат кода; переводить не нужно) (en: «XXXX-XXXX»)
+        static var scanCodePlaceholder: String { Localizer.string("invite.scan.codePlaceholder") }
+        /// Подсказка сканера (en: «Point the camera at the other person's QR code»)
+        static var scanHint: String { Localizer.string("invite.scan.hint") }
+        /// Отсканирован не код Inly (en: «This doesn't look like an Inly code»)
+        static var scanInvalid: String { Localizer.string("invite.scan.invalid") }
+        /// Поле ручного ввода кода (en: «Invite code»)
+        static var scanManualTitle: String { Localizer.string("invite.scan.manualTitle") }
+        /// «Мой QR»: выбрать контакт iPhone и отправить ему приглашение в «Сообщениях» (en: «Send to a contact»)
+        static var sendToContact: String { Localizer.string("invite.sendToContact") }
+        /// Текст ссылки-звонка на языке получателя; аргумент — ссылка (en: «Join my call in Inly — no app needed: %@»)
+        static func shareCallText(_ arg1: String) -> String { Localizer.format("invite.share.callText", arg1) }
+        /// Текст приглашения в контакты на языке получателя; аргумент — ссылка (en: «Add me in Inly: %@»)
+        static func shareContactText(_ arg1: String) -> String { Localizer.format("invite.share.contactText", arg1) }
+        /// Кнопка «Поделиться ссылкой» (en: «Share link»)
+        static var shareLink: String { Localizer.string("invite.shareLink") }
+        /// Вкладка листа «Мой QR» (en: «My QR»)
+        static var tabMyQR: String { Localizer.string("invite.tab.myQR") }
+        /// Вкладка листа «Сканировать» (en: «Scan»)
+        static var tabScan: String { Localizer.string("invite.tab.scan") }
+        /// Подсказка: контакты привязаны к iPhone (en: «Contacts are stored on this iPhone. On a new phone, add them again by QR code.»)
+        static var tiedToPhone: String { Localizer.string("invite.tiedToPhone") }
+        /// Заголовок листа «Добавить контакт» — InviteSheet (en: «Add a contact»)
+        static var title: String { Localizer.string("invite.title") }
+    }
+
+    /// Настройки → «Связанные устройства» (C-0040, ADR-055).
+    enum LinkedDevices {
+        /// Отказ камеры в листе со сканером — LinkedDevicesScreen (en: «Camera access is needed.»)
+        static var cameraDenied: String { Localizer.string("linkedDevices.cameraDenied") }
+        /// Привязанный компьютер без имени — LinkedDevicesViewModel (en: «Computer»)
+        static var computer: String { Localizer.string("linkedDevices.computer") }
+        /// Отказ: код привязки устарел — LinkedDevicesViewModel (en: «The code has expired. Refresh the QR code on your computer.»)
+        static var errorCodeExpired: String { Localizer.string("linkedDevices.errorCodeExpired") }
+        /// Отказ: привязано 4 устройства — LinkedDevicesViewModel (en: «You can link at most 4 devices.»)
+        static var errorTooMany: String { Localizer.string("linkedDevices.errorTooMany") }
+        /// Пояснение под списком устройств — LinkedDevicesScreen (en: «Up to 4 devices can be linked to your account.»)
+        static var footer: String { Localizer.string("linkedDevices.footer") }
+        /// Когда устройство было в сети; аргумент — дата — LinkedDevicesViewModel (en: «Last seen %@»)
+        static func lastSeen(_ arg1: String) -> String { Localizer.format("linkedDevices.lastSeen", arg1) }
+        /// Кнопка под списком и заголовок листа со сканером — LinkedDevicesScreen (en: «Link a device»)
+        static var link: String { Localizer.string("linkedDevices.link") }
+        /// Когда устройство привязано; аргумент — дата — LinkedDevicesViewModel (en: «Linked %@»)
+        static func linkedAt(_ arg1: String) -> String { Localizer.format("linkedDevices.linkedAt", arg1) }
+        /// Кнопка при отказе камеры — LinkedDevicesScreen (en: «Open settings»)
+        static var openSettings: String { Localizer.string("linkedDevices.openSettings") }
+        /// Платформа привязанного телефона: Android — LinkedDevicesViewModel (en: «Android»)
+        static var platformAndroid: String { Localizer.string("linkedDevices.platformAndroid") }
+        /// Платформа привязанного телефона: iPhone — LinkedDevicesViewModel (en: «iPhone»)
+        static var platformIos: String { Localizer.string("linkedDevices.platformIos") }
+        /// Подсказка под окном сканера — LinkedDevicesScreen (en: «Open Inly on your computer and point your phone camera at the QR code.»)
+        static var scanHint: String { Localizer.string("linkedDevices.scanHint") }
+        /// Это устройство в списке — LinkedDevicesScreen (en: «This phone»)
+        static var thisPhone: String { Localizer.string("linkedDevices.thisPhone") }
+        /// Заголовок экрана и пункт Настроек — LinkedDevicesScreen, SettingsCommunicationSection (en: «Linked devices»)
+        static var title: String { Localizer.string("linkedDevices.title") }
+        /// Кнопка у привязанного устройства — LinkedDevicesScreen (en: «Unlink»)
+        static var unlink: String { Localizer.string("linkedDevices.unlink") }
+        /// Пояснение под вопросом об отвязке — LinkedDevicesScreen (en: «It will be signed out of Inly and its messages will be erased.»)
+        static var unlinkConfirm: String { Localizer.string("linkedDevices.unlinkConfirm") }
+        /// Вопрос об отвязке; аргумент — имя устройства — LinkedDevicesScreen (en: «Unlink %@?»)
+        static func unlinkConfirmTitle(_ arg1: String) -> String { Localizer.format("linkedDevices.unlinkConfirmTitle", arg1) }
+    }
+
+    /// Онбординг (первый запуск).
+    enum Onboarding {
+        /// «Пропустить» — OnboardingTopBar, OnboardingViewModel (en: «Skip»)
+        static var actionSkip: String { Localizer.string("onboarding.action.skip") }
+        /// «Начать» — OnboardingViewModel (en: «Start»)
+        static var actionStart: String { Localizer.string("onboarding.action.start") }
+        /// «Аккаунт создаётся сам при первом запуске. Добавляйте своих по ссылке или QR-коду.» — OnboardingPage+Display (en: «Your account is made on first launch. Add your people with a link or a QR code.»)
+        static var inviteText: String { Localizer.string("onboarding.invite.text") }
+        /// «Без номера и почты» — OnboardingPage+Display (en: «No phone, no email»)
+        static var inviteTitle: String { Localizer.string("onboarding.invite.title") }
+        /// «Семья, друзья и коллеги в одном месте. Пишите и звоните, где бы вы ни были.» — OnboardingPage+Display (en: «Family, friends and teammates in one place. Write and call wherever you are.»)
+        static var peopleText: String { Localizer.string("onboarding.people.text") }
+        /// «Свои — рядом» — OnboardingPage+Display (en: «Your people, close»)
+        static var peopleTitle: String { Localizer.string("onboarding.people.title") }
+        /// «История хранится на ваших устройствах. Сервер держит сообщение только до доставки.» — OnboardingPage+Display (en: «History lives on your devices. The server keeps a message only until it is delivered.»)
+        static var privacyText: String { Localizer.string("onboarding.privacy.text") }
+        /// «Переписка — у вас» — OnboardingPage+Display (en: «Chats stay with you»)
+        static var privacyTitle: String { Localizer.string("onboarding.privacy.title") }
+        /// «Видеть и слышать своих в хорошем качестве. Обычный звонок, только ближе.» — OnboardingPage+Display (en: «Hear and see your people in good quality. A normal call, only closer.»)
+        static var videoText: String { Localizer.string("onboarding.video.text") }
+        /// «Голос и видео» — OnboardingPage+Display (en: «Voice and video»)
+        static var videoTitle: String { Localizer.string("onboarding.video.title") }
+    }
+
+    /// Лист «Баланс»: пакеты и покупки.
+    enum Paywall {
+        /// «Пополнение пока недоступно. Проверьте связь и попробуйте ещё раз.» — PaywallCatalogueStatusCard, PaywallViewModel, SettingsMyDataSection (en: «Top-ups aren't available right now. Check your connection and try again.»)
+        static var errorUnavailable: String { Localizer.string("paywall.error.unavailable") }
+    }
+
+    /// Раздел push.
+    enum Push {
+        /// Пуш входящего звонка без CallKit (сервер, loc-key; ERR-0207, 12.10) — call-push.mjs (en: «Someone is calling you in Inly — open the app to answer.»)
+        static var callIncoming: String { Localizer.string("push.call.incoming") }
+        /// Пуш звонящему: собеседник открыл ссылку звонка (сервер, loc-key; ERR-0207) — call-push.mjs (en: «The person opened your call link — call them now?»)
+        static var callLinkOpened: String { Localizer.string("push.call.linkOpened") }
+        /// Пуш пропущенного звонка (сервер, loc-key; ERR-0207) — call-push.mjs (en: «Missed call in Inly.»)
+        static var callMissed: String { Localizer.string("push.call.missed") }
+        /// Пуш звонящему: собеседник снова на связи (сервер, loc-key; ERR-0207) — call-push.mjs (en: «Your contact is back online — call back?»)
+        static var callPeerBack: String { Localizer.string("push.call.peerBack") }
+        /// Кнопка «Разрешить» листа уведомлений — PushConsentScreen (en: «Allow»)
+        static var consentActionAllow: String { Localizer.string("push.consent.action.allow") }
+        /// Кнопка «Не сейчас» листа уведомлений — PushConsentScreen (en: «Not now»)
+        static var consentActionLater: String { Localizer.string("push.consent.action.later") }
+        /// Текст согласия под пунктами листа уведомлений (явное согласие на советы и новости, Guideline 4.5.4) — PushConsentScreen (en: «By tapping “Allow”, you agree to receive notifications from Inly, including tips and ne…»)
+        static var consentFooter: String { Localizer.string("push.consent.footer") }
+        /// Навигационный заголовок листа согласия на уведомления — PushConsentScreen (en: «Notifications»)
+        static var consentNavigation: String { Localizer.string("push.consent.navigation") }
+        /// Пункт листа уведомлений: отложенные звонок и сообщение — PushConsentPoint+Display (en: «New messages and calls reach you even when the screen is off.»)
+        static var consentPointActions: String { Localizer.string("push.consent.point.actions") }
+        /// Пункт листа уведомлений: новости редко и днём — PushConsentPoint+Display (en: «News from Inly — rarely, in the daytime, at most once a day.»)
+        static var consentPointNews: String { Localizer.string("push.consent.point.news") }
+        /// Пункт листа уведомлений: советы о возможностях — PushConsentPoint+Display (en: «Tips about calls and messages in Inly.»)
+        static var consentPointTips: String { Localizer.string("push.consent.point.tips") }
+        /// Заголовок листа согласия на уведомления (26.09, ADR-0018) — PushConsentScreen (en: «Let Inly keep you posted»)
+        static var consentTitle: String { Localizer.string("push.consent.title") }
+        /// Пуш сервера «Новое сообщение» (loc-key, без имени и текста) (en: «New message in Inly»)
+        static var messageNew: String { Localizer.string("push.message.new") }
+        /// Уведомление о сообщении: действие «Ответить» (en: «Reply»)
+        static var messageReply: String { Localizer.string("push.message.reply") }
+        /// Уведомление о сообщении: подсказка поля ответа (en: «Message»)
+        static var messageReplyPlaceholder: String { Localizer.string("push.message.replyPlaceholder") }
+        /// Уведомление о сообщении: кнопка поля ответа (en: «Send»)
+        static var messageReplySend: String { Localizer.string("push.message.replySend") }
+    }
+
+    /// Соединение с моделью (Realtime).
+    enum Realtime {
+        /// Запасной текст ошибки соединения с моделью, если сервер не прислал описания. (en: «Unknown error. Try again.»)
+        static var errorUnknown: String { Localizer.string("realtime.error.unknown") }
+    }
+
+    /// Экран «Настройки».
+    enum Settings {
+        /// «Тёмная» — AppAppearance+Display (en: «Dark»)
+        static var appearanceDarkTitle: String { Localizer.string("settings.appearance.dark.title") }
+        /// «Оформление» — заголовок раздела темы, SettingsAppearanceSection (en: «Appearance»)
+        static var appearanceHeader: String { Localizer.string("settings.appearance.header") }
+        /// «Светлая» — AppAppearance+Display (en: «Light»)
+        static var appearanceLightTitle: String { Localizer.string("settings.appearance.light.title") }
+        /// «Тема» — подпись выбора темы, SettingsAppearanceSection (en: «Theme»)
+        static var appearancePicker: String { Localizer.string("settings.appearance.picker") }
+        /// «Системная» — тема как в системе iPhone, AppAppearance+Display (en: «System»)
+        static var appearanceSystemTitle: String { Localizer.string("settings.appearance.system.title") }
+        /// «Только для владельца: APP_TOKEN из .env на сервере даёт безлимит. Пусто — приложение само регистрирует устройство и получает стартовый баланс. Хранится в Keychain. Это не ключ OpenAI.» — DeveloperAppTokenSection (en: «Owner only: APP_TOKEN from .env on the server gives unlimited use. Empty — the app regi…»)
+        static var backendAppTokenFooter: String { Localizer.string("settings.backend.appToken.footer") }
+        /// «Токен приложения» — DeveloperAppTokenSection (en: «App token»)
+        static var backendAppTokenHeader: String { Localizer.string("settings.backend.appToken.header") }
+        /// «APP_TOKEN с сервера» — DeveloperAppTokenSection (en: «APP_TOKEN from the server»)
+        static var backendAppTokenPlaceholder: String { Localizer.string("settings.backend.appToken.placeholder") }
+        /// «Адрес сервера Inly. Обычно менять не нужно — только для проверки на своём сервере.» — DeveloperBackendURLSection, SettingsViewModel+Developer (en: «The Inly server address. You normally don’t need to change it — only for testing on you…»)
+        static var backendUrlFooter: String { Localizer.string("settings.backend.url.footer") }
+        /// «Адрес backend» — DeveloperBackendURLSection (en: «Backend address»)
+        static var backendUrlHeader: String { Localizer.string("settings.backend.url.header") }
+        /// «Адрес должен начинаться с https:// и содержать имя сервера.» — DeveloperBackendURLSection, SettingsViewModel+Developer (en: «The address must start with https:// and contain a server name.»)
+        static var backendUrlInvalid: String { Localizer.string("settings.backend.url.invalid") }
+        /// Подсказка в поле адреса сервера (DEBUG): пример адреса — DeveloperBackendURLSection (en: «https://api.example.com»)
+        static var backendUrlPlaceholder: String { Localizer.string("settings.backend.url.placeholder") }
+        /// «Звонки» — Заголовок раздела Настроек: настройки звонков — SettingsCommunicationSection (en: «Calls»)
+        static var callsHeader: String { Localizer.string("settings.calls.header") }
+        /// «Удалить мои данные на сервере» — SettingsDeleteState+Display (en: «Delete my data on the server»)
+        static var dataDelete: String { Localizer.string("settings.data.delete") }
+        /// «Сотрём ваш баланс и историю на сервере. Стартовые токены повторно не начислятся.» — SettingsMyDataSection (en: «Your balance and history on the server will be erased. Starting tokens won't be granted…»)
+        static var dataDeleteConfirmMessage: String { Localizer.string("settings.data.deleteConfirm.message") }
+        /// «Удалить данные устройства на сервере?» — SettingsMyDataSection (en: «Delete this device’s data on the server?»)
+        static var dataDeleteConfirmTitle: String { Localizer.string("settings.data.deleteConfirm.title") }
+        /// «Не удалось: %@» — SettingsDeleteState+Display (en: «Failed: %@»)
+        static func dataDeleteFailed(_ arg1: String) -> String { Localizer.format("settings.data.deleteFailed", arg1) }
+        /// «Данные удалены» — SettingsDeleteState+Display (en: «Data deleted»)
+        static var dataDeleted: String { Localizer.string("settings.data.deleted") }
+        /// «Удаляю…» — SettingsDeleteState+Display (en: «Deleting…»)
+        static var dataDeleting: String { Localizer.string("settings.data.deleting") }
+        /// «Аккаунт не нужен. После удаления стартовые токены повторно не начисляются.» — SettingsMyDataSection (en: «No account needed. Starting tokens are not granted again after deletion.»)
+        static var dataFooter: String { Localizer.string("settings.data.footer") }
+        /// «Мои данные» — SettingsMyDataSection (en: «My data»)
+        static var dataHeader: String { Localizer.string("settings.data.header") }
+        /// «Подсказки» — SettingsHelpSection (en: «Tips»)
+        static var helpHeader: String { Localizer.string("settings.help.header") }
+        /// «Как пользоваться приложением» — SettingsHelpSection (en: «How to use the app»)
+        static var helpOnboarding: String { Localizer.string("settings.help.onboarding") }
+        /// «Оценить Inly в App Store» — SettingsHelpSection (en: «Rate Inly on the App Store»)
+        static var helpRateApp: String { Localizer.string("settings.help.rateApp") }
+        /// «Сообщения» — Заголовок раздела Настроек: перевод входящих, конфиденциальность, хранилище — SettingsCommunicationSection (en: «Messages»)
+        static var messagesHeader: String { Localizer.string("settings.messages.header") }
+        /// Кнопка раздела «Уведомления»: системный запрос, если iOS ещё не спрашивала — SettingsNotificationsSection (en: «Turn on notifications»)
+        static var notificationsEnable: String { Localizer.string("settings.notifications.enable") }
+        /// Пояснение раздела «Уведомления», когда iOS разрешает показ — SettingsViewModel (en: «Tips and news come rarely, in the daytime, at most once a day. New messages and calls a…»)
+        static var notificationsFooter: String { Localizer.string("settings.notifications.footer") }
+        /// Пояснение раздела «Уведомления», когда показ запрещён в настройках iOS — SettingsViewModel (en: «Notifications for Inly are turned off in the iPhone Settings.»)
+        static var notificationsFooterDenied: String { Localizer.string("settings.notifications.footerDenied") }
+        /// Заголовок раздела «Уведомления» в Настройках (26.09) — SettingsNotificationsSection (en: «Notifications»)
+        static var notificationsHeader: String { Localizer.string("settings.notifications.header") }
+        /// Кнопка раздела «Уведомления»: открыть настройки iOS — SettingsNotificationsSection (en: «Open iPhone Settings»)
+        static var notificationsOpenSystemSettings: String { Localizer.string("settings.notifications.openSystemSettings") }
+        /// Выключатель «Советы и новости» в Настройках — SettingsNotificationsSection (en: «Tips and news»)
+        static var notificationsTips: String { Localizer.string("settings.notifications.tips") }
+        /// «Политика конфиденциальности» — SettingsPrivacySection (en: «Privacy policy»)
+        static var privacyPolicyLink: String { Localizer.string("settings.privacy.policyLink") }
+        /// «Профиль» — Заголовок раздела Настроек: фото и имя — SettingsCommunicationSection (en: «Profile»)
+        static var profileHeader: String { Localizer.string("settings.profile.header") }
+        /// Настройки (DEBUG): состояние «настроено». (en: «Done»)
+        static var stateConfigured: String { Localizer.string("settings.state.configured") }
+        /// «Не заполнено» — DeveloperStateSection, SettingsViewModel+Developer (en: «Not set»)
+        static var stateNotConfigured: String { Localizer.string("settings.state.notConfigured") }
+        /// «Состояние» — DeveloperStateSection (en: «Status»)
+        static var stateTitle: String { Localizer.string("settings.state.title") }
+        /// Правило автозагрузки: всегда (en: «Wi‑Fi and cellular»)
+        static var storageAlways: String { Localizer.string("settings.storage.always") }
+        /// Заголовок: автозагрузка вложений (en: «Auto-download»)
+        static var storageAutoDownload: String { Localizer.string("settings.storage.autoDownload") }
+        /// Кнопка: удалить файлы вложений с телефона (en: «Delete files»)
+        static var storageClear: String { Localizer.string("settings.storage.clear") }
+        /// Вопрос перед удалением файлов (en: «Delete all photos, videos and documents from chats on this iPhone? Messages stay; files…»)
+        static var storageClearConfirm: String { Localizer.string("settings.storage.clearConfirm") }
+        /// Автозагрузка: документы (en: «Documents»)
+        static var storageDocuments: String { Localizer.string("settings.storage.documents") }
+        /// Пояснение под автозагрузкой (en: «Voice messages are always downloaded. Files stay only on your phones — the server delet…»)
+        static var storageFooter: String { Localizer.string("settings.storage.footer") }
+        /// Правило автозагрузки: никогда (en: «Never»)
+        static var storageNever: String { Localizer.string("settings.storage.never") }
+        /// Автозагрузка: фото (en: «Photos»)
+        static var storagePhotos: String { Localizer.string("settings.storage.photos") }
+        /// Настройки → «Данные и хранилище» (Ф9b) (en: «Data and storage»)
+        static var storageTitle: String { Localizer.string("settings.storage.title") }
+        /// Размер файлов вложений на телефоне (en: «Files on this iPhone»)
+        static var storageUsed: String { Localizer.string("settings.storage.used") }
+        /// Автозагрузка: видео (en: «Videos»)
+        static var storageVideos: String { Localizer.string("settings.storage.videos") }
+        /// Правило автозагрузки: только Wi‑Fi (en: «Wi‑Fi only»)
+        static var storageWifi: String { Localizer.string("settings.storage.wifi") }
+    }
+}

@@ -1,0 +1,119 @@
+/*
+ * ChatTimeline.kt
+ * Inly Android · Features · Общение · Чат · Вид
+ *
+ * Что делает: лента чата: список снизу вверх (новые внизу), разделители дней, «Новые сообщения», пузыри; сама
+ * прокручивается к сообщению, которое попросили показать, и вниз при новом своём сообщении.
+ * Зачем: общее место показа сообщений; пустой чат показывает подсказку.
+ * Связи: ChatUiState, ChatBubbleItem; кит — InlyDaySeparator.
+ */
+
+package chat.inly.messenger.features.communication.chat.views
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import chat.inly.messenger.core.R
+import chat.inly.messenger.designsystem.components.communication.InlyDaySeparator
+import chat.inly.messenger.designsystem.components.communication.InlyEventBubble
+import chat.inly.messenger.designsystem.components.text.InlyHintText
+import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
+import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.tokens.InlyIcon
+import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.chat.ChatUiState
+import chat.inly.messenger.features.communication.chat.model.ChatEntry
+import chat.inly.messenger.features.communication.preview.ChatPreviewData
+import java.io.File
+
+/**
+ * Лента чата.
+ *
+ * @param state состояние чата: строки, проигрывание, просьба прокрутить.
+ * @param actions действия над сообщениями.
+ * @param fileOf файл вложения по имени.
+ * @param onScrollHandled просьба прокрутить выполнена.
+ */
+@Composable
+internal fun ChatTimeline(
+    state: ChatUiState,
+    actions: ChatMessageActions,
+    fileOf: (String) -> File?,
+    onScrollHandled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Строки снизу вверх: у ленты `reverseLayout` новое сообщение — первый элемент.
+    val reversed = state.entries.asReversed()
+    val list = rememberLazyListState()
+    // Прокрутка к просимому сообщению и вниз при новом сообщении.
+    LaunchedEffect(state.scrollRequest) {
+        // Строка ленты (уже `m-<id>`, ChatSearch), к которой прокрутить, и её место (ERR-0059).
+        val target = state.scrollRequest ?: return@LaunchedEffect
+        val index = reversed.indexOfFirst { it.id == target }
+        if (index >= 0) list.animateScrollToItem(index)
+        onScrollHandled()
+    }
+    LaunchedEffect(reversed.firstOrNull()?.id) {
+        if (list.firstVisibleItemIndex <= 1) list.animateScrollToItem(0)
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        if (reversed.isEmpty()) {
+            InlyHintText(
+                text = state.emptyText.resolve(),
+                modifier = Modifier.align(Alignment.Center).padding(InlySpacing.xxl),
+            )
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = list,
+            reverseLayout = true,
+            contentPadding = PaddingValues(horizontal = InlySpacing.s, vertical = InlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+        ) {
+            items(reversed, key = { it.id }) { entry ->
+                when (entry) {
+                    is ChatEntry.Day -> InlyDaySeparator(title = entry.title.resolve())
+                    ChatEntry.NewMessages ->
+                        InlyDaySeparator(title = stringResource(R.string.chat_newMessages), highlighted = true)
+                    is ChatEntry.Call -> InlyEventBubble(
+                        icon = if (entry.isMissed) InlyIcon.CALL_END else InlyIcon.CALL,
+                        title = entry.title.resolve(),
+                        detail = entry.detail.resolve(),
+                        isMine = entry.isMine,
+                        showsTail = entry.showsTail,
+                    )
+                    is ChatEntry.Message -> ChatBubbleItem(
+                        row = entry.row,
+                        playback = state.playback,
+                        fileOf = fileOf,
+                        actions = actions,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@InlyPreviews
+@Composable
+private fun ChatTimelinePreview() {
+    InlyPreviewSurface {
+        ChatTimeline(
+            state = ChatPreviewData.state,
+            actions = ChatMessageActions(),
+            fileOf = { null },
+            onScrollHandled = {},
+        )
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тема окна приложения до первого кадра Compose: без заголовка, светлая или тёмная по теме системы.
+     Всё видимое рисует кит (InlyTheme); эта тема задаёт только фон окна и экран запуска.
+     Фон окна и заставки — цвет фона значка (ic_launcher_background, свой для светлой и тёмной темы, C-0029). -->
+<resources>
+    <style name="Theme.Inly" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+    </style>
+</resources>

@@ -1,0 +1,403 @@
+package chat.inly.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import chat.inly.desktop.ui.CallPane
+import chat.inly.desktop.ui.ChatListPane
+import chat.inly.desktop.ui.ChatListRow
+import chat.inly.desktop.ui.ChatPane
+import chat.inly.desktop.ui.SettingsContent
+import chat.inly.messenger.designsystem.tokens.InlyColors
+import chat.inly.messenger.models.call.CallPhase
+import chat.inly.messenger.models.communication.AvatarPhoto
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.AttachmentTransfer
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.call.CallState
+import chat.inly.messenger.services.call.video.CallVideoState
+import chat.inly.messenger.services.call.video.CallVideoSurface
+import chat.inly.messenger.services.call.video.CallVideoSurfaces
+import chat.inly.messenger.services.settings.AppAppearance
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.awt.Color
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+
+/** Ширина кадра видео в кадре звонка, px. */
+private const val FRAME_WIDTH = 640
+
+/** Высота кадра видео в кадре звонка, px. */
+private const val FRAME_HEIGHT = 480
+
+/** Доля кадра до круга: он начинается с трети ширины и высоты. */
+private const val SHAPE_INSET = 1
+
+/** Доля кадра на круг: он занимает две трети ширины и высоты. */
+private const val SHAPE_SHARE = 2
+
+/** Где начинается земля в кадре: две трети сверху — небо. */
+private const val HORIZON_SHARE = 2
+
+/** Целая доля кадра — делитель для долей выше. */
+private const val FULL_SHARE = 3
+
+/** Заливка кадра собеседника (тёмно-синий) и фигуры в нём (жёлтый). */
+private const val PEER_FILL = 0x1F3A66
+private const val PEER_SHAPE = 0xF2C14E
+
+/** Заливка своего превью (зелёный) и фигуры в нём (светло-серый). */
+private const val MY_FILL = 0x2E6B4F
+private const val MY_SHAPE = 0xD8DEE6
+
+/** Сторона фото контакта в маленьком JPEG кадра, px. */
+private const val AVATAR_SIDE = 48
+
+/** Заливка фото контакта (синяя) и круга в нём (жёлтый) — по ним видно, что в аватарке фото, а не буквы. */
+private const val AVATAR_FILL = 0x3366CC
+private const val AVATAR_SHAPE = 0xFFCC33
+
+/** Ключ фото в кадре: по нему картинка декодируется один раз и не перечитывается на каждую перерисовку. */
+private const val AVATAR_KEY = "c2-photo"
+
+/**
+ * Кадры панелей «Чатов», чата с вложениями, содержимого настроек и экранов звонка без окна: тёмная и светлая тема
+ * (C-0027 Ф2–Ф4, H-0050, H-0051, H-0053 и H-0058). Панели без состояния, поэтому данные здесь свои, сеть не нужна;
+ * файл фото для превью пишется во временную папку, фото контакта рисуется в памяти маленьким JPEG.
+ */
+class DesktopScreensSnapshotTest {
+    /** «Сейчас» кадров звонка на монотонной шкале движка, мс. */
+    private val now = 1_065_000L
+
+    /** Когда ответили в кадрах звонка: таймер идущего разговора показывает 01:05. */
+    private val answeredAt = now - 65_000L
+
+    /** Папка с файлами вложений кадра: подменяет папку данных десктопа, чтобы не трогать настоящую. */
+    private val attachments: File = Files.createTempDirectory("inly-desktop-attachments").toFile()
+
+    /** Контакты левой панели: первый выбран и с буквами, у второго фото и непрочитанное. */
+    private val rows = listOf(
+        ChatListRow(id = "c1", title = "Аня", preview = "Вы: Увидимся завтра"),
+        ChatListRow(id = "c2", title = "Костя", preview = "Привет! Как дела?", unread = 2, photo = contactPhoto()),
+    )
+
+    /** Лента выбранного чата: два чужих сообщения и два своих, старыми первыми. */
+    private val messages = listOf(
+        message(id = "m1", outgoing = false, text = "Привет! Как дела?", at = 1_763_000_000),
+        message(id = "m2", outgoing = true, text = "Привет, всё хорошо. Ты как?", at = 1_763_000_060),
+        message(id = "m3", outgoing = false, text = "Тоже нормально. Давай созвонимся вечером", at = 1_763_000_120),
+        message(id = "m4", outgoing = true, text = "Увидимся завтра", at = 1_763_000_180),
+    )
+
+    /** Лента с вложениями: документ с компьютера, фото с сервера без файла и своё фото с передачей. */
+    private val attachmentMessages = listOf(
+        attached(
+            id = "a1",
+            outgoing = false,
+            attachment = ChatAttachment(
+                kind = AttachmentKind.FILE,
+                mime = "application/pdf",
+                size = 128_400,
+                name = "договор.pdf",
+                localFile = "doc-1.pdf",
+            ),
+        ),
+        attached(
+            id = "a2",
+            outgoing = false,
+            attachment = ChatAttachment(
+                kind = AttachmentKind.IMAGE,
+                mime = "image/jpeg",
+                size = 2_400_000,
+                width = 1600,
+                height = 1200,
+                available = true,
+            ),
+        ),
+        attached(
+            id = "a3",
+            outgoing = true,
+            attachment = ChatAttachment(
+                kind = AttachmentKind.IMAGE,
+                mime = "image/png",
+                size = 240_000,
+                width = 480,
+                height = 320,
+                localFile = photoFile().name,
+                transfer = AttachmentTransfer.UPLOADING,
+                progress = 0.42f,
+            ),
+        ),
+    )
+
+    @Test fun rendersBothThemes() {
+        // Папка кадров модуля десктопа.
+        val out = File("build/snapshots").apply { mkdirs() }
+        for (dark in listOf(true, false)) {
+            val theme = if (dark) "dark" else "light"
+            render(File(out, "chats-$theme.png"), 300, 680, dark) {
+                ChatListPane(
+                    rows = rows,
+                    selectedId = "c1",
+                    onSelect = {},
+                    onInvite = {},
+                    onCode = {},
+                    onSettings = {},
+                )
+            }
+            render(File(out, "chat-$theme.png"), 660, 680, dark) {
+                ChatPane(title = "Аня", messages = messages, onSend = {}, photo = contactPhoto())
+            }
+            render(File(out, "chat-attachments-$theme.png"), 660, 680, dark) {
+                ChatPane(
+                    title = "Аня",
+                    messages = attachmentMessages,
+                    onSend = {},
+                    onAttach = {},
+                    onOpenAttachment = {},
+                    onDownload = {},
+                    attachmentPath = { local -> File(attachments, local) },
+                )
+            }
+            render(File(out, "settings-$theme.png"), 520, 700, dark) {
+                SettingsContent(
+                    displayName = "Сергей",
+                    onDisplayNameChange = {},
+                    hasPhoto = true,
+                    onPickPhoto = {},
+                    onRemovePhoto = {},
+                    appearance = if (dark) AppAppearance.DARK else AppAppearance.LIGHT,
+                    onAppearanceChange = {},
+                    serverUrl = "https://inly.chat",
+                    onErase = {},
+                    appVersion = "1.0.0",
+                    updateVersion = "1.1.0",
+                    onClose = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+
+    /**
+     * Аватарки контактов (H-0058): в списке — буквы, фото и битое фото (декод не удался → снова буквы), в шапке
+     * чата — фото и, в светлой теме, буквы. Тёмная тема: на ней подложка кита и фото различимы.
+     */
+    @Test fun rendersAvatars() {
+        // Папка кадров модуля десктопа.
+        val out = File("build/snapshots").apply { mkdirs() }
+        render(File(out, "chats-avatars-dark.png"), 300, 680, true) {
+            ChatListPane(
+                rows = listOf(
+                    ChatListRow(id = "c1", title = "Аня", preview = "Буквы на подложке кита"),
+                    ChatListRow(id = "c2", title = "Костя", preview = "Фото из Inly", photo = contactPhoto()),
+                    ChatListRow(
+                        id = "c3",
+                        title = "Мария",
+                        preview = "Битое фото — снова буквы",
+                        photo = AvatarPhoto(key = "broken", jpeg = byteArrayOf(1, 2, 3, 4)),
+                    ),
+                ),
+                selectedId = "c2",
+                onSelect = {},
+                onInvite = {},
+                onCode = {},
+            )
+        }
+        render(File(out, "chat-header-avatar-dark.png"), 660, 680, true) {
+            ChatPane(title = "Аня", messages = messages, onSend = {}, photo = contactPhoto())
+        }
+        render(File(out, "chat-header-initials-light.png"), 660, 680, false) {
+            ChatPane(title = "Аня", messages = messages, onSend = {})
+        }
+        // Несколько закрепов (C-0056): плашка «Закреплённое 1 из 2» с полосками, метка 📌 у пузырей.
+        for ((theme, dark) in listOf("light" to false, "dark" to true)) {
+            render(File(out, "chat-pinned-$theme.png"), 660, 680, dark) {
+                ChatPane(title = "Аня", messages = messages, onSend = {}, pinnedIds = messages.take(2).map { it.id })
+            }
+        }
+    }
+
+    /**
+     * Экраны звонка (C-0027 Ф4): входящий, идущий голосовой с таймером 01:05 и идущий видео — кадр собеседника
+     * на всё окно и своё превью в углу. Данные свои: экран звонка без состояния, сеть не нужна.
+     */
+    @Test fun rendersCallScreens() {
+        // Папка кадров модуля десктопа.
+        val out = File("build/snapshots").apply { mkdirs() }
+        render(File(out, "call-incoming-dark.png"), 660, 680, true) {
+            callPane(
+                state = CallState(phase = CallPhase.Incoming, peerContactId = "c1"),
+                surfaces = null,
+            )()
+        }
+        // Звонок по ссылке ждёт гостя (C-0027 Ф5): ссылка и «Копировать».
+        render(File(out, "call-link-dark.png"), 660, 680, true) {
+            callPane(
+                state = CallState(phase = CallPhase.Ringing, linkUrl = "https://inly.chat/c/7K2M9QXA"),
+                surfaces = null,
+            )()
+        }
+        render(File(out, "call-active-light.png"), 660, 680, false) {
+            callPane(
+                state = CallState(
+                    phase = CallPhase.Active,
+                    peerContactId = "c1",
+                    answeredAtMillis = answeredAt,
+                    isMuted = true,
+                    video = CallVideoState(available = true),
+                ),
+                surfaces = null,
+            )()
+        }
+        render(File(out, "call-video-dark.png"), 660, 680, true) {
+            callPane(
+                state = CallState(
+                    phase = CallPhase.Active,
+                    peerContactId = "c1",
+                    answeredAtMillis = answeredAt,
+                    video = CallVideoState(
+                        available = true,
+                        cameraOn = true,
+                        peerCameraOn = true,
+                        hasPeerVideo = true,
+                    ),
+                ),
+                surfaces = callSurfaces(),
+            )()
+        }
+    }
+
+    /** Экран звонка кадра: имя «Аня» и пустые колбэки — кадр рисуется без нажатий. */
+    private fun callPane(state: CallState, surfaces: CallVideoSurfaces?): @Composable () -> Unit = {
+        CallPane(
+            peerName = "Аня",
+            state = state,
+            nowMillis = now,
+            surfaces = surfaces,
+            onAnswer = {},
+            onHangUp = {},
+            onToggleMute = {},
+            onToggleCamera = {},
+            onDismiss = {},
+        )
+    }
+
+    /** Экраны видео кадра: кадр собеседника и своё превью (фронтальная камера — зеркальное). */
+    private fun callSurfaces(): CallVideoSurfaces = CallVideoSurfaces(
+        remote = stillSurface(picture(PEER_FILL, PEER_SHAPE), mirror = false),
+        local = stillSurface(picture(MY_FILL, MY_SHAPE), mirror = true),
+    )
+
+    /** Поверхность с застывшим кадром: в кадре поток из одного значения, камера уже «включена». */
+    private fun stillSurface(image: BufferedImage, mirror: Boolean): CallVideoSurface = object : CallVideoSurface {
+        override val frame: StateFlow<BufferedImage?> = MutableStateFlow<BufferedImage?>(image)
+        override val mirror: Boolean = mirror
+    }
+
+    /**
+     * Картинка звонка: небо [fill], земля [shape] и круг посередине — кадр читается как изображение с камеры,
+     * а не как фон окна; по земле видно, что кадр растянут на всё окно.
+     */
+    private fun picture(fill: Int, shape: Int): BufferedImage {
+        val image = BufferedImage(FRAME_WIDTH, FRAME_HEIGHT, BufferedImage.TYPE_INT_RGB)
+        val graphics = image.createGraphics()
+        graphics.color = Color(fill)
+        graphics.fillRect(0, 0, image.width, image.height)
+        graphics.color = Color(shape)
+        graphics.fillRect(0, image.height * HORIZON_SHARE / FULL_SHARE, image.width, image.height)
+        graphics.fillOval(
+            image.width * SHAPE_INSET / FULL_SHARE,
+            image.height * SHAPE_INSET / FULL_SHARE,
+            image.width * SHAPE_SHARE / FULL_SHARE,
+            image.height * SHAPE_SHARE / FULL_SHARE,
+        )
+        graphics.dispose()
+        return image
+    }
+
+    /** Рисует [content] в кадр [width] × [height] и сохраняет PNG в [file]. */
+    private fun render(file: File, width: Int, height: Int, dark: Boolean, content: @Composable () -> Unit) {
+        // Фон окна под панелью: панель занимает не весь кадр (список — 300 dp из 660).
+        val background = if (dark) InlyColors.dark.screenBackground else InlyColors.light.screenBackground
+        val scene = ImageComposeScene(width, height, Density(1f)) {
+            InlyDesktopTheme(darkTheme = dark) {
+                Box(Modifier.fillMaxSize().background(background)) {
+                    content()
+                }
+            }
+        }
+        val png = scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes
+        scene.close()
+        file.writeBytes(png)
+        assertTrue("${file.name}: кадр пустой", file.length() > 1000)
+    }
+
+    /** Сообщение ленты для кадра. */
+    private fun message(id: String, outgoing: Boolean, text: String, at: Long) = ChatMessage(
+        id = id,
+        clientId = null,
+        contactId = "c1",
+        outgoing = outgoing,
+        text = text,
+        createdAt = at,
+    )
+
+    /** Сообщение с вложением: текст — подпись, её нет. */
+    private fun attached(id: String, outgoing: Boolean, attachment: ChatAttachment) = ChatMessage(
+        id = id,
+        clientId = null,
+        contactId = "c1",
+        outgoing = outgoing,
+        text = null,
+        createdAt = 1_763_000_240,
+        attachment = attachment,
+    )
+
+    /** Файл фото для превью вложения: рисуется skia и лежит во временной папке кадра. */
+    private fun photoFile(): File {
+        val file = File(attachments, "photo.png")
+        if (file.isFile) return file
+        file.parentFile?.mkdirs()
+        val surface = Surface.makeRasterN32Premul(480, 320)
+        surface.canvas.clear(0xFF3366CC.toInt())
+        surface.canvas.drawRect(Rect.makeXYWH(60f, 50f, 360f, 220f), Paint().apply { color = 0xFFFFCC33.toInt() })
+        val image = surface.makeImageSnapshot()
+        file.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        image.close()
+        surface.close()
+        return file
+    }
+
+    /** Фото контакта для кадра: маленький JPEG рисуется AWT (Android-кода в тесте десктопа нет). */
+    private fun contactPhoto(key: String = AVATAR_KEY): AvatarPhoto {
+        val image = BufferedImage(AVATAR_SIDE, AVATAR_SIDE, BufferedImage.TYPE_INT_RGB)
+        val graphics = image.createGraphics()
+        graphics.color = Color(AVATAR_FILL)
+        graphics.fillRect(0, 0, image.width, image.height)
+        graphics.color = Color(AVATAR_SHAPE)
+        graphics.fillOval(image.width / 4, image.height / 4, image.width / 2, image.height / 2)
+        graphics.dispose()
+        // JPEG: фото профиля на телефоне тоже приходит JPEG-ом.
+        val bytes = ByteArrayOutputStream().use { out ->
+            ImageIO.write(image, "jpg", out)
+            out.toByteArray()
+        }
+        return AvatarPhoto(key = key, jpeg = bytes)
+    }
+}

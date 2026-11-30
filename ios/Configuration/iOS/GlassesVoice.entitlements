@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- GLASSES_DAT_ENABLED = YES: Meta DAT joins the glasses' Wi‑Fi for camera streaming through NEHotspotConfigurationManager,
+     which needs Hotspot Configuration + Access Wi‑Fi Information (same as Meta's CameraAccess sample). Store variant: GlassesVoice-Store.entitlements. -->
+<!-- 26.09 (ADR-0018): aps-environment — push notifications; «development» here, the App Store / TestFlight export signs it as production. -->
+<!-- 11.10 (план «Общение», фаза 4): applinks — ссылки /c/<код> открывают приложение (AASA отдаёт backend); 12.10 (владелец): только новый домен — старый обслуживает старые версии и переводит /c/* на новый. -->
+<dict>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.chat.inly.messenger</string>
+	</array>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:inly.chat</string>
+	</array>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.networking.HotspotConfiguration</key>
+	<true/>
+	<key>com.apple.developer.networking.wifi-info</key>
+	<true/>
+</dict>
+</plist>

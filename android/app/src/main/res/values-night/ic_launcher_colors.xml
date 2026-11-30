@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Цвета значка Inly — палитра «Контур» (ADR-035). -->
+<resources>
+    <color name="ic_launcher_background">#0C1411</color>
+    <color name="ic_launcher_mark">#79CBA6</color>
+</resources>

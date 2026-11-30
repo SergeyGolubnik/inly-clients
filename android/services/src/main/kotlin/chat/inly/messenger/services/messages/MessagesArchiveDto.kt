@@ -1,0 +1,207 @@
+/*
+ * MessagesArchiveDto.kt
+ * Inly Android · Services · Сообщения
+ *
+ * Что делает: описывает содержимое файла истории — курсор ленты и сообщения по чатам — и переводит его в модели
+ * приложения и обратно. Состояние передачи вложения не хранится: после перезапуска оно всегда «не идёт».
+ * Зачем: модели `:models` не знают о JSON, а файл должен пережить обновления приложения: неизвестные поля
+ * пропускаются, новые — со значениями по умолчанию.
+ * Связи: читает и пишет MessagesStore; формат закрепляет MessagesArchiveTest.
+ */
+
+package chat.inly.messenger.services.messages
+
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.MessageDelivery
+import kotlinx.serialization.Serializable
+
+/**
+ * Вложение в файле истории.
+ *
+ * @property kind вид (`image | video | file | voice`).
+ * @property mime тип содержимого.
+ * @property size размер, байт.
+ * @property name имя документа.
+ * @property durationMs длительность, мс.
+ * @property width ширина кадра.
+ * @property height высота кадра.
+ * @property localFile файл в папке вложений.
+ * @property translatedFile файл переведённой речи.
+ * @property serverId id на сервере.
+ * @property available файл ещё лежит на сервере.
+ */
+@Serializable
+internal data class StoredAttachment(
+    val kind: String,
+    val mime: String,
+    val size: Long = 0,
+    val name: String? = null,
+    val durationMs: Int? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val localFile: String? = null,
+    val translatedFile: String? = null,
+    val serverId: String? = null,
+    val available: Boolean = false,
+) {
+    /** Вложение модели; неизвестный вид — `null`. */
+    fun toModel(): ChatAttachment? = AttachmentKind.fromWire(kind)?.let { parsed ->
+        ChatAttachment(
+            kind = parsed,
+            mime = mime,
+            size = size,
+            name = name,
+            durationMs = durationMs,
+            width = width,
+            height = height,
+            localFile = localFile,
+            translatedFile = translatedFile,
+            serverId = serverId,
+            available = available,
+        )
+    }
+
+    /** Запись вложения из модели. */
+    companion object {
+        /** Запись по вложению [model]. */
+        fun of(model: ChatAttachment): StoredAttachment = StoredAttachment(
+            kind = model.kind.wire,
+            mime = model.mime,
+            size = model.size,
+            name = model.name,
+            durationMs = model.durationMs,
+            width = model.width,
+            height = model.height,
+            localFile = model.localFile,
+            translatedFile = model.translatedFile,
+            serverId = model.serverId,
+            available = model.available,
+        )
+    }
+}
+
+/**
+ * Сообщение в файле истории; значения полей — как у ChatMessage.
+ *
+ * @property id id сообщения.
+ * @property clientId ключ идемпотентности.
+ * @property contactId контакт.
+ * @property outgoing своё.
+ * @property text оригинал.
+ * @property translatedText колонка перевода: остаётся до H-0005, модель его не знает, пишется `null`.
+ * @property translatedTo колонка языка перевода: остаётся до H-0005, пишется `null`.
+ * @property sourceLanguage язык оригинала.
+ * @property targetLanguage язык собеседника.
+ * @property replyTo ответ на.
+ * @property forwarded переслано.
+ * @property createdAt создано.
+ * @property editedAt изменено.
+ * @property deleted удалено у всех.
+ * @property deliveredAt доставлено.
+ * @property readAt прочитано.
+ * @property reactionMine моя реакция.
+ * @property reactionPeer реакция собеседника.
+ * @property delivery состояние отправки: `sending | sent | failed`.
+ * @property failureCode код отказа.
+ * @property seq курсор ленты.
+ * @property attachment вложение.
+ */
+@Serializable
+internal data class StoredMessage(
+    val id: String,
+    val clientId: String? = null,
+    val contactId: String,
+    val outgoing: Boolean,
+    val text: String? = null,
+    val translatedText: String? = null,
+    val translatedTo: String? = null,
+    val sourceLanguage: String? = null,
+    val targetLanguage: String? = null,
+    val replyTo: String? = null,
+    val forwarded: Boolean = false,
+    val createdAt: Long,
+    val editedAt: Long? = null,
+    val deleted: Boolean = false,
+    val deliveredAt: Long? = null,
+    val readAt: Long? = null,
+    val reactionMine: String? = null,
+    val reactionPeer: String? = null,
+    val delivery: String = DELIVERY_SENT,
+    val failureCode: String? = null,
+    val seq: Long? = null,
+    val attachment: StoredAttachment? = null,
+) {
+    /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
+    fun toModel(): ChatMessage = ChatMessage(
+        id = id,
+        clientId = clientId,
+        contactId = contactId,
+        outgoing = outgoing,
+        text = text,
+        sourceLanguage = sourceLanguage,
+        targetLanguage = targetLanguage,
+        replyTo = replyTo,
+        forwarded = forwarded,
+        createdAt = createdAt,
+        editedAt = editedAt,
+        deleted = deleted,
+        deliveredAt = deliveredAt,
+        readAt = readAt,
+        reactionMine = reactionMine,
+        reactionPeer = reactionPeer,
+        delivery = when (delivery) {
+            DELIVERY_SENT -> MessageDelivery.SENT
+            else -> MessageDelivery.FAILED
+        },
+        failureCode = failureCode ?: if (delivery == DELIVERY_SENT) null else MessageFailure.NETWORK.code,
+        seq = seq,
+        attachment = attachment?.toModel(),
+    )
+
+    /** Запись сообщения из модели. */
+    companion object {
+        /** Состояние «принято сервером». */
+        const val DELIVERY_SENT = "sent"
+
+        /** Состояние «не отправлено». */
+        const val DELIVERY_FAILED = "failed"
+
+        /** Запись по сообщению [model]; «отправляется» пишется как «не отправлено». */
+        fun of(model: ChatMessage): StoredMessage = StoredMessage(
+            id = model.id,
+            clientId = model.clientId,
+            contactId = model.contactId,
+            outgoing = model.outgoing,
+            text = model.text,
+            // Колонки translated_text и translated_to остаются до H-0005: перевода в модели нет (ADR-025).
+            translatedText = null,
+            translatedTo = null,
+            sourceLanguage = model.sourceLanguage,
+            targetLanguage = model.targetLanguage,
+            replyTo = model.replyTo,
+            forwarded = model.forwarded,
+            createdAt = model.createdAt,
+            editedAt = model.editedAt,
+            deleted = model.deleted,
+            deliveredAt = model.deliveredAt,
+            readAt = model.readAt,
+            reactionMine = model.reactionMine,
+            reactionPeer = model.reactionPeer,
+            delivery = if (model.delivery == MessageDelivery.SENT) DELIVERY_SENT else DELIVERY_FAILED,
+            failureCode = model.failureCode,
+            seq = model.seq,
+            attachment = model.attachment?.let(StoredAttachment::of),
+        )
+    }
+}
+
+/**
+ * Содержимое файла истории.
+ *
+ * @property cursor курсор ленты сервера.
+ * @property chats сообщения по id контакта, старые первыми.
+ */
+@Serializable
+internal data class MessagesArchive(val cursor: Long = 0, val chats: Map<String, List<StoredMessage>> = emptyMap())

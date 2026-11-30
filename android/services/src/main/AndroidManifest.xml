@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Разрешения, без которых не работают движки этого модуля; в приложение попадают при слиянии манифестов. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Сеть: сервер SovaAI (регистрация, кошелёк), с Фазы 3 — Realtime. Выдаётся без запроса. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Микрофон: разговор, перевод, проба «Два потока». Запрашивается экраном в момент нужды. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Режим связи и выбор устройства связи (гарнитура, динамик). Выдаётся без запроса. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Аналитика Firebase (Фаза 6): состояние сети и короткая блокировка сна при отправке событий. Их же объявляет
+         библиотека, но Android Lint сверяет вызовы с манифестом этого модуля. Выдаются без запроса. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Видимость приложений (Android 11+): какие навигаторы и мессенджеры установлены, и кто откроет звонок, SMS,
+         почту и карты. Только эти пакеты и действия, без QUERY_ALL_PACKAGES. -->
+    <queries>
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="ru.yandex.yandexmaps" />
+        <package android:name="com.waze" />
+        <package android:name="ru.dublgis.dgismobile" />
+        <package android:name="com.whatsapp" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="com.viber.voip" />
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+    </queries>
+
+</manifest>

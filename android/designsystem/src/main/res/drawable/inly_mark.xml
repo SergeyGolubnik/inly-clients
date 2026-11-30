@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Знак Inly «Диалог» (ADR-035, design/icon/v1.svg): два облачка сообщения внахлёст.
+  Пути — копия android/app/src/main/res/drawable/ic_launcher_foreground.xml без group-масштаба: у значка внутри
+  приложения безопасная зона лаунчера не нужна. Цвет один (белый) — его задаёт краска (ColorFilter.tint) или тема
+  экрана; зазор между облачками вырезает InlyMark (brand/InlyMark.kt), потому что вырез должен быть цветом фона экрана,
+  а фон меняется вместе с темой.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <!-- Первое облачко. -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M300 272H544A104 104 0 0 1 648 376V406A104 104 0 0 1 544 510H300A104 104 0 0 1 196 406V376A104 104 0 0 1 300 272Z" />
+    <!-- Хвостик первого облачка. -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M226.956 439.722L201.146 610.444L323.337 488.454Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineJoin="round" />
+    <!-- Второе облачко. -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M476 438H720A104 104 0 0 1 824 542V572A104 104 0 0 1 720 676H476A104 104 0 0 1 372 572V542A104 104 0 0 1 476 438Z" />
+    <!-- Хвостик второго облачка. -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M610.663 658.454L732.854 780.444L707.044 609.722Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineJoin="round" />
+</vector>

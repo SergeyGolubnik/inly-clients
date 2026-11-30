@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Синк-адаптер-заглушка: без него Контакты не читают contacts.xml и не показывают действия Inly. Ничего не синхронизирует. -->
+<sync-adapter xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accountType="chat.inly.messenger"
+    android:contentAuthority="com.android.contacts"
+    android:supportsUploading="false"
+    android:userVisible="false" />

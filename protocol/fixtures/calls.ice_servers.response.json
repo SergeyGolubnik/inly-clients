@@ -1,0 +1,1 @@
+{ "ice_servers": [ { "urls": ["stun:turn.inly.chat:3478"] }, { "urls": ["turn:turn.inly.chat:3478?transport=udp", "turns:turn.inly.chat:443?transport=tcp"], "username": "1790187730:0b8f3c1a", "credential": "3q2+7w==" } ], "ttl_s": 15000, "ice_timeout_s": 8, "relay_fallback": false }

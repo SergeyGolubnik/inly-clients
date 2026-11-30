@@ -1,0 +1,6 @@
+/* InfoPlist.strings (iOS, de) — системные запросы разрешений и имя на домашнем экране. */
+"CFBundleDisplayName" = "Inly";
+"NSCameraUsageDescription" = "Die Kamera dient zum Scannen des QR-Codes eines Kontakts, für Fotos und Videos in Chats und für Videoanrufe. Im Anruf geht das Bild nur an die Person, mit der du sprichst.";
+"NSMicrophoneUsageDescription" = "Das Mikrofon wird für Anrufe und Sprachmitteilungen gebraucht. Der Ton geht nur an die Person, mit der du sprichst, und wird von Inly nicht gespeichert.";
+"NSPhotoLibraryAddUsageDescription" = "Damit kannst du Fotos und Videos aus Chats in deiner Mediathek sichern. Inly fügt sie nur hinzu und sieht deine anderen Fotos nicht.";
+"NSContactsUsageDescription" = "Kontakte werden nur genutzt, wenn du „In Kontakten speichern“ tippst: Inly legt einen Verweis auf die Person in den Kontakten deines Telefons ab, damit du sie von dort anschreiben oder anrufen kannst. Deine Kontakte werden nirgendwohin gesendet.";

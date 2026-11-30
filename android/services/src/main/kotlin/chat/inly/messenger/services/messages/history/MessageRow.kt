@@ -1,0 +1,178 @@
+/*
+ * MessageRow.kt
+ * Inly Android · Services · Сообщения · Хранилище истории
+ *
+ * Что делает: описывает строку таблицы `messages` — одно сообщение чата со всеми полями и плоско разложенным
+ * вложением (колонки `att_*`) — и переводит её в `StoredMessage` и обратно без потерь.
+ * Зачем: Room хранит историю построчно (ADR-045), поэтому каждое поле сообщения — колонка, а не JSON внутри строки;
+ * `att_kind == null` значит «вложения нет», остальные `att_*` тогда пустые.
+ * Связи: таблица HistoryDatabase, читает и пишет HistoryDao, переводит RoomHistoryStorage; поля — как у StoredMessage.
+ */
+
+package chat.inly.messenger.services.messages.history
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import chat.inly.messenger.services.messages.StoredAttachment
+import chat.inly.messenger.services.messages.StoredMessage
+
+/**
+ * Строка сообщения в базе.
+ *
+ * @property contactId контакт: первая половина ключа строки.
+ * @property id id сообщения: вторая половина ключа строки.
+ * @property clientId ключ идемпотентности отправки.
+ * @property outgoing своё сообщение.
+ * @property text оригинал.
+ * @property translatedText перевод.
+ * @property translatedTo язык перевода.
+ * @property sourceLanguage язык оригинала.
+ * @property targetLanguage язык собеседника.
+ * @property replyTo id сообщения, на которое отвечают.
+ * @property forwarded переслано.
+ * @property createdAt создано, секунды Unix: по нему идёт порядок в чате.
+ * @property editedAt изменено.
+ * @property deleted удалено у всех.
+ * @property deliveredAt доставлено.
+ * @property readAt прочитано.
+ * @property reactionMine моя реакция.
+ * @property reactionPeer реакция собеседника.
+ * @property delivery состояние отправки: `sent | failed`.
+ * @property failureCode код отказа отправки.
+ * @property seq курсор ленты сервера.
+ * @property attKind вид вложения; `null` — вложения нет.
+ * @property attMime тип содержимого вложения.
+ * @property attSize размер вложения, байт.
+ * @property attName имя документа.
+ * @property attDurationMs длительность записи, мс.
+ * @property attWidth ширина кадра.
+ * @property attHeight высота кадра.
+ * @property attLocalFile файл в папке вложений на телефоне.
+ * @property attTranslatedFile файл переведённой речи.
+ * @property attServerId id вложения на сервере.
+ * @property attAvailable файл ещё лежит на сервере.
+ */
+@Entity(tableName = "messages", primaryKeys = ["contact_id", "id"], indices = [Index("contact_id", "created_at")])
+internal data class MessageRow(
+    @ColumnInfo(name = "contact_id") val contactId: String,
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "client_id") val clientId: String?,
+    @ColumnInfo(name = "outgoing") val outgoing: Boolean,
+    @ColumnInfo(name = "text") val text: String?,
+    @ColumnInfo(name = "translated_text") val translatedText: String?,
+    @ColumnInfo(name = "translated_to") val translatedTo: String?,
+    @ColumnInfo(name = "source_language") val sourceLanguage: String?,
+    @ColumnInfo(name = "target_language") val targetLanguage: String?,
+    @ColumnInfo(name = "reply_to") val replyTo: String?,
+    @ColumnInfo(name = "forwarded") val forwarded: Boolean,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "edited_at") val editedAt: Long?,
+    @ColumnInfo(name = "deleted") val deleted: Boolean,
+    @ColumnInfo(name = "delivered_at") val deliveredAt: Long?,
+    @ColumnInfo(name = "read_at") val readAt: Long?,
+    @ColumnInfo(name = "reaction_mine") val reactionMine: String?,
+    @ColumnInfo(name = "reaction_peer") val reactionPeer: String?,
+    @ColumnInfo(name = "delivery") val delivery: String,
+    @ColumnInfo(name = "failure_code") val failureCode: String?,
+    @ColumnInfo(name = "seq") val seq: Long?,
+    @ColumnInfo(name = "att_kind") val attKind: String?,
+    @ColumnInfo(name = "att_mime") val attMime: String?,
+    @ColumnInfo(name = "att_size") val attSize: Long,
+    @ColumnInfo(name = "att_name") val attName: String?,
+    @ColumnInfo(name = "att_duration_ms") val attDurationMs: Int?,
+    @ColumnInfo(name = "att_width") val attWidth: Int?,
+    @ColumnInfo(name = "att_height") val attHeight: Int?,
+    @ColumnInfo(name = "att_local_file") val attLocalFile: String?,
+    @ColumnInfo(name = "att_translated_file") val attTranslatedFile: String?,
+    @ColumnInfo(name = "att_server_id") val attServerId: String?,
+    @ColumnInfo(name = "att_available") val attAvailable: Boolean,
+) {
+    /** Запись истории, из которой строка получена. */
+    fun toStored(): StoredMessage = StoredMessage(
+        id = id,
+        clientId = clientId,
+        contactId = contactId,
+        outgoing = outgoing,
+        text = text,
+        translatedText = translatedText,
+        translatedTo = translatedTo,
+        sourceLanguage = sourceLanguage,
+        targetLanguage = targetLanguage,
+        replyTo = replyTo,
+        forwarded = forwarded,
+        createdAt = createdAt,
+        editedAt = editedAt,
+        deleted = deleted,
+        deliveredAt = deliveredAt,
+        readAt = readAt,
+        reactionMine = reactionMine,
+        reactionPeer = reactionPeer,
+        delivery = delivery,
+        failureCode = failureCode,
+        seq = seq,
+        attachment = attachment(),
+    )
+
+    /** Вложение строки; `null` — вида нет, значит и вложения нет. */
+    private fun attachment(): StoredAttachment? {
+        // Вид вложения: его отсутствие и означает «вложения нет».
+        val kind: String = attKind ?: return null
+        return StoredAttachment(
+            kind = kind,
+            mime = attMime.orEmpty(),
+            size = attSize,
+            name = attName,
+            durationMs = attDurationMs,
+            width = attWidth,
+            height = attHeight,
+            localFile = attLocalFile,
+            translatedFile = attTranslatedFile,
+            serverId = attServerId,
+            available = attAvailable,
+        )
+    }
+
+    /** Значения строки. */
+    companion object {
+        /** Строка по записи истории [message]; вложение раскладывается по колонкам `att_*`. */
+        fun of(message: StoredMessage): MessageRow {
+            // Вложение записи; `null` — колонки вложения пустые.
+            val attachment = message.attachment
+            return MessageRow(
+                contactId = message.contactId,
+                id = message.id,
+                clientId = message.clientId,
+                outgoing = message.outgoing,
+                text = message.text,
+                translatedText = message.translatedText,
+                translatedTo = message.translatedTo,
+                sourceLanguage = message.sourceLanguage,
+                targetLanguage = message.targetLanguage,
+                replyTo = message.replyTo,
+                forwarded = message.forwarded,
+                createdAt = message.createdAt,
+                editedAt = message.editedAt,
+                deleted = message.deleted,
+                deliveredAt = message.deliveredAt,
+                readAt = message.readAt,
+                reactionMine = message.reactionMine,
+                reactionPeer = message.reactionPeer,
+                delivery = message.delivery,
+                failureCode = message.failureCode,
+                seq = message.seq,
+                attKind = attachment?.kind,
+                attMime = attachment?.mime,
+                attSize = attachment?.size ?: 0L,
+                attName = attachment?.name,
+                attDurationMs = attachment?.durationMs,
+                attWidth = attachment?.width,
+                attHeight = attachment?.height,
+                attLocalFile = attachment?.localFile,
+                attTranslatedFile = attachment?.translatedFile,
+                attServerId = attachment?.serverId,
+                attAvailable = attachment?.available ?: false,
+            )
+        }
+    }
+}

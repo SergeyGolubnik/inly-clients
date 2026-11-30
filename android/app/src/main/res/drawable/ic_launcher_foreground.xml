@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок Inly v1 «Диалог» (ADR-035, design/icon/v1.svg): два облачка внахлёст; зазор — обводка цветом фона. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <!-- Уменьшено в безопасную зону адаптивной иконки (круг r=33/108): иначе лаунчер срезает края. -->
+    <group android:pivotX="510" android:pivotY="526" android:scaleX="0.74" android:scaleY="0.74" android:translateX="2" android:translateY="-14">
+    <path android:fillColor="@color/ic_launcher_mark" android:pathData="M300 272H544A104 104 0 0 1 648 376V406A104 104 0 0 1 544 510H300A104 104 0 0 1 196 406V376A104 104 0 0 1 300 272Z" />
+    <path android:fillColor="@color/ic_launcher_mark" android:pathData="M226.956 439.722L201.146 610.444L323.337 488.454Z" android:strokeColor="@color/ic_launcher_mark" android:strokeWidth="14" android:strokeLineJoin="round" />
+    <path android:fillColor="@color/ic_launcher_background" android:pathData="M476 438H720A104 104 0 0 1 824 542V572A104 104 0 0 1 720 676H476A104 104 0 0 1 372 572V542A104 104 0 0 1 476 438Z" android:strokeColor="@color/ic_launcher_background" android:strokeWidth="88" android:strokeLineJoin="round" />
+    <path android:fillColor="@color/ic_launcher_mark" android:pathData="M476 438H720A104 104 0 0 1 824 542V572A104 104 0 0 1 720 676H476A104 104 0 0 1 372 572V542A104 104 0 0 1 476 438Z" />
+    <path android:fillColor="@color/ic_launcher_mark" android:pathData="M610.663 658.454L732.854 780.444L707.044 609.722Z" android:strokeColor="@color/ic_launcher_mark" android:strokeWidth="14" android:strokeLineJoin="round" />
+    </group>
+</vector>

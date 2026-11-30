@@ -1,0 +1,1 @@
+{ "kind": "assistant", "answer": "Текст ответа ассистента", "question": "Вопрос пользователя", "lang": "ru", "reason": "inaccurate" }

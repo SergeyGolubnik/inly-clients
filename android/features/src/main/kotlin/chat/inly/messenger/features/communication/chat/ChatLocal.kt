@@ -1,0 +1,58 @@
+/*
+ * ChatLocal.kt
+ * Inly Android · Features · Общение · Чат
+ *
+ * Что делает: то, что экран чата помнит сам: текст в поле, ответ и изменение, где показан оригинал, уведомление, окна,
+ * поиск, подсветка, прокрутка, первое непрочитанное, готовое вложение, просмотр, просьба к экрану, «замок» записи.
+ * Зачем: состояние экрана собирается из сервисов и этих локальных значений; контроллеры меняют их в одном месте.
+ * Связи: хранит ChatContext; читает ChatStateBuilder; аналог на iOS — stored-поля ContactChatViewModel.
+ */
+
+package chat.inly.messenger.features.communication.chat
+
+import chat.inly.messenger.features.communication.chat.model.ChatNotice
+import chat.inly.messenger.features.communication.chat.model.ChatRequest
+import chat.inly.messenger.models.messages.ChatAttachment
+
+/**
+ * Локальное состояние чата.
+ *
+ * @property composerText текст в поле ввода.
+ * @property replyingToId сообщение, на которое пишется ответ.
+ * @property editingId изменяемое сообщение.
+ * @property notice уведомление над композером.
+ * @property deleteTarget вопрос «Удалить?».
+ * @property forwardTarget сообщение, для которого открыт лист «Переслать».
+ * @property searchText запрос поиска; `null` — поиск закрыт.
+ * @property scrollRequest строка, к которой прокрутить ленту.
+ * @property highlightedId подсвеченное сообщение.
+ * @property firstUnreadId первое непрочитанное на момент открытия чата.
+ * @property pending вложение, готовое к отправке.
+ * @property pendingAttachment подготовленное вложение (файл уже в папке вложений).
+ * @property pendingSource адрес выбранного файла (чтобы пересобрать фото в «HD»).
+ * @property viewer открытое фото или видео.
+ * @property request просьба к экрану.
+ * @property voiceLocked запись голосового закреплена «замком».
+ * @property isPreparing готовится вложение (галерея, копирование).
+ * @property clearAsked открыт вопрос «Очистить чат с Inly?».
+ */
+internal data class ChatLocal(
+    val composerText: String = "",
+    val replyingToId: String? = null,
+    val editingId: String? = null,
+    val notice: ChatNotice? = null,
+    val deleteTarget: ChatUiState.DeleteTarget? = null,
+    val forwardTarget: String? = null,
+    val searchText: String? = null,
+    val scrollRequest: String? = null,
+    val highlightedId: String? = null,
+    val firstUnreadId: String? = null,
+    val pending: ChatUiState.Pending? = null,
+    val pendingAttachment: ChatAttachment? = null,
+    val pendingSource: String? = null,
+    val viewer: ChatUiState.Viewer? = null,
+    val request: ChatRequest? = null,
+    val voiceLocked: Boolean = false,
+    val isPreparing: Boolean = false,
+    val clearAsked: Boolean = false,
+)

@@ -1,0 +1,183 @@
+/*
+ * InlyViewModelFactory.kt
+ * Inly Android · App · Корень композиции
+ *
+ * Что делает: создаёт ViewModel экранов, передавая им зависимости из контейнера через конструктор.
+ * Зачем: ручное внедрение зависимостей (ADR-A03): ViewModel не знает про контейнер и получает только интерфейсы,
+ * поэтому в тестах создаётся с фейками напрямую.
+ * Связи: создаёт MainActivity; ViewModel запрашивает AppRoot через `viewModel(factory = …)`.
+ */
+
+package chat.inly.messenger.app.di
+
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.InitializerViewModelFactoryBuilder
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import chat.inly.messenger.app.messages.ChatOpenViewModel
+import chat.inly.messenger.app.root.RootLinks
+import chat.inly.messenger.app.root.RootViewModel
+import chat.inly.messenger.app.share.ShareRequestsViewModel
+import chat.inly.messenger.features.communication.call.CallViewModel
+import chat.inly.messenger.features.communication.callsetup.CallSetupViewModel
+import chat.inly.messenger.features.communication.chat.ChatDependencies
+import chat.inly.messenger.features.communication.chat.ChatEnvironment
+import chat.inly.messenger.features.communication.chat.ChatViewModel
+import chat.inly.messenger.features.communication.chats.ChatsViewModel
+import chat.inly.messenger.features.communication.contact.BlockedViewModel
+import chat.inly.messenger.features.communication.contact.ContactViewModel
+import chat.inly.messenger.features.communication.invite.InviteViewModel
+import chat.inly.messenger.features.communication.link.IncomingLinkViewModel
+import chat.inly.messenger.features.communication.profile.ProfileViewModel
+import chat.inly.messenger.features.communication.settings.SettingsCommunicationViewModel
+import chat.inly.messenger.features.communication.settings.privacy.ChatPrivacyViewModel
+import chat.inly.messenger.features.communication.settings.storage.StorageViewModel
+import chat.inly.messenger.features.onboarding.OnboardingViewModel
+import chat.inly.messenger.features.pushconsent.PushConsentViewModel
+import chat.inly.messenger.features.settings.SettingsViewModel
+import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
+
+/** Фабрика ViewModel приложения. */
+internal object InlyViewModelFactory {
+    /** Фабрика, которая берёт зависимости из [container]. */
+    fun from(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+        initializer {
+            RootViewModel(
+                onboarding = container.services.onboarding,
+                push = container.services.push,
+                links = RootLinks(container.services.pushTaps, container.services.incomingLinks),
+            )
+        }
+        initializer { OnboardingViewModel(onboarding = container.services.onboarding) }
+        initializer { PushConsentViewModel(push = container.services.push) }
+        initializer { settingsViewModel(container) }
+        communicationViewModels(container)
+        settingsCommunicationViewModels(container)
+        callSetupViewModel(container)
+        initializer { callViewModel(container) }
+    }
+
+    /** Имя аргумента маршрута «Контакт» (поле `id` у AppRoute.Contact). */
+    private const val ARG_ID = "id"
+
+    /** Имя аргумента маршрута «Набор звонка» (поле `contactId` у AppRoute.CallSetup). */
+    private const val ARG_CONTACT_ID = "contactId"
+
+    /** Имя аргумента маршрута «Ссылка» (поле `code` у AppRoute.IncomingLink). */
+    private const val ARG_CODE = "code"
+
+    /** ViewModel разделов Настроек «Звонки» и «Сообщения» (блок J): приватность, хранилище, настройки общения. */
+    private fun InitializerViewModelFactoryBuilder.settingsCommunicationViewModels(container: AppContainer) {
+        initializer { ChatPrivacyViewModel(container.services.messagePrivacy) }
+        initializer { StorageViewModel(container.services.chat) }
+        initializer { SettingsCommunicationViewModel(container.services.communicationSettings) }
+        initializer { LinkedDevicesViewModel(container.services.linkedDevices) }
+    }
+
+    /** ViewModel «Общения» (блок D): чаты, приглашение, карточка контакта, «Заблокированные», ссылка, профиль. */
+    private fun InitializerViewModelFactoryBuilder.communicationViewModels(container: AppContainer) {
+        initializer {
+            ChatsViewModel(
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+                avatars = container.services.avatars,
+                chat = container.services.chat,
+            )
+        }
+        initializer {
+            InviteViewModel(
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+                avatars = container.services.avatars,
+                push = container.services.push,
+            )
+        }
+        initializer {
+            // Контакт из аргументов маршрута (запись навигации кладёт их в SavedStateHandle).
+            val id = createSavedStateHandle().get<String>(ARG_ID).orEmpty()
+            ContactViewModel(
+                contactId = id,
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+                avatars = container.services.avatars,
+            )
+        }
+        initializer { chatViewModel(container) }
+        initializer { ShareRequestsViewModel(container.shareInbox) }
+        initializer { ChatOpenViewModel(container.chatOpenInbox) }
+        initializer { chat.inly.messenger.app.messages.CallOpenViewModel(container.callOpenInbox) }
+        initializer { chat.inly.messenger.app.root.OngoingCallViewModel(container.services.calls, container.clock) }
+        initializer {
+            BlockedViewModel(
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+            )
+        }
+        initializer {
+            // Код ссылки из аргументов маршрута.
+            val code = createSavedStateHandle().get<String>(ARG_CODE).orEmpty()
+            IncomingLinkViewModel(
+                code = code,
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+                push = container.services.push,
+                calls = container.services.calls,
+                callLauncher = container.services.callLauncher,
+            )
+        }
+        initializer {
+            ProfileViewModel(
+                preferences = container.services.communicationPrefs,
+                avatars = container.services.avatars,
+            )
+        }
+    }
+
+    /** ViewModel чата (блок H): контакт — из аргументов маршрута; «звук занят» читается в момент нужды. */
+    private fun CreationExtras.chatViewModel(container: AppContainer): ChatViewModel {
+        // Сервисы приложения: чат и звонки.
+        val services = container.services
+        return ChatViewModel(
+            contactId = createSavedStateHandle().get<String>(ARG_CONTACT_ID).orEmpty(),
+            deps = ChatDependencies(
+                communication = services.communication,
+                preferences = services.communicationPrefs,
+                avatars = services.avatars,
+                chat = services.chat,
+            ),
+            env = ChatEnvironment(audioBusy = { services.calls.state.value.phase.isLive }),
+        )
+    }
+
+    /** ViewModel экрана звонка: движок звонков, имена и фото контактов, часы таймера. */
+    private fun callViewModel(container: AppContainer): CallViewModel = CallViewModel(
+        calls = container.services.calls,
+        communication = container.services.communication,
+        preferences = container.services.communicationPrefs,
+        avatars = container.services.avatars,
+        clock = container.clock,
+    )
+
+    /** ViewModel Настроек: тема оформления, пуши и «Мои данные». */
+    private fun settingsViewModel(container: AppContainer): SettingsViewModel = SettingsViewModel(
+        appearance = container.services.appearance,
+        push = container.services.push,
+        eraser = container.services.dataEraser,
+    )
+
+    /** ViewModel набора звонка (блок F): контакт — из аргументов маршрута, без аргумента — звонок по ссылке. */
+    private fun InitializerViewModelFactoryBuilder.callSetupViewModel(container: AppContainer) {
+        initializer {
+            // Контакт набора из аргументов маршрута; нет аргумента — звонок по ссылке.
+            CallSetupViewModel(
+                contactId = createSavedStateHandle().get<String>(ARG_CONTACT_ID),
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+                launcher = container.services.callLauncher,
+                interfaceLanguage = container.services::interfaceLanguage,
+            )
+        }
+    }
+}

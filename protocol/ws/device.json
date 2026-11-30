@@ -1,0 +1,802 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://inly.chat/protocol/v0/ws/device.json",
+  "title": "Inly v0 · WebSocket канала устройства /v1/ws",
+  "description": "Канал устройства «Общения»: пока приложение открыто. Путь `GET /v1/ws`, подпротокол `inly-device-v1` (`sova-device-v1` сборок до C-0044 тоже принимается), токен — второй подпротокол или `Authorization: Bearer` (тестовые клиенты). Через канал — «печатает…», «в сети»/«был(а) в сети», подсказка `sync`, смена фото контакта и входящий звонок (`call`, C-0027); ничего не хранится, кроме времени «был(а) в сети». Несколько сокетов одного устройства — все получают кадры; первый открытый — `presence online` контактам, закрытие последнего — `last_seen_at`. БИНАРНЫХ КАДРОВ НЕТ: бинарный кадр клиента проходит лимиты и игнорируется. Транспорт (lib/ws.mjs, relay-socket.mjs): RFC 6455 без расширений; кадры только целиком (фрагментация → 1009); клиент маскирует, сервер — нет; кадр ≤ RELAY_MAX_FRAME_BYTES (16384) байт; скорость — ведро 60 кадров/с и 65536 Б/с с запасом 4 с (RELAY_*), кадр сверх ведра молча выбрасывается, 3 секунды подряд с выбросом → закрытие 4010. Сервер шлёт WS-ping каждые RELAY_PING_S (25) с; два без pong — сокет рвётся без кадра close (клиент видит 1006). Прикладной пинг: клиент {type:ping, t} → сервер {type:pong, t}. Рукопожатие: `Sec-WebSocket-Protocol: <подпротокол>, <токен>` — 101 отдаётся ДО проверки токена, отказ приходит кодом закрытия. До 101: HTTP 400 — не WebSocket, версия ≠ 13 или первый подпротокол чужой; HTTP 404 — путь не наш или старый хост Совы. КОДЫ ЗАКРЫТИЯ: 1000 deleted — Устройство вызвало POST /v1/delete; 1001 server_shutdown — Остановка сервера; 1002 reserved bits | unmasked frame | unknown opcode | bad control frame — Нарушение RFC 6455; 1009 fragmented frames are not supported | frame too big — Фрагментация или кадр > 16384 байт; 4001 unauthorized — Нет/неверный токен, устройство не зарегистрировано или удалено; 4010 rate_limited — Частота кадров превышена 3 с подряд; 4503 messages_off — Выключены CALLS_ENABLED или MESSAGES_ENABLED; 1006 (у клиента) — нет pong или обрыв.",
+  "x-path": "/v1/ws",
+  "x-subprotocol": "inly-device-v1",
+  "x-source": "server/lib/device-channel.mjs, relay-socket.mjs, ws.mjs; sync — message-service.mjs (8a7b1dd)",
+  "x-binary-frames": [],
+  "x-close-codes": [
+    {
+      "code": 1000,
+      "reason": "deleted",
+      "when": "Устройство вызвало POST /v1/delete"
+    },
+    {
+      "code": 1000,
+      "reason": "unlinked",
+      "when": "Устройство отвязано (DELETE /v1/devices/{id}) или телефон удалил данные"
+    },
+    {
+      "code": 1001,
+      "reason": "server_shutdown",
+      "when": "Остановка сервера"
+    },
+    {
+      "code": 1002,
+      "reason": "reserved bits | unmasked frame | unknown opcode | bad control frame",
+      "when": "Нарушение RFC 6455"
+    },
+    {
+      "code": 1009,
+      "reason": "fragmented frames are not supported | frame too big",
+      "when": "Фрагментация или кадр > 16384 байт"
+    },
+    {
+      "code": 4001,
+      "reason": "unauthorized",
+      "when": "Нет/неверный токен, устройство не зарегистрировано или удалено"
+    },
+    {
+      "code": 4010,
+      "reason": "rate_limited",
+      "when": "Частота кадров превышена 3 с подряд"
+    },
+    {
+      "code": 4503,
+      "reason": "messages_off",
+      "when": "Выключены CALLS_ENABLED или MESSAGES_ENABLED"
+    },
+    {
+      "code": 4011,
+      "reason": "relink",
+      "when": "Устройство привязано к учётной записи: переподключиться тем же токеном"
+    }
+  ],
+  "$comment": "Корень — anyOf: одинаковые type бывают в обе стороны (typing, video, ice, …); направление выбирайте через $defs/ServerToClient или $defs/ClientToServer",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/ServerToClient"
+    },
+    {
+      "$ref": "#/$defs/ClientToServer"
+    }
+  ],
+  "$defs": {
+    "ServerToClient": {
+      "description": "Кадры сервер → клиент (текстовые, JSON-объект с type)",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ServerHello"
+        },
+        {
+          "$ref": "#/$defs/ServerSync"
+        },
+        {
+          "$ref": "#/$defs/ServerTyping"
+        },
+        {
+          "$ref": "#/$defs/ServerPresence"
+        },
+        {
+          "$ref": "#/$defs/ServerProfile"
+        },
+        {
+          "$ref": "#/$defs/ServerPong"
+        },
+        {
+          "$ref": "#/$defs/ServerCall"
+        },
+        {
+          "$ref": "#/$defs/ServerDeviceLinked"
+        },
+        {
+          "$ref": "#/$defs/ServerDeviceUnlinked"
+        },
+        {
+          "$ref": "#/$defs/ServerCallAnsweredElsewhere"
+        },
+        {
+          "$ref": "#/$defs/ServerLabelsSync"
+        },
+        {
+          "$ref": "#/$defs/ServerLabelsRequest"
+        },
+        {
+          "$ref": "#/$defs/ServerLabelsSet"
+        },
+        {
+          "$ref": "#/$defs/ServerHistoryRequest"
+        },
+        {
+          "$ref": "#/$defs/ServerHistoryReady"
+        },
+        {
+          "$ref": "#/$defs/ServerContactsChanged"
+        },
+        {
+          "$ref": "#/$defs/ServerPhotosRequest"
+        },
+        {
+          "$ref": "#/$defs/ServerPhotosReady"
+        },
+        {
+          "$ref": "#/$defs/ServerKeysChanged"
+        },
+        {
+          "$ref": "#/$defs/ServerPrekeysLow"
+        }
+      ]
+    },
+    "ClientToServer": {
+      "description": "Кадры клиент → сервер (текстовые, JSON-объект с type; не JSON или без строкового type — пропускается, неизвестный type — игнорируется)",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ClientTyping"
+        },
+        {
+          "$ref": "#/$defs/ClientPing"
+        },
+        {
+          "$ref": "#/$defs/ClientLabelsSync"
+        },
+        {
+          "$ref": "#/$defs/ClientLabelsRequest"
+        },
+        {
+          "$ref": "#/$defs/ClientLabelsSet"
+        },
+        {
+          "$ref": "#/$defs/ClientHistoryRequest"
+        },
+        {
+          "$ref": "#/$defs/ClientPhotosRequest"
+        }
+      ]
+    },
+    "ServerHello": {
+      "type": "object",
+      "description": "Сразу после подключения: курсор ленты и присутствие всех контактов (кроме удалившихся)",
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Текущий курсор ленты сервера: seq > моего курсора → GET /v1/messages?since="
+        },
+        "presence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "contact_id": {
+                "type": "string",
+                "description": "Моя строка контакта",
+                "format": "uuid"
+              },
+              "online": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "true — в сети; false — нет (см. last_seen_at); null — скрыто (блок в любую сторону или «был(а) в сети» выключено у кого-то из двух)"
+              },
+              "last_seen_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Когда закрылся последний канал собеседника; null — в сети, скрыто или неизвестно"
+              }
+            },
+            "required": [
+              "contact_id",
+              "online",
+              "last_seen_at"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "seq",
+        "presence"
+      ],
+      "additionalProperties": true
+    },
+    "ServerSync": {
+      "type": "object",
+      "description": "«Забери ленту»: новое/изменённое сообщение, квитанция, реакция, закреп, удаление у всех",
+      "properties": {
+        "type": {
+          "const": "sync"
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Текущий курсор сервера (общий счётчик, не только мой)"
+        }
+      },
+      "required": [
+        "type",
+        "seq"
+      ],
+      "additionalProperties": true
+    },
+    "ServerTyping": {
+      "type": "object",
+      "description": "Контакт печатает / перестал (не хранится; скрыто при блоке в любую сторону)",
+      "properties": {
+        "type": {
+          "const": "typing"
+        },
+        "contact_id": {
+          "type": "string",
+          "description": "Моя строка контакта того, кто печатает",
+          "format": "uuid"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "contact_id",
+        "on"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPresence": {
+      "type": "object",
+      "description": "Присутствие контакта изменилось (первый/последний канал, блок, смена настройки last_seen)",
+      "properties": {
+        "type": {
+          "const": "presence"
+        },
+        "contact_id": {
+          "type": "string",
+          "description": "Моя строка контакта",
+          "format": "uuid"
+        },
+        "online": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "true — в сети; false — нет (см. last_seen_at); null — скрыто (блок в любую сторону или «был(а) в сети» выключено у кого-то из двух)"
+        },
+        "last_seen_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Когда закрылся последний канал собеседника; null — в сети, скрыто или неизвестно"
+        }
+      },
+      "required": [
+        "type",
+        "contact_id",
+        "online",
+        "last_seen_at"
+      ],
+      "additionalProperties": true
+    },
+    "ServerProfile": {
+      "type": "object",
+      "description": "Фото контакта сменилось — перекачать GET /v1/contacts/{id}/avatar (нет в разделе канала API.md)",
+      "properties": {
+        "type": {
+          "const": "profile"
+        },
+        "contact_id": {
+          "type": "string",
+          "description": "Моя строка контакта",
+          "format": "uuid"
+        },
+        "avatar_version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Новая версия; null — фото удалено"
+        }
+      },
+      "required": [
+        "type",
+        "contact_id",
+        "avatar_version"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPong": {
+      "type": "object",
+      "description": "Ответ на прикладной ping",
+      "properties": {
+        "type": {
+          "const": "pong"
+        },
+        "t": {
+          "description": "Значение t из ping или null"
+        }
+      },
+      "required": [
+        "type",
+        "t"
+      ],
+      "additionalProperties": true
+    },
+    "ClientTyping": {
+      "type": "object",
+      "description": "Я печатаю / перестал. Сервер пересылает собеседнику с ЕГО id контакта; чужой/несуществующий contact_id или блок — молча пропуск",
+      "properties": {
+        "type": {
+          "const": "typing"
+        },
+        "contact_id": {
+          "type": "string",
+          "description": "Моя строка контакта",
+          "format": "uuid"
+        },
+        "on": {
+          "type": "boolean",
+          "description": "Не true = false"
+        }
+      },
+      "required": [
+        "type",
+        "contact_id"
+      ],
+      "additionalProperties": true
+    },
+    "ClientPing": {
+      "type": "object",
+      "description": "Прикладной пинг",
+      "properties": {
+        "type": {
+          "const": "ping"
+        },
+        "t": {
+          "description": "Любое значение, вернётся в pong"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerCall": {
+      "type": "object",
+      "description": "Входящий звонок устройству, у которого открыт канал (C-0027, ADR-054): сервер шлёт его вместе с пушем звонка. Десктоп пушей не имеет и узнаёт о звонке только так; мобильные клиенты кадр игнорируют (у них пуш). Дальше — как после пуша: GET /v1/calls/{call_id} и WS звонка.",
+      "properties": {
+        "type": {
+          "const": "call"
+        },
+        "call_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Id звонка"
+        },
+        "contact_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Моя строка контакта звонящего; null — не найдена"
+        },
+        "video": {
+          "type": "boolean",
+          "description": "Видеозвонок"
+        }
+      },
+      "required": [
+        "type",
+        "call_id",
+        "contact_id",
+        "video"
+      ],
+      "additionalProperties": true
+    },
+    "ServerDeviceLinked": {
+      "type": "object",
+      "description": "Устройство привязано к учётной записи (C-0040, ADR-055): привязанному — перед закрытием 4011 relink; телефону — новое устройство в списке",
+      "properties": {
+        "type": {
+          "const": "device_linked"
+        },
+        "device_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "account_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "device_id"
+      ],
+      "additionalProperties": true
+    },
+    "ServerDeviceUnlinked": {
+      "type": "object",
+      "description": "Устройство отвязано: отвязанному — перед закрытием 1000 unlinked (вернуться к QR, ключ забыть); остальным — обновить список",
+      "properties": {
+        "type": {
+          "const": "device_unlinked"
+        },
+        "device_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "device_id"
+      ],
+      "additionalProperties": true
+    },
+    "ServerCallAnsweredElsewhere": {
+      "type": "object",
+      "description": "Входящий учётной записи принят на другом её устройстве: погасить звонок (CallKit/Telecom — закрыть как answered elsewhere)",
+      "properties": {
+        "type": {
+          "const": "call_answered_elsewhere"
+        },
+        "call_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "call_id"
+      ],
+      "additionalProperties": true
+    },
+    "ServerLabelsSync": {
+      "type": "object",
+      "description": "Пакет меток контактов от телефона этому устройству; сервер не читает и не хранит",
+      "properties": {
+        "type": {
+          "const": "labels_sync"
+        },
+        "from_device_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "box": {
+          "$ref": "#/$defs/LabelsBox"
+        },
+        "key_box": {
+          "$ref": "#/$defs/LabelsBox",
+          "description": "C-0042 (ADR-056): ключ меток учётной записи (32 байта base64url), запечатанный ключом устройства — им устройство шифрует labels_set; старые клиенты не шлют"
+        }
+      },
+      "required": [
+        "type",
+        "from_device_id",
+        "box"
+      ],
+      "additionalProperties": true
+    },
+    "ClientLabelsSync": {
+      "type": "object",
+      "description": "Телефон → привязанному устройству `to_device_id`: метки {contact_id: имя} JSON, зашифрованные его ключом (LabelsBox). Только основное устройство; ≤ 12 КБ box; устройство не в сети — кадр пропадает (телефон шлёт снова на device_linked/hello и при каждой правке метки)",
+      "properties": {
+        "type": {
+          "const": "labels_sync"
+        },
+        "to_device_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "box": {
+          "$ref": "#/$defs/LabelsBox"
+        },
+        "key_box": {
+          "$ref": "#/$defs/LabelsBox",
+          "description": "C-0042 (ADR-056): ключ меток учётной записи (32 байта base64url), запечатанный ключом устройства — им устройство шифрует labels_set; старые клиенты не шлют"
+        }
+      },
+      "required": [
+        "type",
+        "to_device_id",
+        "box"
+      ],
+      "additionalProperties": true
+    },
+    "LabelsBox": {
+      "type": "object",
+      "description": "ECIES P-256: эфемерный ключ телефона + ECDH с ключом устройства → HKDF-SHA256 (info `inly-labels-v1`) → AES-256-GCM",
+      "properties": {
+        "epk": {
+          "type": "string",
+          "description": "эфемерный открытый ключ, SPKI base64url"
+        },
+        "iv": {
+          "type": "string",
+          "description": "12 байт, base64url"
+        },
+        "ct": {
+          "type": "string",
+          "description": "шифротекст + тег, base64url"
+        }
+      },
+      "required": [
+        "epk",
+        "iv",
+        "ct"
+      ],
+      "additionalProperties": false
+    },
+    "ClientLabelsRequest": {
+      "type": "object",
+      "description": "Привязанное устройство просит метки у телефона (C-0040): шлёт на каждом hello; сервер передаёт телефону `labels_request`",
+      "properties": {
+        "type": {
+          "const": "labels_request"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerLabelsRequest": {
+      "type": "object",
+      "description": "Телефону: привязанное устройство `from_device_id` в сети и ждёт метки — прислать ему labels_sync",
+      "properties": {
+        "type": {
+          "const": "labels_request"
+        },
+        "from_device_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "from_device_id"
+      ],
+      "additionalProperties": true
+    },
+    "LabelsSetBox": {
+      "type": "object",
+      "description": "AES-256-GCM ключом меток учётной записи (его телефон кладёт в `labels_sync.key_box`); открытый текст — JSON {contact_id, label|null}",
+      "properties": {
+        "iv": {
+          "type": "string",
+          "description": "12 байт, base64url"
+        },
+        "ct": {
+          "type": "string",
+          "description": "шифротекст + тег, base64url, ≤ 2 КБ"
+        }
+      },
+      "required": [
+        "iv",
+        "ct"
+      ],
+      "additionalProperties": false
+    },
+    "ClientLabelsSet": {
+      "type": "object",
+      "description": "Привязанное устройство → телефону: метка контакта, данная на десктопе (C-0042, ADR-056). Сервер хранит шифротекст до доставки сокету телефона (до 7 дней), не читает",
+      "properties": {
+        "type": {
+          "const": "labels_set"
+        },
+        "box": {
+          "$ref": "#/$defs/LabelsSetBox"
+        }
+      },
+      "required": [
+        "type",
+        "box"
+      ],
+      "additionalProperties": true
+    },
+    "ServerLabelsSet": {
+      "type": "object",
+      "description": "Телефону: метка от привязанного устройства `from_device_id` — применить и разослать labels_sync",
+      "properties": {
+        "type": {
+          "const": "labels_set"
+        },
+        "from_device_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "box": {
+          "$ref": "#/$defs/LabelsSetBox"
+        }
+      },
+      "required": [
+        "type",
+        "from_device_id",
+        "box"
+      ],
+      "additionalProperties": true
+    },
+    "ClientHistoryRequest": {
+      "type": "object",
+      "description": "Привязанное устройство просит перенос истории (C-0042): шлёт на hello, пока не импортировало пакет, и по кнопке в настройках; сервер передаёт телефону `history_request`",
+      "properties": {
+        "type": {
+          "const": "history_request"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerHistoryRequest": {
+      "type": "object",
+      "description": "Телефону: устройство `from_device_id` ждёт историю — собрать пакет и загрузить `POST /v1/devices/history`",
+      "properties": {
+        "type": {
+          "const": "history_request"
+        },
+        "from_device_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "from_device_id"
+      ],
+      "additionalProperties": true
+    },
+    "ServerHistoryReady": {
+      "type": "object",
+      "description": "Привязанному устройству: пакет истории загружен целиком — скачать части `GET /v1/devices/history/{id}/parts/{n}` (то же — `GET /v1/devices/history`)",
+      "properties": {
+        "type": {
+          "const": "history_ready"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "parts": {
+          "type": "integer"
+        },
+        "box": {
+          "$ref": "#/$defs/LabelsBox"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "size",
+        "parts",
+        "box"
+      ],
+      "additionalProperties": true
+    },
+    "ServerContactsChanged": {
+      "type": "object",
+      "description": "Список контактов учётной записи изменился (добавлен по приглашению, переименован, удалён, блок — с любого её устройства, C-0042): перечитать GET /v1/contacts",
+      "properties": {
+        "type": {
+          "const": "contacts_changed"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ClientPhotosRequest": {
+      "type": "object",
+      "description": "Привязанное устройство просит снимок фото из книги телефона (C-0043, ADR-057): шлёт на hello, пока не получило ни одного снимка; сервер передаёт телефону `photos_request`",
+      "properties": {
+        "type": {
+          "const": "photos_request"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPhotosRequest": {
+      "type": "object",
+      "description": "Телефону: устройство `from_device_id` ждёт снимок фото из книги — собрать и загрузить `POST /v1/devices/history` с `kind: photos`",
+      "properties": {
+        "type": {
+          "const": "photos_request"
+        },
+        "from_device_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "from_device_id"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPhotosReady": {
+      "type": "object",
+      "description": "Привязанному устройству: снимок фото из книги (пакет `kind: photos`, C-0043) загружен целиком — скачать части, заменить все фото из книги, стереть пакет (то же — `GET /v1/devices/history?kind=photos`)",
+      "properties": {
+        "type": {
+          "const": "photos_ready"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "parts": {
+          "type": "integer"
+        },
+        "box": {
+          "$ref": "#/$defs/LabelsBox"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "size",
+        "parts",
+        "box"
+      ],
+      "additionalProperties": true
+    },
+    "ServerKeysChanged": {
+      "type": "object",
+      "description": "Набор устройств или identity собеседника (contact_id) либо моей учётной записи (contact_id нет) изменился — забыть кэш связок, при смене identity предупредить в чате (e2e.md)",
+      "properties": {
+        "type": {
+          "const": "keys_changed"
+        },
+        "contact_id": {
+          "type": "string",
+          "description": "Моя строка контакта; нет — мои устройства"
+        },
+        "device_no": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "ServerPrekeysLow": {
+      "type": "object",
+      "description": "Одноразовых prekey этого устройства меньше 20 — пополнить POST /v1/keys/prekeys (e2e.md)",
+      "properties": {
+        "type": {
+          "const": "prekeys_low"
+        },
+        "prekeys": {
+          "type": "integer"
+        },
+        "kyber_prekeys": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "prekeys",
+        "kyber_prekeys"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 1024 1024" role="img" aria-label="Знак Inly: два облачка переписки внахлёст, тёмная тема">
+<title>Inly · Диалог · тёмная тема</title>
+<!-- Геометрия — design/icon/v1-dark.svg (viewBox 1024), без фона: фон даёт UILaunchScreen (арабеска ScreenBackground). -->
+<defs>
+<mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect x="0" y="0" width="1024" height="1024" fill="#fff"/><path d="M476 438H720A104 104 0 0 1 824 542V572A104 104 0 0 1 720 676H476A104 104 0 0 1 372 572V542A104 104 0 0 1 476 438Z" fill="#000" stroke="#000" stroke-width="88" stroke-linejoin="round"/><path d="M476 438H720A104 104 0 0 1 824 542V572A104 104 0 0 1 720 676H476A104 104 0 0 1 372 572V542A104 104 0 0 1 476 438Z" fill="#fff"/><path d="M610.663 658.454L732.854 780.444L707.044 609.722Z" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/></mask>
+</defs>
+<g mask="url(#gap)"><path d="M300 272H544A104 104 0 0 1 648 376V406A104 104 0 0 1 544 510H300A104 104 0 0 1 196 406V376A104 104 0 0 1 300 272Z" fill="#79CBA6"/><path d="M226.956 439.722L201.146 610.444L323.337 488.454Z" fill="#79CBA6" stroke="#79CBA6" stroke-width="14" stroke-linejoin="round"/><path d="M476 438H720A104 104 0 0 1 824 542V572A104 104 0 0 1 720 676H476A104 104 0 0 1 372 572V542A104 104 0 0 1 476 438Z" fill="#79CBA6"/><path d="M610.663 658.454L732.854 780.444L707.044 609.722Z" fill="#79CBA6" stroke="#79CBA6" stroke-width="14" stroke-linejoin="round"/></g>
+</svg>

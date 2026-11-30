@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Аккаунт Inly в системе (C-0018, ADR-042): только владелец записей Inly в Контактах, без пароля и синхронизации. -->
+<account-authenticator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accountType="chat.inly.messenger"
+    android:icon="@mipmap/ic_launcher"
+    android:smallIcon="@mipmap/ic_launcher"
+    android:label="@string/contacts_accountAndroid" />

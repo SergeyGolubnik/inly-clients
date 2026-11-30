@@ -1,0 +1,280 @@
+//
+//  MessagesStore.swift
+//  Inly · Сервисы / Сообщения
+//
+//  Что делает: история чатов на телефоне (файл в Application Support): сообщения по контактам, курсор ленты сервера,
+//  черновики; слияние ленты, непрочитанные, последнее сообщение для строки чата.
+//  Снимок в памяти — здесь, на диске — хранилище (`HistoryStorage`, SQLite через GRDB, ADR-046).
+//  Запись на диск — с задержкой (несколько изменений подряд — одна запись); перед квитанциями серверу — сразу (`flush`,
+//  ERR-0265); нечитаемый прежний файл истории откладывается в сторону хранилищем, а не затирается (владелец 19.10:
+//  «всё сохранялось»).
+//  Зачем: 2.0-B, Ф9 — сервер хранит тело только до доставки (ADR-0027, 11b), значит, история — только здесь; ADR-0016
+//  (память разговоров) не трогаем: сообщения в неё не попадают никогда.
+//  Связи: MessagesArchive, ChatMessage(+Feed), MessageFeedItem, MessagesService, AppContainer; MessagesStoreTests.
+//
+
+import Foundation
+import Observation
+
+/// История сообщений на телефоне.
+@MainActor
+@Observable
+final class MessagesStore {
+    /// Снимок истории в памяти.
+    private(set) var archive: MessagesArchive
+
+    /// Хранилище истории (SQLite в папке прежнего JSON); nil — только в памяти (превью, тесты без диска).
+    @ObservationIgnored private let storage: (any HistoryStorage)?
+    /// Файлы вложений (Ф9b): удаляются вместе с сообщениями; nil — без файлов (превью, тесты).
+    @ObservationIgnored let files: AttachmentFiles?
+    /// Отложенная запись.
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Журнал.
+    @ObservationIgnored private let log = AppLog.shared
+    /// Хранилище не отдало историю (переезд не прошёл, база не открылась): запись запрещена, чтобы пустой снимок
+    /// не стал правдой; история оживёт на следующем запуске.
+    @ObservationIgnored private var readOnly = false
+
+    /// История из хранилища в папке прежнего файла `fileURL` (читает сразу; сбой — пустая история и запрет записи).
+    init(fileURL: URL?, files: AttachmentFiles? = nil) {
+        self.files = files
+        archive = MessagesArchive()
+        // База живёт рядом с прежним файлом: путь `fileURL` остаётся точкой входа (ADR-046).
+        var opened: SQLiteHistoryStorage?
+        if let fileURL {
+            do {
+                opened = try SQLiteHistoryStorage(legacyJSON: fileURL)
+            } catch {
+                AppLog.shared.note(.error, "сообщения: база истории не открылась — \(error.localizedDescription)")
+            }
+        }
+        storage = opened
+        if let opened { load(from: opened) }
+    }
+
+    /// История из готового хранилища (тесты, стенды).
+    init(storage: (any HistoryStorage)?, files: AttachmentFiles? = nil) {
+        self.files = files
+        self.storage = storage
+        archive = MessagesArchive()
+        guard let storage else { return }
+        load(from: storage)
+    }
+
+    /// Берёт снимок у хранилища; не отдало — история пустая и запись запрещена до перезапуска.
+    private func load(from storage: any HistoryStorage) {
+        guard let loaded = storage.load() else {
+            readOnly = true
+            log.note(.error, "сообщения: история не прочиталась — запись отключена до перезапуска")
+            return
+        }
+        archive = loaded
+    }
+
+    /// Файл истории по умолчанию: Application Support/Messages/history.json.
+    static func defaultFileURL() -> URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base.appendingPathComponent("Messages", isDirectory: true).appendingPathComponent("history.json")
+    }
+
+    // MARK: - Чтение
+
+    /// Сообщения чата по времени (старые сверху).
+    func messages(for contactID: String) -> [ChatMessage] {
+        archive.chats[contactID] ?? []
+    }
+
+    /// Последнее сообщение чата.
+    func lastMessage(for contactID: String) -> ChatMessage? {
+        archive.chats[contactID]?.last
+    }
+
+    /// Непрочитанные чужие сообщения чата.
+    func unreadCount(for contactID: String) -> Int {
+        archive.chats[contactID]?.reduce(0) { $0 + ($1.isUnread ? 1 : 0) } ?? 0
+    }
+
+    /// Сообщение по id или `client_id`.
+    func message(id: String, contactID: String) -> ChatMessage? {
+        archive.chats[contactID]?.first { $0.id == id || $0.clientID == id }
+    }
+
+    /// Курсор ленты сервера.
+    var cursor: Int { archive.cursor }
+
+    /// Черновик чата.
+    func draft(for contactID: String) -> String {
+        archive.drafts[contactID] ?? ""
+    }
+
+    // MARK: - Запись
+
+    /// Добавляет своё сообщение (до ответа сервера).
+    func insert(_ message: ChatMessage) {
+        archive.chats[message.contactID, default: []].append(message)
+        trim(message.contactID)
+        scheduleSave()
+    }
+
+    /// Меняет сообщение по id или `client_id`; false — такого нет.
+    @discardableResult
+    func update(id: String, contactID: String, _ change: (inout ChatMessage) -> Void) -> Bool {
+        guard let index = archive.chats[contactID]?.firstIndex(where: { $0.id == id || $0.clientID == id }) else { return false }
+        change(&archive.chats[contactID]![index])
+        scheduleSave()
+        return true
+    }
+
+    /// Сливает записи ленты; возвращает новые чужие сообщения (для квитанций). Курсор — `next`.
+    @discardableResult
+    func apply(_ items: [MessageFeedItem], next: Int) -> [ChatMessage] {
+        var copies: [ChatMessage] = []
+        return apply(items, next: next, copies: &copies)
+    }
+
+    /// То же; свои с другого моего устройства с телом или вложением (C-0042) — в `copies`: по ним квитанция и загрузка файла.
+    func apply(_ items: [MessageFeedItem], next: Int, copies: inout [ChatMessage]) -> [ChatMessage] {
+        // Новые чужие сообщения этой порции.
+        var fresh: [ChatMessage] = []
+        for item in items {
+            guard let contactID = item.contactID else { continue }
+            // Своё ищется по client_id (до ответа сервера его id — client_id), чужое — по id.
+            let match = archive.chats[contactID]?.firstIndex { $0.id == item.id || (item.clientID != nil && $0.clientID == item.clientID) }
+            if let match {
+                // Файл вложения до изменения: «удалено у всех» его убирает.
+                let oldFile = archive.chats[contactID]![match].attachment?.localFile
+                archive.chats[contactID]![match].apply(item)
+                if let oldFile, archive.chats[contactID]![match].attachment?.localFile == nil { files?.remove(oldFile) }
+                // Правка своего с другого моего устройства пришла с телом — квитанция.
+                if item.outgoing, item.text != nil { copies.append(archive.chats[contactID]![match]) }
+            } else {
+                // Новое сообщение; своё с другого моего устройства — с телом или вложением (C-0042), пустое не показываем.
+                guard !item.outgoing || item.text != nil || item.attachment != nil else { continue }
+                let message = ChatMessage(item: item, contactID: contactID)
+                archive.chats[contactID, default: []].append(message)
+                if !message.outgoing { fresh.append(message) } else { copies.append(message) }
+                trim(contactID)
+            }
+        }
+        for contactID in Set(items.compactMap(\.contactID)) {
+            archive.chats[contactID]?.sort { $0.createdAt < $1.createdAt }
+        }
+        archive.cursor = max(archive.cursor, next)
+        scheduleSave()
+        return fresh
+    }
+
+    /// Удаляет сообщение только у себя.
+    func remove(id: String, contactID: String) {
+        removeFiles(of: archive.chats[contactID]?.filter { $0.id == id || $0.clientID == id } ?? [])
+        archive.chats[contactID]?.removeAll { $0.id == id || $0.clientID == id }
+        scheduleSave()
+    }
+
+    /// Очищает чат (контакт удалён или «Очистить чат»).
+    func clear(contactID: String) {
+        removeFiles(of: archive.chats[contactID] ?? [])
+        archive.chats[contactID] = nil
+        archive.drafts[contactID] = nil
+        scheduleSave()
+    }
+
+    /// Отмечает чужие сообщения чата прочитанными; возвращает их id (для квитанции).
+    func markRead(contactID: String, at date: Date = Date()) -> [String] {
+        guard var chat = archive.chats[contactID] else { return [] }
+        // Id прочитанных сейчас.
+        var ids: [String] = []
+        for index in chat.indices where chat[index].isUnread {
+            chat[index].readAt = date
+            ids.append(chat[index].id)
+        }
+        guard !ids.isEmpty else { return [] }
+        archive.chats[contactID] = chat
+        scheduleSave()
+        return ids
+    }
+
+    /// Сохраняет черновик (пустой — удаляет).
+    func setDraft(_ text: String, for contactID: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard archive.drafts[contactID] != (trimmed.isEmpty ? nil : text) else { return }
+        archive.drafts[contactID] = trimmed.isEmpty ? nil : text
+        scheduleSave()
+    }
+
+    /// Оставляет только чаты этих контактов (остальные контакты удалены).
+    func prune(keeping contactIDs: Set<String>) {
+        let stale = Set(archive.chats.keys).subtracting(contactIDs)
+        guard !stale.isEmpty else { return }
+        for contactID in stale { clear(contactID: contactID) }
+    }
+
+    /// Всё стереть («Удалить мои данные»).
+    func eraseAll() {
+        archive = MessagesArchive()
+        scheduleSave()
+    }
+
+    /// Записывает файл сейчас (уход в фон, тесты).
+    func flush() {
+        saveTask?.cancel()
+        saveTask = nil
+        write()
+    }
+
+    // MARK: - Внутреннее
+
+    /// Не больше `MessagesTuning.maxMessagesPerChat` сообщений в чате: старые уходят.
+    private func trim(_ contactID: String) {
+        guard let count = archive.chats[contactID]?.count, count > MessagesTuning.maxMessagesPerChat else { return }
+        removeFiles(of: Array(archive.chats[contactID]?.prefix(count - MessagesTuning.maxMessagesPerChat) ?? []))
+        archive.chats[contactID]?.removeFirst(count - MessagesTuning.maxMessagesPerChat)
+    }
+
+    /// Удаляет файлы вложений этих сообщений.
+    private func removeFiles(of messages: [ChatMessage]) {
+        for name in messages.compactMap({ $0.attachment?.localFile }) { files?.remove(name) }
+    }
+
+    /// Все файлы вложений удалены («Данные и хранилище» → «Очистить»): у сообщений остаётся пузырь без файла.
+    func forgetLocalFiles() {
+        for contactID in archive.chats.keys {
+            for index in archive.chats[contactID]!.indices where archive.chats[contactID]![index].attachment?.localFile != nil {
+                archive.chats[contactID]![index].attachment?.localFile = nil
+            }
+        }
+        files?.removeAll()
+        scheduleSave()
+    }
+
+    /// Запись через `MessagesTuning.saveDelay` (несколько изменений подряд — одна запись).
+    private func scheduleSave() {
+        guard storage != nil else { return }
+        saveTask?.cancel()
+        saveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(MessagesTuning.saveDelay * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.write()
+        }
+    }
+
+    /// Пишет снимок в хранилище (одна транзакция, только изменившиеся чаты).
+    private func write() {
+        guard let storage else { return }
+        guard !readOnly else {
+            log.note(.error, "сообщения: история не сохраняется — хранилище без снимка, запись отключена")
+            return
+        }
+        do {
+            try storage.save(archive)
+        } catch {
+            log.note(.error, "сообщения: история не записалась — \(error.localizedDescription)")
+        }
+    }
+}
+
+/// Признак непрочитанного.
+extension ChatMessage {
+    /// Чужое, не удалённое и ещё не прочитанное мной.
+    var isUnread: Bool { !outgoing && !deleted && readAt == nil }
+}
