@@ -2,13 +2,12 @@
  * PushIntents.kt
  * Inly Android · App · Пуши
  *
- * Что делает: интент касания уведомления пуша сервера (действие и поля `sova_*`) и его разбор в MainActivity.
- * Зачем: касание открывает приложение и ведёт в место пуша (PushLink), а открытие засчитывается на сервере; поля
- * касания проверяет PushTap (идентификатор отправки — только UUID). Открытие из списка недавних повторяет старый
- * интент — это не касание.
- * Ссылка `inly://<место>` (интент VIEW из события Google Play, рекламы или браузера) — не касание: ведёт в то же
- * место, но открытие пуша не засчитывается (`linkOf`).
- * Связи: PushNotification (собирает), MainActivity (разбирает) → PushTaps.opened / openLink; ServerPush (имена полей).
+ * Что делает: интент касания уведомления (действие и место перехода в extra `inly_link`) и разбор места перехода из
+ * интента в MainActivity — из этого extra или из ссылки `inly://<место>`.
+ * Зачем: касание уведомления открывает приложение и ведёт в место перехода (PushLink); открытие из списка недавних
+ * повторяет старый интент — это не касание.
+ * Ссылка `inly://<место>` (интент VIEW из события Google Play, рекламы или браузера) ведёт в то же место.
+ * Связи: MessagePushHandler (собирает), MainActivity (разбирает) → PushTaps.openLink; места — PushLink.
  */
 
 package chat.inly.messenger.app.push
@@ -17,13 +16,14 @@ import android.content.Context
 import android.content.Intent
 import chat.inly.messenger.app.MainActivity
 import chat.inly.messenger.services.push.PushLink
-import chat.inly.messenger.services.push.PushTap
-import chat.inly.messenger.services.push.ServerPush
 
-/** Интенты касания пуша. */
+/** Интенты перехода по ссылке приложения. */
 object PushIntents {
-    /** Действие «касание пуша сервера». */
+    /** Действие «касание уведомления». */
     const val ACTION_OPEN_PUSH: String = "chat.inly.messenger.action.OPEN_PUSH"
+
+    /** Место перехода в extra интента. */
+    const val EXTRA_LINK: String = "inly_link"
 
     /**
      * Флаги открытия: своя задача, поверх неё — тот же экран с новым интентом; без `CLEAR_TOP` задача из фона выйдет
@@ -32,31 +32,19 @@ object PushIntents {
     private const val OPEN_FLAGS: Int =
         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
 
-    /** Интент «открыть приложение по касанию [tap]». */
-    fun open(context: Context, tap: PushTap): Intent =
+    /** Интент «открыть приложение в месте [link]». */
+    fun open(context: Context, link: PushLink): Intent =
         Intent(context, MainActivity::class.java)
             .setAction(ACTION_OPEN_PUSH)
-            .putExtra(ServerPush.SEND, tap.sendId)
-            .putExtra(ServerPush.CAMPAIGN, tap.campaign)
-            .putExtra(ServerPush.LINK, tap.link?.wire)
+            .putExtra(EXTRA_LINK, link.wire)
             .addFlags(OPEN_FLAGS)
 
-    /** Место по ссылке `inly://<место>` из [intent]; `null` — интент не ссылка приложения или место неизвестно. */
-    fun linkOf(intent: Intent?): PushLink? {
-        if (intent?.action != Intent.ACTION_VIEW) return null
-        // Адрес ссылки: схему и место проверяет PushLink.
-        val uri = intent.data ?: return null
-        return PushLink.fromUrl(uri.scheme, uri.host)
-    }
-
-    /** Касание из [intent]; `null` — интент не касание пуша или повтор из списка недавних. */
-    fun tapOf(intent: Intent?): PushTap? {
-        if (intent?.action != ACTION_OPEN_PUSH) return null
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
-        return PushTap.of(
-            send = intent.getStringExtra(ServerPush.SEND),
-            campaign = intent.getStringExtra(ServerPush.CAMPAIGN),
-            link = intent.getStringExtra(ServerPush.LINK),
-        )
+    /** Место перехода из [intent]: extra касания или ссылка `inly://<место>`; `null` — места нет. */
+    fun linkOf(intent: Intent?): PushLink? = when (intent?.action) {
+        // Ссылка приложения: схему и место проверяет PushLink.
+        Intent.ACTION_VIEW -> PushLink.fromUrl(intent.data?.scheme, intent.data?.host)
+        // Касание уведомления: место — в extra.
+        ACTION_OPEN_PUSH -> PushLink.fromWire(intent.getStringExtra(EXTRA_LINK))
+        else -> null
     }
 }

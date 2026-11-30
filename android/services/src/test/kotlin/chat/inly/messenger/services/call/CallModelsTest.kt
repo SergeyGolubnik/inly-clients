@@ -84,7 +84,7 @@ class CallModelsTest {
         assertNull(CallIncoming.fromData(mapOf("inly_kind" to "call", "inly_call_id" to "not-a-uuid")))
         assertNull(CallIncoming.fromData(mapOf("inly_kind" to "call")))
         assertNull(CallIncoming.fromData(mapOf("inly_kind" to "call_missed", "inly_call_id" to UUID)))
-        assertNull(CallIncoming.fromData(mapOf("sova_title" to "x", "sova_body" to "y")))
+        assertNull(CallIncoming.fromData(mapOf("type" to "other")))
         // Без остальных полей — звонок от контакта без видео.
         val minimal = checkNotNull(CallIncoming.fromData(mapOf("inly_kind" to "call", "inly_call_id" to UUID)))
         assertEquals(CallIncoming(UUID), minimal)

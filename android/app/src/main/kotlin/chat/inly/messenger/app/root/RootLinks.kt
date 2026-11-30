@@ -16,7 +16,7 @@ import chat.inly.messenger.services.push.PushTaps
 /**
  * Источники просьб перейти на экран.
  *
- * @property pushTaps касания пушей: место перехода.
+ * @property pushTaps переходы по ссылке приложения: место перехода.
  * @property invites код ссылки приглашения из интента.
  */
 internal class RootLinks(val pushTaps: PushTaps, val invites: IncomingLinks)

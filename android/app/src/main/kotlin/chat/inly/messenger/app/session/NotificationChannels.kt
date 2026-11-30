@@ -8,8 +8,8 @@
  * должно звучать и вибрировать посреди разговора; советы и новости — обычной важности (маркетинг и так не чаще раза в
  * день, днём). Имена каналов видны пользователю в настройках, поэтому они из строк; канал советов можно выключить там
  * отдельно — сервис пушей это видит (Фаза 6).
- * Связи: вызывают InlyApplication при запуске, LiveSessionService, PushNotification и ActionNotification перед
- * показом; идентификаторы читают LiveSessionNotification и PushNotification (канал советов — NotificationIds в
+ * Связи: вызывают InlyApplication при запуске, LiveSessionService, MessagePushHandler и ActionNotification перед
+ * показом; идентификаторы читают LiveSessionNotification и MessagePushHandler (канал сообщений — NotificationIds в
  * :core).
  */
 

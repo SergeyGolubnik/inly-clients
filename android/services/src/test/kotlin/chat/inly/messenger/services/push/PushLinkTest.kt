@@ -2,9 +2,11 @@
  * PushLinkTest.kt
  * Inly Android · Services · Тесты · Пуши
  *
- * Что делает: проверяет разбор ссылок `inly://<место>`: своя схема и известное место — переход, остальное — нет.
+ * Что делает: проверяет значения мест и разбор ссылок `inly://<место>`: своя схема и известное место — переход,
+ * остальное — нет.
  * Зачем: ссылки стоят в событиях Google Play и рекламе; чужая схема или неизвестное место не должны открывать экран.
- * Связи: проверяет PushLink.fromUrl; значения мест сверяет ServerPushTest.
+ * Значения мест знают iOS (PushLink.swift) и старые ссылки — их не менять.
+ * Связи: проверяет PushLink.fromWire и PushLink.fromUrl.
  */
 
 package chat.inly.messenger.services.push
@@ -15,6 +17,26 @@ import org.junit.Test
 
 /** Тесты ссылок в приложение. */
 class PushLinkTest {
+    /** Каждое место узнаётся по своему значению, а значения — те, что в ссылках `inly://<место>` (их знает iOS). */
+    @Test
+    fun everyLinkRoundTrips() {
+        // Когда и тогда: значение каждого места возвращает его же.
+        PushLink.entries.forEach { link -> assertEquals(link, PushLink.fromWire(link.wire)) }
+        assertEquals(
+            listOf(
+                "communication",
+                "messages",
+                "conversation",
+                "translator",
+                "balance",
+                "capabilities",
+                "settings",
+                "memory",
+            ),
+            PushLink.entries.map { it.wire },
+        )
+    }
+
     /** Каждое известное место открывается ссылкой своей схемы, регистр не важен. */
     @Test
     fun knownPlacesOpen() {

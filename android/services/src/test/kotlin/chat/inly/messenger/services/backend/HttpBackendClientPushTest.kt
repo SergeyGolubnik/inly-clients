@@ -2,8 +2,8 @@
  * HttpBackendClientPushTest.kt
  * Inly Android · Services · Тесты · Клиент сервера
  *
- * Что делает: проверяет запросы пушей клиента сервера на фейковом транспорте: профиль и касание уходят с токеном
- * устройства (после регистрации), тело — как в контракте, ответ касания — «засчитано», отказ — ошибка.
+ * Что делает: проверяет запросы пушей клиента сервера на фейковом транспорте: профиль уходит с токеном устройства
+ * (после регистрации), тело — как в контракте, отказ — ошибка.
  * Зачем: сервер пушей — тот же клиент, что кошелёк (PushBackend); путь, метод и токен должны совпадать с контрактом.
  * Связи: проверяет HttpBackendClient как PushBackend с DeviceIdentity, InMemorySecureStore и FakeBackendTransport;
  * ответы — фикстуры контракта (ApiFixtures).
@@ -12,7 +12,6 @@
 package chat.inly.messenger.services.backend
 
 import chat.inly.messenger.services.backend.dto.BackendJson
-import chat.inly.messenger.services.backend.dto.PushOpenedRequest
 import chat.inly.messenger.services.backend.dto.PushRegisterRequest
 import chat.inly.messenger.services.testing.FakeDispatcherProvider
 import chat.inly.messenger.services.testing.InMemorySecureStore
@@ -61,23 +60,6 @@ class HttpBackendClientPushTest {
         assertEquals(profile, sent)
     }
 
-    /** Касание уходит с идентификатором отправки; ответ — засчитано ли. */
-    @Test
-    fun pushOpenedReturnsCounted() = runTest {
-        // Когда: касание отмечено.
-        val result = client().pushOpened(SEND)
-
-        // Тогда: «засчитано» из примера, тело — идентификатор отправки.
-        assertEquals(BackendResult.Success(true), result)
-        assertEquals(BackendEndpoint.PUSH_OPENED, transport.paths().last())
-        // Тело касания, как его получил сервер.
-        val sent = BackendJson.format.decodeFromString(
-            PushOpenedRequest.serializer(),
-            checkNotNull(transport.requests.last().body),
-        )
-        assertEquals(PushOpenedRequest(send = SEND), sent)
-    }
-
     /** Отказ сервера (неверный адрес FCM) — ошибка с кодом, а не исключение. */
     @Test
     fun refusalIsFailure() = runTest {
@@ -108,12 +90,10 @@ class HttpBackendClientPushTest {
         baseUrl = { "https://example.test" },
     )
 
-    /** «Сервер» контракта: регистрация выдаёт токен, профиль и касание отвечают примерами контракта. */
+    /** «Сервер» контракта: регистрация выдаёт токен, профиль отвечает примером контракта. */
     private fun serverReply(request: BackendRequest): BackendResponse = when {
         FakeAuth.handles(request) -> FakeAuth.reply(request, DEVICE_TOKEN)
         request.url.endsWith(BackendEndpoint.PUSH_REGISTER) -> registerReply
-        request.url.endsWith(BackendEndpoint.PUSH_OPENED) ->
-            BackendResponse(HTTP_OK, ApiFixtures.read("push.opened.response"))
         else -> BackendResponse(HTTP_BAD_REQUEST, "{}")
     }
 
@@ -121,8 +101,5 @@ class HttpBackendClientPushTest {
     private companion object {
         /** Токен устройства, который выдаёт «сервер». */
         const val DEVICE_TOKEN = "token-1"
-
-        /** Идентификатор отправки (UUID сервера). */
-        const val SEND = "6f1c2b3a-4d5e-4f60-8a9b-0c1d2e3f4a5b"
     }
 }

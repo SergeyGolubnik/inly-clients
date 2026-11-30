@@ -3,18 +3,16 @@
  * Inly Android · Services · Тесты · Контракт сервера
  *
  * Что делает: проверяет DTO пушей на примерах из контракта сервера: профиль Android кодируется ровно в поля примера,
- * пустые поля в запрос не пишутся, ответы профиля и касания разбираются.
- * Зачем: имена полей `POST /v1/push/register` и `POST /v1/push/opened` должны совпадать с сервером байт в байт;
- * примеры в контракте проверены тестом сервера (`fcm.test.mjs`), здесь они же проверяют приложение.
- * Связи: проверяет PushRegisterDto, PushOpenedDto; примеры — ApiFixtures.
+ * пустые поля в запрос не пишутся, ответ профиля разбирается.
+ * Зачем: имена полей `POST /v1/push/register` должны совпадать с сервером байт в байт; примеры в контракте проверены
+ * тестом сервера (`fcm.test.mjs`), здесь они же проверяют приложение.
+ * Связи: проверяет PushRegisterDto; примеры — ApiFixtures.
  */
 
 package chat.inly.messenger.services.backend
 
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.dto.PushAppDto
-import chat.inly.messenger.services.backend.dto.PushOpenedRequest
-import chat.inly.messenger.services.backend.dto.PushOpenedResponse
 import chat.inly.messenger.services.backend.dto.PushRegisterRequest
 import chat.inly.messenger.services.backend.dto.PushRegisterResponse
 import kotlinx.serialization.json.boolean
@@ -64,27 +62,18 @@ class PushDtoTest {
         assertEquals(BackendEndpoint.PLATFORM, encoded.getValue("platform").jsonPrimitive.content)
     }
 
-    /** Ответы профиля и касания и запрос касания — по примерам контракта. */
+    /** Ответ профиля — по примеру контракта. */
     @Test
-    fun responsesAndOpenedRequestMatchFixtures() {
-        // Дано: примеры ответа профиля, касания и запроса касания.
+    fun responseMatchesFixture() {
+        // Дано: пример ответа профиля.
         val registered = json.parseToJsonElement(ApiFixtures.read("push.register.response")).jsonObject
-        val opened = json.parseToJsonElement(ApiFixtures.read("push.opened.response")).jsonObject // ответ касания
-        val openedRequest = json.parseToJsonElement(ApiFixtures.read("push.opened.request")).jsonObject // запрос
 
-        // Когда: ответы разобраны, запрос собран из значения примера.
+        // Когда: ответ разобран.
         val register = json.decodeFromString(PushRegisterResponse.serializer(), registered.toString())
-        val counted = json.decodeFromString(PushOpenedResponse.serializer(), opened.toString()) // ответ касания
-        val request = json.encodeToJsonElement( // запрос касания из примера
-            PushOpenedRequest.serializer(),
-            PushOpenedRequest(send = openedRequest.getValue("send").jsonPrimitive.content),
-        )
 
-        // Тогда: значения — из примеров, запрос совпадает с примером.
+        // Тогда: значения — из примера.
         assertEquals(registered.getValue("ok").jsonPrimitive.boolean, register.ok)
         assertEquals(registered.getValue("marketing").jsonPrimitive.boolean, register.marketing)
         assertEquals(registered.getValue("authorized").jsonPrimitive.boolean, register.authorized)
-        assertEquals(opened.getValue("counted").jsonPrimitive.boolean, counted.counted)
-        assertEquals(openedRequest, request)
     }
 }

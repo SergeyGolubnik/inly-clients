@@ -185,8 +185,8 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
         launchOptions = config.launchOptions,
     )
 
-    /** Касания пушей сервера: счёт открытий и переход. */
-    public val pushTaps: PushTaps = BackendPushTaps(httpBackend, config.scope)
+    /** Переходы по ссылке приложения: место, куда вести корень. */
+    public val pushTaps: PushTaps = BackendPushTaps()
 
     /** Маршруты «Общения» (блок D): приглашения, контакты, блоки — поверх того же клиента сервера. */
     private val communicationBackend: CommunicationBackend = HttpCommunicationBackend(httpBackend.gateway)

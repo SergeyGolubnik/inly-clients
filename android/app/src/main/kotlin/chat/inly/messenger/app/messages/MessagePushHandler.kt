@@ -29,7 +29,6 @@ import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.messages.MessagesSession
 import chat.inly.messenger.services.push.PushLink
-import chat.inly.messenger.services.push.PushTap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -76,7 +75,7 @@ class MessagePushHandler(
             context,
             code,
             if (contactId.isEmpty()) {
-                PushIntents.open(context, PushTap(sendId = null, campaign = null, link = PushLink.MESSAGES))
+                PushIntents.open(context, PushLink.MESSAGES)
             } else {
                 MessageIntents.openChat(context, contactId)
             },

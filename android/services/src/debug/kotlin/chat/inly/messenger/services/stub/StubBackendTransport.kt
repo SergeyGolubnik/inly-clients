@@ -2,9 +2,9 @@
  * StubBackendTransport.kt
  * Inly Android · Services · Отладка · Сервер-заглушка
  *
- * Что делает: отвечает на запросы регистрации, удаления данных, профиля пушей и касания пуша без сети: выдаёт токен
- * устройства и принимает профиль пушей (пушей не шлёт); «Общение», звонки и сообщения — StubCommunicationRoutes,
- * StubCallRoutes и StubMessagingRoutes.
+ * Что делает: отвечает на запросы регистрации, удаления данных и профиля пушей без сети: выдаёт токен устройства и
+ * принимает профиль пушей (пушей не шлёт); «Общение», звонки и сообщения — StubCommunicationRoutes, StubCallRoutes
+ * и StubMessagingRoutes.
  * Зачем: флаг запуска `stubBackend` — UI-тесты, скриншоты и проверка на эмуляторе не ходят в боевой сервер.
  * Подменяется только транспорт: идентичность устройства, секретное хранилище, DTO и клиент работают боевые.
  * В магазинной сборке этого файла нет — там `NoStubBackend.kt`.
@@ -20,7 +20,6 @@ import chat.inly.messenger.services.backend.BackendTransport
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.dto.DeleteDto
 import chat.inly.messenger.services.backend.dto.ErrorDto
-import chat.inly.messenger.services.backend.dto.PushOpenedResponse
 import chat.inly.messenger.services.backend.dto.PushRegisterRequest
 import chat.inly.messenger.services.backend.dto.PushRegisterResponse
 import java.net.HttpURLConnection
@@ -58,7 +57,6 @@ internal class StubBackendTransport(
             BackendEndpoint.AUTH_TOKEN -> json("""{"token":"$STUB_DEVICE_ID$TOKEN_SUFFIX","token_expires_at":0}""")
             BackendEndpoint.DELETE -> deleteDevice(request)
             BackendEndpoint.PUSH_REGISTER -> pushRegister(request)
-            BackendEndpoint.PUSH_OPENED -> pushOpened(request)
             else -> communityRoute(request, path)
         }
     }
@@ -95,15 +93,6 @@ internal class StubBackendTransport(
                 PushRegisterResponse.serializer(),
                 PushRegisterResponse(ok = true, marketing = profile.marketing, authorized = profile.authorized),
             ),
-        )
-    }
-
-    /** Касание пуша: заглушка пушей не шлёт, поэтому открытие не засчитывается. */
-    private fun pushOpened(request: BackendRequest): BackendResponse {
-        if (!isStubToken(request)) return refusal(HttpURLConnection.HTTP_UNAUTHORIZED, code = "unauthorized")
-        return BackendResponse(
-            HttpURLConnection.HTTP_OK,
-            BackendJson.format.encodeToString(PushOpenedResponse.serializer(), PushOpenedResponse(counted = false)),
         )
     }
 

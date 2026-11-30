@@ -32,9 +32,6 @@ internal object BackendEndpoint {
     /** Профиль устройства для пушей: токен FCM, согласие, языки (Фаза 6). */
     const val PUSH_REGISTER = "v1/push/register"
 
-    /** Касание пуша: счёт открытий по кампаниям (Фаза 6). */
-    const val PUSH_OPENED = "v1/push/opened"
-
     /** Приглашение в контакты: создать код (`POST`). */
     const val INVITES = "v1/invites"
 

@@ -22,8 +22,6 @@ import chat.inly.messenger.services.backend.dto.AuthTokenResponse
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.dto.DeleteDto
 import chat.inly.messenger.services.backend.dto.ErrorDto
-import chat.inly.messenger.services.backend.dto.PushOpenedRequest
-import chat.inly.messenger.services.backend.dto.PushOpenedResponse
 import chat.inly.messenger.services.backend.dto.PushRegisterRequest
 import chat.inly.messenger.services.backend.dto.PushRegisterResponse
 import chat.inly.messenger.services.push.PushBackend
@@ -66,14 +64,6 @@ internal class HttpBackendClient(
         // Тело профиля.
         val body = BackendJson.format.encodeToString(PushRegisterRequest.serializer(), profile)
         return request(POST, BackendEndpoint.PUSH_REGISTER, body, PushRegisterResponse.serializer()).map { }
-    }
-
-    /** Касание пуша с токеном устройства: засчитано ли открытие. */
-    override suspend fun pushOpened(sendId: String): BackendResult<Boolean> {
-        // Тело касания.
-        val body = BackendJson.format.encodeToString(PushOpenedRequest.serializer(), PushOpenedRequest(send = sendId))
-        return request(POST, BackendEndpoint.PUSH_OPENED, body, PushOpenedResponse.serializer())
-            .map(PushOpenedResponse::counted)
     }
 
     /**

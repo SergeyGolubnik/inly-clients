@@ -3,10 +3,10 @@
  * Inly Android · App · Вход
  *
  * Что делает: единственная Activity приложения: включает отрисовку под системными панелями, передаёт приложению
- * отладочные флаги запуска, касание пуша — сервису касаний и показывает корень интерфейса в теме кита.
+ * отладочные флаги запуска, место перехода по ссылке — сервису касаний и показывает корень интерфейса в теме кита.
  * Зачем: всё остальное — Compose; Activity остаётся тонкой границей с Android.
  * Связи: объявлена в манифесте как экран-вход; показывает AppRoot; зависимости — AppContainer через
- * InlyViewModelFactory; флаги — `launchOptionsOf` (отладочная и магазинная реализации); касание пуша —
+ * InlyViewModelFactory; флаги — `launchOptionsOf` (отладочная и магазинная реализации); место перехода по ссылке —
  * PushIntents → PushTaps (переход делает корень).
  */
 
@@ -104,13 +104,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Касание пуша засчитывается, а место пуша или ссылки `inly://<место>` ждёт корень интерфейса; код приглашения из
+     * Место перехода — из касания уведомления или ссылки `inly://<место>` — ждёт корень интерфейса; код приглашения из
      * ссылки ждёт там же.
      */
     private fun adoptLaunchIntent(intent: Intent?) {
         // Контейнер приложения: флаги запуска уже приняты.
         val container = (application as InlyApplication).container
-        PushIntents.tapOf(intent)?.let(container.services.pushTaps::opened)
         ShareIntents.contentOf(intent, contentResolver)?.let(container.shareInbox::offer)
         // Касание уведомления сообщения: чат с контактом ждёт корень интерфейса.
         MessageIntents.contactOf(intent)?.let(container.chatOpenInbox::offer)
@@ -122,7 +121,7 @@ class MainActivity : ComponentActivity() {
                 else -> container.callOpenInbox.offer(request.contactId)
             }
         }
-        // Пересоздание (поворот, тема) повторяет интент ссылки; из списка недавних ссылка не работает, как и пуш.
+        // Пересоздание (поворот, тема) повторяет интент ссылки; из списка недавних ссылка не работает.
         val fromHistory = intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!fromHistory) PushIntents.linkOf(intent)?.let(container.services.pushTaps::openLink)
         // Ссылка приглашения `https://inly.chat/c/<код>` или `inly://c/<код>`: экран «Добавить в контакты?».
