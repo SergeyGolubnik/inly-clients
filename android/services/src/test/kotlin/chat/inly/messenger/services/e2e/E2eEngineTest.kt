@@ -164,4 +164,29 @@ class E2eEngineTest {
         assertTrue(!carol.engine.ready())
         assertTrue(carol.engine.seal("c-bob", byteArrayOf(1)) is SealOutcome.Plain)
     }
+
+    /** ERR-0077: компьютер перепривязан под тем же номером с новым ключом; собеседник помнит сеанс со старым. */
+    @Test
+    fun `новый компьютер под старым номером пишет собеседнику`() = runTest {
+        val server = KeyServer()
+        val alice = Device(server, "alice", 1, peer = "bob")
+        val bobPhone = Device(server, "bob", 1, peer = "alice")
+        val oldDesk = Device(server, "bob", 3, peer = "alice")
+        for (d in listOf(alice, bobPhone, oldDesk)) assertTrue(d.engine.ready())
+        // Переписка со старым компьютером: у Алисы сеанс с bob.3.
+        val a1 = alice.engine.seal("c-bob", "1".toByteArray()) as SealOutcome.Sealed
+        oldDesk.engine.open("c-alice", false, a1.envelopes.forDevice(3, false, 1))
+        val d1 = oldDesk.engine.seal("c-alice", "2".toByteArray()) as SealOutcome.Sealed
+        assertArrayEquals("2".toByteArray(), alice.engine.open("c-bob", false, d1.envelopes.forDevice(1, false, 3)))
+        // Новый компьютер, тот же номер 3, новый ключ.
+        val newDesk = Device(server, "bob", 3, peer = "alice")
+        assertTrue(newDesk.engine.ready())
+        // Алиса пишет первой (как Galaxy → Mac) — кэш устройств сброшен событием keys_changed.
+        alice.engine.forgetDevices("c-bob")
+        val a2 = alice.engine.seal("c-bob", "3".toByteArray()) as SealOutcome.Sealed
+        assertArrayEquals("3".toByteArray(), newDesk.engine.open("c-alice", false, a2.envelopes.forDevice(3, false, 1)))
+        // Ответ нового компьютера Алисе.
+        val d2 = newDesk.engine.seal("c-alice", "4".toByteArray()) as SealOutcome.Sealed
+        assertArrayEquals("4".toByteArray(), alice.engine.open("c-bob", false, d2.envelopes.forDevice(1, false, 3)))
+    }
 }

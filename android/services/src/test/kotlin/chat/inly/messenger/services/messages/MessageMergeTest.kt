@@ -129,4 +129,13 @@ class MessageMergeTest {
         assertTrue(message.isUnread)
         assertFalse(message.outgoing)
     }
+
+    /** ERR-0077: повтор уже расшифрованного после квитанции (конверт стёрт) — заглушка не затирает текст. */
+    @Test
+    fun placeholderRepeatKeepsDecryptedText() {
+        val message = newMessage(incomingItem("m1", seq = 1, text = "Привет"), CHAT)
+        val stub = chat.inly.messenger.services.e2e.SealedMessagesBackend.unreadable()
+        val repeat = incomingItem("m1", seq = 1, text = stub)
+        assertEquals("Привет", message.merged(repeat).text)
+    }
 }

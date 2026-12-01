@@ -117,7 +117,7 @@ public class DesktopGraph(
     )
 
     /** Ссылка на новую версию десктопа из client-config или null, если своя не старше (C-0027 Ф6). */
-    public fun desktopUpdate(): DesktopUpdate? = serverDirectory.current?.desktop?.let { d ->
+    public fun desktopUpdate(): DesktopUpdate? = if (System.getProperty("inly.store") == "mas") null else serverDirectory.current?.desktop?.let { d ->
         val url = if (System.getProperty("os.name").lowercase().contains("win")) d.winUrl else d.macUrl
         DesktopUpdate(d.version, url).takeIf { DesktopVersion.isNewer(d.version, DesktopVersion.current) }
     }

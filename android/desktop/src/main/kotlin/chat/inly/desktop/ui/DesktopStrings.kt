@@ -50,6 +50,11 @@ object DesktopStrings {
     val messageHint: String get() = pick("Сообщение", "Message", "Nachricht")
 
     /** Чат не выбран. */
+    fun otherCopy(path: String): String = pick(
+        "На этом Mac есть ещё одна копия Inly: $path. Удалите её — две версии одновременно не работают.",
+        "There is another copy of Inly on this Mac: $path. Delete it — two versions can't run together.",
+        "Auf diesem Mac gibt es eine weitere Inly-Kopie: $path. Lösche sie — zwei Versionen laufen nicht gleichzeitig.",
+    )
     val pickChat: String get() = pick("Выбери чат слева", "Pick a chat on the left", "Wähle links einen Chat")
 
     /** Ошибка сети: дословно `common_error_noInternet`, с точкой в конце. */

@@ -134,6 +134,7 @@ internal class E2eEngine(
                 cipher.decrypt(SignalMessage(bytes))
             }
         } catch (_: DuplicateMessageException) {
+            AppLog.note("e2e: повтор конверта (${envelope.type}, устройство ${envelope.senderDeviceNo})")
             return@withLock null
         } catch (error: Exception) {
             AppLog.note("e2e: не расшифровано (${error.javaClass.simpleName})")

@@ -142,9 +142,11 @@ internal data class FeedItemDto(
      * Зашифровано не для этого устройства (C-0060): конверта нет, а тело — шифротекст или стёрто (E2E_ONLY).
      * Так приходят сообщения, отправленные до регистрации ключей устройства (десктоп привязан раньше, чем получил E2E).
      * Файл не скачиваем: без ключа это шифротекст.
+     * Только входящие (ERR-0077): своё сервер возвращает отправителю без тела и конверта — текст у него локальный,
+     * заглушка затирала его («Не удалось расшифровать» на собственных сообщениях).
      */
-    private fun sealedForOthers(): Boolean =
-        envelope == null && !deleted && (attachment?.encrypted == true || (text == null && attachment == null))
+    private fun sealedForOthers(): Boolean = direction != DIRECTION_OUT && envelope == null && !deleted &&
+        (attachment?.encrypted == true || (text == null && attachment == null))
 
     /** Значения записи. */
     private companion object {

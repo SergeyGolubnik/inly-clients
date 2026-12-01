@@ -11,6 +11,7 @@
 
 package chat.inly.messenger.services.e2e
 
+import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -86,7 +87,10 @@ internal class SealedMessagesBackend(
         val content = plain?.let {
             runCatching { JSON.decodeFromString(E2eContent.serializer(), it.decodeToString()) }.getOrNull()
         }
-        if (content == null) return item.copy(text = unreadable(), envelope = null)
+        if (content == null) {
+            if (plain != null) AppLog.note("e2e: содержимое не разобрано (${plain.size} байт)")
+            return item.copy(text = unreadable(), envelope = null)
+        }
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }

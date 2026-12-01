@@ -35,4 +35,14 @@ class SealedForOthersTest {
         assertEquals(null, FeedItemDto(id = "1", seq = 1, contactId = "c", deleted = true).toItem(0).text)
         assertEquals("hi", FeedItemDto(id = "1", seq = 1, contactId = "c", text = "hi").toItem(0).text)
     }
+
+    /** ERR-0077: своё сервер возвращает отправителю без тела и конверта — текст не трогаем, локальный остаётся. */
+    @Test
+    fun ownSealedEchoKeepsNoPlaceholder() {
+        val echo = FeedItemDto(id = "1", seq = 1, contactId = "c", direction = "out", clientId = "k").toItem(0)
+        assertEquals(null, echo.text)
+        val sealedPhoto = photo.copy(encrypted = true)
+        val photoEcho = FeedItemDto(id = "2", seq = 2, contactId = "c", direction = "out", attachment = sealedPhoto)
+        assertTrue(photoEcho.toItem(0).attachment!!.available)
+    }
 }

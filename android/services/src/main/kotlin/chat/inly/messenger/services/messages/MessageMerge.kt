@@ -14,6 +14,7 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.services.e2e.SealedMessagesBackend
 
 /**
  * Новое сообщение из записи ленты [item] контакта [contactId]: чужое — с телом, своё
@@ -66,8 +67,11 @@ internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
 private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): ChatMessage {
     // Вложение записи ленты.
     val remote = item.attachment
+    // Повтор расшифрованного после квитанции: конверт стёрт, пришла заглушка C-0060 — тело остаётся (ERR-0077).
+    val placeholder = item.text == SealedMessagesBackend.unreadable()
     return when {
         item.deleted -> copy(text = null, attachment = null)
+        placeholder && (original.text != null || original.attachment != null) -> this
         remote != null -> copy(
             attachment = (original.attachment ?: remote).copy(serverId = remote.serverId, available = remote.available),
         )

@@ -101,7 +101,11 @@ fun DesktopApp(
     if (link != DesktopLink.LINKED) {
         val qr by state.linkQr.collectAsState()
         val linkOffline by state.linkOffline.collectAsState()
-        LinkScreen(qr = qr, offline = linkOffline)
+        // Экран QR: предупреждение о второй копии Inly (C-0062) видно и до привязки.
+        Column(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            if (notice != null) NoticeStrip(notice.orEmpty())
+            LinkScreen(qr = qr, offline = linkOffline, modifier = Modifier.weight(1f))
+        }
         return
     }
     Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {

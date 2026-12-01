@@ -13,6 +13,7 @@
  */
 package chat.inly.desktop.ui
 
+import chat.inly.messenger.services.desktop.DesktopInstall
 import chat.inly.messenger.models.call.CallTarget
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
@@ -240,6 +241,10 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Окно открылось: канал устройства включается; привязан — контакты загружаются, нет — QR, пока телефон не привяжет. */
     fun start() {
         graph.chat.messages.activate()
+        // Другая копия Inly на диске (C-0062): постоянное предупреждение, пока пользователь её не удалит.
+        scope.launch(Dispatchers.IO) {
+            DesktopInstall.otherCopies().firstOrNull()?.let { path -> notice.value = DesktopStrings.otherCopy(path) }
+        }
         scope.launch {
             while (true) {
                 if (graph.checkLink() == DesktopLink.LINKED) {

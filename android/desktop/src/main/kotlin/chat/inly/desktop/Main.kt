@@ -4,6 +4,7 @@
 // Вход по ключу уже внутри DesktopGraph (своё устройство, ADR-054).
 package chat.inly.desktop
 
+import chat.inly.messenger.services.desktop.DesktopInstall
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -61,7 +62,43 @@ internal val DefaultWindowSize = DpSize(960.dp, 680.dp)
 /** Подпись уведомления в трее: приложение, от которого оно пришло. */
 private const val TRAY_TITLE = "Inly"
 
-fun main() = application {
+fun main() {
+    // Самопроверка звонков (C-0062): -Dinly.webrtcSelfTest=true — поднять WebRTC и микрофон, напечатать итог и выйти.
+    if (System.getProperty("inly.webrtcSelfTest") == "true") {
+        val result = runCatching {
+            val adm = dev.onvoid.webrtc.media.audio.AudioDeviceModule()
+            val factory = dev.onvoid.webrtc.PeerConnectionFactory(adm)
+            val mics = dev.onvoid.webrtc.media.MediaDevices.getAudioCaptureDevices().size
+            val cams = dev.onvoid.webrtc.media.MediaDevices.getVideoCaptureDevices().size
+            factory.dispose()
+            adm.dispose()
+            // libsignal (C-0049): ключ — значит нативная библиотека загрузилась.
+            org.signal.libsignal.protocol.IdentityKeyPair.generate()
+            "OK mics=$mics cams=$cams signal=ok"
+        }.getOrElse { "FAIL ${it::class.simpleName}: ${it.message}" }
+        println("WEBRTC_SELFTEST $result")
+        kotlin.system.exitProcess(0)
+    }
+    // Самопроверка поиска копий (C-0062): -Dinly.copiesSelfTest=true — напечатать найденные копии и выйти.
+    if (System.getProperty("inly.copiesSelfTest") == "true") {
+        println("COPIES_SELFTEST ${DesktopInstall.otherCopies()}")
+        kotlin.system.exitProcess(0)
+    }
+    // Журнал в консоль для разбора на Mac (C-0062): -Dinly.logStdout=true; в журнале нет текстов и ключей (AppLog).
+    if (System.getProperty("inly.logStdout") == "true") {
+        chat.inly.messenger.core.logging.AppLog.install { line -> println("${java.time.LocalTime.now()} $line") }
+    }
+    System.getProperty("inly.selfTest")?.let { mode ->
+        runSelfTest(mode, serverAddress())
+        kotlin.system.exitProcess(0)
+    }
+    // Одна установка на Mac (C-0062): данные старой версии с сайта — в песочницу; второй экземпляр сразу выходит.
+    DesktopInstall.migrateLegacy()
+    if (!DesktopInstall.acquireSingleInstance()) kotlin.system.exitProcess(0)
+    runApp()
+}
+
+private fun runApp() = application {
     // Область приложения: сеть, диск и канал устройства живут, пока открыто окно.
     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
     // Граф сервисов десктопа и состояние окна поверх него; канал включается сразу.
