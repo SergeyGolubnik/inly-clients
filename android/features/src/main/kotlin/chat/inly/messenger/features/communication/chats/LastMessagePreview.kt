@@ -43,3 +43,9 @@ internal fun ChatMessage.previewTime(now: Long, locale: Locale, zone: ZoneId): U
         ChatFormat.dayTitle(day, today, locale)
     }
 }
+
+/** «Черновик: …» по неотправленному тексту [draft] (первая строка); `null` — черновика нет (C-0046). */
+internal fun draftPreview(draft: String?): UiText? =
+    draft?.takeIf { it.isNotBlank() }?.let { text ->
+        UiText.Res(R.string.chat_preview_draft, UiText.Raw(text.trim().lineSequence().first()))
+    }

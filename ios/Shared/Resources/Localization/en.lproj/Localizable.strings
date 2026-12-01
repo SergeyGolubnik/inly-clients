@@ -812,6 +812,7 @@
 "chat.forward.empty" = "No other contacts yet";
 /* Список чатов: превью своего сообщения; аргумент — начало текста */
 "chat.preview.you" = "You: %@";
+"chat.preview.draft" = "Draft: %@";
 /* Звонок: кнопка «Чат» с гостем по ссылке */
 "call.control.chat" = "Chat";
 /* Звонок: кнопка «Чат» с числом непрочитанных; аргумент — число */

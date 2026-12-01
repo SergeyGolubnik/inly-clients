@@ -49,9 +49,9 @@ struct ContactRowModel: Identifiable, Equatable {
     static let staleAfter: TimeInterval = 14 * 24 * 3600
 
     /// Строка контакта по записи сервера, локальной метке, последнему звонку и (2.0-B) последнему сообщению с ним:
-    /// подпись — «печатает…», превью сообщения или звонок, что свежее.
+    /// подпись — «печатает…», «Черновик: …», превью сообщения или звонок, что свежее.
     init(contact: ContactRecord, label: String?, lastCall: RecentCall? = nil, lastMessage: ChatMessage? = nil, unread: Int = 0,
-         typing: Bool = false, pinnedAt: Date? = nil, archived: Bool = false, now: Date = Date()) {
+         typing: Bool = false, draft: String? = nil, pinnedAt: Date? = nil, archived: Bool = false, now: Date = Date()) {
         id = contact.id
         // Имя: метка пользователя или запасное.
         let name = label ?? L10n.Communication.contactUnnamed
@@ -72,6 +72,9 @@ struct ContactRowModel: Identifiable, Equatable {
             subtitle = L10n.Communication.contactBlocked
         } else if typing {
             subtitle = L10n.Chat.headerTyping
+        } else if let draft, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // Неотправленный текст важнее последнего сообщения (C-0046).
+            subtitle = L10n.Chat.previewDraft(ChatMessageRow.snippet(draft))
         } else if messageIsNewer, let lastMessage, let preview = Self.lastMessageText(lastMessage) {
             subtitle = preview
         } else if let lastCall, let when = lastCall.createdAt {

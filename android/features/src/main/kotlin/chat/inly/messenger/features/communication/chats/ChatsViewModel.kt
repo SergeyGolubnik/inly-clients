@@ -213,7 +213,10 @@ public class ChatsViewModel(
                 ChatRow(
                     id = contact.id,
                     title = nameOf(label),
-                    subtitle = last?.previewText() ?: contact.subtitle(now),
+                    // Неотправленный текст важнее последнего сообщения (C-0046).
+                    subtitle = draftPreview(chatPrefs.drafts[contact.id])
+                        ?: last?.previewText()
+                        ?: contact.subtitle(now),
                     initials = initialsOf(label),
                     photo = photoMap[contact.id],
                     time = last?.previewTime(now, language, zone()),

@@ -337,6 +337,7 @@
     <string name="chat_forward_title">Переслать</string>
     <string name="chat_forward_empty">Других контактов пока нет</string>
     <string name="chat_preview_you">Ты: %1$s</string>
+    <string name="chat_preview_draft">Черновик: %1$s</string>
     <string name="push_message_new">Новое сообщение в Inly</string>
     <string name="push_message_reply">Ответить</string>
     <string name="push_message_replyPlaceholder">Сообщение</string>

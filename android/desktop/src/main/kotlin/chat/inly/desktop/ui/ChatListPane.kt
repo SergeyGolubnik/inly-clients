@@ -11,6 +11,9 @@
  */
 package chat.inly.desktop.ui
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +64,7 @@ private val ListPaneWidth = 300.dp
  * @property preview последнее сообщение одной строкой; пусто — сообщений ещё не было.
  * @property unread сколько непрочитанных чужих сообщений.
  * @property photo фото собеседника; `null` — фото нет, аватарка показывает буквы.
+ * @property draft неотправленный текст; непустой показывается вместо [preview] с пометкой «Черновик:».
  */
 @Immutable
 data class ChatListRow(
@@ -69,6 +73,7 @@ data class ChatListRow(
     val preview: String = "",
     val unread: Int = 0,
     val photo: AvatarPhoto? = null,
+    val draft: String = "",
 )
 
 /**
@@ -303,7 +308,19 @@ private fun ChatRowItem(row: ChatListRow, selected: Boolean, onClick: () -> Unit
                         )
                     }
                 }
-                if (row.preview.isNotEmpty()) {
+                if (row.draft.isNotBlank()) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = colors.accent)) { append(DesktopStrings.draftPrefix) }
+                            append(" ")
+                            append(row.draft.replace('\n', ' '))
+                        },
+                        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (row.preview.isNotEmpty()) {
                     Text(
                         text = row.preview,
                         style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),

@@ -388,6 +388,7 @@ enum L10n {
         "chat.forward.title",
         "chat.forward.empty",
         "chat.preview.you",
+        "chat.preview.draft",
         "call.control.chat",
         "call.control.chatUnread",
         "call.chat.title",
@@ -817,6 +818,8 @@ enum L10n {
         static var pinnedTitle: String { Localizer.string("chat.pinned.title") }
         /// Чат: лист закреплённых — снять все закрепы чата (C-0056) (en: «Unpin all»)
         static var pinnedUnpinAll: String { Localizer.string("chat.pinned.unpinAll") }
+        /// Текст (en: «Draft: %@»).
+        static func previewDraft(_ arg1: String) -> String { Localizer.format("chat.preview.draft", arg1) }
         /// Список чатов: превью своего сообщения; аргумент — начало текста (en: «You: %@»)
         static func previewYou(_ arg1: String) -> String { Localizer.format("chat.preview.you", arg1) }
         /// Чат: меню шапки — поиск по сообщениям (en: «Search»)

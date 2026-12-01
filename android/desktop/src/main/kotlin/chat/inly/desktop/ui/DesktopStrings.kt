@@ -59,6 +59,7 @@ object DesktopStrings {
     val codeRejected: String get() = pick("Код не подошёл", "Code didn't match", "Code stimmt nicht")
 
     /** Имя контакта, которого пользователь ещё не записал: на сервере имён нет (ADR-034). */
+    val draftPrefix: String get() = pick("Черновик:", "Draft:", "Entwurf:")
     val unnamedContact: String get() = pick("Контакт Inly", "Inly contact", "Inly-Kontakt")
 
     /** Кнопка буфера обмена в диалоге приглашения. */

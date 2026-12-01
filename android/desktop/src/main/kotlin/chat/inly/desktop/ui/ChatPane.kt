@@ -114,6 +114,8 @@ fun ChatPane(
     title: String?,
     messages: List<ChatMessage>,
     onSend: (String) -> Unit,
+    initialDraft: String = "",
+    onDraftChange: (String) -> Unit = {},
     onAttach: (String) -> Unit = {},
     onOpenAttachment: (ChatMessage) -> Unit = {},
     onDownload: (String) -> Unit = {},
@@ -145,8 +147,8 @@ fun ChatPane(
         }
         return
     }
-    // Черновик: свой у каждого чата, при выборе другого контакта начинается с пустого.
-    var draft by remember(title) { mutableStateOf("") }
+    // Черновик (C-0046): свой у каждого чата, сохраняется в настройках и возвращается при открытии чата.
+    var draft by remember(title) { mutableStateOf(initialDraft) }
     // Диалог имени: открыт кнопкой «Переименовать» в шапке; введённое имя уходит в onRename.
     var renameOpen by remember(title) { mutableStateOf(false) }
     // Положение ленты: плашка закрепа прокручивает к сообщению.
@@ -208,7 +210,10 @@ fun ChatPane(
         HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
         ChatInput(
             draft = draft,
-            onDraftChange = { draft = it },
+            onDraftChange = {
+                draft = it
+                onDraftChange(it)
+            },
             onAttach = onAttach,
             onSend = {
                 val text = draft.trim()

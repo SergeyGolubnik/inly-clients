@@ -148,6 +148,7 @@ final class CommunicationViewModel {
                             lastMessage: messages?.store.lastMessage(for: contact.id),
                             unread: messages?.store.unreadCount(for: contact.id) ?? 0,
                             typing: messages?.isTyping(contact.id) ?? false,
+                            draft: messages?.store.draft(for: contact.id),
                             pinnedAt: service.store.pinned[contact.id],
                             archived: service.store.archived.contains(contact.id))
             .withAvatar(avatars?.image(for: contact.id, version: contact.avatarVersion))

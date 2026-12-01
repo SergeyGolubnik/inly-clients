@@ -139,6 +139,8 @@ fun DesktopApp(
                     title = title,
                     messages = selected?.let { id -> messages.messages(id) }.orEmpty(),
                     onSend = state::send,
+                    initialDraft = selected?.let { id -> state.drafts.value[id] }.orEmpty(),
+                    onDraftChange = { text -> selected?.let { id -> state.setDraft(id, text) } },
                     onAttach = state::sendFile,
                     onOpenAttachment = state::openAttachment,
                     onDownload = state::download,

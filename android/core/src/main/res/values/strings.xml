@@ -626,6 +626,7 @@
     <string name="chat_forward_empty">No other contacts yet</string>
     <!-- Список чатов: превью своего сообщения; аргумент — начало текста -->
     <string name="chat_preview_you">You: %1$s</string>
+    <string name="chat_preview_draft">Draft: %1$s</string>
     <!-- Пуш сервера «Новое сообщение» (loc-key, без имени и текста) -->
     <string name="push_message_new">New message in Inly</string>
     <!-- Уведомление о сообщении: действие «Ответить» -->

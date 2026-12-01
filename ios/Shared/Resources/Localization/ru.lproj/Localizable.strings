@@ -411,6 +411,7 @@
 "chat.forward.title" = "Переслать";
 "chat.forward.empty" = "Других контактов пока нет";
 "chat.preview.you" = "Ты: %@";
+"chat.preview.draft" = "Черновик: %@";
 "call.control.chat" = "Чат";
 "call.control.chatUnread" = "Чат (%lld)";
 "call.chat.title" = "Чат";

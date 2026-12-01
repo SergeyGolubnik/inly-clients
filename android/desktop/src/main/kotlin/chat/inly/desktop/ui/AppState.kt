@@ -171,8 +171,16 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     val serverUrl: StateFlow<String> = graph.settings.backendUrl
         .stateIn(scope, SharingStarted.Eagerly, "")
 
+    /** Черновики по чатам (C-0046): id контакта → текст; хранятся в настройках чата, переживают перезапуск. */
+    val drafts: StateFlow<Map<String, String>> = graph.chat.preferences.prefs
+        .map { prefs -> prefs.drafts }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /** Сохранить черновик [text] чата [contactId]; пустой удаляет. */
+    fun setDraft(contactId: String, text: String) = graph.chat.preferences.setDraft(contactId, text)
+
     /** Строки левой панели: без заблокированных, свежие переписки сверху; фото — из [photos] (C-0042). */
-    val rows: StateFlow<List<ChatListRow>> = combine(contacts, names, messages, photos) { list, labels, state, pictures ->
+    val rows: StateFlow<List<ChatListRow>> = combine(contacts, names, messages, photos, drafts) { list, labels, state, pictures, texts ->
         list.filterNot { contact -> contact.blocked }
             .sortedByDescending { contact -> activityOf(contact, state) }
             .map { contact ->
@@ -183,6 +191,7 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
                     preview = previewOf(last),
                     unread = state.unread(contact.id),
                     photo = pictures[contact.id],
+                    draft = texts[contact.id].orEmpty(),
                 )
             }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())

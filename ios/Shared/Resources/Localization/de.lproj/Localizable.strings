@@ -410,6 +410,7 @@
 "chat.forward.title" = "Weiterleiten an";
 "chat.forward.empty" = "Noch keine anderen Kontakte";
 "chat.preview.you" = "Du: %@";
+"chat.preview.draft" = "Entwurf: %@";
 "call.control.chat" = "Chat";
 "call.control.chatUnread" = "Chat (%lld)";
 "call.chat.title" = "Chat";
