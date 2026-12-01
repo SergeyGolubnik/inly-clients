@@ -4,6 +4,7 @@
 // Вход по ключу уже внутри DesktopGraph (своё устройство, ADR-054).
 package chat.inly.desktop
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -131,6 +132,8 @@ fun main() = application {
             if (traySupported) windowVisible = false else exitApplication()
         },
         title = TRAY_TITLE,
+        // Значок окна и Dock при запуске не из .app (Windows, :desktop:run).
+        icon = painterResource("inly-icon.png"),
         state = rememberWindowState(size = DefaultWindowSize),
         visible = windowVisible,
     ) {

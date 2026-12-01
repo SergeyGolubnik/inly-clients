@@ -87,6 +87,8 @@ compose.desktop {
             vendor = "Inly"
             macOS {
                 bundleID = "chat.inly.desktop"
+                // Значок приложения: из иконки iOS, со скруглением и полями по сетке macOS.
+                iconFile.set(project.file("icons/Inly.icns"))
                 // Права hardened runtime для подписи Developer ID и тексты запроса микрофона/камеры (C-0027 Ф6).
                 entitlementsFile.set(project.file("entitlements.plist"))
                 runtimeEntitlementsFile.set(project.file("entitlements.plist"))
@@ -97,7 +99,7 @@ compose.desktop {
                     """.trimIndent()
                 }
             }
-            windows { menuGroup = "Inly"; upgradeUuid = "6f7c2d5e-8a41-4b8e-9c3a-2d1f0e7b5a91" }
+            windows { iconFile.set(project.file("icons/Inly.ico")); menuGroup = "Inly"; upgradeUuid = "6f7c2d5e-8a41-4b8e-9c3a-2d1f0e7b5a91" }
         }
     }
 }
