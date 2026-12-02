@@ -47,6 +47,8 @@ import chat.inly.messenger.features.communication.profile.ProfileSection
 import chat.inly.messenger.features.communication.profile.ProfileViewModel
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationSection
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationViewModel
+import chat.inly.messenger.features.lock.AppLockSettingsSection
+import chat.inly.messenger.features.lock.AppLockSettingsViewModel
 import chat.inly.messenger.features.onboarding.OnboardingScreen
 import chat.inly.messenger.features.onboarding.OnboardingViewModel
 import chat.inly.messenger.features.pushconsent.PushConsentScreen
@@ -108,6 +110,8 @@ private fun settingsSlot(factory: ViewModelProvider.Factory): @Composable (Setti
                     onOpenBlocked = navigation.openBlocked,
                 )
             },
+            // Блокировка кодом (C-0047).
+            lock = { AppLockSettingsSection(viewModel = viewModel<AppLockSettingsViewModel>(factory = factory)) },
         )
     }
 

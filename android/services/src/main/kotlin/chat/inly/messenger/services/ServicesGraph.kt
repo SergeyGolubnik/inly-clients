@@ -65,6 +65,9 @@ import chat.inly.messenger.services.config.ServerDirectory
 import chat.inly.messenger.services.devices.HistoryTransferService
 import chat.inly.messenger.services.devices.LinkedDevicesService
 import chat.inly.messenger.services.devices.PhotosPackage
+import chat.inly.messenger.services.lock.AppLock
+import chat.inly.messenger.services.lock.LocalAppLock
+import chat.inly.messenger.services.lock.PreferencesAppLockStore
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.DeviceChannelEvent
 import chat.inly.messenger.services.messages.HttpMessagePrivacy
@@ -339,6 +342,14 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
     /** Тема оформления (раздел «Оформление» Настроек): перекрашивает приложение сразу. */
     public val appearance: AppearanceSettings =
         StoredAppearanceSettings(settingsStore, config.scope, config.dispatchers.io)
+
+    /** Блокировка кодом-паролем и биометрией (C-0047, ADR-066): читается синхронно до первого кадра. */
+    public val appLock: AppLock = LocalAppLock(
+        store = PreferencesAppLockStore(appContext),
+        io = config.dispatchers.io,
+        wallClock = System::currentTimeMillis,
+        monotonic = android.os.SystemClock::elapsedRealtime,
+    )
 
     /** «Удалить мои данные». */
     public val dataEraser: DeviceDataEraser =

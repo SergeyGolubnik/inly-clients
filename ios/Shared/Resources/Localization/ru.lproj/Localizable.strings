@@ -498,3 +498,26 @@
 "chat.voice.pause" = "Пауза";
 "chat.voice.speed" = "%@×";
 
+/* Блокировка кодом (C-0047) */
+"lock.title.enter" = "Введите код-пароль";
+"lock.title.new" = "Придумайте код-пароль";
+"lock.title.repeat" = "Повторите код-пароль";
+"lock.title.current" = "Введите текущий код-пароль";
+"lock.error.wrong" = "Неверный код. Осталось попыток: %lld";
+"lock.error.paused" = "Слишком много попыток. Повторите через %lld с";
+"lock.error.mismatch" = "Коды не совпали";
+"lock.action.biometric" = "Войти по Face ID или Touch ID";
+"lock.action.forgot" = "Забыли код?";
+"lock.action.delete" = "Стереть цифру";
+"lock.forgot.message" = "Код нельзя сбросить. Удалите и установите Inly заново — история переписки на этом телефоне пропадёт.";
+"lock.biometric.reason" = "Разблокировать Inly";
+"settings.lock.header" = "Блокировка";
+"settings.lock.passcode" = "Код-пароль";
+"settings.lock.biometric" = "Face ID или Touch ID";
+"settings.lock.autoLock" = "Автоблокировка";
+"settings.lock.change" = "Сменить код-пароль";
+"settings.lock.footer" = "Inly спросит код при запуске и если было свёрнуто дольше времени автоблокировки. В переключателе приложений чаты скрыты.";
+"settings.lock.timeout.immediate" = "Сразу";
+"settings.lock.timeout.1m" = "Через 1 минуту";
+"settings.lock.timeout.5m" = "Через 5 минут";
+"settings.lock.timeout.1h" = "Через 1 час";

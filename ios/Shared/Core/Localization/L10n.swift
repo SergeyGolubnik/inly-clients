@@ -471,6 +471,28 @@ enum L10n {
         "chat.voice.play",
         "chat.voice.pause",
         "chat.voice.speed",
+        "lock.title.enter",
+        "lock.title.new",
+        "lock.title.repeat",
+        "lock.title.current",
+        "lock.error.wrong",
+        "lock.error.paused",
+        "lock.error.mismatch",
+        "lock.action.biometric",
+        "lock.action.forgot",
+        "lock.action.delete",
+        "lock.forgot.message",
+        "lock.biometric.reason",
+        "settings.lock.header",
+        "settings.lock.passcode",
+        "settings.lock.biometric",
+        "settings.lock.autoLock",
+        "settings.lock.change",
+        "settings.lock.footer",
+        "settings.lock.timeout.immediate",
+        "settings.lock.timeout.1m",
+        "settings.lock.timeout.5m",
+        "settings.lock.timeout.1h",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -1158,6 +1180,34 @@ enum L10n {
         static func unlinkConfirmTitle(_ arg1: String) -> String { Localizer.format("linkedDevices.unlinkConfirmTitle", arg1) }
     }
 
+    /// Раздел lock.
+    enum Lock {
+        /// Текст (en: «Use Face ID or Touch ID»).
+        static var actionBiometric: String { Localizer.string("lock.action.biometric") }
+        /// Текст (en: «Delete digit»).
+        static var actionDelete: String { Localizer.string("lock.action.delete") }
+        /// Текст (en: «Forgot passcode?»).
+        static var actionForgot: String { Localizer.string("lock.action.forgot") }
+        /// Текст (en: «Unlock Inly»).
+        static var biometricReason: String { Localizer.string("lock.biometric.reason") }
+        /// Текст (en: «Passcodes don't match»).
+        static var errorMismatch: String { Localizer.string("lock.error.mismatch") }
+        /// Текст (en: «Too many attempts. Try again in %lld s»).
+        static func errorPaused(_ arg1: Int) -> String { Localizer.format("lock.error.paused", arg1) }
+        /// Текст (en: «Wrong passcode. Attempts left: %lld»).
+        static func errorWrong(_ arg1: Int) -> String { Localizer.format("lock.error.wrong", arg1) }
+        /// Текст (en: «The passcode can't be reset. Delete and reinstall Inly — chat history on this phone wil…»).
+        static var forgotMessage: String { Localizer.string("lock.forgot.message") }
+        /// Текст (en: «Enter current passcode»).
+        static var titleCurrent: String { Localizer.string("lock.title.current") }
+        /// Блокировка кодом (C-0047) (en: «Enter passcode»)
+        static var titleEnter: String { Localizer.string("lock.title.enter") }
+        /// Текст (en: «Create a passcode»).
+        static var titleNew: String { Localizer.string("lock.title.new") }
+        /// Текст (en: «Repeat the passcode»).
+        static var titleRepeat: String { Localizer.string("lock.title.repeat") }
+    }
+
     /// Онбординг (первый запуск).
     enum Onboarding {
         /// «Пропустить» — OnboardingTopBar, OnboardingViewModel (en: «Skip»)
@@ -1280,6 +1330,26 @@ enum L10n {
         static var helpOnboarding: String { Localizer.string("settings.help.onboarding") }
         /// «Оценить Inly в App Store» — SettingsHelpSection (en: «Rate Inly on the App Store»)
         static var helpRateApp: String { Localizer.string("settings.help.rateApp") }
+        /// Текст (en: «Auto-lock»).
+        static var lockAutoLock: String { Localizer.string("settings.lock.autoLock") }
+        /// Текст (en: «Face ID or Touch ID»).
+        static var lockBiometric: String { Localizer.string("settings.lock.biometric") }
+        /// Текст (en: «Change passcode»).
+        static var lockChange: String { Localizer.string("settings.lock.change") }
+        /// Текст (en: «Inly asks for the passcode at launch and after being hidden longer than the auto-lock t…»).
+        static var lockFooter: String { Localizer.string("settings.lock.footer") }
+        /// Текст (en: «App lock»).
+        static var lockHeader: String { Localizer.string("settings.lock.header") }
+        /// Текст (en: «Passcode»).
+        static var lockPasscode: String { Localizer.string("settings.lock.passcode") }
+        /// Текст (en: «After 1 hour»).
+        static var lockTimeout1h: String { Localizer.string("settings.lock.timeout.1h") }
+        /// Текст (en: «After 1 minute»).
+        static var lockTimeout1m: String { Localizer.string("settings.lock.timeout.1m") }
+        /// Текст (en: «After 5 minutes»).
+        static var lockTimeout5m: String { Localizer.string("settings.lock.timeout.5m") }
+        /// Текст (en: «Immediately»).
+        static var lockTimeoutImmediate: String { Localizer.string("settings.lock.timeout.immediate") }
         /// «Сообщения» — Заголовок раздела Настроек: перевод входящих, конфиденциальность, хранилище — SettingsCommunicationSection (en: «Messages»)
         static var messagesHeader: String { Localizer.string("settings.messages.header") }
         /// Кнопка раздела «Уведомления»: системный запрос, если iOS ещё не спрашивала — SettingsNotificationsSection (en: «Turn on notifications»)

@@ -7,4 +7,8 @@
         <item quantity="one">%1$d token</item>
         <item quantity="other">%1$d tokens</item>
     </plurals>
+    <plurals name="lock_error_wrong">
+        <item quantity="one">Wrong passcode. %1$d attempt left</item>
+        <item quantity="other">Wrong passcode. %1$d attempts left</item>
+    </plurals>
 </resources>

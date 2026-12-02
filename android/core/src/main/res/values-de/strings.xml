@@ -397,4 +397,25 @@
     <string name="chat_voice_speed">%1$s×</string>
     <string name="call_banner_return">Zurück zum Anruf</string>
     <string name="call_banner_returnTime">Zurück zum Anruf · %1$s</string>
+    <string name="lock_title_enter">Code eingeben</string>
+    <string name="lock_title_new">Code festlegen</string>
+    <string name="lock_title_repeat">Code wiederholen</string>
+    <string name="lock_title_current">Aktuellen Code eingeben</string>
+    <string name="lock_error_paused">Zu viele Versuche. Erneut in %1$d s</string>
+    <string name="lock_error_mismatch">Die Codes stimmen nicht überein</string>
+    <string name="lock_action_biometric">Mit Fingerabdruck oder Gesicht</string>
+    <string name="lock_action_forgot">Code vergessen?</string>
+    <string name="lock_action_delete">Ziffer löschen</string>
+    <string name="lock_forgot_message">Der Code kann nicht zurückgesetzt werden. Inly löschen und neu installieren – der Chatverlauf auf diesem Telefon geht verloren.</string>
+    <string name="lock_biometric_title">Inly entsperren</string>
+    <string name="settings_lock_header">App-Sperre</string>
+    <string name="settings_lock_passcode">Code</string>
+    <string name="settings_lock_biometric">Fingerabdruck oder Gesicht</string>
+    <string name="settings_lock_autoLock">Automatisch sperren</string>
+    <string name="settings_lock_change">Code ändern</string>
+    <string name="settings_lock_footer">Inly fragt beim Start nach dem Code und wenn die App länger als die Sperrzeit im Hintergrund war. Chats sind in den letzten Apps verborgen.</string>
+    <string name="settings_lock_timeout_immediate">Sofort</string>
+    <string name="settings_lock_timeout_1m">Nach 1 Minute</string>
+    <string name="settings_lock_timeout_5m">Nach 5 Minuten</string>
+    <string name="settings_lock_timeout_1h">Nach 1 Stunde</string>
 </resources>

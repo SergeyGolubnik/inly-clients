@@ -34,6 +34,8 @@ import chat.inly.messenger.features.communication.profile.ProfileViewModel
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationViewModel
 import chat.inly.messenger.features.communication.settings.privacy.ChatPrivacyViewModel
 import chat.inly.messenger.features.communication.settings.storage.StorageViewModel
+import chat.inly.messenger.features.lock.AppLockSettingsViewModel
+import chat.inly.messenger.features.lock.AppLockViewModel
 import chat.inly.messenger.features.onboarding.OnboardingViewModel
 import chat.inly.messenger.features.pushconsent.PushConsentViewModel
 import chat.inly.messenger.features.settings.SettingsViewModel
@@ -53,6 +55,9 @@ internal object InlyViewModelFactory {
         initializer { OnboardingViewModel(onboarding = container.services.onboarding) }
         initializer { PushConsentViewModel(push = container.services.push) }
         initializer { settingsViewModel(container) }
+        // Блокировка кодом (C-0047): экран блокировки и раздел Настроек.
+        initializer { AppLockViewModel(container.services.appLock) }
+        initializer { AppLockSettingsViewModel(container.services.appLock, container.biometric::canUse) }
         communicationViewModels(container)
         settingsCommunicationViewModels(container)
         callSetupViewModel(container)

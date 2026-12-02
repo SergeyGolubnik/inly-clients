@@ -27,6 +27,9 @@ struct SettingsScreen: View {
     /// Контейнер зависимостей из окружения — для экранов, открываемых отсюда листом.
     @Environment(AppContainer.self) private var container
 
+    /// Раздел «Блокировка» (C-0047): создаётся при первом показе — контейнер приходит из окружения.
+    @State private var lockSettings: AppLockSettingsViewModel?
+
     /// Открыт вкладкой внизу (15.10) — без «Готово»; иначе листом (превью, старые входы).
     private let isTab: Bool
 
@@ -38,7 +41,9 @@ struct SettingsScreen: View {
 
     /// Разделы настроек и кнопка «Готово».
     var body: some View {
-        NavigationStack {
+        // Открытый ввод кода читается в body — иначе SwiftUI не следит за его сменой (C-0047).
+        let pinFlow = lockSettings?.flow
+        return NavigationStack {
             Form {
                 #if DEBUG
                 if viewModel.isDeveloperUnlocked {
@@ -63,6 +68,7 @@ struct SettingsScreen: View {
                                              showsEnable: viewModel.showsEnableNotifications, onEnable: viewModel.enableNotifications)
                 SettingsAppearanceSection(appearance: $viewModel.appearance)
                 SettingsHelpSection(reviewURL: viewModel.reviewURL, onOpenGuide: viewModel.openGuide)
+                if let lockSettings { SettingsLockSection(viewModel: lockSettings) }
                 SettingsPrivacySection(policyURL: viewModel.privacyURL, onUnlockDeveloper: viewModel.unlockDeveloper)
                 if viewModel.showsMyDataSection {
                     SettingsMyDataSection(deleteTitle: viewModel.deleteState.buttonTitle,
@@ -84,7 +90,14 @@ struct SettingsScreen: View {
             }
         }
         // Секреты DEBUG-полей: черновики из настроек при открытии, сохранение при смене фокуса и закрытии (ERR-0014).
-        .onAppear { viewModel.loadSecretDrafts() }
+        .onAppear {
+            viewModel.loadSecretDrafts()
+            if lockSettings == nil { lockSettings = AppLockSettingsViewModel(lock: container.appLock) }
+        }
+        // Ввод кода-пароля на весь экран (C-0047).
+        .fullScreenCover(item: Binding(get: { pinFlow }, set: { lockSettings?.flow = $0 })) { flow in
+            if let lockSettings { PinFlowScreen(flow: flow, viewModel: lockSettings) }
+        }
         #if DEBUG
         .onChange(of: focusedSecret) { _, _ in viewModel.commitSecrets() }
         #endif

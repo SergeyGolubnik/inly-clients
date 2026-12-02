@@ -13,19 +13,26 @@
 package chat.inly.messenger.app
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.app.debug.launchOptionsOf
 import chat.inly.messenger.app.di.InlyViewModelFactory
 import chat.inly.messenger.app.entry.InviteIntents
@@ -34,10 +41,11 @@ import chat.inly.messenger.app.push.PushIntents
 import chat.inly.messenger.app.root.AppRoot
 import chat.inly.messenger.app.share.ShareIntents
 import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.features.lock.AppLockScreen
 import kotlinx.coroutines.launch
 
 /** Экран-вход приложения. */
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     /** Показывает корень интерфейса; тема следует за темой системы. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,9 +70,30 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
+            // Блокировка кодом (C-0047): поверх всего экран кода, интерфейс под ним не читается с экрана.
+            val locked by app.container.services.appLock.locked.collectAsState()
+            // Код задан: содержимое скрыто в «Недавних».
+            val lockEnabled by app.container.services.appLock.settings.collectAsState()
+            LaunchedEffect(lockEnabled.enabled) { hideInRecents(lockEnabled.enabled) }
             InlyTheme(darkTheme = dark) {
-                // Метки TestTags видны в `uiautomator` и отчётах Play как resource-id: проверки по adb без координат.
-                AppRoot(factory = factory, modifier = Modifier.semantics { testTagsAsResourceId = true })
+                Box(modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                    // Метки TestTags видны в `uiautomator` и отчётах Play как resource-id: проверки по adb.
+                    AppRoot(
+                        factory = factory,
+                        modifier = if (locked) Modifier.clearAndSetSemantics {} else Modifier,
+                    )
+                    if (locked) {
+                        AppLockScreen(
+                            viewModel = viewModel(factory = factory),
+                            onBiometric = biometricPrompt(app).takeIf { app.container.biometric.canUse() },
+                            onExit = { moveTaskToBack(true) },
+                            // Касания не проходят к интерфейсу под экраном.
+                            modifier = Modifier.pointerInput(Unit) {
+                                awaitPointerEventScope { while (true) awaitPointerEvent() }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -74,6 +103,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         (application as InlyApplication).container.apply {
             inForeground = true
+            services.appLock.movedToForeground()
             services.chat.messages.activate()
             // Связанные устройства (C-0040): список и метки привязанным — при каждом открытии.
             lifecycleScope.launch {
@@ -91,6 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         (application as InlyApplication).container.apply {
             inForeground = false
+            services.appLock.movedToBackground()
             services.chat.messages.deactivate()
         }
         super.onStop()
@@ -126,6 +157,24 @@ class MainActivity : ComponentActivity() {
         if (!fromHistory) PushIntents.linkOf(intent)?.let(container.services.pushTaps::openLink)
         // Ссылка приглашения `https://inly.chat/c/<код>` или `inly://c/<код>`: экран «Добавить в контакты?».
         if (!fromHistory) InviteIntents.codeOf(intent)?.let(container.services.incomingLinks::receive)
+    }
+
+    /** Запрос отпечатка или лица над этой Activity. */
+    private fun biometricPrompt(app: InlyApplication): (() -> Unit) -> Unit =
+        { onSuccess -> app.container.biometric.prompt(this, onSuccess) }
+
+    /**
+     * Код задан — содержимое не видно в «Недавних» (ADR-066): Android 13+ — без снимка экрана, ниже — FLAG_SECURE
+     * (он же запрещает скриншоты).
+     */
+    private fun hideInRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!hide)
+        } else if (hide) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     /** Постоянные значения Activity. */

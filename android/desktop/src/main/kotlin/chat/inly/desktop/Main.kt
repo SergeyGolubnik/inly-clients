@@ -141,6 +141,17 @@ private fun runApp() = application {
             }
         }
     }
+    // Клик по значку в Dock (или повторный запуск .app) при скрытом в трей окне — показать окно, как принято на Mac (ERR-0079).
+    DisposableEffect(Unit) {
+        val desktop = runCatching { java.awt.Desktop.getDesktop() }.getOrNull()
+        val listener = java.awt.desktop.AppReopenedListener {
+            windowVisible = true
+            bringToFront++
+        }
+        val supported = desktop?.isSupported(java.awt.Desktop.Action.APP_EVENT_REOPENED) == true
+        if (supported) desktop!!.addAppEventListener(listener)
+        onDispose { if (supported) desktop!!.removeAppEventListener(listener) }
+    }
     // Трей: «Открыть Inly» показывает окно, «Выйти» — единственный способ закрыть приложение вместе с Cmd+Q.
     if (traySupported) {
         Tray(

@@ -40,6 +40,8 @@ final class AppContainer {
     let mode: Mode
     /// Настройки приложения: адрес сервера, токен владельца, тема.
     let settings: AppSettings
+    /// Блокировка кодом-паролем (C-0047, ADR-066).
+    let appLock: AppLock
     /// Онбординг.
     let onboarding: OnboardingService
     /// «Сейчас играет» (машина, гарнитура).
@@ -91,6 +93,13 @@ final class AppContainer {
         self.mode = mode
         self.settings = settings
         self.clients = clients
+        #if DEBUG
+        // Превью и хост тестов не трогают Keychain.
+        appLock = mode == .live || mode == .stubbedBackend
+            ? AppLock(defaults: defaults) : AppLock(defaults: defaults, secureStore: InMemorySecureStore())
+        #else
+        appLock = AppLock(defaults: defaults)
+        #endif
         let onboarding = OnboardingService(defaults: defaults)
         self.onboarding = onboarding
         nowPlaying = NowPlayingBridge()

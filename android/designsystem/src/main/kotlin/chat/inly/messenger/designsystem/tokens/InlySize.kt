@@ -202,4 +202,10 @@ public object InlySize {
 
     /** Миниатюра закреплённого сообщения. */
     public val pinnedBarHeight: Dp = 48.dp
+
+    /** Кнопка цифры на экране кода-пароля (C-0047). */
+    public val pinKey: Dp = 72.dp
+
+    /** Точка введённой цифры кода-пароля. */
+    public val pinDot: Dp = 14.dp
 }

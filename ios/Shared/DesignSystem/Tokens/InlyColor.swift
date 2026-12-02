@@ -72,6 +72,8 @@ enum InlyColor {
     static let warning = Color.orange
     /// Ошибка — системный красный (сейчас в экранах не встречается; для деструктивных подтверждений).
     static let error = Color.red
+    /// Заливка кнопки цифры на клавиатуре кода (C-0047).
+    static let pinKey = Color(.tertiarySystemFill)
     /// Нейтральная кнопка свайпа строки чата («Без звука», «В архив»; Ф9c).
     static let swipeNeutral = Color.gray
     /// Подпись и значок на серой и красной кнопке свайпа.

@@ -31,7 +31,7 @@ android {
         // Идентификатор как у iOS; после публикации его не поменять (ADR-A06).
         applicationId = "chat.inly.messenger"
         // Первая версия в магазине — сразу 1.1 (ADR-A12), затем 2.1 — метка iOS (паритет, блок L); versionCode растёт на 1 перед каждой загрузкой в Play.
-        versionCode = 24
+        versionCode = 25
         versionName = "2.1"
         // Только для проверок на эмуляторе: `-Psova.abi=arm64-v8a` оставляет в APK один ABI — libwebrtc с четырьмя ABI
         // весит 108 МБ и не лезет на память эмулятора (блок G). Магазинные сборки без свойства — все ABI, Play режет сам.
@@ -113,6 +113,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // camera-view тянет fragment 1.1.0 (Play: «SDK устарел») — поднимаем явно
     implementation(libs.androidx.fragment)
+    // Отпечаток или лицо на экране блокировки (C-0047): BiometricPrompt.
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     // Навигация между вкладками и экранами: маршруты — типы с @Serializable.

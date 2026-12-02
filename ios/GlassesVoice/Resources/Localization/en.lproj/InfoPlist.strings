@@ -4,3 +4,4 @@
 "NSMicrophoneUsageDescription" = "The microphone is used for calls and voice messages. Audio goes only to the person you are talking to and is not stored by Inly.";
 "NSPhotoLibraryAddUsageDescription" = "Lets you save photos and videos from chats to your library. Inly only adds them and does not see your other photos.";
 "NSContactsUsageDescription" = "Contacts are used only when you tap “Save to contacts”: Inly adds a link to the person in your phone’s Contacts so you can message or call them from there. Your contacts are not sent anywhere.";
+"NSFaceIDUsageDescription" = "Face ID unlocks Inly instead of typing the passcode.";

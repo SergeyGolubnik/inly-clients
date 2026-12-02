@@ -15,6 +15,7 @@ import android.content.Context
 import chat.inly.messenger.app.call.CallCoordinator
 import chat.inly.messenger.app.call.CallPushHandler
 import chat.inly.messenger.app.call.TelecomCallSystem
+import chat.inly.messenger.app.lock.BiometricGate
 import chat.inly.messenger.app.messages.ChatOpenInbox
 import chat.inly.messenger.app.messages.MessagePushHandler
 import chat.inly.messenger.app.share.ShareInbox
@@ -55,6 +56,9 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
     /** Системный звонок (Telecom): гарнитура, Bluetooth-кнопка и входящий сотовый работают со звонком как с телефонным.
      * */
     private val callSystem: TelecomCallSystem = TelecomCallSystem(context.applicationContext)
+
+    /** Отпечаток или лицо для экрана блокировки (C-0047). */
+    val biometric: BiometricGate = BiometricGate(context.applicationContext)
 
     /** Граф сервисов: наружу — только интерфейсы (ADR-A10). */
     val services: ServicesGraph = ServicesGraph(

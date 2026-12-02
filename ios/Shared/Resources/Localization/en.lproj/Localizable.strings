@@ -981,3 +981,26 @@
 /* Голосовое: скорость (%@ — число, «1,5») */
 "chat.voice.speed" = "%@×";
 
+/* Блокировка кодом (C-0047) */
+"lock.title.enter" = "Enter passcode";
+"lock.title.new" = "Create a passcode";
+"lock.title.repeat" = "Repeat the passcode";
+"lock.title.current" = "Enter current passcode";
+"lock.error.wrong" = "Wrong passcode. Attempts left: %lld";
+"lock.error.paused" = "Too many attempts. Try again in %lld s";
+"lock.error.mismatch" = "Passcodes don't match";
+"lock.action.biometric" = "Use Face ID or Touch ID";
+"lock.action.forgot" = "Forgot passcode?";
+"lock.action.delete" = "Delete digit";
+"lock.forgot.message" = "The passcode can't be reset. Delete and reinstall Inly — chat history on this phone will be lost.";
+"lock.biometric.reason" = "Unlock Inly";
+"settings.lock.header" = "App lock";
+"settings.lock.passcode" = "Passcode";
+"settings.lock.biometric" = "Face ID or Touch ID";
+"settings.lock.autoLock" = "Auto-lock";
+"settings.lock.change" = "Change passcode";
+"settings.lock.footer" = "Inly asks for the passcode at launch and after being hidden longer than the auto-lock time. Chats are hidden in the app switcher.";
+"settings.lock.timeout.immediate" = "Immediately";
+"settings.lock.timeout.1m" = "After 1 minute";
+"settings.lock.timeout.5m" = "After 5 minutes";
+"settings.lock.timeout.1h" = "After 1 hour";

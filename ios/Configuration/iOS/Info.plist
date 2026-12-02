@@ -81,6 +81,8 @@
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>The calendar lets the assistant tell you what is planned and add events you ask for by voice.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID unlocks Inly instead of typing the passcode.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The iPhone camera is used at your request (“what is this?”, “read this”, the Look button) to show the assistant what is in front of you, and to scan a QR code to add a contact in “Talk”. Photos are sent to SovaAI and are not stored on the phone; QR codes are read on the phone. In a video call, the camera picture goes only to the person you are talking to, not to SovaAI.</string>
 	<key>NSContactsUsageDescription</key>

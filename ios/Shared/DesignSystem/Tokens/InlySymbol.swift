@@ -95,6 +95,10 @@ enum InlySymbol {
     static let topUp = "cart"
     /// Удалить данные.
     static let delete = "trash"
+    /// Замок экрана кода-пароля (C-0047).
+    static let lock = "lock.fill"
+    /// «Стереть цифру» на клавиатуре кода.
+    static let backspace = "delete.left"
     /// Возврат покупки (DEBUG).
     static let refund = "arrow.uturn.backward"
 

@@ -404,4 +404,25 @@
 
     <string name="call_banner_return">Вернуться к звонку</string>
     <string name="call_banner_returnTime">Вернуться к звонку · %1$s</string>
+    <string name="lock_title_enter">Введите код-пароль</string>
+    <string name="lock_title_new">Придумайте код-пароль</string>
+    <string name="lock_title_repeat">Повторите код-пароль</string>
+    <string name="lock_title_current">Введите текущий код-пароль</string>
+    <string name="lock_error_paused">Слишком много попыток. Повторите через %1$d с</string>
+    <string name="lock_error_mismatch">Коды не совпали</string>
+    <string name="lock_action_biometric">Войти по отпечатку или лицу</string>
+    <string name="lock_action_forgot">Забыли код?</string>
+    <string name="lock_action_delete">Стереть цифру</string>
+    <string name="lock_forgot_message">Код нельзя сбросить. Удалите и установите Inly заново — история переписки на этом телефоне пропадёт.</string>
+    <string name="lock_biometric_title">Разблокировать Inly</string>
+    <string name="settings_lock_header">Блокировка</string>
+    <string name="settings_lock_passcode">Код-пароль</string>
+    <string name="settings_lock_biometric">Отпечаток или лицо</string>
+    <string name="settings_lock_autoLock">Автоблокировка</string>
+    <string name="settings_lock_change">Сменить код-пароль</string>
+    <string name="settings_lock_footer">Inly спросит код при запуске и если было свёрнуто дольше времени автоблокировки. В списке недавних приложений чаты скрыты.</string>
+    <string name="settings_lock_timeout_immediate">Сразу</string>
+    <string name="settings_lock_timeout_1m">Через 1 минуту</string>
+    <string name="settings_lock_timeout_5m">Через 5 минут</string>
+    <string name="settings_lock_timeout_1h">Через 1 час</string>
 </resources>

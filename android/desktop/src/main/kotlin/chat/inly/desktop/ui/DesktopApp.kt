@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import chat.inly.desktop.InlyDesktop
 import chat.inly.messenger.designsystem.tokens.InlyOpacity
 import chat.inly.messenger.designsystem.tokens.InlySize
@@ -109,7 +110,10 @@ fun DesktopApp(
         return
     }
     Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        // Под экраном звонка чат убран из дерева доступности (C-0062 Ф5): иначе VoiceOver и пульт computer-use
+        // попадают в поле «Сообщение» вместо кнопок звонка. Сам чат остаётся в композиции — черновик не теряется.
+        val covered = call.phase != CallPhase.Idle
+        Column(modifier = Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
             if (offline) OfflineStrip()
             if (notice != null) NoticeStrip(notice.orEmpty())
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {

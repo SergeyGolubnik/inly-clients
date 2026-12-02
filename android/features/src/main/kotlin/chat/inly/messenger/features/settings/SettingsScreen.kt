@@ -56,6 +56,7 @@ public fun SettingsScreen(
     modifier: Modifier = Modifier,
     profile: @Composable () -> Unit = {},
     communication: @Composable () -> Unit = {},
+    lock: @Composable () -> Unit = {},
 ) {
     // Состояние экрана; сбор останавливается, когда экран не виден.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,6 +87,7 @@ public fun SettingsScreen(
         modifier = modifier,
         profile = profile,
         communication = communication,
+        lock = lock,
     )
     if (state.confirmsDelete) {
         InlyConfirmDialog(
@@ -111,6 +113,7 @@ internal fun SettingsContent(
     modifier: Modifier = Modifier,
     profile: @Composable () -> Unit = {},
     communication: @Composable () -> Unit = {},
+    lock: @Composable () -> Unit = {},
 ) {
     InlyScreenScaffold(modifier = modifier) {
         InlyText(text = stringResource(R.string.common_screen_settings), style = InlyTheme.typography.screenTitle)
@@ -128,6 +131,7 @@ internal fun SettingsContent(
         SettingsAppearanceSection(appearance = state.appearance, onChange = callbacks.onAppearanceChange)
         SettingsHelpSection(onOpenGuide = callbacks.onOpenGuide)
         if (showsLanguage) SettingsLanguageSection(onOpen = callbacks.onOpenLanguage)
+        lock()
         SettingsPrivacySection()
         SettingsMyDataSection(
             deleteTitle = state.deleteState.buttonTitle().resolve(),

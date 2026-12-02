@@ -6,4 +6,8 @@
         <item quantity="one">%1$d Token</item>
         <item quantity="other">%1$d Tokens</item>
     </plurals>
+    <plurals name="lock_error_wrong">
+        <item quantity="one">Falscher Code. Noch %1$d Versuch</item>
+        <item quantity="other">Falscher Code. Noch %1$d Versuche</item>
+    </plurals>
 </resources>

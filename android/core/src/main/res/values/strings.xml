@@ -752,4 +752,25 @@
 
     <string name="call_banner_return">Return to call</string>
     <string name="call_banner_returnTime">Return to call · %1$s</string>
+    <string name="lock_title_enter">Enter passcode</string>
+    <string name="lock_title_new">Create a passcode</string>
+    <string name="lock_title_repeat">Repeat the passcode</string>
+    <string name="lock_title_current">Enter current passcode</string>
+    <string name="lock_error_paused">Too many attempts. Try again in %1$d s</string>
+    <string name="lock_error_mismatch">Passcodes don\'t match</string>
+    <string name="lock_action_biometric">Use fingerprint or face</string>
+    <string name="lock_action_forgot">Forgot passcode?</string>
+    <string name="lock_action_delete">Delete digit</string>
+    <string name="lock_forgot_message">The passcode can\'t be reset. Delete and reinstall Inly — chat history on this phone will be lost.</string>
+    <string name="lock_biometric_title">Unlock Inly</string>
+    <string name="settings_lock_header">App lock</string>
+    <string name="settings_lock_passcode">Passcode</string>
+    <string name="settings_lock_biometric">Fingerprint or face</string>
+    <string name="settings_lock_autoLock">Auto-lock</string>
+    <string name="settings_lock_change">Change passcode</string>
+    <string name="settings_lock_footer">Inly asks for the passcode at launch and after being hidden longer than the auto-lock time. Chats are hidden in recent apps.</string>
+    <string name="settings_lock_timeout_immediate">Immediately</string>
+    <string name="settings_lock_timeout_1m">After 1 minute</string>
+    <string name="settings_lock_timeout_5m">After 5 minutes</string>
+    <string name="settings_lock_timeout_1h">After 1 hour</string>
 </resources>

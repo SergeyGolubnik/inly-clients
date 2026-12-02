@@ -9,4 +9,10 @@
         <item quantity="many">%1$d токенов</item>
         <item quantity="other">%1$d токена</item>
     </plurals>
+    <plurals name="lock_error_wrong">
+        <item quantity="one">Неверный код. Осталась %1$d попытка</item>
+        <item quantity="few">Неверный код. Осталось %1$d попытки</item>
+        <item quantity="many">Неверный код. Осталось %1$d попыток</item>
+        <item quantity="other">Неверный код. Осталось %1$d попытки</item>
+    </plurals>
 </resources>

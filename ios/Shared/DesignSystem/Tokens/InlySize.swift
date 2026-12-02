@@ -137,4 +137,11 @@ enum InlySize {
     static let carPlayHero: CGFloat = 240
     /// Значки примеров и кнопки старта на вкладке «Разговор» CarPlay (12.10).
     static let carPlayListSymbol: CGFloat = 22
+
+    // MARK: Код-пароль (C-0047)
+
+    /// Кнопка цифры на экране кода-пароля.
+    static let pinKey: CGFloat = 72
+    /// Точка введённой цифры кода-пароля.
+    static let pinDot: CGFloat = 14
 }

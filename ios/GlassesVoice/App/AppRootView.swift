@@ -18,6 +18,8 @@ struct AppRootView: View {
     @State private var viewModel: RootViewModel
     /// Фаза сцены: лента сообщений и пуши — только у активной сцены.
     @Environment(\.scenePhase) private var scenePhase
+    /// Окно блокировки кодом (C-0047).
+    @State private var lockWindow = AppLockWindowPresenter()
 
     /// Корневой экран над контейнером.
     init(container: AppContainer) {
@@ -39,8 +41,35 @@ struct AppRootView: View {
             .onChange(of: viewModel.appearance, initial: true) { _, _ in viewModel.applyAppearance() }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 viewModel.sceneChanged(isActive: phase == .active)
+                // Блокировка (ADR-066): уход в фон запоминается, возврат блокирует по автоблокировке.
+                if phase == .background { container.appLock.movedToBackground() }
+                if phase == .active { container.appLock.movedToForeground() }
+            }
+            // Окно блокировки: экран кода или заставка в переключателе приложений, пока код задан.
+            .onChange(of: lockWindowState, initial: true) { _, state in
+                if state.visible {
+                    lockWindow.show(AppLockOverlay(lock: container.appLock, isCovering: state.covering)
+                        .environment(container).tint(InlyColor.accent))
+                } else {
+                    lockWindow.hide()
+                }
             }
     }
+
+    /// Нужно ли окно блокировки и закрывает ли оно приложение заставкой.
+    private var lockWindowState: LockWindowState {
+        // Сцена не активна — содержимое скрыто заставкой.
+        let covering = container.appLock.isEnabled && scenePhase != .active
+        return LockWindowState(visible: container.appLock.isLocked || covering, covering: covering)
+    }
+}
+
+/// Состояние окна блокировки.
+private struct LockWindowState: Equatable {
+    /// Окно показано.
+    let visible: Bool
+    /// Сцена не активна.
+    let covering: Bool
 }
 
 #if DEBUG
