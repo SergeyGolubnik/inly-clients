@@ -69,8 +69,12 @@ struct AttachmentPreparer {
         guard size > 0 else { throw AttachmentPrepareError.unreadable }
         guard size <= maxBytes else { throw AttachmentPrepareError.tooLarge(maxBytes) }
         let name = try files.copy(from: source, fileName: source.lastPathComponent)
+        // Размер — по копии: файл мог измениться после проверки, и сервер ждал бы недостающие байты (C-0064, 02.12).
+        let copied = (try? FileManager.default.attributesOfItem(atPath: files.url(for: name).path)[.size] as? Int) ?? 0
+        guard copied > 0 else { throw AttachmentPrepareError.unreadable }
+        guard copied <= maxBytes else { throw AttachmentPrepareError.tooLarge(maxBytes) }
         let mime = UTType(filenameExtension: source.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-        return ChatAttachment(kind: .file, mime: mime, name: source.lastPathComponent, size: size, localFile: name)
+        return ChatAttachment(kind: .file, mime: mime, name: source.lastPathComponent, size: copied, localFile: name)
     }
 
     /// Голосовое из записи → копия в папке (запись удаляется).

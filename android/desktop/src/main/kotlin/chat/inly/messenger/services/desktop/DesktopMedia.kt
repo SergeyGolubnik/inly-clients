@@ -45,7 +45,10 @@ internal class FileAttachmentPreparer(
             else -> try {
                 val mime = Files.probeContentType(file.toPath()) ?: "application/octet-stream"
                 val local = file.inputStream().use { files.save(it, file.extension, file.name) }
-                PrepareOutcome.Ready(ChatAttachment(kind = kind, mime = mime, size = size, name = file.name, localFile = local))
+                // Размер — по скопированному: файл мог измениться между проверкой и чтением (сервер ждал бы байты).
+                val copied = files.file(local).length()
+                if (copied <= 0) PrepareOutcome.Failed(PrepareFailure.UNREADABLE)
+                else PrepareOutcome.Ready(ChatAttachment(kind = kind, mime = mime, size = copied, name = file.name, localFile = local))
             } catch (error: IOException) {
                 AppLog.note("вложения: файл не скопирован (${error.javaClass.simpleName})")
                 PrepareOutcome.Failed(PrepareFailure.UNREADABLE)

@@ -154,11 +154,19 @@ internal class AndroidAttachmentPreparer(
             val stream = context.contentResolver.openInputStream(uri) ?: return failed(PrepareFailure.UNREADABLE)
             // Имя файла в папке вложений.
             val local = stream.use { files.save(it, name?.substringAfterLast('.', "").orEmpty(), name) }
+            // Размер — по скопированному: метаданные провайдера могут отстать от файла, и сервер ждал бы недостающие
+            // байты вечно («Не отправлено», 02.12).
+            val copiedSize = files.file(local).length()
+            if (copiedSize != size) AppLog.note("вложения: размер файла изменился при копировании")
+            when {
+                copiedSize <= 0 -> return failed(PrepareFailure.UNREADABLE)
+                copiedSize > maxBytes() -> return failed(PrepareFailure.TOO_LARGE)
+            }
             PrepareOutcome.Ready(
                 ChatAttachment(
                     kind = kind,
                     mime = mime,
-                    size = size,
+                    size = copiedSize,
                     name = name,
                     localFile = local,
                 ).withVideoDetails(uri, kind),
