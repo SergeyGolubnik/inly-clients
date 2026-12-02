@@ -178,6 +178,7 @@ fun DesktopApp(
                 onToggleCamera = state::toggleCamera,
                 onDismiss = state::dismissEnded,
                 modifier = Modifier.fillMaxSize(),
+                photo = call.peerContactId?.let { id -> photos[id] },
             )
         }
     }

@@ -69,8 +69,11 @@ private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): 
     val remote = item.attachment
     // Повтор расшифрованного после квитанции: конверт стёрт, пришла заглушка C-0060 — тело остаётся (ERR-0077).
     val placeholder = item.text == SealedMessagesBackend.unreadable()
+    // Была заглушка, пришёл переотправленный конверт (C-0064): текст и настоящее вложение — вместо заглушки.
+    val healed = !placeholder && !item.deleted && original.text == SealedMessagesBackend.unreadable()
     return when {
         item.deleted -> copy(text = null, attachment = null)
+        healed -> healed(item, original)
         placeholder && (original.text != null || original.attachment != null) -> this
         remote != null -> copy(
             attachment = (original.attachment ?: remote).copy(serverId = remote.serverId, available = remote.available),
@@ -79,4 +82,11 @@ private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): 
         item.text != null && item.text != original.text -> copy(text = item.text)
         else -> this
     }
+}
+
+/** Переотправленный конверт (C-0064) вместо заглушки: текст и вложение с настоящими типом и именем. */
+private fun ChatMessage.healed(item: MessageFeedItem, original: ChatMessage): ChatMessage {
+    val remote = item.attachment
+    val kept = original.attachment?.takeIf { it.isLocal && it.mime == remote?.mime }
+    return copy(text = item.text, attachment = remote?.let { kept ?: it })
 }

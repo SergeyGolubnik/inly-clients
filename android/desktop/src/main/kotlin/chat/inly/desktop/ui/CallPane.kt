@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import chat.inly.messenger.models.communication.AvatarPhoto
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,7 +73,8 @@ private const val UNMIRRORED = 1f
  * Экран звонка: [peerName] — имя собеседника, [state] — состояние звонка из AppState, [nowMillis] — «сейчас»
  * на монотонной шкале движка (по нему считается таймер), [surfaces] — экраны видео текущего звонка (`null` —
  * видео нет). Колбэки: [onAnswer] — «Ответить», [onHangUp] — «Отклонить» и «Завершить», [onToggleMute] —
- * микрофон, [onToggleCamera] — камера, [onDismiss] — «Закрыть» на конце звонка.
+ * микрофон, [onToggleCamera] — камера, [onDismiss] — «Закрыть» на конце звонка; [photo] — фото собеседника для
+ * большой аватарки (`null` — буквы).
  */
 @Composable
 fun CallPane(
@@ -85,6 +88,7 @@ fun CallPane(
     onToggleCamera: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    photo: AvatarPhoto? = null,
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
@@ -117,9 +121,13 @@ fun CallPane(
                         Modifier
                     },
                 ) {
+                    // Большая аватарка, пока нет видео собеседника (C-0063): как на экране звонка телефона.
+                    if (frames?.remote == null) {
+                        DesktopAvatar(name = peerName, photo = photo, size = InlySize.callAvatar)
+                    }
                     Text(
                         text = peerName,
-                        style = InlyDesktop.typography.style(InlyTextStyle.SHEET_TITLE),
+                        style = InlyDesktop.typography.style(InlyTextStyle.SCREEN_TITLE),
                         color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -197,7 +205,7 @@ private fun CallVideoSurface.bitmap(): ImageBitmap? {
     return frame?.let { image -> remember(image) { image.toComposeImageBitmap() } }
 }
 
-/** Ряд кнопок звонка: на входящем — «Ответить»/«Отклонить», на конце — «Закрыть», иначе управление звонком. */
+/** Ряд круглых кнопок звонка (C-0063, как InlyCallControlBar кита): иконка в круге, подпись под ним. */
 @Composable
 private fun CallControls(
     state: CallState,
@@ -207,79 +215,56 @@ private fun CallControls(
     onToggleCamera: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
     Row(
-        horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.screen),
+        verticalAlignment = Alignment.Top,
     ) {
         when {
             state.phase == CallPhase.Incoming -> {
-                PrimaryButton(DesktopStrings.answer, onAnswer)
-                SecondaryButton(DesktopStrings.decline, onHangUp)
+                CallButton(DesktopIcon.CALL_END, DesktopStrings.decline, colors.error, colors.onAccent, onHangUp)
+                CallButton(DesktopIcon.CALL, DesktopStrings.answer, colors.accent, colors.onAccent, onAnswer)
             }
-            state.phase is CallPhase.Ended -> PrimaryButton(DesktopStrings.close, onDismiss)
+            state.phase is CallPhase.Ended -> CallButton(DesktopIcon.CLOSE, DesktopStrings.close, colors.controlFill, colors.textPrimary, onDismiss)
             else -> {
-                // «Микрофон» залит, пока звук идёт: выключенный микрофон виден по пустой кнопке.
-                ToggleButton(DesktopStrings.microphone, on = !state.isMuted, onClick = onToggleMute)
+                // Микрофон выключен — кнопка светлая с перечёркнутым значком, включён — приглушённая заливка.
+                CallButton(
+                    icon = if (state.isMuted) DesktopIcon.MIC_OFF else DesktopIcon.MIC,
+                    label = DesktopStrings.microphone,
+                    fill = if (state.isMuted) colors.textPrimary else colors.controlFill,
+                    tint = if (state.isMuted) colors.screenBackground else colors.textPrimary,
+                    onClick = onToggleMute,
+                )
                 if (state.video.available) {
-                    ToggleButton(DesktopStrings.camera, on = state.video.cameraOn, onClick = onToggleCamera)
+                    CallButton(
+                        icon = DesktopIcon.VIDEO,
+                        label = DesktopStrings.camera,
+                        fill = if (state.video.cameraOn) colors.textPrimary else colors.controlFill,
+                        tint = if (state.video.cameraOn) colors.screenBackground else colors.textPrimary,
+                        onClick = onToggleCamera,
+                    )
                 }
-                HangUpButton(onHangUp)
+                CallButton(DesktopIcon.CALL_END, DesktopStrings.endCall, colors.error, colors.onAccent, onHangUp)
             }
         }
     }
 }
 
-/** Главная кнопка звонка: заливка акцента. */
+/** Круглая кнопка звонка [InlySize.callButton] с иконкой и подписью под кругом. */
 @Composable
-private fun PrimaryButton(label: String, onClick: () -> Unit) {
+private fun CallButton(icon: DesktopIcon, label: String, fill: Color, tint: Color, onClick: () -> Unit) {
     // Палитра кита.
     val colors = InlyDesktop.colors
-    Button(
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = InlySize.buttonCompact),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-    ) {
-        Text(text = label, style = InlyDesktop.typography.style(InlyTextStyle.CALLOUT))
-    }
-}
-
-/** Второстепенная кнопка звонка: обводка, текст основного цвета. */
-@Composable
-private fun SecondaryButton(label: String, onClick: () -> Unit) {
-    // Палитра кита.
-    val colors = InlyDesktop.colors
-    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = InlySize.buttonCompact)) {
-        Text(
-            text = label,
-            style = InlyDesktop.typography.style(InlyTextStyle.CALLOUT),
-            color = colors.textPrimary,
-        )
-    }
-}
-
-/**
- * Кнопка-переключатель звонка (микрофон, камера): [on] — режим работает (звук идёт, камера снимает), кнопка залита
- * акцентом; выключен — обводка. Так состояние видно, не меняя подписи кнопки.
- */
-@Composable
-private fun ToggleButton(label: String, on: Boolean, onClick: () -> Unit) {
-    if (on) PrimaryButton(label, onClick) else SecondaryButton(label, onClick)
-}
-
-/** «Завершить»: красная заливка, как знак конца звонка в ките. */
-@Composable
-private fun HangUpButton(onClick: () -> Unit) {
-    // Палитра кита.
-    val colors = InlyDesktop.colors
-    Button(
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = InlySize.buttonCompact),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onAccent),
-    ) {
-        Text(
-            text = DesktopStrings.endCall,
-            style = InlyDesktop.typography.style(InlyTextStyle.CALLOUT),
-        )
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(InlySpacing.xs)) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(InlySize.callButton).background(fill, InlyRadius.circle)
+                .semantics { contentDescription = label },
+        ) {
+            DesktopIconImage(icon = icon, tint = tint, size = InlySize.iconLarge + InlySpacing.xxs)
+        }
+        Text(text = label, style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = colors.textSecondary, maxLines = 1)
     }
 }
 

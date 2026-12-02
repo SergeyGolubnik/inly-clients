@@ -2,6 +2,9 @@
 # CHANGELOG протокола Inly
 Формат: `версия · дата · что`, новые сверху. Дата — из `date`.
 
+## v0 · 2026-12-02 · C-0064 — самовосстановление E2E
+- v0 · 2026-12-02 · ADR-068: `POST /v1/messages/{id}/retry` (получатель не расшифровал), `GET /v1/messages/retries`, `POST /v1/messages/{id}/reseal` (новый конверт одному устройству, сообщение получает новый seq); схемы MessageRetries, MessageRetryQueued, MessageResealRequest, MessageResealed; e2e.md § «Самовосстановление»
+
 ## v0 · 2026-11-30 · C-0061 — привязка только компьютера
 - v0 · 2026-11-30 · ADR-064: `POST /v1/devices/link-codes` с не-десктопа — `403 desktop_only`; `link` к не-десктопу — `link_code_invalid`
 

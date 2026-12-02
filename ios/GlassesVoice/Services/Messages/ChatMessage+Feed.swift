@@ -34,9 +34,20 @@ extension ChatMessage {
         replyTo = item.replyTo
         forwarded = item.forwarded
         deleted = item.deleted
+        // Заглушка «Не удалось расшифровать» и переотправленный конверт (C-0064, ADR-068).
+        let stub = L10n.Chat.messageUnreadable
+        let placeholder = item.text == stub
         if item.deleted {
             text = nil
             attachment = nil
+        } else if text == stub, !placeholder {
+            // Была заглушка — пришёл новый конверт: текст и настоящее вложение вместо заглушки.
+            text = item.text
+            attachment = item.attachment?.attachment
+            attachment?.serverID = item.attachment?.id
+            attachment?.available = item.attachment?.available ?? false
+        } else if placeholder, text != nil || attachment != nil {
+            // Повтор уже расшифрованного (конверт стёрт) — заглушка не затирает тело (ERR-0077).
         } else if let remote = item.attachment {
             // Вложение: своё — файл уже здесь (сервер даёт id и «лежит ли»), чужое — пузырь по данным сервера.
             if attachment == nil { attachment = remote.attachment }

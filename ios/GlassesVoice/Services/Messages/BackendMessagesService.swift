@@ -52,6 +52,21 @@ final class BackendMessagesService: MessagesBackendProviding {
         try await backend().editMessage(id: id, envelopes: envelopes)
     }
 
+    /// Просьба переотправить (C-0064).
+    func requestRetry(id: String) async throws -> Bool {
+        try await backend().requestMessageRetry(id: id)
+    }
+
+    /// Просьбы к этому устройству.
+    func retries() async throws -> [E2eRetryRequest] {
+        try await backend().messageRetries()
+    }
+
+    /// Ответ на просьбу.
+    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws {
+        try await backend().resealMessage(id: id, envelopes: envelopes, skip: skip)
+    }
+
     /// Удалить у всех.
     func deleteForEveryone(id: String) async throws {
         try await backend().deleteMessageForEveryone(id: id)

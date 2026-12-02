@@ -99,9 +99,12 @@ final class E2eStore: IdentityKeyStore, PreKeyStore, SignedPreKeyStore, KyberPre
     }
 
     /// Старые signed prekey (кроме текущего и предыдущего) больше не нужны.
-    func pruneSigned(keeping current: UInt32) {
+    func pruneSigned(keeping current: UInt32, now: Date = Date()) {
+        // 30 дней и всегда два последних: запоздавший первый конверт сеанса ещё расшифруется (ADR-068).
         let old = ids(Key.signedIndex).compactMap(UInt32.init).filter { $0 != current }.sorted().dropLast()
         for id in old {
+            let stamp = load(Key.signed + "\(id)").flatMap { try? SignedPreKeyRecord(bytes: $0).timestamp } ?? 0
+            guard now.timeIntervalSince1970 - Double(stamp) / 1000 > Key.signedKeep else { continue }
             secure.set("", for: Key.signed + "\(id)")
             removeID(Key.signedIndex, "\(id)")
         }
@@ -185,6 +188,29 @@ final class E2eStore: IdentityKeyStore, PreKeyStore, SignedPreKeyStore, KyberPre
         secure.set(all.suffix(Key.plainKeep).joined(separator: ","), for: Key.plainIndex)
     }
 
+    /// Запоминает содержимое своего сообщения под `keys` (client_id, id) на 7 дней — только для переотправки по запросу
+    /// получателя (ADR-068). Индекс «ключ@время»: срок проверяется без чтения записей.
+    func keepSent(_ keys: [String], _ value: Data, now: Date) {
+        let t = Int(now.timeIntervalSince1970)
+        for key in keys { secure.set("\(t):\(value.base64EncodedString())", for: Key.sent + key) }
+        let all = ids(Key.sentIndex).filter { !keys.contains(String($0.split(separator: "@").first ?? "")) }
+            + keys.map { "\($0)@\(t)" }
+        let fresh = all.filter { t - (Int($0.split(separator: "@").last ?? "") ?? 0) <= Key.sentDays * 86_400 }
+        let keep = Array(fresh.suffix(Key.sentKeep))
+        for gone in all where !keep.contains(gone) {
+            secure.set("", for: Key.sent + String(gone.split(separator: "@").first ?? ""))
+        }
+        secure.set(keep.joined(separator: ","), for: Key.sentIndex)
+    }
+
+    /// Содержимое своего сообщения по id или client_id; nil — нет или старше 7 дней.
+    func sent(_ key: String, now: Date) -> Data? {
+        guard let entry = secure.string(for: Key.sent + key), let colon = entry.firstIndex(of: ":"),
+              let at = Int(entry[..<colon]),
+              Int(now.timeIntervalSince1970) - at <= Key.sentDays * 86_400 else { return nil }
+        return Data(base64Encoded: String(entry[entry.index(after: colon)...]))
+    }
+
     /// Ключ хранилища сеанса с адресом (`name.device`).
     private func sessionKey(_ address: ProtocolAddress) -> String { Key.session + "\(address.name).\(address.deviceId)" }
 
@@ -241,6 +267,16 @@ final class E2eStore: IdentityKeyStore, PreKeyStore, SignedPreKeyStore, KyberPre
         static let plainIndex = "e2e.plain.index"
         /// Сколько расшифрованных помнить (повтор ленты до квитанции).
         static let plainKeep = 300
+        /// Содержимое своих сообщений для переотправки (C-0064).
+        static let sent = "e2e.sent."
+        /// Индекс «ключ@время» своих сообщений.
+        static let sentIndex = "e2e.sent.index"
+        /// Сколько ключей помнить (по два на сообщение).
+        static let sentKeep = 600
+        /// Срок хранения — как запрос повторной отправки на сервере.
+        static let sentDays = 7
+        /// Старые signed prekey живут 30 дней.
+        static let signedKeep: TimeInterval = 30 * 86_400
     }
 }
 

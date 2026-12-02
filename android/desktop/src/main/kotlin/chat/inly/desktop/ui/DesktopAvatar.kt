@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -73,10 +74,15 @@ fun DesktopAvatar(
         } else if (initials.isNotEmpty()) {
             Text(
                 text = initials,
-                style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
+                // Буквы растут вместе с кругом (C-0063): на экране звонка 120 dp буквы шапки терялись.
+                style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE)
+                    .copy(fontSize = with(LocalDensity.current) { (size * LETTER_SHARE).toSp() }),
                 color = colors.accent,
                 maxLines = 1,
             )
         }
     }
 }
+
+/** Высота букв — доля стороны круга аватарки. */
+private const val LETTER_SHARE = 0.38f

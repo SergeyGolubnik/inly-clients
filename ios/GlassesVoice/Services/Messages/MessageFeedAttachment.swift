@@ -29,7 +29,7 @@ struct MessageFeedAttachment: Equatable {
     /// Высота кадра.
     let height: Int?
     /// Файл ещё на сервере.
-    let available: Bool
+    var available: Bool
 
     /// Разбор поля `attachment`; nil — нет вложения или поле не разобрать.
     init?(json: Any?) {

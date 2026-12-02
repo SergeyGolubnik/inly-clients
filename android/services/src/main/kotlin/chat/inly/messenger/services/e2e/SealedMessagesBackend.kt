@@ -15,6 +15,7 @@ import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
+import chat.inly.messenger.services.backend.dto.RetryTargetDto
 import chat.inly.messenger.services.messages.MessageFeedItem
 import chat.inly.messenger.services.messages.MessageFeedPage
 import chat.inly.messenger.services.messages.MessagesBackend
@@ -41,7 +42,11 @@ internal class SealedMessagesBackend(
         engine.ready()
         val page = inner.feed(since, limit)
         if (page !is BackendResult.Success) return page
-        val items = page.value.items.map { opened(it) }
+        val failed = mutableListOf<String>()
+        val items = page.value.items.map { opened(it, failed) }
+        for (id in failed) askRetry(id)
+        // Последняя порция ленты — ответить на просьбы переотправить (C-0064).
+        if (!page.value.more) answerRetries()
         return BackendResult.Success(page.value.copy(items = items))
     }
 
@@ -50,15 +55,56 @@ internal class SealedMessagesBackend(
         // Ключ шифрованного вложения (SealedAttachmentsBackend) — внутри конверта.
         val attachment = message.attachmentId?.let { keys?.get(it) }
         if (text == null && attachment == null) return inner.send(message)
-        return withEnvelopes(message.contactId, E2eContent(text = text, attachment = attachment)) { envelopes ->
+        val content = E2eContent(text = text, attachment = attachment)
+        val result = withEnvelopes(message.contactId, content) { envelopes ->
             if (envelopes == null) inner.send(message) else inner.send(message.copy(envelopes = envelopes))
+        }
+        if (result is BackendResult.Success) {
+            engine.keepSent(listOf(message.clientId, result.value.id), encoded(content))
+        }
+        return result
+    }
+
+    override suspend fun edit(id: String, text: String, contactId: String): BackendResult<Unit> {
+        val content = E2eContent(text = text)
+        val result = withEnvelopes(contactId, content) { envelopes ->
+            if (envelopes == null) inner.edit(id, text, contactId) else inner.editSealed(id, envelopes)
+        }
+        if (result is BackendResult.Success) engine.keepSent(listOf(id), encoded(content))
+        return result
+    }
+
+    /** Не расшифровалось [id] — просим отправителя переотправить (не больше [RETRY_ASKS] раз с этого устройства). */
+    private suspend fun askRetry(id: String) {
+        if (engine.retryAttempts(id) >= RETRY_ASKS) return
+        val reply = inner.requestRetry(id)
+        if (reply is BackendResult.Success) engine.retryAttempts(id, bump = true)
+        AppLog.note("e2e: просьба переотправить — ${if (reply is BackendResult.Success) "отправлена" else "не ушла"}")
+    }
+
+    /** Просьбы к этому устройству: новый сеанс с тем, кто не расшифровал, и тот же текст заново (ADR-068). */
+    private suspend fun answerRetries() {
+        val retries = (inner.retries() as? BackendResult.Success)?.value.orEmpty()
+        for (retry in retries) {
+            val target = RetryTargetDto(retry.to, retry.deviceNo)
+            val plain = engine.sentContent(retry.messageId, retry.clientId)
+            val envelope = plain?.let { engine.reseal(retry.contactId, retry.to == TO_SELF, retry.deviceNo, it) }
+            val reply = if (envelope != null) {
+                inner.reseal(retry.messageId, listOf(envelope), emptyList())
+            } else {
+                inner.reseal(retry.messageId, emptyList(), listOf(target))
+            }
+            val outcome = when {
+                reply !is BackendResult.Success -> "сервер не принял"
+                envelope != null -> "переотправлено"
+                else -> "нечем (${if (plain == null) "нет содержимого" else "нет связки"})"
+            }
+            AppLog.note("e2e: просьба переотправить — $outcome")
         }
     }
 
-    override suspend fun edit(id: String, text: String, contactId: String): BackendResult<Unit> =
-        withEnvelopes(contactId, E2eContent(text = text)) { envelopes ->
-            if (envelopes == null) inner.edit(id, text, contactId) else inner.editSealed(id, envelopes)
-        }
+    private fun encoded(content: E2eContent): ByteArray =
+        JSON.encodeToString(E2eContent.serializer(), content).toByteArray()
 
     /** Шифрует [content] и отправляет [send]; devices_mismatch / e2e_required — связки заново и один повтор. */
     private suspend fun <T> withEnvelopes(
@@ -66,7 +112,7 @@ internal class SealedMessagesBackend(
         content: E2eContent,
         send: suspend (List<chat.inly.messenger.services.backend.dto.EnvelopeOutDto>?) -> BackendResult<T>,
     ): BackendResult<T> {
-        val bytes = JSON.encodeToString(E2eContent.serializer(), content).toByteArray()
+        val bytes = encoded(content)
         repeat(2) { attempt ->
             val sealed = engine.seal(contactId, bytes)
             val result = send((sealed as? SealOutcome.Sealed)?.envelopes)
@@ -79,8 +125,12 @@ internal class SealedMessagesBackend(
         error("unreachable")
     }
 
-    /** Запись ленты с конвертом → с расшифрованным текстом; не вышло — текст-заглушка. */
-    private suspend fun opened(item: MessageFeedItem): MessageFeedItem {
+    /**
+     * Запись ленты с конвертом → с расшифрованным текстом; не вышло — текст-заглушка, id — в [failed] (просьба
+     * переотправить). Вложение заглушки не скачивается: без ключа это шифротекст, а после «сохранил» сервер стёр
+     * бы файл и переотправлять было бы нечего (ERR-0082).
+     */
+    private suspend fun opened(item: MessageFeedItem, failed: MutableList<String>): MessageFeedItem {
         val envelope = item.envelope ?: return item
         if (item.deleted) return item.copy(envelope = null)
         val plain = engine.open(item.contactId, item.outgoing, envelope)
@@ -89,7 +139,12 @@ internal class SealedMessagesBackend(
         }
         if (content == null) {
             if (plain != null) AppLog.note("e2e: содержимое не разобрано (${plain.size} байт)")
-            return item.copy(text = unreadable(), envelope = null)
+            failed += item.id
+            return item.copy(
+                text = unreadable(),
+                attachment = item.attachment?.copy(available = false),
+                envelope = null,
+            )
         }
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
@@ -110,6 +165,10 @@ internal class SealedMessagesBackend(
             "de" -> "🔒 Nachricht konnte nicht entschlüsselt werden"
             else -> "🔒 Couldn't decrypt this message"
         }
+
+        /** Сколько раз одно устройство просит переотправить одно сообщение (сервер — до 3). */
+        private const val RETRY_ASKS = 2
+        private const val TO_SELF = "self"
 
         private val JSON = Json {
             ignoreUnknownKeys = true

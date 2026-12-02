@@ -1654,6 +1654,114 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/retries:
+    get:
+      operationId: messageRetries
+      tags: [messages]
+      summary: Запросы повторной отправки к этому устройству (e2e.md § Самовосстановление, C-0064)
+      responses:
+        '200':
+          description: Ждущие запросы (не старше 7 дней); пусто — []
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageRetries'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/{id}/retry:
+    post:
+      operationId: requestMessageRetry
+      tags: [messages]
+      summary: Конверт не расшифровался — попросить устройство-отправителя переотправить (C-0064)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id сообщения
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK; повтор — тот же ответ. queued=false — попыток больше нет (3 на устройство) или отправитель — это устройство
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageRetryQueued'
+        '400':
+          description: bad_request (E2E выключено)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/{id}/reseal:
+    post:
+      operationId: resealMessage
+      tags: [messages]
+      summary: Отправитель отвечает на запрос повторной отправки — новый конверт (новый сеанс) или отказ (C-0064)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id сообщения
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageResealRequest'
+      responses:
+        '200':
+          description: OK — конверты записаны, сообщение снова в ленте адресатов (новый seq)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResealed'
+        '400':
+          description: bad_request (адресат без ждущего запроса, повтор устройства)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
   /v1/messages/{id}/reaction:
     post:
       operationId: reactMessage
@@ -3069,6 +3177,51 @@ components:
         type: {type: string, enum: [prekey, whisper], description: 'PreKeySignalMessage | SignalMessage'}
         body: {type: string, contentEncoding: base64, maxLength: 16384}
       additionalProperties: false
+    MessageRetries:
+      type: object
+      required: [retries]
+      properties:
+        retries:
+          type: array
+          items:
+            type: object
+            required: [message_id, client_id, contact_id, to, device_no]
+            properties:
+              message_id: {type: string, format: uuid}
+              client_id: {type: string}
+              contact_id: {type: string, format: uuid, description: Чат сообщения (контакт отправителя)}
+              to: {type: string, enum: [peer, self], description: 'peer — устройство собеседника, self — моё другое'}
+              device_no: {type: integer, minimum: 1}
+    MessageRetryQueued:
+      type: object
+      required: [queued]
+      properties:
+        queued: {type: boolean}
+    MessageResealRequest:
+      type: object
+      required: [envelopes]
+      properties:
+        envelopes:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/Envelope'}
+        skip:
+          type: array
+          maxItems: 10
+          description: Адресаты, кому переотправить нечем (содержимого нет) — запрос снимается
+          items:
+            type: object
+            required: [to, device_no]
+            properties:
+              to: {type: string, enum: [peer, self]}
+              device_no: {type: integer, minimum: 1}
+      additionalProperties: false
+    MessageResealed:
+      type: object
+      required: [id, seq]
+      properties:
+        id: {type: string, format: uuid}
+        seq: {type: integer}
     IncomingEnvelope:
       type: object
       required: [type, body, sender_device_no]

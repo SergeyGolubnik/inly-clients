@@ -37,17 +37,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +88,8 @@ import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.MessageDelivery
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import java.awt.FileDialog
 import java.awt.Frame
@@ -139,11 +141,23 @@ fun ChatPane(
             modifier = modifier.fillMaxSize().background(colors.screenBackground),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = DesktopStrings.pickChat,
-                style = InlyDesktop.typography.style(InlyTextStyle.BODY),
-                color = colors.textSecondary,
-            )
+            // Пустое состояние (C-0063): знак Inly, приглашение выбрать чат и откуда берутся переписки.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(InlySpacing.s),
+            ) {
+                DesktopIconImage(icon = DesktopIcon.MARK, tint = colors.accent.copy(alpha = InlyOpacity.chipFill * 2), size = InlySize.markIllustration)
+                Text(
+                    text = DesktopStrings.pickChat,
+                    style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = DesktopStrings.pickChatHint,
+                    style = InlyDesktop.typography.style(InlyTextStyle.SUBHEADLINE),
+                    color = colors.textSecondary,
+                )
+            }
         }
         return
     }
@@ -157,9 +171,10 @@ fun ChatPane(
     // Закреплённые этого чата, самые новые первыми.
     val pinned = remember(messages, pinnedIds) { pinnedOf(messages, pinnedIds) }
     Column(modifier = modifier.fillMaxSize().background(colors.screenBackground)) {
-        // Шапка чата: аватарка и имя слева, «Переименовать», «Позвонить» и «Видео» справа — текстом, без своих иконок.
+        // Шапка чата: аватарка и имя слева, иконки «Позвонить», «Видео», «Переименовать» справа (C-0063).
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = InlySpacing.l, vertical = InlySpacing.m),
+            modifier = Modifier.fillMaxWidth().height(InlySize.markHeader + InlySpacing.s)
+                .padding(start = InlySpacing.l, end = InlySpacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
         ) {
@@ -167,15 +182,15 @@ fun ChatPane(
             DesktopAvatar(name = title, photo = photo, size = InlySize.roundButton)
             Text(
                 text = title,
-                style = InlyDesktop.typography.style(InlyTextStyle.SHEET_TITLE),
+                style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            ChatHeaderButton(DesktopStrings.rename) { renameOpen = true }
-            ChatHeaderButton(DesktopStrings.call, onCall)
-            ChatHeaderButton(DesktopStrings.videoCall, onVideoCall)
+            DesktopIconButton(DesktopIcon.CALL, DesktopStrings.call, onCall, colors.accent)
+            DesktopIconButton(DesktopIcon.VIDEO, DesktopStrings.videoCall, onVideoCall, colors.accent)
+            DesktopIconButton(DesktopIcon.RENAME, DesktopStrings.rename, { renameOpen = true }, colors.accent)
         }
         HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
         PinnedBar(
@@ -207,7 +222,6 @@ fun ChatPane(
                 onFocusHandled()
             }
         }
-        HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
         ChatInput(
             draft = draft,
             onDraftChange = {
@@ -233,21 +247,6 @@ fun ChatPane(
                 renameOpen = false
             },
             onDismiss = { renameOpen = false },
-        )
-    }
-}
-
-/** Кнопка шапки чата: «Позвонить» и «Видео» — текстом, без своих иконок. */
-@Composable
-private fun ChatHeaderButton(label: String, onClick: () -> Unit) {
-    // Палитра кита.
-    val colors = InlyDesktop.colors
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = InlySize.buttonCompact)) {
-        Text(
-            text = label,
-            style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-            color = colors.accent,
-            maxLines = 1,
         )
     }
 }
@@ -295,9 +294,12 @@ private fun ChatFeed(
             modifier = Modifier.widthIn(max = InlySize.readableWidth).fillMaxWidth().fillMaxHeight(),
             contentPadding = PaddingValues(InlySpacing.l),
             // Немного сообщений прижимаются к полю ввода, как в ленте мобильного клиента.
-            verticalArrangement = Arrangement.spacedBy(InlySpacing.s, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(InlySpacing.xs, Alignment.Bottom),
         ) {
-            items(messages, key = { message -> message.id }) { message ->
+            itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                // Разделитель дня (C-0063): над первым сообщением каждого дня.
+                val day = TimeLabels.day(message.createdAt)
+                if (index == 0 || TimeLabels.day(messages[index - 1].createdAt) != day) DaySeparator(day)
                 // Закреплено ли сообщение: в меню правого щелчка «Открепить» вместо «Закрепить».
                 val isPinned = message.id in pinnedIds || message.clientId in pinnedIds
                 ContextMenuArea(
@@ -349,16 +351,17 @@ private fun MessageBubble(
     // Своё сообщение — справа, чужое — слева, как в ките (хвостик у той стороны, где пузырь).
     val alignment = if (message.outgoing) Alignment.CenterEnd else Alignment.CenterStart
     // Угол со стороны хвостика острее: пузырь «смотрит» на своего отправителя.
+    // Острый только нижний угол у хвостика, как у пузыря кита (C-0063: раньше острыми были оба — «обрубок»).
     val shape = if (message.outgoing) {
         RoundedCornerShape(
             topStart = InlyRadius.banner,
-            topEnd = InlyRadius.stripe,
+            topEnd = InlyRadius.banner,
             bottomEnd = InlyRadius.stripe,
             bottomStart = InlyRadius.banner,
         )
     } else {
         RoundedCornerShape(
-            topStart = InlyRadius.stripe,
+            topStart = InlyRadius.banner,
             topEnd = InlyRadius.banner,
             bottomEnd = InlyRadius.banner,
             bottomStart = InlyRadius.stripe,
@@ -369,8 +372,8 @@ private fun MessageBubble(
             modifier = Modifier
                 .widthIn(max = InlySize.readableWidth * BUBBLE_WIDTH_SHARE)
                 .background(if (message.outgoing) colors.accent else colors.surfaceCard, shape)
-                .padding(horizontal = InlySpacing.m, vertical = InlySpacing.s),
-            verticalArrangement = Arrangement.spacedBy(InlySpacing.xs),
+                .padding(start = InlySpacing.m, end = InlySpacing.m, top = InlySpacing.s, bottom = InlySpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
         ) {
             if (attachment != null) {
                 AttachmentBody(
@@ -381,14 +384,6 @@ private fun MessageBubble(
                     onDownload = onDownload,
                 )
             }
-            if (isPinned) {
-                Text(
-                    text = "📌",
-                    style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
-                    color = if (message.outgoing) colors.onAccent else colors.textSecondary,
-                    maxLines = 1,
-                )
-            }
             if (text.isNotEmpty()) {
                 Text(
                     text = text,
@@ -396,7 +391,57 @@ private fun MessageBubble(
                     color = if (message.outgoing) colors.onAccent else colors.textPrimary,
                 )
             }
+            MessageMeta(message = message, isPinned = isPinned, modifier = Modifier.align(Alignment.End))
         }
+    }
+}
+
+/** Низ пузыря (C-0063): метка закрепа, время и, у своего, значок доставки — как MetaRow кита. */
+@Composable
+private fun MessageMeta(message: ChatMessage, isPinned: Boolean, modifier: Modifier = Modifier) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    // Вторичный цвет поверх пузыря: на акценте — приглушённый onAccent, на карточке — textSecondary.
+    val tint = if (message.outgoing) colors.onAccent.copy(alpha = InlyOpacity.partial) else colors.textSecondary
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+    ) {
+        if (isPinned) DesktopIconImage(icon = DesktopIcon.PIN, tint = tint, size = InlySize.iconSmall, description = DesktopStrings.pin)
+        if (message.editedAt != null && !message.deleted) {
+            Text(DesktopStrings.edited, style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = tint, maxLines = 1)
+        }
+        Text(TimeLabels.clock(message.createdAt), style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = tint, maxLines = 1)
+        if (message.outgoing) {
+            val icon = when {
+                message.delivery == MessageDelivery.FAILED -> DesktopIcon.FAILED
+                message.delivery == MessageDelivery.SENDING -> DesktopIcon.SENDING
+                message.deliveredAt != null || message.readAt != null -> DesktopIcon.DELIVERED
+                else -> DesktopIcon.SENT
+            }
+            DesktopIconImage(
+                icon = icon,
+                tint = if (icon == DesktopIcon.FAILED) colors.error else tint,
+                size = InlySize.iconSmall,
+            )
+        }
+    }
+}
+
+/** Разделитель дня в ленте: капсула «Сегодня» / «Вчера» / «13 ноября» по центру (как InlyDaySeparator кита). */
+@Composable
+private fun DaySeparator(day: LocalDate) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = InlySpacing.xs), contentAlignment = Alignment.Center) {
+        Text(
+            text = TimeLabels.dayTitle(day),
+            style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD),
+            color = colors.textSecondary,
+            modifier = Modifier.background(colors.controlFill, InlyRadius.capsule)
+                .padding(horizontal = InlySpacing.badgeHorizontal, vertical = InlySpacing.xxxs),
+        )
     }
 }
 
@@ -436,13 +481,36 @@ private fun AttachmentBody(
                 .clickable { onOpenAttachment(message) },
         )
     }
-    Text(
-        text = "📎 ${attachment.name ?: DesktopStrings.attachment} · ${sizeLabel(attachment.size)}",
-        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-        color = if (message.outgoing) colors.onAccent else colors.textPrimary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    // Строка файла (C-0063): иконка в круге и имя с размером, вместо «📎 имя · размер»; у фото с превью её нет.
+    val onBubble = if (message.outgoing) colors.onAccent else colors.textPrimary
+    if (preview == null) Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
+        modifier = Modifier.clip(InlyRadius.captureShape).clickable(enabled = local != null) { onOpenAttachment(message) },
+    ) {
+        Box(
+            modifier = Modifier.size(InlySize.roundButton)
+                .background(if (message.outgoing) colors.onAccent.copy(alpha = InlyOpacity.chipFill) else colors.accent.copy(alpha = InlyOpacity.chipFill), InlyRadius.circle),
+            contentAlignment = Alignment.Center,
+        ) {
+            DesktopIconImage(icon = DesktopIcon.FILE, tint = if (message.outgoing) colors.onAccent else colors.accent)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
+            Text(
+                text = attachment.name ?: DesktopStrings.attachment,
+                style = InlyDesktop.typography.style(InlyTextStyle.SUBHEADLINE_EMPHASIZED),
+                color = onBubble,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = sizeLabel(attachment.size),
+                style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+                color = if (message.outgoing) colors.onAccent.copy(alpha = InlyOpacity.partial) else colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+    }
     if (local == null && attachment.available) {
         TextButton(
             onClick = { onDownload(message.id) },
@@ -484,7 +552,10 @@ private fun previewHeight(attachment: ChatAttachment): Dp {
     return InlySize.mediaWidth / aspect
 }
 
-/** Поле ввода и «Отправить»: Enter отправляет, Shift+Enter переносит строку; «+» выбирает файл. */
+/**
+ * Поле ввода одной капсулой (C-0063, как InlyComposer кита): скрепка слева выбирает файл, круглая кнопка отправки
+ * справа; Enter отправляет, Shift+Enter переносит строку.
+ */
 @Composable
 private fun ChatInput(
     draft: String,
@@ -494,73 +565,67 @@ private fun ChatInput(
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
+    // Есть что отправить: кнопка залита акцентом, иначе — приглушена.
+    val canSend = draft.isNotBlank()
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Row(
             modifier = Modifier.widthIn(max = InlySize.readableWidth).fillMaxWidth()
-                .padding(horizontal = InlySpacing.l, vertical = InlySpacing.m),
-            horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(start = InlySpacing.l, end = InlySpacing.l, top = InlySpacing.xs, bottom = InlySpacing.l)
+                .heightIn(min = InlySize.composerMinHeight)
+                .background(colors.surfaceCard, InlyRadius.cardShape)
+                .border(InlySize.hairline, colors.surfaceCardStroke, InlyRadius.cardShape)
+                .padding(horizontal = InlySpacing.xxs, vertical = InlySpacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            // «+» без своей иконки: кнопка выбирает файл системным диалогом.
-            OutlinedButton(
-                onClick = { chooseFiles(onAttach) },
-                modifier = Modifier.heightIn(min = InlySize.buttonCompact)
-                    .semantics { contentDescription = DesktopStrings.attach },
+            DesktopIconButton(DesktopIcon.ATTACH, DesktopStrings.attach, { chooseFiles(onAttach) }, colors.textSecondary)
+            Box(
+                modifier = Modifier.weight(1f).heightIn(min = InlySize.roundButton).padding(vertical = InlySpacing.s),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Text(
-                    text = "+",
-                    style = InlyDesktop.typography.style(InlyTextStyle.CALLOUT),
-                    color = colors.textPrimary,
-                )
-            }
-            TextField(
-                value = draft,
-                onValueChange = onDraftChange,
-                modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
-                    // Enter отправляет; Shift+Enter остаётся переводом строки внутри поля.
-                    val sends = event.type == KeyEventType.KeyDown && event.key == Key.Enter && !event.isShiftPressed
-                    if (sends) onSend()
-                    sends
-                },
-                placeholder = {
+                if (draft.isEmpty()) {
                     Text(
                         text = DesktopStrings.messageHint,
                         style = InlyDesktop.typography.style(InlyTextStyle.BODY),
                         color = colors.textSecondary,
                     )
-                },
-                textStyle = InlyDesktop.typography.style(InlyTextStyle.BODY),
-                maxLines = 6,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = colors.surfaceCard,
-                    unfocusedContainerColor = colors.surfaceCard,
-                    focusedIndicatorColor = colors.accent,
-                    unfocusedIndicatorColor = colors.surfaceCardStroke,
-                    focusedTextColor = colors.textPrimary,
-                    unfocusedTextColor = colors.textPrimary,
-                    cursorColor = colors.accent,
-                ),
-            )
-            Button(
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    textStyle = InlyDesktop.typography.style(InlyTextStyle.BODY).copy(color = colors.textPrimary),
+                    cursorBrush = SolidColor(colors.accent),
+                    maxLines = MAX_INPUT_LINES,
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = InlySize.composerMaxHeight)
+                        .semantics { contentDescription = DesktopStrings.messageHint }
+                        .onPreviewKeyEvent { event ->
+                            // Enter отправляет; Shift+Enter остаётся переводом строки внутри поля.
+                            val sends = event.type == KeyEventType.KeyDown && event.key == Key.Enter && !event.isShiftPressed
+                            if (sends) onSend()
+                            sends
+                        },
+                )
+            }
+            IconButton(
                 onClick = onSend,
-                enabled = draft.isNotBlank(),
-                modifier = Modifier.heightIn(min = InlySize.buttonCompact),
-                // Погашенная кнопка остаётся читаемой: текст вторичного цвета на заливке контрола.
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent,
-                    disabledContainerColor = colors.controlFill,
-                    disabledContentColor = colors.textSecondary,
-                ),
+                enabled = canSend,
+                modifier = Modifier.size(InlySize.roundButton)
+                    .background(if (canSend) colors.accent else colors.controlFill, InlyRadius.circle),
             ) {
-                Text(
-                    text = DesktopStrings.send,
-                    style = InlyDesktop.typography.style(InlyTextStyle.CALLOUT),
+                DesktopIconImage(
+                    icon = DesktopIcon.SEND,
+                    tint = if (canSend) colors.onAccent else colors.textSecondary,
+                    size = InlySize.icon,
+                    description = DesktopStrings.send,
                 )
             }
         }
     }
 }
+
+/** Наибольшее число строк поля ввода до прокрутки внутри него. */
+private const val MAX_INPUT_LINES = 6
 
 /** Системный диалог выбора файлов: каждый выбранный файл уходит в [onAttach] своим путём. */
 private fun chooseFiles(onAttach: (String) -> Unit) {

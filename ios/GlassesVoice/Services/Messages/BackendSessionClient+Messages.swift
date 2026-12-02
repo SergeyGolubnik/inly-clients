@@ -56,6 +56,25 @@ extension BackendSessionClient {
         _ = try await messagesRequest("PATCH", "\(BackendEndpoint.messages)/\(id)", body: ["envelopes": envelopes.map(\.json)])
     }
 
+    /// Просьба переотправить (C-0064): конверт не расшифровался; true — принята.
+    func requestMessageRetry(id: String) async throws -> Bool {
+        let object = try await messagesRequest("POST", "\(BackendEndpoint.messages)/\(id)/retry", body: [:])
+        return object["queued"] as? Bool ?? false
+    }
+
+    /// Просьбы переотправить к этому устройству.
+    func messageRetries() async throws -> [E2eRetryRequest] {
+        let object = try await messagesRequest("GET", "\(BackendEndpoint.messages)/retries")
+        return (object["retries"] as? [Any] ?? []).compactMap(E2eRetryRequest.init(json:))
+    }
+
+    /// Ответ на просьбу: новые конверты; `skip` — кому переотправить нечем.
+    func resealMessage(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws {
+        let body: [String: Any] = ["envelopes": envelopes.map(\.json),
+                                   "skip": skip.map { ["to": $0.to, "device_no": Int($0.deviceNo)] }]
+        _ = try await messagesRequest("POST", "\(BackendEndpoint.messages)/\(id)/reseal", body: body)
+    }
+
     /// Удалить у всех.
     func deleteMessageForEveryone(id: String) async throws {
         _ = try await messagesRequest("DELETE", "\(BackendEndpoint.messages)/\(id)")

@@ -9,6 +9,8 @@
 //  Связи: создаёт E2eEngine; передаёт SealedMessagesBackend в исходящее сообщение и правку конвертами.
 //
 
+import Foundation
+
 /// Конверт отправки.
 struct E2eEnvelopeOut: Equatable {
     /// Адресат: `peer` — собеседник, `self` — моё другое устройство.

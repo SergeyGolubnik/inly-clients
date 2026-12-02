@@ -20,6 +20,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     static let unreadable = L10n.Chat.messageUnreadable
     /// Часть файла до шифрования (с тегом 16 байт — меньше предела части сервера 768 КБ).
     static let chunk = 512 * 1024
+    /// Сколько раз одно устройство просит переотправить одно сообщение (сервер — до 3).
+    private static let retryAsks = 2
 
     /// Сервер сообщений без шифрования — под ним.
     private let inner: MessagesBackendProviding
@@ -42,20 +44,24 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         let key = message.attachmentID.flatMap(attachmentKey)
         guard !message.text.isEmpty || key != nil else { return try await inner.send(message) }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key)
-        return try await sealed(contactID: message.contactID, content) { envelopes in
+        let sent = try await sealed(contactID: message.contactID, content) { envelopes in
             var copy = message
             copy.envelopes = envelopes
             return try await self.inner.send(copy)
         }
+        if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([message.clientID, sent.id], bytes) }
+        return sent
     }
 
     /// Правит сообщение: новый текст — конвертами, без ключей собеседника — открыто.
     func edit(id: String, text: String, contactID: String) async throws {
-        try await sealed(contactID: contactID, E2eContent(text: text)) { envelopes in
+        let content = E2eContent(text: text)
+        try await sealed(contactID: contactID, content) { envelopes in
             if let envelopes { try await self.inner.editSealed(id: id, envelopes: envelopes) } else {
                 try await self.inner.edit(id: id, text: text, contactID: contactID)
             }
         }
+        if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([id], bytes) }
     }
 
     /// Правка готовыми конвертами — как есть, без шифрования.
@@ -68,7 +74,40 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         // Ключи публикуются до ленты: устройство, которое ещё не писало, тоже получает шифрованное (ERR-0066).
         _ = await engine.ready()
         let page = try await inner.feed(since: since, limit: limit)
-        return MessageFeedPage(items: page.items.map(opened), next: page.next, more: page.more)
+        var failed: [String] = []
+        let items = page.items.map { opened($0, failed: &failed) }
+        for id in failed { await askRetry(id) }
+        // Последняя порция ленты — ответить на просьбы переотправить (C-0064).
+        if !page.more { await answerRetries() }
+        return MessageFeedPage(items: items, next: page.next, more: page.more)
+    }
+
+    /// Не расшифровалось `id` — просим отправителя переотправить (не больше двух раз с этого устройства).
+    private func askRetry(_ id: String) async {
+        guard engine.retryAttempts(id) < Self.retryAsks else { return }
+        let queued = (try? await inner.requestRetry(id: id)) != nil
+        if queued { engine.retryAttempts(id, bump: true) }
+        AppLog.shared.note(.talk, "e2e: просьба переотправить — \(queued ? "отправлена" : "не ушла")")
+    }
+
+    /// Просьбы к этому устройству: новый сеанс с тем, кто не расшифровал, и тот же текст заново (ADR-068).
+    private func answerRetries() async {
+        guard let retries = try? await inner.retries() else { return }
+        for retry in retries {
+            let plain = engine.sentContent(retry.messageID, retry.clientID)
+            var envelope: E2eEnvelopeOut?
+            if let plain {
+                envelope = await engine.reseal(contactID: retry.contactID, toSelf: retry.to == "self",
+                                               deviceNo: retry.deviceNo, plain)
+            }
+            do {
+                try await inner.reseal(id: retry.messageID, envelopes: envelope.map { [$0] } ?? [],
+                                       skip: envelope == nil ? [(retry.to, retry.deviceNo)] : [])
+                AppLog.shared.note(.talk, "e2e: просьба переотправить — \(envelope != nil ? "переотправлено" : "нечем")")
+            } catch {
+                AppLog.shared.note(.talk, "e2e: просьба переотправить — сервер не принял")
+            }
+        }
     }
 
     /// Шифрует и отправляет; devices_mismatch или e2e_required (порог Ф6) — связки заново и один повтор.
@@ -87,8 +126,9 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         return try await send(await engine.seal(contactID: contactID, bytes))
     }
 
-    /// Запись ленты с конвертом → с текстом; не вышло — заглушка.
-    private func opened(_ item: MessageFeedItem) -> MessageFeedItem {
+    /// Запись ленты с конвертом → с текстом; не вышло — заглушка, id — в `failed` (просьба переотправить). Вложение
+    /// заглушки не скачивается: без ключа это шифротекст, а после «сохранил» сервер стёр бы файл (ERR-0082).
+    private func opened(_ item: MessageFeedItem, failed: inout [String]) -> MessageFeedItem {
         guard let envelope = item.envelope else { return item }
         var out = item
         out.envelope = nil
@@ -96,6 +136,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         guard let plain = engine.open(contactID: item.contactID, outgoing: item.outgoing, envelope),
               let content = try? JSONDecoder().decode(E2eContent.self, from: plain) else {
             out.text = Self.unreadable
+            out.attachment?.available = false
+            failed.append(item.id)
             return out
         }
         out.text = content.text

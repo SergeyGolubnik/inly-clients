@@ -11,6 +11,13 @@ package chat.inly.desktop.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
+import chat.inly.messenger.designsystem.tokens.InlyOpacity
+import chat.inly.messenger.designsystem.tokens.InlyRadius
+import chat.inly.messenger.designsystem.tokens.InlySize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,19 +59,47 @@ private val QR_QUIET = 16.dp
 fun LinkScreen(qr: String?, offline: Boolean, modifier: Modifier = Modifier) {
     val colors = InlyDesktop.colors
     Box(modifier = modifier.fillMaxSize().background(colors.screenBackground), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(InlySpacing.l)) {
-            Text(DesktopStrings.linkTitle, style = InlyDesktop.typography.style(InlyTextStyle.SCREEN_TITLE), color = colors.textPrimary)
-            QrImage(qr)
-            Text(
-                text = when {
-                    offline -> DesktopStrings.linkOffline
-                    qr == null -> DesktopStrings.linkLoading
-                    else -> DesktopStrings.linkSteps
-                },
-                style = InlyDesktop.typography.style(InlyTextStyle.BODY),
-                color = colors.textSecondary,
-            )
+        // Карточка (C-0063): слева QR, справа знак, заголовок и шаги кружками-номерами — как экран входа в веб-версии.
+        Row(
+            modifier = Modifier
+                .background(colors.surfaceCard, InlyRadius.cardShape)
+                .border(InlySize.hairline, colors.surfaceCardStroke, InlyRadius.cardShape)
+                .padding(InlySpacing.screen * 2),
+            horizontalArrangement = Arrangement.spacedBy(InlySpacing.screen * 2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.l), modifier = Modifier.widthIn(max = InlySize.illustrationCanvas)) {
+                DesktopIconImage(icon = DesktopIcon.MARK, tint = colors.accent, size = InlySize.markHeader)
+                Text(DesktopStrings.linkTitle, style = InlyDesktop.typography.style(InlyTextStyle.PAGE_TITLE), color = colors.textPrimary)
+                when {
+                    offline -> Text(DesktopStrings.linkOffline, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = colors.error)
+                    qr == null -> Text(DesktopStrings.linkLoading, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = colors.textSecondary)
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.m)) {
+                        DesktopStrings.linkSteps.lines().filter { it.isNotBlank() }.forEachIndexed { index, line ->
+                            StepRow(number = index + 1, text = line.substringAfter(". ", line))
+                        }
+                    }
+                }
+            }
+            Box(modifier = Modifier.clip(InlyRadius.captureShape).border(InlySize.hairline, colors.surfaceCardStroke, InlyRadius.captureShape)) {
+                QrImage(qr)
+            }
         }
+    }
+}
+
+/** Шаг привязки: номер в круге акцента и текст. */
+@Composable
+private fun StepRow(number: Int, text: String) {
+    val colors = InlyDesktop.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.size(InlySize.unreadBadge + InlySpacing.xxs).background(colors.accent.copy(alpha = InlyOpacity.chipFill), InlyRadius.circle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(number.toString(), style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD), color = colors.accent)
+        }
+        Text(text, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = colors.textPrimary)
     }
 }
 

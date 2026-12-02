@@ -138,4 +138,17 @@ class MessageMergeTest {
         val repeat = incomingItem("m1", seq = 1, text = stub)
         assertEquals("Привет", message.merged(repeat).text)
     }
+
+    /** C-0064: была заглушка, пришёл переотправленный конверт — текст и настоящее вложение вместо заглушки. */
+    @Test
+    fun resealedReplacesPlaceholder() {
+        val stub = chat.inly.messenger.services.e2e.SealedMessagesBackend.unreadable()
+        val sealedFile = photo().copy(mime = "application/octet-stream", available = false)
+        val message = newMessage(incomingItem("m1", seq = 1, text = stub).copy(attachment = sealedFile), CHAT)
+        val real = photo().copy(mime = "image/jpeg", available = true)
+        val healed = message.merged(incomingItem("m1", seq = 5, text = "подпись").copy(attachment = real))
+        assertEquals("подпись", healed.text)
+        assertEquals("image/jpeg", healed.attachment?.mime)
+        assertTrue(healed.attachment?.available == true)
+    }
 }

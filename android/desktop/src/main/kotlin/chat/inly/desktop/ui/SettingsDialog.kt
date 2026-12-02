@@ -24,6 +24,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import chat.inly.messenger.designsystem.tokens.InlyRadius
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -136,96 +148,84 @@ fun SettingsContent(
         ) {
             Text(
                 text = DesktopStrings.settings,
-                style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
+                style = InlyDesktop.typography.style(InlyTextStyle.SCREEN_TITLE),
                 color = colors.textPrimary,
             )
-            SectionLabel(DesktopStrings.name)
-            TextField(
-                value = displayName,
-                onValueChange = { value -> onDisplayNameChange(value.take(CommunicationPreferences.MAX_NAME_LENGTH)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                textStyle = InlyDesktop.typography.style(InlyTextStyle.BODY),
-                colors = settingsFieldColors(),
-            )
-            SectionLabel(DesktopStrings.profilePhoto)
-            Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onPickPhoto, modifier = Modifier.heightIn(min = InlySize.buttonCompact)) {
-                    Text(
-                        text = DesktopStrings.choosePhoto,
-                        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                        color = colors.textPrimary,
-                    )
-                }
-                TextButton(
-                    onClick = onRemovePhoto,
-                    enabled = hasPhoto,
-                    modifier = Modifier.heightIn(min = InlySize.buttonCompact),
-                ) {
-                    Text(
-                        text = DesktopStrings.remove,
-                        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                        color = if (hasPhoto) colors.accent else colors.textSecondary,
-                    )
+            // Разделы — карточками, как формы настроек на телефоне (C-0063).
+            SettingsCard(DesktopStrings.name) {
+                BasicTextField(
+                    value = displayName,
+                    onValueChange = { value -> onDisplayNameChange(value.take(CommunicationPreferences.MAX_NAME_LENGTH)) },
+                    singleLine = true,
+                    textStyle = InlyDesktop.typography.style(InlyTextStyle.BODY).copy(color = colors.textPrimary),
+                    cursorBrush = SolidColor(colors.accent),
+                    modifier = Modifier.fillMaxWidth()
+                        .background(colors.controlFill, InlyRadius.captureShape)
+                        .padding(horizontal = InlySpacing.m, vertical = InlySpacing.sm)
+                        .semantics { contentDescription = DesktopStrings.name },
+                )
+            }
+            SettingsCard(DesktopStrings.profilePhoto) {
+                Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    QuietButton(DesktopStrings.choosePhoto, colors.accent, onPickPhoto)
+                    if (hasPhoto) QuietButton(DesktopStrings.remove, colors.error, onRemovePhoto)
                 }
             }
-            SectionLabel(DesktopStrings.theme)
-            Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s), modifier = Modifier.fillMaxWidth()) {
-                ThemeChoice(DesktopStrings.themeSystem, AppAppearance.SYSTEM, appearance, onAppearanceChange, Modifier.weight(1f))
-                ThemeChoice(DesktopStrings.themeLight, AppAppearance.LIGHT, appearance, onAppearanceChange, Modifier.weight(1f))
-                ThemeChoice(DesktopStrings.themeDark, AppAppearance.DARK, appearance, onAppearanceChange, Modifier.weight(1f))
+            SettingsCard(DesktopStrings.theme) {
+                // Сегменты одной капсулой: выбранный — карточкой поверх серой подложки.
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(colors.controlFill, InlyRadius.capsule).padding(InlySpacing.xxs),
+                ) {
+                    ThemeChoice(DesktopStrings.themeSystem, AppAppearance.SYSTEM, appearance, onAppearanceChange, Modifier.weight(1f))
+                    ThemeChoice(DesktopStrings.themeLight, AppAppearance.LIGHT, appearance, onAppearanceChange, Modifier.weight(1f))
+                    ThemeChoice(DesktopStrings.themeDark, AppAppearance.DARK, appearance, onAppearanceChange, Modifier.weight(1f))
+                }
             }
             // История с телефона (C-0042): телефон собирает пакет заново и присылает его на этот компьютер.
-            SectionLabel(DesktopStrings.historySection)
-            OutlinedButton(
-                onClick = onRequestHistory,
-                modifier = Modifier.heightIn(min = InlySize.buttonCompact),
-            ) {
+            SettingsCard(DesktopStrings.historySection) {
+                QuietButton(DesktopStrings.historyReload, colors.accent, onRequestHistory)
                 Text(
-                    text = DesktopStrings.historyReload,
-                    style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                    color = colors.textPrimary,
-                )
-            }
-            Text(
-                text = DesktopStrings.historyHint,
-                style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                color = colors.textSecondary,
-            )
-            SectionLabel(DesktopStrings.server)
-            SelectionContainer {
-                Text(
-                    text = serverUrl,
+                    text = DesktopStrings.historyHint,
                     style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
                     color = colors.textSecondary,
                 )
             }
-            SectionLabel(DesktopStrings.version)
-            Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = updateVersion?.let { "$appVersion · ${DesktopStrings.updateAvailable(it)}" } ?: appVersion,
-                    style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                    color = colors.textSecondary,
-                )
+            SettingsCard(DesktopStrings.about) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = DesktopStrings.server,
+                        style = InlyDesktop.typography.style(InlyTextStyle.BODY),
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SelectionContainer {
+                        Text(serverUrl, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = colors.textSecondary)
+                    }
+                }
+                HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = DesktopStrings.version,
+                        style = InlyDesktop.typography.style(InlyTextStyle.BODY),
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(appVersion, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = colors.textSecondary)
+                }
                 if (updateVersion != null) {
-                    TextButton(onClick = onDownloadUpdate, modifier = Modifier.heightIn(min = InlySize.buttonCompact)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
                         Text(
-                            text = DesktopStrings.download,
+                            text = DesktopStrings.updateAvailable(updateVersion),
                             style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
                             color = colors.accent,
+                            modifier = Modifier.weight(1f),
                         )
+                        QuietButton(DesktopStrings.download, colors.accent, onDownloadUpdate)
                     }
                 }
             }
-            TextButton(
-                onClick = { eraseAsked = true },
-                modifier = Modifier.heightIn(min = InlySize.buttonCompact),
-            ) {
-                Text(
-                    text = DesktopStrings.eraseData,
-                    style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                    color = colors.error,
-                )
+            SettingsCard(null) {
+                QuietButton(DesktopStrings.eraseData, colors.error) { eraseAsked = true }
             }
         }
         HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
@@ -287,7 +287,7 @@ fun SettingsContent(
     }
 }
 
-/** Вариант темы: выбранный — заливкой акцента, остальные — обводкой. */
+/** Сегмент темы: выбранный — карточкой с тенью-обводкой, остальные — прозрачные. */
 @Composable
 private fun ThemeChoice(
     label: String,
@@ -298,22 +298,49 @@ private fun ThemeChoice(
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
-    if (value == selected) {
-        Button(
-            onClick = { onSelect(value) },
-            modifier = modifier.heightIn(min = InlySize.buttonCompact),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-        ) {
-            Text(text = label, style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE))
-        }
-    } else {
-        OutlinedButton(onClick = { onSelect(value) }, modifier = modifier.heightIn(min = InlySize.buttonCompact)) {
-            Text(
-                text = label,
-                style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                color = colors.textPrimary,
-            )
-        }
+    val isSelected = value == selected
+    Box(
+        modifier = modifier.heightIn(min = InlySize.buttonCompact - InlySpacing.s)
+            .clip(InlyRadius.capsule)
+            .background(if (isSelected) colors.surfaceCard else Color.Transparent)
+            .clickable { onSelect(value) }
+            .semantics { this.selected = isSelected },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = InlyDesktop.typography.style(if (isSelected) InlyTextStyle.FOOTNOTE_EMPHASIZED else InlyTextStyle.FOOTNOTE),
+            color = colors.textPrimary,
+        )
+    }
+}
+
+/** Карточка раздела: подпись [title] над ней (`null` — без подписи), содержимое на карточке кита. */
+@Composable
+private fun SettingsCard(title: String?, content: @Composable () -> Unit) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xs)) {
+        if (title != null) SectionLabel(title)
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(colors.surfaceCard, InlyRadius.bannerShape)
+                .border(InlySize.hairline, colors.surfaceCardStroke, InlyRadius.bannerShape)
+                .padding(InlySpacing.m),
+            verticalArrangement = Arrangement.spacedBy(InlySpacing.s),
+        ) { content() }
+    }
+}
+
+/** Тихая кнопка настроек: текст цвета [color] без рамки. */
+@Composable
+private fun QuietButton(label: String, color: Color, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = InlySize.buttonCompact),
+        contentPadding = PaddingValues(horizontal = InlySpacing.xs),
+    ) {
+        Text(text = label, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = color)
     }
 }
 
@@ -326,22 +353,7 @@ private fun SectionLabel(text: String) {
         text = text,
         style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE_EMPHASIZED),
         color = colors.textSecondary,
-    )
-}
-
-/** Цвета поля ввода настроек: карточка кита с обводкой акцента при фокусе. */
-@Composable
-private fun settingsFieldColors(): TextFieldColors {
-    // Палитра кита.
-    val colors = InlyDesktop.colors
-    return TextFieldDefaults.colors(
-        focusedContainerColor = colors.surfaceCard,
-        unfocusedContainerColor = colors.surfaceCard,
-        focusedIndicatorColor = colors.accent,
-        unfocusedIndicatorColor = colors.surfaceCardStroke,
-        focusedTextColor = colors.textPrimary,
-        unfocusedTextColor = colors.textPrimary,
-        cursorColor = colors.accent,
+        modifier = Modifier.padding(start = InlySpacing.m),
     )
 }
 

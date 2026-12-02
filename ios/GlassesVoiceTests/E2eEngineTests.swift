@@ -59,7 +59,12 @@ final class E2eEngineTests: XCTestCase {
         /// Имя адреса собеседника (к кому ходить за связками).
         let peer: String
         /// Движок устройства.
-        lazy var engine = E2eEngine(store: E2eStore(secure: Memory()), backend: self)
+        /// Хранилище устройства (тест ломает сеанс, стирая записи).
+        let memory = Memory()
+        /// Часы движка.
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        /// Движок устройства на своём хранилище и часах.
+        lazy var engine = E2eEngine(store: E2eStore(secure: memory), backend: self, now: { [unowned self] in self.clock })
         /// Ключ устройства на сервере: `учётная запись:номер`.
         var id: String { "\(account):\(no)" }
 
@@ -193,5 +198,57 @@ final class E2eEngineTests: XCTestCase {
     func testContentWithoutVersion() throws {
         let content = try JSONDecoder().decode(E2eContent.self, from: Data(#"{"text":"hi"}"#.utf8))
         XCTAssertEqual(content, E2eContent(text: "hi"))
+    }
+
+    /// C-0064: сеанс у получателя пропал — конверт не открывается; переотправка новым сеансом доходит, дальше — в обе стороны.
+    func testBrokenSessionHealsByReseal() async throws {
+        let server = KeyServer()
+        let alice = Device(server, "alice", 1, peer: "bob")
+        let bob = Device(server, "bob", 1, peer: "alice")
+        for d in [alice, bob] { let ok = await d.engine.ready(); XCTAssertTrue(ok) }
+        let firstOpt = await alice.engine.seal(contactID: "c-bob", Data("1".utf8))
+        let first = try XCTUnwrap(firstOpt)
+        XCTAssertEqual(bob.engine.open(contactID: "c-alice", outgoing: false, envelope(first, to: "peer", 1, from: 1)), Data("1".utf8))
+        let replyOpt = await bob.engine.seal(contactID: "c-alice", Data("ok".utf8))
+        let reply = try XCTUnwrap(replyOpt)
+        XCTAssertNotNil(alice.engine.open(contactID: "c-bob", outgoing: false, envelope(reply, to: "peer", 1, from: 1)))
+
+        // Сеанс у Боба пропал.
+        for key in bob.memory.map.keys where key.hasPrefix("e2e.sess") { bob.memory.map[key] = nil }
+        let second = Data("второе".utf8)
+        let lostOpt = await alice.engine.seal(contactID: "c-bob", second)
+        let lost = try XCTUnwrap(lostOpt)
+        XCTAssertEqual(lost.first?.type, "whisper")
+        XCTAssertNil(bob.engine.open(contactID: "c-alice", outgoing: false, envelope(lost, to: "peer", 1, from: 1)))
+
+        // Просьба → Алиса начинает новый сеанс тем же текстом.
+        let healedOpt = await alice.engine.reseal(contactID: "c-bob", toSelf: false, deviceNo: 1, second)
+        let healed = try XCTUnwrap(healedOpt)
+        XCTAssertEqual(healed.type, "prekey")
+        XCTAssertEqual(bob.engine.open(contactID: "c-alice", outgoing: false,
+                                       E2eEnvelopeIn(type: healed.type, body: healed.body, senderDeviceNo: 1)), second)
+        let backOpt = await bob.engine.seal(contactID: "c-alice", Data("дошло".utf8))
+        let back = try XCTUnwrap(backOpt)
+        XCTAssertEqual(alice.engine.open(contactID: "c-bob", outgoing: false, envelope(back, to: "peer", 1, from: 1)), Data("дошло".utf8))
+    }
+
+    /// Содержимое для переотправки живёт 7 дней.
+    func testSentContentExpires() {
+        let bob = Device(KeyServer(), "bob", 1, peer: "alice")
+        bob.engine.keepSent(["k1", "id1"], Data("привет".utf8))
+        XCTAssertEqual(bob.engine.sentContent("id1"), Data("привет".utf8))
+        XCTAssertEqual(bob.engine.sentContent(nil, "k1"), Data("привет".utf8))
+        bob.clock += 8 * 86_400
+        XCTAssertNil(bob.engine.sentContent("id1", "k1"))
+    }
+
+    /// Заглушка заменяется текстом переотправленного конверта; повтор заглушки не затирает текст (ERR-0077).
+    func testFeedApplyHealsPlaceholder() {
+        let stub = L10n.Chat.messageUnreadable
+        var message = ChatMessage(item: FakeMessagesBackend.incoming(id: "m1", seq: 1, contactID: "c", text: stub), contactID: "c")
+        message.apply(FakeMessagesBackend.incoming(id: "m1", seq: 5, contactID: "c", text: "привет"))
+        XCTAssertEqual(message.text, "привет")
+        message.apply(FakeMessagesBackend.incoming(id: "m1", seq: 6, contactID: "c", text: stub))
+        XCTAssertEqual(message.text, "привет")
     }
 }

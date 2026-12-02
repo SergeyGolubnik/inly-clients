@@ -204,6 +204,28 @@ internal class E2eStore(
         secure.set(PLAIN_INDEX, all.takeLast(PLAIN_KEEP).joinToString(","))
     }
 
+    /**
+     * Запоминает содержимое своего сообщения под ключами [keys] (client_id, id сообщения) на [SENT_DAYS] дней — только
+     * для переотправки по запросу получателя (ADR-068). Старше срока и сверх [SENT_KEEP] записей — стираются.
+     */
+    fun keepSent(keys: List<String>, value: String, nowSeconds: Long) {
+        val entry = "$nowSeconds:$value"
+        for (key in keys) secure.set("$SENT$key", entry)
+        // Индекс «ключ@время»: срок проверяется без чтения самих записей (на Android каждое чтение — Keystore).
+        val all = ids(SENT_INDEX).filter { it.substringBefore('@') !in keys } + keys.map { "$it@$nowSeconds" }
+        val fresh = all.filter { nowSeconds - (it.substringAfter('@').toLongOrNull() ?: 0L) <= SENT_DAYS * DAY_SECONDS }
+        val keep = fresh.takeLast(SENT_KEEP)
+        for (gone in all - keep.toSet()) secure.set("$SENT${gone.substringBefore('@')}", null)
+        secure.set(SENT_INDEX, keep.joinToString(",").ifEmpty { null })
+    }
+
+    /** Содержимое своего сообщения по ключу (id или client_id); `null` — нет или старше срока. */
+    fun sent(key: String, nowSeconds: Long): String? {
+        val entry = secure.get("$SENT$key") ?: return null
+        val at = entry.substringBefore(':').toLongOrNull() ?: return null
+        return entry.substringAfter(':').takeIf { nowSeconds - at <= SENT_DAYS * DAY_SECONDS }
+    }
+
     private fun sessionKey(address: SignalProtocolAddress) = "$SESSION${address.name}.${address.deviceId}"
 
     private fun ids(index: String): List<String> =
@@ -235,6 +257,15 @@ internal class E2eStore(
         private const val META = "e2e.meta."
         private const val PLAIN = "e2e.plain."
         private const val PLAIN_INDEX = "e2e.plain.index"
+        private const val SENT = "e2e.sent."
+        private const val SENT_INDEX = "e2e.sent.index"
+
+        /** Сколько ключей своих сообщений помнить для переотправки (по два на сообщение: client_id и id; ADR-068). */
+        private const val SENT_KEEP = 600
+
+        /** Срок хранения своего содержимого — как запрос повторной отправки на сервере. */
+        const val SENT_DAYS = 7L
+        private const val DAY_SECONDS = 86_400L
 
         /** Сколько расшифрованных конвертов помнить. */
         private const val PLAIN_KEEP = 300

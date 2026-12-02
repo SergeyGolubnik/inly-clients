@@ -193,6 +193,7 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
                     unread = state.unread(contact.id),
                     photo = pictures[contact.id],
                     draft = texts[contact.id].orEmpty(),
+                    time = last?.let { message -> TimeLabels.short(message.createdAt) }.orEmpty(),
                 )
             }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())

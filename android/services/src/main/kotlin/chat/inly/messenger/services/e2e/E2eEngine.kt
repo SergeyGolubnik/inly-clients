@@ -144,6 +144,46 @@ internal class E2eEngine(
         plain
     }
 
+    /**
+     * Самовосстановление (ADR-068): с устройством [deviceNo] ([toSelf] — моё другое, иначе собеседника [contactId])
+     * начинается новый сеанс из свежей связки — конверт первого сообщения нового сеанса с [plaintext].
+     * `null` — связки нет.
+     */
+    @Suppress("TooGenericExceptionCaught") // шифрование новым сеансом: любой отказ libsignal — «переотправить нечем»
+    suspend fun reseal(contactId: String, toSelf: Boolean, deviceNo: Int, plaintext: ByteArray): EnvelopeOutDto? =
+        lock.withLock {
+            if (!readyLocked()) return@withLock null
+            val name = if (toSelf) SELF else contactId
+            // Новый сеанс поверх старого: прежнее состояние libsignal держит в архиве — конверты в пути расшифруются.
+            devices.remove(name)
+            val ready = devicesOf(name, renew = deviceNo) ?: return@withLock null
+            if (deviceNo !in ready) return@withLock null
+            try {
+                envelope(if (toSelf) TO_SELF else PEER, name, deviceNo, plaintext)
+            } catch (error: Exception) {
+                AppLog.note("e2e: переотправка не зашифрована (${error.javaClass.simpleName})")
+                null
+            }
+        }
+
+    /** Запоминает содержимое своего сообщения [plaintext] под [keys] (client_id, id) для переотправки. */
+    suspend fun keepSent(keys: List<String>, plaintext: ByteArray) = lock.withLock {
+        store.keepSent(keys.filter { it.isNotEmpty() }, b64(plaintext), nowSeconds())
+    }
+
+    /** Содержимое своего сообщения по id или client_id; `null` — нет или старше 7 дней. */
+    suspend fun sentContent(vararg keys: String?): ByteArray? = lock.withLock {
+        keys.filterNotNull().firstNotNullOfOrNull { store.sent(it, nowSeconds()) }?.let(::unb64)
+    }
+
+    /** Сколько раз уже просили переотправить [messageId]; [bump] — ещё одна просьба. */
+    suspend fun retryAttempts(messageId: String, bump: Boolean = false): Int = lock.withLock {
+        val key = "$RETRY$messageId"
+        val n = store.meta(key)?.toIntOrNull() ?: 0
+        if (bump) store.setMeta(key, (n + 1).toString())
+        n
+    }
+
     // ---- внутреннее ----
 
     /** Конверт одному устройству: сеанса нет — его создаёт связка из кэша [devicesOf]. */
@@ -162,12 +202,13 @@ internal class E2eEngine(
 
     /**
      * Устройства с ключами для адреса [name]: из кэша или по связкам с сервера (новым устройствам — сеанс из связки,
-     * исчезнувшим — сеанс стирается). `null` — сервер не ответил.
+     * исчезнувшим — сеанс стирается; [renew] — этому устройству новый сеанс в любом случае).
+     * `null` — сервер не ответил.
      */
     // Связка проходит проверку подписи и форматов в libsignal: типов ошибок там много, а исход один —
     // устройство остаётся без сеанса и просто не получит конверт.
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun devicesOf(name: String): Set<Int>? {
+    private suspend fun devicesOf(name: String, renew: Int? = null): Set<Int>? {
         devices[name]?.let { return it }
         val reply = if (name == SELF) backend.selfBundles() else backend.contactBundles(name)
         val bundles = (reply as? BackendResult.Success)?.value ?: return null
@@ -175,7 +216,7 @@ internal class E2eEngine(
         for (bundle in bundles) {
             val address = SignalProtocolAddress(name, bundle.deviceNo)
             val sameKey = store.getIdentity(address)?.serialize()?.contentEquals(unb64(bundle.identityKey)) == true
-            if (bundle.deviceNo in known && sameKey) continue
+            if (bundle.deviceNo in known && sameKey && bundle.deviceNo != renew) continue
             try {
                 SessionBuilder(
                     store,
@@ -212,9 +253,10 @@ internal class E2eEngine(
         val count = backend.count()
         if (isOff(count)) return off()
         val left = (count as? BackendResult.Success)?.value
-        val fresh = signedAt == 0L || left == null || left.prekeys == 0 && left.kyberPrekeys == 0 ||
+        // Сервер не ответил — ключи не перевыпускаем (ERR-0082: сбой сети давал новый signed prekey), переспросим.
+        val fresh = left == null || signedAt == 0L || left.prekeys == 0 && left.kyberPrekeys == 0 ||
             now - signedAt > ROTATE_SECONDS
-        if (fresh) return putKeys(now)
+        if (fresh) return if (left == null && signedAt != 0L) (enabled == true).also { checkedAt = 0 } else putKeys(now)
         if (left.prekeys < LOW || left.kyberPrekeys < LOW) {
             backend.addPrekeys(PrekeysUploadDto(newPrekeys(BATCH), newKyberPrekeys(BATCH)))
         }
@@ -263,10 +305,15 @@ internal class E2eEngine(
         )
     }
 
-    /** Старые signed prekey (кроме двух последних) больше не нужны: сообщения на них уже дошли. */
+    /**
+     * Старые signed prekey: хранятся [SIGNED_KEEP_SECONDS] (30 дней) и всегда два последних — запоздавший первый
+     * конверт сеанса ещё расшифруется (ADR-068; раньше оставались только два последних).
+     */
     private fun pruneSigned(current: Int) {
-        for (old in store.loadSignedPreKeys().map { it.id }.filter { it != current }.sorted().dropLast(1)) {
-            store.removeSignedPreKey(old)
+        val now = nowSeconds()
+        val old = store.loadSignedPreKeys().filter { it.id != current }.sortedBy { it.timestamp }.dropLast(1)
+        for (record in old) {
+            if (now - record.timestamp / MILLIS > SIGNED_KEEP_SECONDS) store.removeSignedPreKey(record.id)
         }
     }
 
@@ -324,6 +371,10 @@ internal class E2eEngine(
 
         /** Signed prekey и last-resort Kyber — раз в неделю. */
         private const val ROTATE_SECONDS = 7 * 86_400L
+
+        /** Старые signed prekey живут 30 дней. */
+        private const val SIGNED_KEEP_SECONDS = 30 * 86_400L
+        private const val RETRY = "retry."
 
         /** Повторная проверка сервера. */
         private const val RECHECK_SECONDS = 600L

@@ -50,6 +50,11 @@ final class E2eEngine {
         let signedAt = Double(store.meta("signed_at") ?? "") ?? 0
         let left: (prekeys: Int, kyber: Int)?
         do { left = try await backend.count() } catch E2eKeysFailure.off { return off() } catch { left = nil }
+        // Сервер не ответил — ключи не перевыпускаем (ERR-0082: сбой сети давал новый signed prekey), переспросим.
+        if left == nil, signedAt != 0 {
+            checkedAt = .distantPast
+            return enabled == true
+        }
         let fresh = signedAt == 0 || left == nil || (left?.prekeys == 0 && left?.kyber == 0)
             || t.timeIntervalSince1970 - signedAt > Tuning.rotate
         if fresh {
@@ -118,6 +123,40 @@ final class E2eEngine {
         }
     }
 
+    /// Самовосстановление (ADR-068): с устройством `deviceNo` (`toSelf` — моё другое, иначе собеседника) — новый сеанс
+    /// из свежей связки поверх старого (прежнее состояние libsignal держит в архиве), конверт с `plaintext`.
+    /// nil — связки нет или шифрование не вышло.
+    func reseal(contactID: String, toSelf: Bool, deviceNo: UInt32, _ plaintext: Data) async -> E2eEnvelopeOut? {
+        guard await ready() else { return nil }
+        let name = toSelf ? Self.selfName : contactID
+        devices[name] = nil
+        guard let ready = await devicesOf(name, renew: deviceNo), ready.contains(deviceNo) else { return nil }
+        do {
+            return try envelope(toSelf ? "self" : "peer", name, deviceNo, plaintext)
+        } catch {
+            AppLog.shared.note(.talk, "e2e: переотправка не зашифрована (\(type(of: error)))")
+            return nil
+        }
+    }
+
+    /// Запоминает содержимое своего сообщения под `keys` (client_id, id) для переотправки.
+    func keepSent(_ keys: [String], _ plaintext: Data) {
+        store.keepSent(keys.filter { !$0.isEmpty }, plaintext, now: now())
+    }
+
+    /// Содержимое своего сообщения по id или client_id; nil — нет или старше 7 дней.
+    func sentContent(_ keys: String?...) -> Data? {
+        keys.compactMap { $0 }.lazy.compactMap { self.store.sent($0, now: self.now()) }.first
+    }
+
+    /// Сколько раз уже просили переотправить `messageID`; `bump` — ещё одна просьба.
+    @discardableResult
+    func retryAttempts(_ messageID: String, bump: Bool = false) -> Int {
+        let n = Int(store.meta("retry." + messageID) ?? "") ?? 0
+        if bump { store.setMeta("retry." + messageID, String(n + 1)) }
+        return n
+    }
+
     // MARK: - Внутреннее
 
     /// Шифрует `plaintext` для одного устройства: открытый ключ адресата, конверт Signal с типом `prekey`/`whisper`.
@@ -130,7 +169,7 @@ final class E2eEngine {
     }
 
     /// Устройства с ключами: из кэша или по связкам (новым — сеанс из связки, исчезнувшим — сеанс стирается).
-    private func devicesOf(_ name: String) async -> Set<UInt32>? {
+    private func devicesOf(_ name: String, renew: UInt32? = nil) async -> Set<UInt32>? {
         if let cached = devices[name] { return cached }
         let bundles: [E2eBundle]
         do {
@@ -140,7 +179,7 @@ final class E2eEngine {
         for bundle in bundles {
             guard let address = try? ProtocolAddress(name: name, deviceId: bundle.deviceNo) else { continue }
             let same = (try? store.identity(for: address, context: context))??.serialize() == bundle.identityKey
-            if known.contains(bundle.deviceNo), same { continue }
+            if known.contains(bundle.deviceNo), same, bundle.deviceNo != renew { continue }
             do {
                 try processPreKeyBundle(try libsignalBundle(bundle), for: address, sessionStore: store, identityStore: store,
                                         context: context)
@@ -197,7 +236,7 @@ final class E2eEngine {
                                    id: kyberID, context: context)
         store.markLastResort(kyberID)
         store.setMeta("signed_at", String(Int(t.timeIntervalSince1970)))
-        store.pruneSigned(keeping: signedID)
+        store.pruneSigned(keeping: signedID, now: t)
         return E2eKeysUpload(
             identityKey: identity.publicKey.serialize(),
             registrationID: try store.localRegistrationId(context: context),

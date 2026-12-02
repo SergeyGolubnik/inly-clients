@@ -17,6 +17,32 @@ object DesktopStrings {
         else -> en
     }
 
+    /** Разделитель дня в ленте: сегодня (C-0063). */
+    val today: String get() = pick("Сегодня", "Today", "Heute")
+
+    /** Разделитель дня в ленте и время в строке чата: вчера (C-0063). */
+    val yesterday: String get() = pick("Вчера", "Yesterday", "Gestern")
+
+    /** Меню «+» в шапке списка (C-0063). */
+    val newChat: String get() = pick("Новый чат", "New chat", "Neuer Chat")
+
+    /** Подсказка поля поиска — коротко (C-0063). */
+    val search: String get() = pick("Поиск", "Search", "Suchen")
+
+    /** Пустая правая панель: пояснение под «Выбери чат слева» (C-0063). */
+    val pickChatHint: String
+        get() = pick(
+            "Переписка с телефона появится здесь",
+            "Your phone's chats show up here",
+            "Die Chats vom Handy erscheinen hier",
+        )
+
+    /** Метка изменённого сообщения у времени (C-0063). */
+    val edited: String get() = pick("Изменено", "Edited", "Bearbeitet")
+
+    /** Раздел настроек: сервер и версия (C-0063). */
+    val about: String get() = pick("О приложении", "About", "Über die App")
+
     /** Заголовок списка. */
     val chats: String get() = pick("Чаты", "Chats", "Chats")
 

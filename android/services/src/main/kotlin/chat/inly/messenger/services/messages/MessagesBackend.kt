@@ -15,8 +15,11 @@ package chat.inly.messenger.services.messages
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
+import chat.inly.messenger.services.backend.dto.RetryRequestDto
+import chat.inly.messenger.services.backend.dto.RetryTargetDto
 
 /** Сообщения на сервере. */
+@Suppress("TooManyFunctions") // по функции на маршрут сообщений protocol/openapi.yaml
 internal interface MessagesBackend {
     /** Порция ленты после курсора [since], не больше [limit] записей. */
     suspend fun feed(since: Long, limit: Int): BackendResult<MessageFeedPage>
@@ -42,4 +45,18 @@ internal interface MessagesBackend {
 
     /** Закрепляет ([pinned] = `true`) или открепляет сообщение [id]: закреп общий для пары. */
     suspend fun pin(id: String, pinned: Boolean): BackendResult<Unit>
+
+    /** Конверт [id] не расшифровался — попросить отправителя переотправить (C-0064). `true` — запрос принят. */
+    suspend fun requestRetry(id: String): BackendResult<Boolean> = unsupported()
+
+    /** Просьбы переотправить, адресованные этому устройству. */
+    suspend fun retries(): BackendResult<List<RetryRequestDto>> = BackendResult.Success(emptyList())
+
+    /** Ответ на просьбу: новые конверты [envelopes]; [skip] — переотправить нечем. */
+    suspend fun reseal(id: String, envelopes: List<EnvelopeOutDto>, skip: List<RetryTargetDto>): BackendResult<Unit> =
+        unsupported()
 }
+
+/** Маршрута нет у этой реализации (фейки тестов). */
+private fun <T> unsupported(): BackendResult<T> =
+    BackendResult.Failure(BackendError.Http(status = 501, code = null, message = "unsupported"))

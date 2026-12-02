@@ -2,7 +2,7 @@
  * ChatListPane.kt
  * Inly · Десктоп · Чаты · Слева
  *
- * Что делает: левая панель окна десктопа: заголовок «Чаты», кнопки «Пригласить» и «Ввести код», список контактов
+ * Что делает: левая панель окна десктопа: заголовок «Чаты», меню «+» (пригласить, код, звонок по ссылке) и настройки, поиск, список контактов
  * с аватаркой (фото или буквы) и последним сообщением одной строкой, с выделением выбранного; над списком — полоса
  * переноса истории с телефона (C-0042).
  * Зачем: на десктопе список и переписка живут рядом (ADR-054), как в почте, а не на разных экранах, как на телефоне.
@@ -15,6 +15,23 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,9 +45,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +79,7 @@ private val ListPaneWidth = 300.dp
  * @property unread сколько непрочитанных чужих сообщений.
  * @property photo фото собеседника; `null` — фото нет, аватарка показывает буквы.
  * @property draft неотправленный текст; непустой показывается вместо [preview] с пометкой «Черновик:».
+ * @property time время последнего сообщения: «21:14», «вчера», «пн», дата (TimeLabels.short); пусто — нет.
  */
 @Immutable
 data class ChatListRow(
@@ -74,6 +89,7 @@ data class ChatListRow(
     val unread: Int = 0,
     val photo: AvatarPhoto? = null,
     val draft: String = "",
+    val time: String = "",
 )
 
 /**
@@ -102,48 +118,43 @@ fun ChatListPane(
 ) {
     // Палитра и шрифты кита.
     val colors = InlyDesktop.colors
+    // Меню «+»: пригласить, ввести код, позвонить по ссылке — вместо трёх кнопок над списком (C-0063).
+    var menuOpen by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.width(ListPaneWidth).fillMaxHeight().background(colors.screenBackground)
-            .padding(horizontal = InlySpacing.m, vertical = InlySpacing.l),
-        verticalArrangement = Arrangement.spacedBy(InlySpacing.m),
+            .padding(start = InlySpacing.s, end = InlySpacing.s, bottom = InlySpacing.s),
+        verticalArrangement = Arrangement.spacedBy(InlySpacing.s),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        // Шапка той же высоты, что шапка чата справа: заголовки колонок стоят на одной линии.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().height(InlySize.markHeader + InlySpacing.s).padding(start = InlySpacing.s),
+        ) {
             Text(
                 text = DesktopStrings.chats,
-                style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
+                style = InlyDesktop.typography.style(InlyTextStyle.SCREEN_TITLE),
                 color = colors.textPrimary,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(
-                onClick = onSettings,
-                modifier = Modifier.heightIn(min = InlySize.buttonCompact),
-            ) {
-                Text(
-                    text = DesktopStrings.settings,
-                    style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-                    color = colors.accent,
-                    maxLines = 1,
-                )
+            Box {
+                DesktopIconButton(DesktopIcon.ADD, DesktopStrings.newChat, { menuOpen = true }, colors.accent)
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    modifier = Modifier.background(colors.surfaceCard),
+                ) {
+                    PaneMenuItem(DesktopIcon.ADD_CONTACT, DesktopStrings.invite) { menuOpen = false; onInvite() }
+                    PaneMenuItem(DesktopIcon.QR_CODE, DesktopStrings.enterCode) { menuOpen = false; onCode() }
+                    PaneMenuItem(DesktopIcon.LINK, DesktopStrings.callByLink) { menuOpen = false; onCallByLink() }
+                }
             }
+            DesktopIconButton(DesktopIcon.SETTINGS, DesktopStrings.settings, onSettings, colors.accent)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s), modifier = Modifier.fillMaxWidth()) {
-            PaneButton(DesktopStrings.invite, onInvite, Modifier.weight(1f))
-            PaneButton(DesktopStrings.enterCode, onCode, Modifier.weight(1f))
-        }
-        PaneButton(DesktopStrings.callByLink, onCallByLink, Modifier.fillMaxWidth())
-        HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
+        SearchField(query = query, onQuery = onQuery)
         // Перенос истории с телефона (C-0042): полоса только пока идёт приём или когда он не удался.
         if (historyTransfer == HistoryTransferState.RECEIVING || historyTransfer == HistoryTransferState.FAILED) {
             HistoryStrip(state = historyTransfer, onRetry = onRetryHistory)
         }
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            placeholder = { Text(DesktopStrings.searchPrompt, style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE)) },
-            singleLine = true,
-            textStyle = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-            modifier = Modifier.fillMaxWidth(),
-        )
         if (query.isNotBlank()) {
             SearchResults(rows = rows, selectedId = selectedId, onSelect = onSelect, found = found, onOpenFound = onOpenFound)
         } else if (rows.isEmpty()) {
@@ -151,6 +162,7 @@ fun ChatListPane(
                 text = DesktopStrings.emptyChats,
                 style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
                 color = colors.textSecondary,
+                modifier = Modifier.padding(horizontal = InlySpacing.s),
             )
         } else {
             // Новая строка сверху (контакт добавили на телефоне, свежее сообщение): ключи держат прежний первый
@@ -160,7 +172,7 @@ fun ChatListPane(
             LaunchedEffect(topId) {
                 if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
             }
-            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
                 items(rows, key = { row -> row.id }) { row ->
                     ChatRowItem(row = row, selected = row.id == selectedId, onClick = { onSelect(row.id) })
                 }
@@ -218,19 +230,58 @@ private fun FoundItem(item: FoundMessage, onClick: () -> Unit) {
     }
 }
 
-/** Кнопка панели: второстепенная, во всю половину ряда. */
+/** Пункт меню «+»: иконка кита и подпись. */
 @Composable
-private fun PaneButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PaneMenuItem(icon: DesktopIcon, label: String, onClick: () -> Unit) {
     // Палитра кита.
     val colors = InlyDesktop.colors
-    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = InlySize.buttonCompact)) {
-        Text(
-            text = label,
-            style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
-            color = colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    DropdownMenuItem(
+        text = { Text(label, style = InlyDesktop.typography.style(InlyTextStyle.BODY), color = colors.textPrimary) },
+        leadingIcon = { DesktopIconImage(icon = icon, tint = colors.accent) },
+        onClick = onClick,
+    )
+}
+
+/** Поиск как в ките (InlySearchField): серая заливка, лупа, крестик очистки; без рамки. */
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().height(InlySize.buttonCompact)
+            .background(colors.controlFill, InlyRadius.captureShape)
+            .padding(horizontal = InlySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs),
+    ) {
+        DesktopIconImage(icon = DesktopIcon.SEARCH, tint = colors.textSecondary, size = InlySize.iconSmall + InlySpacing.xxs)
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(
+                    text = DesktopStrings.search,
+                    style = InlyDesktop.typography.style(InlyTextStyle.SUBHEADLINE),
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = InlyDesktop.typography.style(InlyTextStyle.SUBHEADLINE).copy(color = colors.textPrimary),
+                cursorBrush = SolidColor(colors.accent),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = DesktopStrings.searchPrompt },
+            )
+        }
+        if (query.isNotEmpty()) {
+            DesktopIconImage(
+                icon = DesktopIcon.CLOSE,
+                tint = colors.textSecondary,
+                size = InlySize.iconSmall,
+                description = DesktopStrings.close,
+                modifier = Modifier.clip(InlyRadius.circle).clickable { onQuery("") },
+            )
+        }
     }
 }
 
@@ -270,44 +321,52 @@ private fun HistoryStrip(state: HistoryTransferState, onRetry: () -> Unit) {
     }
 }
 
-/** Строка контакта: аватарка, имя, последнее сообщение, число непрочитанных; выбранная — подсвечена. */
+/** Строка контакта: аватарка, имя и время, последнее сообщение и бейдж непрочитанных; выбранная — подсвечена. */
 @Composable
 private fun ChatRowItem(row: ChatListRow, selected: Boolean, onClick: () -> Unit) {
     // Палитра кита.
     val colors = InlyDesktop.colors
-    // Фон строки: выбранная — заливка акцента, как выделение в ките.
-    val background = if (selected) colors.accent.copy(alpha = InlyOpacity.chipFill) else colors.screenBackground
-    Column(
+    // Выбранная — заливка акцента, остальные — подсветка при наведении.
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val background = when {
+        selected -> colors.accent.copy(alpha = InlyOpacity.chipFill)
+        hovered -> colors.controlFill
+        else -> Color.Transparent
+    }
+    Row(
         modifier = Modifier.fillMaxWidth()
-            .background(background, RoundedCornerShape(InlyRadius.capture))
+            .clip(InlyRadius.captureShape)
+            .background(background)
+            .hoverable(hover)
             .clickable(onClick = onClick)
-            .heightIn(min = InlySize.contactRow)
-            .padding(horizontal = InlySpacing.m, vertical = InlySpacing.s),
+            .heightIn(min = InlySize.contactRow + InlySpacing.s)
+            .padding(horizontal = InlySpacing.s, vertical = InlySpacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.m),
     ) {
-        // Аватарка слева, текст — справа: имя и превью стоят против середины круга, как в строке кита.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
-        ) {
-            DesktopAvatar(name = row.title, photo = row.photo, size = InlySize.avatarRow)
-            Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        DesktopAvatar(name = row.title, photo = row.photo, size = InlySize.avatarRow)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs)) {
+                Text(
+                    text = row.title,
+                    style = InlyDesktop.typography.style(InlyTextStyle.BODY_EMPHASIZED),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (row.time.isNotEmpty()) {
                     Text(
-                        text = row.title,
-                        style = InlyDesktop.typography.style(InlyTextStyle.BODY_EMPHASIZED),
-                        color = colors.textPrimary,
+                        text = row.time,
+                        style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+                        color = if (row.unread > 0) colors.accent else colors.textSecondary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
                     )
-                    if (row.unread > 0) {
-                        Text(
-                            text = row.unread.toString(),
-                            style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD),
-                            color = colors.accent,
-                        )
-                    }
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs)) {
+                val previewModifier = Modifier.weight(1f)
                 if (row.draft.isNotBlank()) {
                     Text(
                         text = buildAnnotatedString {
@@ -315,21 +374,47 @@ private fun ChatRowItem(row: ChatListRow, selected: Boolean, onClick: () -> Unit
                             append(" ")
                             append(row.draft.replace('\n', ' '))
                         },
-                        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+                        style = InlyDesktop.typography.style(InlyTextStyle.SUBHEADLINE),
                         color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = previewModifier,
                     )
-                } else if (row.preview.isNotEmpty()) {
+                } else {
                     Text(
                         text = row.preview,
-                        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+                        style = InlyDesktop.typography.style(InlyTextStyle.SUBHEADLINE),
                         color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = previewModifier,
                     )
                 }
+                if (row.unread > 0) UnreadBadge(row.unread)
             }
         }
     }
 }
+
+/** Бейдж непрочитанных, как InlyUnreadBadge кита: капсула акцента, число, 99+ при большом. */
+@Composable
+private fun UnreadBadge(count: Int) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Box(
+        modifier = Modifier.heightIn(min = InlySize.unreadBadge).widthIn(min = InlySize.unreadBadge)
+            .background(colors.accent, InlyRadius.capsule)
+            .padding(horizontal = InlySpacing.xs),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (count > MAX_BADGE) "$MAX_BADGE+" else count.toString(),
+            style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD),
+            color = colors.onAccent,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Больше этого числа бейдж пишет «99+». */
+private const val MAX_BADGE = 99

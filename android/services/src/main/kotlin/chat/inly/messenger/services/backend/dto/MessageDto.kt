@@ -271,3 +271,42 @@ internal data class EnvelopeOutDto(
     val type: String,
     val body: String,
 )
+
+/**
+ * Запрос повторной отправки к этому устройству (C-0064, e2e.md § Самовосстановление).
+ *
+ * @property messageId сообщение.
+ * @property clientId его client_id.
+ * @property contactId чат (мой контакт).
+ * @property to `peer` — устройство собеседника, `self` — моё другое.
+ * @property deviceNo номер устройства, которое не расшифровало.
+ */
+@Serializable
+internal data class RetryRequestDto(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("client_id") val clientId: String,
+    @SerialName("contact_id") val contactId: String,
+    val to: String,
+    @SerialName("device_no") val deviceNo: Int,
+)
+
+/** Ответ `GET /v1/messages/retries`. */
+@Serializable
+internal data class RetriesResponseDto(val retries: List<RetryRequestDto> = emptyList())
+
+/** Ответ `POST /v1/messages/{id}/retry`. */
+@Serializable
+internal data class RetryQueuedDto(val queued: Boolean = false)
+
+/**
+ * Адресат без нового конверта (переотправить нечем).
+ *
+ * @property to `peer` | `self`.
+ * @property deviceNo номер устройства.
+ */
+@Serializable
+internal data class RetryTargetDto(val to: String, @SerialName("device_no") val deviceNo: Int)
+
+/** Тело `POST /v1/messages/{id}/reseal`. */
+@Serializable
+internal data class ResealRequestDto(val envelopes: List<EnvelopeOutDto>, val skip: List<RetryTargetDto> = emptyList())

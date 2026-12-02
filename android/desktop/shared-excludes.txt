@@ -5,3 +5,5 @@ CallGraph.kt
 AudioEndpointKind.kt
 CallVideoSurface.kt
 /call/video/webrtc/
+# Блокировка (C-0047): хранилище на SharedPreferences, десктоп её пока не использует
+LocalAppLock.kt

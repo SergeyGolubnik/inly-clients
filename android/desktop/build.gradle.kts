@@ -18,6 +18,12 @@ kotlin {
     }
 }
 
+// Иконки кита (C-0063): vector XML из designsystem/res/drawable кладутся в ресурсы как kit/*.xml, десктоп читает
+// их loadXmlImageVector (DesktopIcons.kt) — те же значки, что у Android, без копий.
+tasks.named<ProcessResources>("processResources") {
+    from("../designsystem/src/main/res/drawable") { into("kit") }
+}
+
 // Файлы с Android API и их зависимые десктоп не компилирует — вместо них свои реализации в services.desktop.
 // Набор путей считается при конфигурации: лямбда exclude держит только Set<String> (configuration cache).
 val sharedExcluded: Set<String> = run {

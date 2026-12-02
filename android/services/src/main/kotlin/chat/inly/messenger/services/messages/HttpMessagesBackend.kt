@@ -20,6 +20,11 @@ import chat.inly.messenger.services.backend.dto.EditRequestDto
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 import chat.inly.messenger.services.backend.dto.FeedResponseDto
 import chat.inly.messenger.services.backend.dto.PinRequestDto
+import chat.inly.messenger.services.backend.dto.ResealRequestDto
+import chat.inly.messenger.services.backend.dto.RetriesResponseDto
+import chat.inly.messenger.services.backend.dto.RetryQueuedDto
+import chat.inly.messenger.services.backend.dto.RetryRequestDto
+import chat.inly.messenger.services.backend.dto.RetryTargetDto
 import chat.inly.messenger.services.backend.dto.SendRequestDto
 import chat.inly.messenger.services.backend.dto.SendResponseDto
 import chat.inly.messenger.services.backend.map
@@ -34,6 +39,7 @@ import kotlinx.serialization.json.buildJsonObject
  * @property gateway запросы с токеном устройства: HttpBackendClient.gateway.
  * @property wallClock часы: время записи ленты, если сервер не прислал `created_at`.
  */
+@Suppress("TooManyFunctions") // по функции на маршрут сообщений protocol/openapi.yaml
 internal class HttpMessagesBackend(
     private val gateway: AuthorizedGateway,
     private val wallClock: WallClock,
@@ -103,6 +109,28 @@ internal class HttpMessagesBackend(
         // Тело закрепа.
         val body = BackendJson.format.encodeToString(PinRequestDto.serializer(), PinRequestDto(pinned))
         return gateway.send(POST, "${BackendEndpoint.MESSAGES}/$id/pin", body, binary = false).map { }
+    }
+
+    /** Просьба переотправить (C-0064). */
+    override suspend fun requestRetry(id: String): BackendResult<Boolean> =
+        gateway.call(POST, "${BackendEndpoint.MESSAGES}/$id/retry", "{}", RetryQueuedDto.serializer()).map { it.queued }
+
+    /** Просьбы к этому устройству. */
+    override suspend fun retries(): BackendResult<List<RetryRequestDto>> {
+        // Путь просьб.
+        val path = "${BackendEndpoint.MESSAGES}/retries"
+        return gateway.call(GET, path, null, RetriesResponseDto.serializer()).map { it.retries }
+    }
+
+    /** Новые конверты по просьбе. */
+    override suspend fun reseal(
+        id: String,
+        envelopes: List<EnvelopeOutDto>,
+        skip: List<RetryTargetDto>,
+    ): BackendResult<Unit> {
+        // Тело ответа на просьбу.
+        val body = BackendJson.format.encodeToString(ResealRequestDto.serializer(), ResealRequestDto(envelopes, skip))
+        return gateway.send(POST, "${BackendEndpoint.MESSAGES}/$id/reseal", body, binary = false).map { }
     }
 
     /** Значения запросов сообщений. */

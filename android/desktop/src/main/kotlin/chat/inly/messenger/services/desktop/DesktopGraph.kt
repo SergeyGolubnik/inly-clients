@@ -95,6 +95,8 @@ public class DesktopGraph(
     private val dataDir: File = DesktopPaths.root,
     /** Звуковое устройство WebRTC: null — системное; тесты дают HeadlessAudioDeviceModule (без микрофона). */
     private val audioModule: () -> dev.onvoid.webrtc.media.audio.AudioDeviceModuleBase? = { null },
+    /** Платформа при регистрации; тесты с живым сервером изображают ею телефон (C-0064). */
+    private val platform: String = DESKTOP_PLATFORM,
 ) {
     private val settingsStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         corruptionHandler = ReplaceFileCorruptionHandler {
@@ -142,7 +144,7 @@ public class DesktopGraph(
         identity = identity,
         baseUrl = { settings.backendUrl.first() },
         onNetworkFailure = serverDirectory::reportNetworkFailure,
-        platform = DESKTOP_PLATFORM,
+        platform = platform,
     )
 
     public val backend: BackendClient = httpBackend

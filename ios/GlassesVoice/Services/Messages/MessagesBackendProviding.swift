@@ -44,4 +44,24 @@ protocol MessagesBackendProviding: AnyObject {
     func privacy() async throws -> MessagePrivacy
     /// Меняет присланные настройки конфиденциальности (nil — не трогать).
     func setPrivacy(readReceipts: Bool?, lastSeen: Bool?) async throws -> MessagePrivacy
+    /// Просьба переотправить конверт `id` (C-0064); true — принята.
+    func requestRetry(id: String) async throws -> Bool
+    /// Просьбы переотправить к этому устройству.
+    func retries() async throws -> [E2eRetryRequest]
+    /// Ответ на просьбу: новые конверты; `skip` — кому переотправить нечем.
+    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws
+}
+
+// MARK: - Самовосстановление E2E (C-0064)
+
+/// Самовосстановление по умолчанию выключено: фейки тестов и заглушка сервера его не знают.
+extension MessagesBackendProviding {
+    /// Конверт `id` не расшифровался — попросить отправителя переотправить; true — запрос принят. По умолчанию — нет.
+    func requestRetry(id: String) async throws -> Bool { false }
+
+    /// Просьбы переотправить к этому устройству; по умолчанию — нет.
+    func retries() async throws -> [E2eRetryRequest] { [] }
+
+    /// Ответ на просьбу: новые конверты; `skip` — переотправить нечем. По умолчанию — ничего.
+    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws {}
 }
