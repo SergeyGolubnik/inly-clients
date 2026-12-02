@@ -27,15 +27,16 @@ struct SettingsScreen: View {
     /// Контейнер зависимостей из окружения — для экранов, открываемых отсюда листом.
     @Environment(AppContainer.self) private var container
 
-    /// Раздел «Блокировка» (C-0047): создаётся при первом показе — контейнер приходит из окружения.
+    /// Раздел «Блокировка» (C-0047): создаётся в init — ленивое создание в onAppear на iPhone оставляло nil (ERR-0085).
     @State private var lockSettings: AppLockSettingsViewModel?
 
     /// Открыт вкладкой внизу (15.10) — без «Готово»; иначе листом (превью, старые входы).
     private let isTab: Bool
 
     /// Экран поверх готовой модели.
-    init(viewModel: SettingsViewModel, isTab: Bool = false) {
+    init(viewModel: SettingsViewModel, lock: AppLock, isTab: Bool = false) {
         _viewModel = State(initialValue: viewModel)
+        _lockSettings = State(initialValue: AppLockSettingsViewModel(lock: lock))
         self.isTab = isTab
     }
 
@@ -92,7 +93,6 @@ struct SettingsScreen: View {
         // Секреты DEBUG-полей: черновики из настроек при открытии, сохранение при смене фокуса и закрытии (ERR-0014).
         .onAppear {
             viewModel.loadSecretDrafts()
-            if lockSettings == nil { lockSettings = AppLockSettingsViewModel(lock: container.appLock) }
         }
         // Ввод кода-пароля на весь экран (C-0047).
         .fullScreenCover(item: Binding(get: { pinFlow }, set: { lockSettings?.flow = $0 })) { flow in
@@ -112,7 +112,7 @@ struct SettingsScreen: View {
 #Preview("Настройки") {
     // Контейнер превью.
     let container = AppContainer.preview()
-    SettingsScreen(viewModel: SettingsViewModel(container: container))
+    SettingsScreen(viewModel: SettingsViewModel(container: container), lock: container.appLock)
         .environment(container)
 }
 

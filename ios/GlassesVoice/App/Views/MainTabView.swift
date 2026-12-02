@@ -83,7 +83,7 @@ struct MainTabView: View {
     private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .communication: CommunicationScreen(container: container)
-        case .settings: SettingsScreen(viewModel: SettingsViewModel(container: container), isTab: true)
+        case .settings: SettingsScreen(viewModel: SettingsViewModel(container: container), lock: container.appLock, isTab: true)
         }
     }
 }
