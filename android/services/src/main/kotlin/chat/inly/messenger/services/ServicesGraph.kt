@@ -11,6 +11,7 @@
 package chat.inly.messenger.services
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -66,6 +67,7 @@ import chat.inly.messenger.services.communication.StoredCommunicationPreferences
 import chat.inly.messenger.services.communication.StoredCommunicationSettings
 import chat.inly.messenger.services.config.DataStoreConfigCache
 import chat.inly.messenger.services.config.ServerDirectory
+import chat.inly.messenger.services.devices.ContactNames
 import chat.inly.messenger.services.devices.HistoryTransferService
 import chat.inly.messenger.services.devices.LinkedDevicesService
 import chat.inly.messenger.services.devices.PhotosPackage
@@ -296,7 +298,25 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
 
     /** Перенос истории привязанному устройству (C-0042, ADR-056): пакет собирается во временной папке. */
     public val historyTransfer: HistoryTransferService by lazy {
-        HistoryTransferService(httpBackend.gateway, { chat.messages }, File(appContext.cacheDir, "history"))
+        HistoryTransferService(
+            gateway = httpBackend.gateway,
+            messages = { chat.messages },
+            tempDir = File(appContext.cacheDir, "history"),
+            names = contactNames,
+        )
+    }
+
+    /** Имена контактов для переноса и копии (ERR-0091): чужие метки не затираются. */
+    private val contactNames: ContactNames by lazy {
+        ContactNames(
+            read = { communicationPrefs.prefs.value.names },
+            apply = { names ->
+                val own = communicationPrefs.prefs.value.labels
+                names.filterKeys { own[it].isNullOrBlank() }.forEach { (id, name) ->
+                    communicationPrefs.setLabel(id, name)
+                }
+            },
+        )
     }
 
     /** Кадры учётной записи из канала телефона: устройство привязали или отвязали — новый список и метки. */
@@ -395,6 +415,7 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
                 deviceId = { identity.deviceId()?.value },
                 tempDir = File(appContext.cacheDir, "backup"),
                 io = config.dispatchers.io,
+                names = contactNames,
             ),
             tempDir = File(appContext.cacheDir, "backup-drive"),
         )
@@ -425,7 +446,11 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
 
     /** «Удалить мои данные»; после переноса — стирание только телефона. */
     public val dataEraser: DeviceDataEraser =
-        StoredDeviceDataEraser(backend, settingsStore, avatars, chat.messages, forget = { identity.forget() })
+        StoredDeviceDataEraser(backend, settingsStore, avatars, chat.messages, forget = {
+            identity.forget()
+            // Как после установки (ERR-0092): система стирает всё приложение, ключи Keystore тоже, и закрывает его.
+            appContext.getSystemService(ActivityManager::class.java)?.clearApplicationUserData()
+        })
 
     /**
      * Звук разговора на одном маршруте: через него идёт звук звонка. Создаётся при первом разговоре; само создание

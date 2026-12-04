@@ -170,8 +170,18 @@ final class AppContainer {
         #endif
         messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication)
         let backupKeys = BackupKeyStore()
+        // Имена контактов для переноса и копии (ERR-0091): свои метки нового телефона не затираются.
+        let contactNames = ContactNames(
+            read: { [weak communication] in
+                guard let store = communication?.store else { return [:] }
+                return store.labels.merging(store.phoneNames) { _, phone in phone }
+            },
+            apply: { [weak communication] names in
+                guard let store = communication?.store else { return }
+                for (id, name) in names where store.labels[id]?.isEmpty ?? true { store.setLabel(name, for: id) }
+            })
         let backupService = BackupService(keys: backupKeys, deviceID: { DeviceIdentity.shared.deviceId },
-                                          store: { [weak messages] in messages?.store })
+                                          store: { [weak messages] in messages?.store }, names: contactNames)
         let chatBackup = ChatBackup(service: backupService, keys: backupKeys, defaults: defaults)
         self.chatBackup = chatBackup
         recovery = RecoveryService(client: { [clients] in clients.makeBackendClient() },
@@ -194,7 +204,8 @@ final class AppContainer {
                                        await push?.sync(force: true)
                                        await communication?.refresh()
                                    },
-                                   afterSend: { [weak chatBackup] in chatBackup?.stopAfterTransfer() })
+                                   afterSend: { [weak chatBackup] in chatBackup?.stopAfterTransfer() },
+                                   names: contactNames)
         thumbnails = AttachmentThumbnails(files: messages.store.files)
         let linkedDevices = LinkedDevicesService(client: { [clients] in clients.makeBackendClient() },
                                                  sendFrame: { [weak messages] frame in messages?.sendChannelFrame(frame) })

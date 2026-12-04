@@ -16,6 +16,7 @@ import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.services.devices.ContactNames
 import chat.inly.messenger.services.devices.FileRef
 import chat.inly.messenger.services.devices.HistoryPackage
 import chat.inly.messenger.services.messages.AttachmentFiles
@@ -92,6 +93,7 @@ public sealed interface RestoreOutcome {
  * @property tempDir временные файлы (открытый текст живёт там только во время записи/чтения).
  * @property io диспетчер ввода-вывода.
  * @property clock время, мс.
+ * @property names имена контактов (кадр `labels`).
  */
 public class BackupService internal constructor(
     private val messages: () -> MessagesSession,
@@ -100,6 +102,7 @@ public class BackupService internal constructor(
     private val tempDir: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val names: ContactNames = ContactNames(),
 ) {
     /** Записать копию в [storage]. */
     public suspend fun backup(storage: BackupStorage, options: BackupOptions = BackupOptions()): BackupOutcome {
@@ -166,7 +169,7 @@ public class BackupService internal constructor(
         val plain = temp("backup")
         try {
             val createdAt = clock() / MILLIS
-            HistoryPackage.write(plain, chats, files = null, now = createdAt, refs = refs)
+            HistoryPackage.write(plain, chats, files = null, now = createdAt, refs = refs, labels = names.read())
             val meta = BackupMeta(id, createdAt, wraps)
             val saved = storage.write(id + EXTENSION) { out ->
                 plain.inputStream().use { BackupFile.write(out, it, plain.length(), mbk, meta) }
@@ -303,9 +306,11 @@ public class BackupService internal constructor(
         val session = messages()
         // Ссылки на вложения в папке и сами чаты.
         val refs = mutableListOf<FileRef>()
-        val chats = plain.inputStream().use { HistoryPackage.read(it, files = null, refs = refs) }
+        val labels = mutableMapOf<String, String>()
+        val chats = plain.inputStream().use { HistoryPackage.read(it, files = null, refs = refs, labels = labels) }
         val files = session.attachmentFiles?.let { restoreMedia(storage, chats, refs, it) } ?: 0
         session.importHistory(chats)
+        if (labels.isNotEmpty()) names.apply(labels)
         // Новой фразы ещё нет — берём ключ прежней копии: вложения в папке не придётся грузить заново.
         if (keys.wraps().isEmpty()) keys.adopt(opened.mbk)
         val count = chats.values.sumOf { it.size }

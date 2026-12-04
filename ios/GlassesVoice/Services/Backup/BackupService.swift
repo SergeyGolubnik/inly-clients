@@ -28,16 +28,19 @@ final class BackupService: @unchecked Sendable {
     private let tempDir: URL
     /// Часы.
     private let now: () -> Date
+    /// Имена контактов (кадр `labels`, ERR-0091).
+    private let names: ContactNames
 
     /// Сервис на ключах `keys` и истории `store`.
     init(keys: BackupKeyStore, deviceID: @escaping () -> String?, store: @escaping @MainActor () -> MessagesStore?,
          tempDir: URL = FileManager.default.temporaryDirectory.appendingPathComponent("backup", isDirectory: true),
-         now: @escaping () -> Date = Date.init) {
+         now: @escaping () -> Date = Date.init, names: ContactNames = ContactNames()) {
         self.keys = keys
         self.deviceID = deviceID
         self.store = store
         self.tempDir = tempDir
         self.now = now
+        self.names = names
     }
 
     // MARK: - Запись
@@ -48,6 +51,7 @@ final class BackupService: @unchecked Sendable {
         guard !wraps.isEmpty else { return .noPhrase }
         guard let id = deviceID() else { return .noAccount }
         guard let (chats, files) = await MainActor.run(body: { store().map { ($0.archive.chats, $0.files) } }) else { return .noAccount }
+        let labels = await MainActor.run { names.read() }
         let mbk = keys.mbk()
         guard preserveForeign(storage, id: id, mbk: mbk) else { return .failed }
         let existing = storage.mediaNames()
@@ -59,7 +63,7 @@ final class BackupService: @unchecked Sendable {
         }
         let createdAt = Int(now().timeIntervalSince1970)
         do {
-            try HistoryUploader.write(chats: chats, files: nil, to: plain, now: now(), refs: refs)
+            try HistoryUploader.write(chats: chats, files: nil, to: plain, now: now(), refs: refs, labels: labels)
             try BackupFile.write(plain: plain, to: sealed, mbk: mbk, deviceID: id, createdAt: createdAt, wraps: wraps)
         } catch {
             return .failed
@@ -179,16 +183,18 @@ final class BackupService: @unchecked Sendable {
     private func importBackup(_ storage: BackupStorage, plain: URL, mbk: Data) async -> RestoreOutcome {
         let files = await MainActor.run { store()?.files }
         var refs: [FileRef] = []
-        var chats = HistoryReader.read(plain, files: nil, refs: &refs)
+        var labels: [String: String] = [:]
+        var chats = HistoryReader.read(plain, files: nil, refs: &refs, labels: &labels)
         var restored = 0
         if let files {
             for ref in refs where restoreMedia(storage, ref: ref, chats: &chats, files: files) { restored += 1 }
         }
         let count = chats.values.reduce(0) { $0 + $1.count }
-        let merged = chats
+        let merged = chats, names = labels
         await MainActor.run {
             store()?.importHistory(merged)
             store()?.flush()
+            if !names.isEmpty { self.names.apply(names) }
         }
         // Новой фразы ещё нет — берём ключ прежней копии: вложения в облаке не придётся грузить заново.
         if keys.wraps().isEmpty { keys.adopt(mbk) }

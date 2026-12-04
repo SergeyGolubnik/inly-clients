@@ -786,7 +786,7 @@
     <string name="recovery_settings_disableConfirm_message">Without the phrase the account can\'t be restored on a new phone.</string>
     <string name="recovery_settings_footer">Twelve words restore your account on a new phone, and with chat backup on — your chats too.</string>
     <string name="recovery_create_title">Recovery phrase</string>
-    <string name="recovery_create_intro_message">12 words return your account on a new phone. Write them on paper and keep them like the key to your home. Chats are not restored — they live only on your devices.</string>
+    <string name="recovery_create_intro_message">12 words bring your account back on a new phone — and your chats too, if backup is on. Write them down on paper or keep a screenshot somewhere safe.</string>
     <string name="recovery_create_intro_action">Continue</string>
     <string name="recovery_create_words_hint">Write the words down in this order. They are shown once and never again.</string>
     <string name="recovery_create_words_action">I wrote them down</string>

@@ -6,7 +6,7 @@
 //  слов и «Готово»; на шагах со словами содержимое закрыто заглушкой при записи экрана и в фоне.
 //  Зачем: C-0050, ADR-069 — человек записывает фразу на бумаге и подтверждает, что записал, прежде чем сервер узнает
 //  о фразе; слова живут только в модели и стираются при уходе.
-//  Связи: RecoveryCreateViewModel, RecoveryWordCover, SettingsScreen (поток из Настроек), RecoveryRestoreScreen
+//  Связи: RecoveryCreateViewModel, SettingsScreen (поток из Настроек), RecoveryRestoreScreen
 //  («Записать новую»). Аналог на Android — RecoveryCreateScreen.kt.
 //
 
@@ -40,7 +40,6 @@ struct RecoveryCreateScreen: View {
             }
             .contentMargins(.horizontal, InlySpacing.screenSide, for: .scrollContent)
             .background(InlyColor.screenBackground)
-            .overlay { RecoveryWordCover(isActive: viewModel.isProtected) }
             .navigationTitle(L10n.Recovery.createTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

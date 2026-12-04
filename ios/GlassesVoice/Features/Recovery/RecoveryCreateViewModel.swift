@@ -41,8 +41,6 @@ final class RecoveryCreateViewModel {
         self.provider = provider
     }
 
-    /// Слова фразы на экране — содержимое нужно скрывать от записи экрана.
-    var isProtected: Bool { step == .words || step == .check }
 
     /// Номера слов проверки для пояснения: «3, 7, 9».
     var checkIndexesText: String {

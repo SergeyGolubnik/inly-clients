@@ -71,8 +71,6 @@ public fun RecoveryRestoreScreen(
         viewModel.onConsent(result.data)
     }
     BackHandler(onBack = onCancel)
-    // Вводимые слова фразы — не в снимки экрана и «Недавние».
-    SecureWindow(active = true)
     if (state.restored) {
         RestoredContent(
             state = state,

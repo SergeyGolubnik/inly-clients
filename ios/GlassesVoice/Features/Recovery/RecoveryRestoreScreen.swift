@@ -7,7 +7,7 @@
 //  переписки из копии и кнопками «Записать новую» и «Позже».
 //  Зачем: при первом входе на новом телефоне 12 слов возвращают учётную запись (C-0050, ADR-069), а включённая копия —
 //  и переписку (C-0065, ADR-070).
-//  Связи: RecoveryWordCover, RecoveryRestoreViewModel, RecoveryCreateScreen (новая фраза после восстановления), ChatBackup
+//  Связи: RecoveryRestoreViewModel, RecoveryCreateScreen (новая фраза после восстановления), ChatBackup
 //  (итог возврата переписки), AppModalsModifier (показ поверх онбординга). Аналог на Android — RecoveryRestoreScreen.kt.
 //
 
@@ -48,7 +48,6 @@ struct RecoveryRestoreScreen: View {
             .navigationTitle(L10n.Recovery.restoreTitle)
             .navigationBarTitleDisplayMode(.inline)
             // Вводимые слова — под заглушкой при записи экрана и в переключателе приложений.
-            .overlay { RecoveryWordCover(isActive: !viewModel.isDone) }
         }
         // Новая фраза после восстановления — тот же поток создания, что в Настройках.
         .fullScreenCover(isPresented: Binding(get: { viewModel.isCreating },

@@ -26,7 +26,8 @@ import java.io.IOException
  * @property store настройки приложения.
  * @property avatars фото профиля на телефоне.
  * @property messages сообщения на телефоне: история и файлы вложений.
- * @property forget забыть устройство и прочее, что живёт в защищённом хранилище (только [eraseLocal]).
+ * @property forget забыть устройство и стереть всё приложение, как после установки (только [eraseLocal]; на Android —
+ *   `clearApplicationUserData`, процесс закрывается).
  */
 internal class StoredDeviceDataEraser(
     private val backend: BackendClient,

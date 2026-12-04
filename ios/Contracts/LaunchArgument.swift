@@ -65,6 +65,8 @@ enum LaunchArgument: String, CaseIterable {
     /// DEBUG: «Два потока» — тон 440 Гц в гарнитуру и 880 Гц в динамик iPhone по очереди, три круга; что
     /// проиграно — в журнал, что слышно — говорит человек (Ф8 19.10: динамик молчал).
     case dualRouteProbe = "-dualRouteProbe"
+    /// Перенос на новый телефон (DEBUG, пульт): код QR нового телефона вместо камеры (`-transferCode inly://transfer?…`).
+    case transferCode = "-transferCode"
 
     /// Передан ли аргумент при запуске этого процесса.
     var isPresent: Bool { CommandLine.arguments.contains(rawValue) }

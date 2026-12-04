@@ -25,6 +25,8 @@ final class TransferService {
     private let afterReceive: () async -> Void
     /// Старый отдал учётную запись: копия в облаке больше не пишется.
     private let afterSend: () -> Void
+    /// Имена контактов для пакета (ERR-0091).
+    private let names: ContactNames
     /// Пауза между опросами.
     private let pause: @Sendable (UInt64) async -> Void
 
@@ -38,11 +40,13 @@ final class TransferService {
     /// Сервис на клиенте `client` и истории `store`.
     init(client: @escaping () -> BackendSessionClient?, store: @escaping () -> MessagesStore?,
          afterReceive: @escaping () async -> Void = {}, afterSend: @escaping () -> Void = {},
+         names: ContactNames = ContactNames(),
          pause: @escaping @Sendable (UInt64) async -> Void = { try? await Task.sleep(nanoseconds: $0) }) {
         self.client = client
         self.store = store
         self.afterReceive = afterReceive
         self.afterSend = afterSend
+        self.names = names
         self.pause = pause
     }
 
@@ -145,9 +149,11 @@ final class TransferService {
         }
         defer { try? FileManager.default.removeItem(at: plain) }
         var refs: [FileRef] = []
+        var labels: [String: String] = [:]
         let files = messages.files
-        let chats = HistoryReader.read(plain, files: files, refs: &refs)
+        let chats = HistoryReader.read(plain, files: files, refs: &refs, labels: &labels)
         messages.importHistory(chats)
+        if !labels.isEmpty { names.apply(labels) }
         messages.flush()
         await HistoryDownloader.delete(ready, client: backend)
         AppLog.trace(.talk, "перенос: импортировано чатов \(chats.count)")
@@ -165,7 +171,7 @@ final class TransferService {
                                                                           body: ["public_key": parsed.publicKey, "nonce": parsed.nonce]) }
         guard let id = created.object["transfer_id"] as? String else { throw TransferFailure.failed }
         let sent = await HistoryUploader.sendTransfer(chats: messages.archive.chats, files: messages.files, deviceID: ownID,
-                                                      agreementKey: parsed.agreementKey, client: backend)
+                                                      agreementKey: parsed.agreementKey, labels: names.read(), client: backend)
         guard sent else {
             _ = try? await backend.callsRequest("DELETE", "\(BackendEndpoint.accountTransfer)/\(id)", body: nil)
             throw TransferFailure.network
@@ -187,6 +193,8 @@ final class TransferService {
         }
         client()?.deviceStore.forget()
         AppLog.trace(.talk, "перенос: данные на этом телефоне стёрты")
+        // Как после установки (ERR-0092): настройки, Keychain, файлы; при следующем запуске — ещё раз.
+        PhoneWipe.eraseAll()
     }
 
     /// Ответ 2xx или отказ переноса по коду.

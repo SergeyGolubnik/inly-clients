@@ -538,9 +538,9 @@
 "recovery.settings.disable.failed" = "Не удалось выключить фразу. Проверьте связь.";
 "recovery.create.title" = "Резервная фраза";
 "recovery.create.intro.title" = "Сохраните 12 слов";
-"recovery.create.intro.text" = "12 слов возвращают ваш аккаунт на новом телефоне. Запишите их на бумаге и храните как ключ от квартиры. Переписка не восстанавливается — она только на устройствах.";
+"recovery.create.intro.text" = "12 слов возвращают ваш аккаунт на новом телефоне, а при включённой копии — и переписку. Запишите их на бумаге или сохраните снимком экрана в надёжном месте.";
 "recovery.create.words.title" = "Ваши 12 слов";
-"recovery.create.words.text" = "Запишите их по порядку на бумаге. Не фотографируйте и не пересылайте в сообщениях — только бумага.";
+"recovery.create.words.text" = "Запишите их по порядку на бумаге или сделайте снимок экрана и храните его в надёжном месте.";
 "recovery.create.check.title" = "Проверьте себя";
 "recovery.create.check.text" = "Введите слова %@, чтобы убедиться, что фраза записана.";
 "recovery.create.check.placeholder" = "Слово";
@@ -549,8 +549,6 @@
 "recovery.create.action.submit" = "Проверить";
 "recovery.create.done.title" = "Фраза создана";
 "recovery.create.done.text" = "Сохраните 12 слов — фраза вернёт аккаунт на новом телефоне.";
-"recovery.create.cover.captured" = "Запись экрана — слова скрыты";
-"recovery.create.cover.inactive" = "Слова скрыты, пока Inly в фоне";
 "recovery.restore.title" = "Восстановление по фразе";
 "recovery.restore.intro" = "Введите 12 слов по порядку. Можно вставить всю фразу в первое поле.";
 "recovery.restore.word" = "Слово %lld";

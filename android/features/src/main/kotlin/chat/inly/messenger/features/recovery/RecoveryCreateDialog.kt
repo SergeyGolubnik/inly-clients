@@ -5,18 +5,13 @@
  * Что делает: поток создания фразы на весь экран: пояснение, 12 слов сеткой с номерами, проверка трёх случайных слов
  * с подсказками из словаря и итог «Готово».
  * Зачем: слов нельзя показать заново, поэтому человек записывает их и подтверждает три слова (C-0050, ADR-069);
- * на шаге слов и проверки окно закрыто от снимков экрана (FLAG_SECURE).
+ * снимки экрана разрешены — человек может сохранить слова снимком (владелец 04.12).
  * Связи: RecoveryCreateState, RecoveryCreateFlow; открывают RecoverySettingsSection и RecoveryRestoreScreen.
  * Аналог на iOS — RecoveryCreateView.swift.
  */
 
 package chat.inly.messenger.features.recovery
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.Window
-import android.view.WindowManager
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,20 +20,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.designsystem.components.buttons.InlyButtonSize
@@ -76,7 +68,6 @@ public fun RecoveryCreateDialog(
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
-            securePolicy = SecureFlagPolicy.SecureOn,
         ),
     ) {
         RecoveryCreateContent(
@@ -102,9 +93,6 @@ private fun RecoveryCreateContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Флаг окна: на шаге слов и проверки снимок экрана не должен содержать фразу.
-    val secret = state.step == RecoveryCreateStep.WORDS || state.step == RecoveryCreateStep.CHECK
-    SecureWindow(active = secret)
     InlyScreenScaffold(modifier = modifier) {
         InlyText(
             text = stringResource(R.string.recovery_create_title),
@@ -287,26 +275,6 @@ private fun DoneStep(onClose: () -> Unit) {
 }
 
 /**
- * Закрывает окно приложения от снимков экрана, пока [active], и снимает флаг при уходе.
- * Диалог получает свой флаг политикой `SecureFlagPolicy.SecureOn`; здесь — окно активности под ним.
- */
-@Composable
-internal fun SecureWindow(active: Boolean) {
-    // Вид экрана: по его контексту находится окно активности.
-    val view = LocalView.current
-    DisposableEffect(view, active) {
-        // Окно активности, в котором нарисован диалог; нет (превью) — делать нечего.
-        val window = view.context.findActivityWindow() ?: return@DisposableEffect onDispose {}
-        // Флаг уже стоял (блокировка кодом на Android 12 и ниже, ADR-066) — его не ставим и при уходе не снимаем.
-        val alreadySecure = window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
-        // Флаг поставили здесь — здесь же и снимем.
-        val added = active && !alreadySecure
-        if (added) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (added) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
-}
-
-/**
  * Клавиатура слова фразы: латиница (слова BIP39 английские — русская раскладка давала «ыркгп»), без заглавных и
  * автоисправления.
  */
@@ -316,13 +284,6 @@ internal val PhraseWordKeyboard: KeyboardOptions = KeyboardOptions(
     keyboardType = KeyboardType.Ascii,
     imeAction = ImeAction.Next,
 )
-
-/** Окно активности по контексту вида; `null` — контекст не от активности (превью). */
-private tailrec fun Context.findActivityWindow(): Window? = when (this) {
-    is Activity -> window
-    is ContextWrapper -> baseContext.findActivityWindow()
-    else -> null
-}
 
 /** Сетка слов: слов в строке. */
 private const val GRID_COLUMNS = 2

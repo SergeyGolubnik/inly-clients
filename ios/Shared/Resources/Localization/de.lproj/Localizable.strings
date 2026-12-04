@@ -537,9 +537,9 @@
 "recovery.settings.disable.failed" = "Die Phrase konnte nicht deaktiviert werden. Prüfe die Verbindung.";
 "recovery.create.title" = "Wiederherstellungsphrase";
 "recovery.create.intro.title" = "Speichere 12 Wörter";
-"recovery.create.intro.text" = "12 Wörter holen dein Konto auf ein neues Telefon zurück. Schreibe sie auf Papier und bewahre sie wie den Schlüssel zur Wohnung auf. Chats werden nicht wiederhergestellt — sie bleiben nur auf den Geräten.";
+"recovery.create.intro.text" = "12 Wörter holen dein Konto auf ein neues Telefon zurück – und bei aktiver Sicherung auch deine Chats. Schreibe sie auf Papier oder bewahre einen Screenshot an einem sicheren Ort auf.";
 "recovery.create.words.title" = "Deine 12 Wörter";
-"recovery.create.words.text" = "Schreibe sie der Reihe nach auf Papier. Fotografiere sie nicht und schicke sie nicht in Nachrichten — nur auf Papier.";
+"recovery.create.words.text" = "Schreibe sie der Reihe nach auf Papier oder mach einen Screenshot und bewahre ihn an einem sicheren Ort auf.";
 "recovery.create.check.title" = "Prüfe dich selbst";
 "recovery.create.check.text" = "Gib die Wörter %@ ein, um zu prüfen, dass du die Phrase gespeichert hast.";
 "recovery.create.check.placeholder" = "Wort";
@@ -548,8 +548,6 @@
 "recovery.create.action.submit" = "Prüfen";
 "recovery.create.done.title" = "Die Phrase ist erstellt";
 "recovery.create.done.text" = "Bewahre die 12 Wörter auf — die Phrase holt dein Konto auf ein neues Telefon zurück.";
-"recovery.create.cover.captured" = "Bildschirmaufnahme — Wörter verborgen";
-"recovery.create.cover.inactive" = "Die Wörter sind verborgen, während Inly im Hintergrund ist";
 "recovery.restore.title" = "Per Phrase wiederherstellen";
 "recovery.restore.intro" = "Gib die 12 Wörter der Reihe nach ein. Du kannst die ganze Phrase in das erste Feld einfügen.";
 "recovery.restore.word" = "Wort %lld";

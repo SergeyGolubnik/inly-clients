@@ -1035,11 +1035,11 @@
 /* Создание, шаг 1: заголовок */
 "recovery.create.intro.title" = "Save 12 words";
 /* Создание, шаг 1: пояснение */
-"recovery.create.intro.text" = "12 words bring your account back on a new phone. Write them down on paper and keep them like the key to your flat. Chats are not restored — they stay only on the devices.";
+"recovery.create.intro.text" = "12 words bring your account back on a new phone — and your chats too, if backup is on. Write them down on paper or keep a screenshot somewhere safe.";
 /* Создание, шаг 2: заголовок со словами */
 "recovery.create.words.title" = "Your 12 words";
 /* Создание, шаг 2: пояснение */
-"recovery.create.words.text" = "Write them down in order on paper. Don't photograph them or send them in messages — paper only.";
+"recovery.create.words.text" = "Write them down in order on paper, or take a screenshot and keep it somewhere safe.";
 /* Создание, шаг 3: заголовок проверки */
 "recovery.create.check.title" = "Check yourself";
 /* Создание, шаг 3: пояснение (%@ — номера слов, «3, 7, 9») */
@@ -1057,9 +1057,7 @@
 /* Создание, шаг 4: пояснение */
 "recovery.create.done.text" = "Keep the 12 words safe — the phrase brings your account back on a new phone.";
 /* Заглушка при записи экрана: слова скрыты */
-"recovery.create.cover.captured" = "Screen recording — words are hidden";
 /* Заглушка, когда приложение не на экране: слова скрыты */
-"recovery.create.cover.inactive" = "The words are hidden while Inly is in the background";
 /* Заголовок экрана восстановления */
 "recovery.restore.title" = "Restore by phrase";
 /* Восстановление: пояснение над полями */

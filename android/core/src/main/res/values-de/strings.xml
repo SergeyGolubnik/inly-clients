@@ -431,7 +431,7 @@
     <string name="recovery_settings_disableConfirm_message">Ohne die Phrase lässt sich das Konto auf einem neuen Telefon nicht wiederherstellen.</string>
     <string name="recovery_settings_footer">Zwölf Wörter stellen dein Konto auf einem neuen Telefon wieder her – und mit Chat-Backup auch deine Chats.</string>
     <string name="recovery_create_title">Wiederherstellungsphrase</string>
-    <string name="recovery_create_intro_message">12 Wörter holen dein Konto auf ein neues Telefon. Schreib sie auf Papier und bewahre sie wie den Schlüssel zur Wohnung auf. Chats werden nicht wiederhergestellt – sie liegen nur auf deinen Geräten.</string>
+    <string name="recovery_create_intro_message">12 Wörter holen dein Konto auf ein neues Telefon zurück – und bei aktiver Sicherung auch deine Chats. Schreibe sie auf Papier oder bewahre einen Screenshot an einem sicheren Ort auf.</string>
     <string name="recovery_create_intro_action">Weiter</string>
     <string name="recovery_create_words_hint">Schreib die Wörter in dieser Reihenfolge auf. Sie werden nur einmal gezeigt und nie wieder.</string>
     <string name="recovery_create_words_action">Ich habe sie notiert</string>

@@ -36,11 +36,11 @@ enum HistoryUploader {
     /// Перенос на новый телефон (C-0065): пакет `kind=transfer` своему же `deviceID`, ключ пакета — ECIES на одноразовый
     /// ключ `agreementKey` из QR нового телефона; true — загружен целиком.
     static func sendTransfer(chats: [String: [ChatMessage]], files: AttachmentFiles?, deviceID: String, agreementKey: String,
-                             client: BackendSessionClient) async -> Bool {
+                             labels: [String: String] = [:], client: BackendSessionClient) async -> Bool {
         let plain = FileManager.default.temporaryDirectory.appendingPathComponent("transfer-\(UUID().uuidString).plain")
         defer { try? FileManager.default.removeItem(at: plain) }
         do {
-            try write(chats: chats, files: files, to: plain)
+            try write(chats: chats, files: files, to: plain, labels: labels)
         } catch {
             return false
         }
@@ -90,9 +90,9 @@ enum HistoryUploader {
     }
 
     /// Открытый текст пакета — кадры `u32 big-endian длина ‖ заголовок JSON ‖ тело`.
-    /// Копия в облаке (C-0065): `files` = nil, вложения — ссылками `refs` (кадры `file_ref`).
+    /// Копия в облаке (C-0065): `files` = nil, вложения — ссылками `refs` (кадры `file_ref`); имена контактов — `labels`.
     static func write(chats: [String: [ChatMessage]], files: AttachmentFiles?, to url: URL, now: Date = Date(),
-                      refs: [FileRef] = []) throws {
+                      refs: [FileRef] = [], labels: [String: String] = [:]) throws {
         FileManager.default.createFile(atPath: url.path, contents: nil)
         let out = try FileHandle(forWritingTo: url)
         defer { try? out.close() }
@@ -104,6 +104,7 @@ enum HistoryUploader {
             if !body.isEmpty { try out.write(contentsOf: body) }
         }
         try frame(["type": "history", "version": 1, "created_at": Int(now.timeIntervalSince1970)])
+        if !labels.isEmpty { try frame(["type": "labels", "labels": labels]) }
         for (contactID, list) in chats {
             let sent = list.filter { $0.delivery == .sent }
             guard !sent.isEmpty else { continue }

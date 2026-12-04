@@ -518,8 +518,6 @@ enum L10n {
         "recovery.create.action.submit",
         "recovery.create.done.title",
         "recovery.create.done.text",
-        "recovery.create.cover.captured",
-        "recovery.create.cover.inactive",
         "recovery.restore.title",
         "recovery.restore.intro",
         "recovery.restore.word",
@@ -1422,21 +1420,17 @@ enum L10n {
         static func createCheckText(_ arg1: String) -> String { Localizer.format("recovery.create.check.text", arg1) }
         /// Создание, шаг 3: заголовок проверки (en: «Check yourself»)
         static var createCheckTitle: String { Localizer.string("recovery.create.check.title") }
-        /// Заглушка при записи экрана: слова скрыты (en: «Screen recording — words are hidden»)
-        static var createCoverCaptured: String { Localizer.string("recovery.create.cover.captured") }
-        /// Заглушка, когда приложение не на экране: слова скрыты (en: «The words are hidden while Inly is in the background»)
-        static var createCoverInactive: String { Localizer.string("recovery.create.cover.inactive") }
         /// Создание, шаг 4: пояснение (en: «Keep the 12 words safe — the phrase brings your account back on a new phone.»)
         static var createDoneText: String { Localizer.string("recovery.create.done.text") }
         /// Создание, шаг 4: заголовок «Готово» (en: «The phrase is created»)
         static var createDoneTitle: String { Localizer.string("recovery.create.done.title") }
-        /// Создание, шаг 1: пояснение (en: «12 words bring your account back on a new phone. Write them down on paper and keep them…»)
+        /// Создание, шаг 1: пояснение (en: «12 words bring your account back on a new phone — and your chats too, if backup is on. …»)
         static var createIntroText: String { Localizer.string("recovery.create.intro.text") }
         /// Создание, шаг 1: заголовок (en: «Save 12 words»)
         static var createIntroTitle: String { Localizer.string("recovery.create.intro.title") }
         /// Заголовок потока создания фразы (en: «Recovery phrase»)
         static var createTitle: String { Localizer.string("recovery.create.title") }
-        /// Создание, шаг 2: пояснение (en: «Write them down in order on paper. Don't photograph them or send them in messages — pap…»)
+        /// Создание, шаг 2: пояснение (en: «Write them down in order on paper, or take a screenshot and keep it somewhere safe.»)
         static var createWordsText: String { Localizer.string("recovery.create.words.text") }
         /// Создание, шаг 2: заголовок со словами (en: «Your 12 words»)
         static var createWordsTitle: String { Localizer.string("recovery.create.words.title") }

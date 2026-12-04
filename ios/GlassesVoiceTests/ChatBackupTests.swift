@@ -89,7 +89,7 @@ final class ChatBackupTests: XCTestCase {
         XCTAssertFalse(BackupMedia.open(sealed, to: opened, key: key))
     }
 
-    /// Пакет истории: сообщения, файл и ссылка на вложение копии доходят до читателя.
+    /// Пакет истории: сообщения, файл, ссылка на вложение копии и имена контактов доходят до читателя.
     func testHistoryPackageRoundTrip() throws {
         let files = AttachmentFiles(directory: dir.appendingPathComponent("files-a"))
         let photo = Data([1, 2, 3, 4])
@@ -97,11 +97,13 @@ final class ChatBackupTests: XCTestCase {
         let chats = ["c1": [message("m1", text: "привет"), message("m2", file: name)]]
         let plain = url("package")
         let ref = FileRef(contactID: "c1", messageID: "m2", object: "abc", key: "k", size: 4)
-        try HistoryUploader.write(chats: chats, files: files, to: plain, refs: [ref])
+        try HistoryUploader.write(chats: chats, files: files, to: plain, refs: [ref], labels: ["C1": "Мама"])
 
         let target = AttachmentFiles(directory: dir.appendingPathComponent("files-b"))
         var refs: [FileRef] = []
-        let read = HistoryReader.read(plain, files: target, refs: &refs)
+        var labels: [String: String] = [:]
+        let read = HistoryReader.read(plain, files: target, refs: &refs, labels: &labels)
+        XCTAssertEqual(labels, ["c1": "Мама"])
         XCTAssertEqual(read["c1"]?.map(\.id), ["m1", "m2"])
         XCTAssertEqual(read["c1"]?.first?.text, "привет")
         XCTAssertEqual(refs, [ref])

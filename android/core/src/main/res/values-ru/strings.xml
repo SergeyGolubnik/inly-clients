@@ -438,7 +438,7 @@
     <string name="recovery_settings_disableConfirm_message">Без фразы учётную запись нельзя восстановить на новом телефоне.</string>
     <string name="recovery_settings_footer">Двенадцать слов вернут учётную запись на новом телефоне, а при включённой копии — и переписку.</string>
     <string name="recovery_create_title">Резервная фраза</string>
-    <string name="recovery_create_intro_message">12 слов возвращают ваш аккаунт на новом телефоне. Запишите их на бумаге и храните как ключ от квартиры. Переписка не восстанавливается — она только на устройствах.</string>
+    <string name="recovery_create_intro_message">12 слов возвращают ваш аккаунт на новом телефоне, а при включённой копии — и переписку. Запишите их на бумаге или сохраните снимком экрана в надёжном месте.</string>
     <string name="recovery_create_intro_action">Продолжить</string>
     <string name="recovery_create_words_hint">Запишите слова по порядку. Они показываются один раз и больше не появятся.</string>
     <string name="recovery_create_words_action">Я записал</string>

@@ -20,7 +20,8 @@
 4. Старый: `POST /v1/account/transfer/{id}/commit` → `204`. Сервер, как при `auth/recover`: ключ := ключ заявки,
    `revoked_before`, сокеты 4001, пуш-токены, ключи E2E и prekey стёрты, компьютеры отвязаны. **Резервная фраза остаётся**,
    пакет `transfer` остаётся. `410 transfer_expired` — QR старше 10 мин; `404 transfer_invalid` — заявки нет;
-   `409 key_in_use` — ключ уже чей-то. После `204` старый показывает «Перенесено» и по кнопке стирает базу и ключи.
+   `409 key_in_use` — ключ уже чей-то. После `204` старый показывает «Перенесено» и по кнопке стирает приложение целиком, как после установки (настройки,
+   ключи, код-пароль, файлы; Android — `clearApplicationUserData`, iOS — UserDefaults + Keychain + файлы и повтор при запуске).
 5. Новый на `committed`: `POST /v1/auth/challenge` → `POST /v1/auth/transfer/claim {nonce, public_key, challenge, signature,
    platform}`, подпись над `inly-transfer-v1\n<challenge>\n<public_key>\n<nonce>` → `200 {device_id, account_id, token,
    token_expires_at}`. Claim — один раз (потерян ответ → обычный `POST /v1/auth/token` этим ключом). `409 transfer_pending` — ждать.

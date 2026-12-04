@@ -101,4 +101,14 @@ class HistoryTransferTest {
         assertEquals("""{"contact_id":"c1","label":"Мама"}""", LabelsCipher.openWith(key, iv, ct))
         assertNull(LabelsCipher.openWith(LabelsCipher.newKey(), iv, ct))
     }
+
+    /** Имена контактов (ERR-0091): кадр `labels` доходит до читателя, id — в нижнем регистре. */
+    @Test
+    fun labelsFrameRoundTrip() {
+        val file = folder.newFile()
+        HistoryPackage.write(file, emptyMap(), null, now = 100, labels = mapOf("ABC" to "Мама"))
+        val labels = mutableMapOf<String, String>()
+        file.inputStream().use { HistoryPackage.read(it, null, labels = labels) }
+        assertEquals(mapOf("abc" to "Мама"), labels)
+    }
 }

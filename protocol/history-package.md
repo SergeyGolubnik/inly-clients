@@ -19,6 +19,8 @@
 - `{"type":"chat","contact_id":"<id моей строки контакта>","messages":[HistoryMessage…]}` — один кадр на чат.
 - `{"type":"file","contact_id":"…","message_id":"…","size":<байт>}` + байты файла вложения. Файлы — после всех chat, новые
   первыми, всего ≤ 300 МБ; остальные вложения приходят без файла (пузырь «файла нет»).
+- `{"type":"labels","labels":{"<contact_id>":"<имя>"}}` — имена контактов (метки и имена из книги), только перенос
+  (`kind: transfer`) и копия `.inlybak`; сразу после первого кадра. Получатель ставит имя контактам без своей метки (ERR-0091).
 - Неизвестный `type` пропускается (тело — по `size`, если есть).
 
 `HistoryMessage`: `id, client_id|null, outgoing, text|null, reply_to|null, forwarded, created_at, edited_at|null, deleted,

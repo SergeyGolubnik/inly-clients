@@ -90,6 +90,13 @@ final class TransferSendViewModel {
     /// Экран сканера открылся: разрешение камеры и запуск (как в «Связанных устройствах»).
     func startScanner() async {
         scanner.onCode = { [weak self] text in self?.scanned(text) }
+        #if DEBUG
+        // Пульт: код из аргумента запуска — на двух телефонах камерой не навести.
+        if let code = LaunchArgument.transferCode.value {
+            scanned(code)
+            return
+        }
+        #endif
         cameraAccess = await scanner.prepare()
         if cameraAccess == .granted { scanner.start() }
     }
