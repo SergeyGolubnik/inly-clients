@@ -43,6 +43,8 @@ struct AppRootView: View {
                 viewModel.sceneChanged(isActive: phase == .active)
                 // Блокировка (ADR-066): уход в фон запоминается, возврат блокирует по автоблокировке.
                 if phase == .background { container.appLock.movedToBackground() }
+                // Копия переписки раз в сутки (C-0065).
+                if phase == .background { container.chatBackup.onBackground() }
                 if phase == .active { container.appLock.movedToForeground() }
             }
             // Окно блокировки: экран кода или заставка в переключателе приложений, пока код задан.

@@ -55,6 +55,7 @@ import java.io.IOException
  * @param dispatchers диспетчеры: шаги сервиса идут по одному на последовательном диспетчере.
  * @property launchOptions отладочные флаги запуска.
  */
+@Suppress("TooManyFunctions") // шаги жизненного цикла листа и профиля — один сервис
 internal class StoredPushService(
     private val store: DataStore<Preferences>,
     private val system: PushSystem,
@@ -216,6 +217,10 @@ internal class StoredPushService(
             }
             sync(force = true)
         }
+    }
+
+    override fun resync() {
+        step { sync(force = true) }
     }
 
     /** Шаг сервиса: по порядку вызова и под замком. */

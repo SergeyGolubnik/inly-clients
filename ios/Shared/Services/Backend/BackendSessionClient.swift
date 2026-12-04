@@ -101,6 +101,11 @@ struct BackendSessionClient {
         return token
     }
 
+    /// Маршрут входа без токена (восстановление по фразе, C-0050): `POST` с телом JSON, ответ — объект.
+    func anonymousPost(_ path: String, body: [String: Any]) async throws -> [String: Any] {
+        try await perform("POST", path, body: body, bearer: nil)
+    }
+
     /// Одноразовый challenge сервера.
     private func authChallenge() async throws -> String {
         let object = try await perform("POST", BackendEndpoint.authChallenge, body: [:], bearer: nil)

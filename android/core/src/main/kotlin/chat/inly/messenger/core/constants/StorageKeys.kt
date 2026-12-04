@@ -208,5 +208,26 @@ public object StorageKeys {
 
         /** Токен доступа (24 ч), выданный сервером при входе по ключу. */
         public const val DEVICE_TOKEN: String = "device.token"
+
+        /** Ключ копии переписки MBK, 32 байта base64url (C-0065, ADR-070); создаётся при создании фразы. */
+        public const val BACKUP_KEY: String = "backup.mbk"
+
+        /** MBK, обёрнутый ключом фразы: JSON `{"iv","ct"}` (protocol/history-transfer.md § «Ключи»). */
+        public const val BACKUP_PHRASE_WRAP: String = "backup.phraseWrap"
+
+        /** Копия переписки выключена флажком: "true" / нет записи (по умолчанию вкл., ADR-070 § «Пересмотр»). */
+        public const val BACKUP_OFF: String = "backup.off"
+
+        /** Аккаунт Google для копии уже спрашивали (окно показывается само один раз): "true" / нет записи. */
+        public const val BACKUP_ASKED: String = "backup.asked"
+
+        /** Время последней удачной копии, unix-с. */
+        public const val BACKUP_LAST_AT: String = "backup.lastAt"
+
+        /** Вложения в копии: "true" / нет записи (по умолчанию выкл., ADR-070). */
+        public const val BACKUP_MEDIA: String = "backup.media"
+
+        /** Видео среди вложений копии: "true" / нет записи. */
+        public const val BACKUP_VIDEO: String = "backup.video"
     }
 }

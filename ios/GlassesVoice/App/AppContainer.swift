@@ -86,6 +86,12 @@ final class AppContainer {
     let router: AppCommandRouter
     /// Фабрика клиентов сервера.
     private let clients: any SessionClientMaking
+    /// Резервная фраза (C-0050): включить, выключить, восстановить учётную запись на этом телефоне.
+    let recovery: RecoveryService
+    /// Копия переписки в iCloud (C-0065, ADR-070).
+    let chatBackup: ChatBackup
+    /// Перенос на новый телефон по QR (C-0065).
+    let transfer: TransferService
 
     /// Собирает граф зависимостей (побочных эффектов нет — они в `launch()`).
     init(mode: Mode, settings: AppSettings, defaults: UserDefaults, clients: any SessionClientMaking,
@@ -163,6 +169,32 @@ final class AppContainer {
         }
         #endif
         messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication)
+        let backupKeys = BackupKeyStore()
+        let backupService = BackupService(keys: backupKeys, deviceID: { DeviceIdentity.shared.deviceId },
+                                          store: { [weak messages] in messages?.store })
+        let chatBackup = ChatBackup(service: backupService, keys: backupKeys, defaults: defaults)
+        self.chatBackup = chatBackup
+        recovery = RecoveryService(client: { [clients] in clients.makeBackendClient() },
+                                   backupKeys: backupKeys,
+                                   afterEnable: { [weak chatBackup] in await chatBackup?.onPhraseChanged() },
+                                   afterRecovery: { [weak messages, weak push, weak communication, weak chatBackup] in
+                                       messages?.recheckKeys?()
+                                       // Лента сразу: перед ней ключи E2E уходят на сервер (E2E_ONLY).
+                                       await messages?.sync()
+                                       await push?.sync(force: true)
+                                       await communication?.refresh()
+                                       // Переписка из копии в iCloud (C-0065) — экран показывает итог.
+                                       Task { await chatBackup?.restore() }
+                                   })
+        transfer = TransferService(client: { [clients] in clients.makeBackendClient() },
+                                   store: { [weak messages] in messages?.store },
+                                   afterReceive: { [weak messages, weak push, weak communication] in
+                                       messages?.recheckKeys?()
+                                       await messages?.sync()
+                                       await push?.sync(force: true)
+                                       await communication?.refresh()
+                                   },
+                                   afterSend: { [weak chatBackup] in chatBackup?.stopAfterTransfer() })
         thumbnails = AttachmentThumbnails(files: messages.store.files)
         let linkedDevices = LinkedDevicesService(client: { [clients] in clients.makeBackendClient() },
                                                  sendFrame: { [weak messages] frame in messages?.sendChannelFrame(frame) })
@@ -273,6 +305,7 @@ final class AppContainer {
                                   files: (live ? AttachmentFiles.defaultDirectory() : nil).map(AttachmentFiles.init(directory:)))
         let messages = MessagesService(backend: backend, store: store, channel: channel)
         messages.onKeysChanged = { [weak e2e] contactID in e2e?.forgetDevices(contactID ?? E2eEngine.selfName) }
+        messages.recheckKeys = { [weak e2e] in e2e?.recheck() }
         messages.onProfile = { [weak communication] id, version in communication?.setAvatarVersion(version, for: id) }
         messages.knowsContact = { [weak communication] id in communication?.contact(id: id) != nil }
         messages.onPinned = { [weak communication] contactID, messageID, pinned in

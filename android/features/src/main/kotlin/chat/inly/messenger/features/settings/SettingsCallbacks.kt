@@ -2,8 +2,8 @@
  * SettingsCallbacks.kt
  * Inly Android · Настройки · Намерения экрана
  *
- * Что делает: собирает намерения экрана Настроек: уведомления, язык, «Связанные устройства», «Удалить мои данные»,
- * оформление и инструкция.
+ * Что делает: собирает намерения экрана Настроек: уведомления, язык, «Связанные устройства», «Перенести на новый
+ * телефон», «Удалить мои данные», оформление и инструкция.
  * Зачем: лямбд больше пяти — одним параметром SettingsContent (architecture-ui.md).
  * Связи: создаёт SettingsScreen; читает SettingsContent.
  */
@@ -22,6 +22,7 @@ import chat.inly.messenger.services.settings.AppAppearance
  * @property onOpenLanguage системные настройки языка приложения.
  * @property onDeleteData «Удалить мои данные».
  * @property onOpenLinkedDevices «Связанные устройства».
+ * @property onOpenTransfer «Перенести на новый телефон» (C-0065).
  * @property onAppearanceChange выбрана тема оформления.
  * @property onOpenGuide «Как пользоваться приложением».
  */
@@ -33,6 +34,7 @@ internal data class SettingsCallbacks(
     val onOpenLanguage: () -> Unit = {},
     val onDeleteData: () -> Unit = {},
     val onOpenLinkedDevices: () -> Unit = {},
+    val onOpenTransfer: () -> Unit = {},
     val onAppearanceChange: (AppAppearance) -> Unit = {},
     val onOpenGuide: () -> Unit = {},
 )

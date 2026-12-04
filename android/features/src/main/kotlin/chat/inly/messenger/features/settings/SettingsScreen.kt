@@ -3,8 +3,9 @@
  * Inly Android · Настройки · Экран
  *
  * Что делает: экран вкладки «Настройки» в порядке iOS: профиль, звонки, сообщения и контакты (слоты из :app),
- * уведомления, оформление, подсказки (инструкция, оценка в Google Play), язык (Android 13+), конфиденциальность
- * и «Мои данные» с вопросом перед удалением и переходом к «Связанным устройствам».
+ * уведомления, оформление, подсказки (инструкция, оценка в Google Play), язык (Android 13+), блокировка, резервная
+ * фраза, копия переписки, конфиденциальность и «Мои данные» с вопросом перед удалением, переносом на новый телефон и
+ * переходом к «Связанным устройствам».
  * Зачем: разделы Фаз 4–6 и «Подсказки» как на iOS; разделы только Android стоят рядом со своими по смыслу;
  * системные экраны (настройки уведомлений, язык приложения) открывает экран, а не ViewModel
  * (.tech/conventions.md §2).
@@ -53,10 +54,13 @@ public fun SettingsScreen(
     viewModel: SettingsViewModel,
     onOpenGuide: () -> Unit,
     onOpenLinkedDevices: () -> Unit,
+    onOpenTransfer: () -> Unit,
     modifier: Modifier = Modifier,
     profile: @Composable () -> Unit = {},
     communication: @Composable () -> Unit = {},
     lock: @Composable () -> Unit = {},
+    recovery: @Composable () -> Unit = {},
+    backup: @Composable () -> Unit = {},
 ) {
     // Состояние экрана; сбор останавливается, когда экран не виден.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +82,7 @@ public fun SettingsScreen(
             onAppearanceChange = viewModel.look::setAppearance,
             onOpenGuide = onOpenGuide,
             onOpenLinkedDevices = onOpenLinkedDevices,
+            onOpenTransfer = onOpenTransfer,
         )
     }
     SettingsContent(
@@ -88,6 +93,8 @@ public fun SettingsScreen(
         profile = profile,
         communication = communication,
         lock = lock,
+        recovery = recovery,
+        backup = backup,
     )
     if (state.confirmsDelete) {
         InlyConfirmDialog(
@@ -114,6 +121,8 @@ internal fun SettingsContent(
     profile: @Composable () -> Unit = {},
     communication: @Composable () -> Unit = {},
     lock: @Composable () -> Unit = {},
+    recovery: @Composable () -> Unit = {},
+    backup: @Composable () -> Unit = {},
 ) {
     InlyScreenScaffold(modifier = modifier) {
         InlyText(text = stringResource(R.string.common_screen_settings), style = InlyTheme.typography.screenTitle)
@@ -132,12 +141,15 @@ internal fun SettingsContent(
         SettingsHelpSection(onOpenGuide = callbacks.onOpenGuide)
         if (showsLanguage) SettingsLanguageSection(onOpen = callbacks.onOpenLanguage)
         lock()
+        recovery()
+        backup()
         SettingsPrivacySection()
         SettingsMyDataSection(
             deleteTitle = state.deleteState.buttonTitle().resolve(),
             canDelete = state.deleteState.canDelete,
             onDelete = callbacks.onDeleteData,
             onOpenDevices = callbacks.onOpenLinkedDevices,
+            onOpenTransfer = callbacks.onOpenTransfer,
         )
     }
 }
@@ -174,6 +186,7 @@ private fun SettingsScreenPreview() {
             },
             onOpenGuide = {},
             onOpenLinkedDevices = {},
+            onOpenTransfer = {},
         )
     }
 }

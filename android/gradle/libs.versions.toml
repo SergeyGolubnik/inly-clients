@@ -21,6 +21,8 @@ androidxActivity = "1.13.0"
 androidxFragment = "1.8.9"
 androidxBiometric = "1.1.0"
 installReferrer = "2.2"
+# Доступ к скрытой папке приложения в Google Drive для копии переписки (C-0065, ADR-070): AuthorizationClient; 25.08.2026
+playServicesAuth = "22.0.0"
 androidxAnnotation = "1.11.0"
 androidxLifecycle = "2.11.0"
 androidxNavigation = "2.10.2"
@@ -72,6 +74,7 @@ kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 # `Task.await()` для задач Google Play services: токен FCM и окно отзыва Play (Фаза 6)
+play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
 kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "collectionsImmutable" }
 

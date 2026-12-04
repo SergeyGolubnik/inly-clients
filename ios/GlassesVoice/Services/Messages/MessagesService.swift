@@ -42,6 +42,8 @@ final class MessagesService {
     @ObservationIgnored var onAccount: ((DeviceChannelEvent) -> Void)?
     /// Ключи шифрования собеседника (nil — моих устройств) сменились (C-0049): кэш связок — заново.
     @ObservationIgnored var onKeysChanged: ((String?) -> Void)?
+    /// Учётная запись восстановлена по фразе (C-0050): ключи шифрования на сервере проверить заново.
+    @ObservationIgnored var recheckKeys: (() -> Void)?
     /// Общий закреп чата пришёл лентой (id контакта, id сообщения, закреплено; ставит контейнер — в ContactsStore).
     @ObservationIgnored var onPinned: ((String, String, Bool) -> Void)?
     /// Скачивать ли вложение этого вида сразу (ставит контейнер по «Данным и хранилищу» и сети; Ф9b).

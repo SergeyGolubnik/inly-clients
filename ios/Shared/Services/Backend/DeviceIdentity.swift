@@ -89,6 +89,47 @@ final class DeviceIdentity: @unchecked Sendable {
         return try await task.value
     }
 
+    /// Подпись произвольной строки входа (восстановление по фразе: `inly-recover-v1\n…`), base64url без `=`.
+    func sign(text: String) throws -> String {
+        Self.base64url(try key.sign(Data(text.utf8)))
+    }
+
+    /// Восстановление по фразе (C-0050): встаёт на место входа «один на всех» (параллельный запрос не зарегистрирует
+    /// новый ключ отдельной учётной записью), дождавшись идущего; прежние id и токен забываются, ключ устройства
+    /// заменяется новым, `work` отправляет восстановление этим ключом; удачный итог — id телефона и токен — сохраняется.
+    func recover(_ work: @escaping @Sendable () async throws -> (deviceID: String, token: String)) async throws {
+        // Задача восстановления вместо входа.
+        let task: Task<String, Error> = lock.withLock {
+            let previous = registration
+            let started = Task { [keys] in
+                _ = try? await previous?.value
+                KeychainStore.set("", account: keys.token)
+                KeychainStore.set("", account: keys.deviceId)
+                KeychainStore.set("", account: keys.key)
+                let result = try await work()
+                KeychainStore.set(result.deviceID, account: keys.deviceId)
+                KeychainStore.set(result.token, account: keys.token)
+                return result.token
+            }
+            registration = started
+            return started
+        }
+        defer {
+            lock.withLock { if registration == task { registration = nil } }
+        }
+        // Отмена вызывающего (экран переноса закрыт, C-0065) отменяет и работу восстановления.
+        _ = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+    }
+
+    /// Учётная запись ушла на новый телефон (C-0065): id, токен и ключ забыты — следующий запрос зарегистрирует
+    /// новое пустое устройство.
+    func forget() {
+        lock.lock(); defer { lock.unlock() }
+        KeychainStore.set("", account: keys.token)
+        KeychainStore.set("", account: keys.deviceId)
+        KeychainStore.set("", account: keys.key)
+    }
+
     /// После «Удалить мои данные»: токен забыт; следующий запрос зарегистрирует устройство тем же ключом.
     func reset() {
         lock.lock(); defer { lock.unlock() }

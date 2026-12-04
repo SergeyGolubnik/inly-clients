@@ -89,6 +89,10 @@ internal sealed interface AppRoute {
     @Serializable
     data object LinkedDevices : AppRoute
 
+    /** «Перенести на новый телефон» из Настроек → «Мои данные» (C-0065, ADR-070): сканер QR, перенос, стирание. */
+    @Serializable
+    data object Transfer : AppRoute
+
     /** Инструкция (онбординг заново) из Настроек: «Как пользоваться приложением», как лист на iOS. */
     @Serializable
     data object Guide : AppRoute

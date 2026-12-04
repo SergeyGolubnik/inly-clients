@@ -69,6 +69,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             recorder = AndroidVoiceRecorder(graph.appContext, config.scope, config.clock),
             player = AndroidVoicePlayer(graph.appContext, config.scope + config.dispatchers.main),
             calls = graph.callJournal,
+            recheckKeys = { e2e.engine.recheck() },
         )
     }
 

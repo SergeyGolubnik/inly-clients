@@ -3,7 +3,7 @@
  * Inly Android · Настройки · Подвью
  *
  * Что делает: раздел «Мои данные»: «Связанные устройства» (список устройств учётной записи), «Удалить мои данные на
- * сервере» (подпись показывает ход удаления) и что остаётся после удаления.
+ * сервере» (подпись показывает ход удаления), «Перенести на новый телефон» (C-0065) и что остаётся после удаления.
  * Зачем: политика Play и Data safety — удаление данных по запросу из приложения; привязка десктопа (C-0040) живёт
  * рядом с данными устройства.
  * Связи: SettingsContent; вопрос «Удалить?» показывает SettingsScreen. Аналог на iOS — SettingsMyDataSection.swift.
@@ -29,7 +29,7 @@ import chat.inly.messenger.designsystem.tokens.InlySpacing
 
 /**
  * Мои данные: [deleteTitle] — подпись кнопки; [canDelete] — кнопка доступна; [onOpenDevices] открывает «Связанные
- * устройства».
+ * устройства»; [onOpenTransfer] — «Перенести на новый телефон».
  */
 @Composable
 internal fun SettingsMyDataSection(
@@ -37,11 +37,18 @@ internal fun SettingsMyDataSection(
     canDelete: Boolean,
     onDelete: () -> Unit,
     onOpenDevices: () -> Unit,
+    onOpenTransfer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
         InlyOverlineHeader(title = stringResource(R.string.settings_data_header))
         InlyCard {
+            // Перенос учётной записи и переписки на новый телефон (C-0065, ADR-070) — над устройствами.
+            InlyFormLinkRow(
+                title = stringResource(R.string.transfer_settings_row),
+                icon = InlyIcon.QR_CODE,
+                onClick = onOpenTransfer,
+            )
             InlyFormLinkRow(
                 title = stringResource(R.string.linked_devices_title),
                 icon = InlyIcon.PHONE,
@@ -62,12 +69,14 @@ private fun SettingsMyDataSectionPreview() {
             canDelete = true,
             onDelete = {},
             onOpenDevices = {},
+            onOpenTransfer = {},
         )
         SettingsMyDataSection(
             deleteTitle = stringResource(R.string.settings_data_deleting),
             canDelete = false,
             onDelete = {},
             onOpenDevices = {},
+            onOpenTransfer = {},
         )
     }
 }

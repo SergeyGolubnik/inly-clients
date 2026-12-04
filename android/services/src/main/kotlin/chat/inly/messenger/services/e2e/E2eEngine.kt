@@ -77,6 +77,9 @@ internal class E2eEngine(
     var enabled: Boolean? = null
         private set
 
+    /** Проверить ключи на сервере при следующем обращении (восстановление по фразе стёрло их там, C-0050). */
+    suspend fun recheck() = lock.withLock { checkedAt = 0 }
+
     /** Ключи на сервере есть и свежие; E2E выключено — false. */
     suspend fun ready(): Boolean = lock.withLock { readyLocked() }
 

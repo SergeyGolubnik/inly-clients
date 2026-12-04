@@ -2,13 +2,15 @@
 //  SettingsScreen.swift
 //  Inly · Настройки
 //
-//  Что делает: лист «Настройки» — композиция разделов: тема оформления, коммуникация, уведомления, микрофон,
-//  конфиденциальность, мои данные; в DEBUG после семи касаний заголовка «Конфиденциальность» — разделы разработчика;
-//  «Готово» закрывает лист.
+//  Что делает: лист «Настройки» — композиция разделов: тема оформления, коммуникация (вместе с переносом на новый
+//  телефон), уведомления, микрофон, конфиденциальность, мои данные, блокировка, резервная фраза и копия переписки
+//  (C-0050, C-0065); в DEBUG после семи касаний заголовка «Конфиденциальность» — разделы разработчика; «Готово»
+//  закрывает лист.
 //  Зачем: MVVM (ADR-0009) — экран только собирает подвью, состояние и команды — у SettingsViewModel. Владелец,
 //  19.09: пользователю — ничего о сервере, ключах и режимах; только то, что он может менять сам.
 //  Inly без ИИ (ADR-025): разделов «Баланс», «Ассистент» и «Память» нет — их экраны убраны.
-//  Связи: SettingsViewModel, Settings*Section, DeveloperSettingsSections (DEBUG), OnboardingScreen (лист инструкции),
+//  Связи: SettingsViewModel, Settings*Section, SettingsRecoverySection, SettingsBackupSection, TransferSendScreen,
+//  RecoveryCreateScreen, DeveloperSettingsSections (DEBUG), OnboardingScreen (лист инструкции),
 //  AccessibilityID.settingsDone.
 //
 
@@ -29,14 +31,26 @@ struct SettingsScreen: View {
 
     /// Раздел «Блокировка» (C-0047): создаётся в init — ленивое создание в onAppear на iPhone оставляло nil (ERR-0085).
     @State private var lockSettings: AppLockSettingsViewModel?
+    /// Раздел «Резервная фраза» (C-0050): тоже создаётся в init (ERR-0085).
+    @State private var recoverySettings: RecoverySettingsViewModel
+    /// Открыт лист «Перенести на новый телефон» (C-0065).
+    @State private var isTransferPresented = false
 
+    /// Копия переписки (C-0065): раздел «Копия переписки».
+    private let backup: ChatBackup
+    /// Перенос на новый телефон (C-0065): лист по строке Настроек.
+    private let transfer: TransferService
     /// Открыт вкладкой внизу (15.10) — без «Готово»; иначе листом (превью, старые входы).
     private let isTab: Bool
 
-    /// Экран поверх готовой модели.
-    init(viewModel: SettingsViewModel, lock: AppLock, isTab: Bool = false) {
+    /// Экран поверх готовой модели; `recovery`, `backup` и `transfer` — сервисы резервной фразы, копии и переноса.
+    init(viewModel: SettingsViewModel, lock: AppLock, isTab: Bool = false, recovery: RecoveryService,
+         backup: ChatBackup, transfer: TransferService) {
         _viewModel = State(initialValue: viewModel)
         _lockSettings = State(initialValue: AppLockSettingsViewModel(lock: lock))
+        _recoverySettings = State(initialValue: RecoverySettingsViewModel(provider: recovery))
+        self.backup = backup
+        self.transfer = transfer
         self.isTab = isTab
     }
 
@@ -64,12 +78,22 @@ struct SettingsScreen: View {
                 } photoRow: {
                     SettingsProfilePhotoRow(viewModel: ProfilePhotoViewModel(container: container))
                 }
+                // Перенос на новый телефон — рядом со «Связанными устройствами» (C-0065): учётная запись уходит на новый.
+                Section {
+                    Button {
+                        isTransferPresented = true
+                    } label: {
+                        Label(L10n.Transfer.settingsRow, sova: InlySymbol.phone)
+                    }
+                }
                 SettingsNotificationsSection(isTipsEnabled: $viewModel.isPushTipsEnabled, footer: viewModel.notificationsFooter,
                                              systemSettingsURL: viewModel.notificationSettingsURL,
                                              showsEnable: viewModel.showsEnableNotifications, onEnable: viewModel.enableNotifications)
                 SettingsAppearanceSection(appearance: $viewModel.appearance)
                 SettingsHelpSection(reviewURL: viewModel.reviewURL, onOpenGuide: viewModel.openGuide)
                 if let lockSettings { SettingsLockSection(viewModel: lockSettings) }
+                SettingsRecoverySection(viewModel: recoverySettings)
+                SettingsBackupSection(backup: backup)
                 SettingsPrivacySection(policyURL: viewModel.privacyURL, onUnlockDeveloper: viewModel.unlockDeveloper)
                 if viewModel.showsMyDataSection {
                     SettingsMyDataSection(deleteTitle: viewModel.deleteState.buttonTitle,
@@ -94,9 +118,16 @@ struct SettingsScreen: View {
         .onAppear {
             viewModel.loadSecretDrafts()
         }
+        // Состояние резервной фразы (C-0050): грузим на экране — у секции формы задача могла не запуститься (ERR-0085).
+        .task { await recoverySettings.load() }
         // Ввод кода-пароля на весь экран (C-0047).
         .fullScreenCover(item: Binding(get: { pinFlow }, set: { lockSettings?.flow = $0 })) { flow in
             if let lockSettings { PinFlowScreen(flow: flow, viewModel: lockSettings) }
+        }
+        // Создание резервной фразы на весь экран (C-0050): у секции формы cover не показывается (ERR-0080).
+        .fullScreenCover(isPresented: Binding(get: { recoverySettings.isCreating },
+                                              set: { shown in if !shown { recoverySettings.finishCreate() } })) {
+            RecoveryCreateScreen(viewModel: recoverySettings.create) { recoverySettings.finishCreate() }
         }
         #if DEBUG
         .onChange(of: focusedSecret) { _, _ in viewModel.commitSecrets() }
@@ -105,6 +136,10 @@ struct SettingsScreen: View {
         .sheet(isPresented: $viewModel.isGuidePresented) {
             OnboardingScreen(onboarding: container.onboarding, onDone: viewModel.closeGuide)
         }
+        // Перенос на новый телефон (C-0065): лист поверх Настроек, новый телефон показывает QR.
+        .sheet(isPresented: $isTransferPresented) {
+            TransferSendScreen(viewModel: TransferSendViewModel(provider: transfer))
+        }
     }
 }
 
@@ -112,7 +147,8 @@ struct SettingsScreen: View {
 #Preview("Настройки") {
     // Контейнер превью.
     let container = AppContainer.preview()
-    SettingsScreen(viewModel: SettingsViewModel(container: container), lock: container.appLock)
+    SettingsScreen(viewModel: SettingsViewModel(container: container), lock: container.appLock,
+                   recovery: container.recovery, backup: container.chatBackup, transfer: container.transfer)
         .environment(container)
 }
 

@@ -33,6 +33,20 @@ enum HistoryUploader {
         return await upload(plain, kind: "history", deviceID: deviceID, publicKey: publicKey, client: client)
     }
 
+    /// Перенос на новый телефон (C-0065): пакет `kind=transfer` своему же `deviceID`, ключ пакета — ECIES на одноразовый
+    /// ключ `agreementKey` из QR нового телефона; true — загружен целиком.
+    static func sendTransfer(chats: [String: [ChatMessage]], files: AttachmentFiles?, deviceID: String, agreementKey: String,
+                             client: BackendSessionClient) async -> Bool {
+        let plain = FileManager.default.temporaryDirectory.appendingPathComponent("transfer-\(UUID().uuidString).plain")
+        defer { try? FileManager.default.removeItem(at: plain) }
+        do {
+            try write(chats: chats, files: files, to: plain)
+        } catch {
+            return false
+        }
+        return await upload(plain, kind: "transfer", deviceID: deviceID, publicKey: agreementKey, client: client)
+    }
+
     /// Снимок фото из книги `photos` (id контакта → миниатюра) устройству пакетом kind=photos (C-0043, ADR-057).
     static func sendPhotos(_ photos: [String: Data], deviceID: String, publicKey: String, client: BackendSessionClient) async -> Bool {
         let plain = FileManager.default.temporaryDirectory.appendingPathComponent("photos-\(UUID().uuidString).plain")
@@ -76,7 +90,9 @@ enum HistoryUploader {
     }
 
     /// Открытый текст пакета — кадры `u32 big-endian длина ‖ заголовок JSON ‖ тело`.
-    static func write(chats: [String: [ChatMessage]], files: AttachmentFiles?, to url: URL, now: Date = Date()) throws {
+    /// Копия в облаке (C-0065): `files` = nil, вложения — ссылками `refs` (кадры `file_ref`).
+    static func write(chats: [String: [ChatMessage]], files: AttachmentFiles?, to url: URL, now: Date = Date(),
+                      refs: [FileRef] = []) throws {
         FileManager.default.createFile(atPath: url.path, contents: nil)
         let out = try FileHandle(forWritingTo: url)
         defer { try? out.close() }
@@ -93,6 +109,7 @@ enum HistoryUploader {
             guard !sent.isEmpty else { continue }
             try frame(["type": "chat", "contact_id": contactID, "messages": sent.map(json)])
         }
+        for ref in refs { try frame(ref.frame) }
         guard let files else { return }
         var total = 0
         let withFiles = chats.values.joined().filter { $0.delivery == .sent && $0.attachment?.localFile != nil }

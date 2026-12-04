@@ -41,6 +41,11 @@ final class E2eEngine {
         self.now = now
     }
 
+    /// Проверить ключи на сервере при следующем обращении (восстановление по фразе стёрло их там, C-0050).
+    func recheck() {
+        checkedAt = .distantPast
+    }
+
     /// Ключи на сервере есть и свежие; E2E выключено — false.
     func ready() async -> Bool {
         let t = now()

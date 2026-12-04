@@ -74,6 +74,8 @@ internal object SettingsPreviewData {
     /** Удаление без сервера. */
     val eraser: DeviceDataEraser = object : DeviceDataEraser {
         override suspend fun erase(): BackendResult<Unit> = BackendResult.Success(Unit)
+
+        override suspend fun eraseLocal() = Unit
     }
 
     /** Тема без хранилища: выбор живёт только в превью. */

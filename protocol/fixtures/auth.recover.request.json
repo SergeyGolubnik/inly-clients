@@ -1,0 +1,8 @@
+{
+  "recovery_id": "BavT2acBTGFyiJJP4CJMGg",
+  "recovery_auth": "bRicw7dL3FB4ZqlWE7V5wOKwKftsJ-DqxQqDopC8A4I",
+  "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE",
+  "challenge": "Zm9vYmFy",
+  "signature": "MEUCIQ",
+  "platform": "android"
+}

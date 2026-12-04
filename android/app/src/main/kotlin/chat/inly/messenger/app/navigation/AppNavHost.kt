@@ -62,6 +62,9 @@ internal fun AppNavHost(
                     openLinkedDevices = {
                         navController.navigate(AppRoute.LinkedDevices) { launchSingleTop = true }
                     },
+                    openTransfer = {
+                        navController.navigate(AppRoute.Transfer) { launchSingleTop = true }
+                    },
                 ),
             )
         }
@@ -123,6 +126,9 @@ private fun NavGraphBuilder.communicationRoutes(
     }
     composable<AppRoute.LinkedDevices> {
         sheets.linkedDevices { navController.popBackStack() }
+    }
+    composable<AppRoute.Transfer> {
+        sheets.transfer { navController.popBackStack() }
     }
     composable<AppRoute.IncomingLink> {
         sheets.incomingLink { navController.popBackStack() }

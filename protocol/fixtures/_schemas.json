@@ -19,5 +19,10 @@
  "auth.register.request": "AuthRegisterRequest",
  "auth.register.response": "AuthRegisterResponse",
  "config.response": "SignedConfig",
- "config.payload": "ConfigPayload"
+ "config.payload": "ConfigPayload",
+ "auth.recover.request": "AuthRecoverRequest",
+ "recovery.set.request": "RecoverySetRequest",
+ "recovery.status.response": "RecoveryStatus",
+ "account.transfer.request": "AccountTransferRequest",
+ "auth.transfer.claim.request": "AuthTransferClaimRequest"
 }

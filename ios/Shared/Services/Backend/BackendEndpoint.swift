@@ -31,6 +31,16 @@ enum BackendEndpoint {
     static let log = "v1/log"
     /// «Удалить мои данные».
     static let delete = "v1/delete"
+    /// Восстановление учётной записи по резервной фразе (C-0050, ADR-069), без токена.
+    static let authRecover = "v1/auth/recover"
+    /// Резервная фраза телефона: `GET` состояние, `PUT` включить/заменить, `DELETE` выключить.
+    static let accountRecovery = "v1/account/recovery"
+    /// Перенос на новый телефон (C-0065): заявка старого (`POST`), отмена `DELETE …/{id}`, `POST …/{id}/commit`.
+    static let accountTransfer = "v1/account/transfer"
+    /// Состояние переноса для нового телефона без токена: `GET …/{nonce}`.
+    static let authTransfer = "v1/auth/transfer"
+    /// Новый телефон забирает учётную запись после commit.
+    static let authTransferClaim = "v1/auth/transfer/claim"
     /// Поиск ассистента в интернете и цены товаров (v1.1, ADR-0012).
     static let search = "v1/search"
     /// Профиль пуш-уведомлений устройства: токен APNs, разрешение, согласие, язык, регион, часовой пояс (26.09).

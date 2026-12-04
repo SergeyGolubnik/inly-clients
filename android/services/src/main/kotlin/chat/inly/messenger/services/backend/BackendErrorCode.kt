@@ -198,6 +198,27 @@ public enum class BackendErrorCode(public val raw: String) {
 
     /** Звонок уже принят на другом устройстве учётной записи. */
     ANSWERED_ELSEWHERE("answered_elsewhere"),
+
+    /** Резервная фраза не подходит: нет такой или уже использована (C-0050, ADR-069). */
+    RECOVERY_INVALID("recovery_invalid"),
+
+    /** Ключ устройства уже зарегистрирован — нужен новый. */
+    KEY_IN_USE("key_in_use"),
+
+    /** recovery_id занят — создать другую фразу. */
+    RECOVERY_TAKEN("recovery_taken"),
+
+    /** Резервная фраза — только у телефона. */
+    PHONE_ONLY("phone_only"),
+
+    /** Заявки на перенос нет, отменена, просрочена или использована (C-0065). */
+    TRANSFER_INVALID("transfer_invalid"),
+
+    /** Старый телефон ещё не передал учётную запись — ждать. */
+    TRANSFER_PENDING("transfer_pending"),
+
+    /** QR старше 10 минут — новый телефон покажет новый. */
+    TRANSFER_EXPIRED("transfer_expired"),
     ;
 
     /** Разбор кода из ответа сервера. */

@@ -24,6 +24,15 @@ public class FakeDeviceDataEraser(
     public var eraseCalls: Int = 0
         private set
 
+    /** Сколько раз стирали только телефон. */
+    public var eraseLocalCalls: Int = 0
+        private set
+
+    /** Считает стирание телефона. */
+    override suspend fun eraseLocal() {
+        eraseLocalCalls += 1
+    }
+
     /** Отдаёт заданный итог. */
     override suspend fun erase(): BackendResult<Unit> {
         eraseCalls += 1

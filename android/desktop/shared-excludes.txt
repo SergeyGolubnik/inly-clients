@@ -7,3 +7,6 @@ CallVideoSurface.kt
 /call/video/webrtc/
 # Блокировка (C-0047): хранилище на SharedPreferences, десктоп её пока не использует
 LocalAppLock.kt
+# Копия переписки (C-0065): доступ к Google Drive и Android-обвязка; общее ядро (BackupService, BackupFile) — на обеих
+DriveAccess.kt
+AndroidBackup.kt

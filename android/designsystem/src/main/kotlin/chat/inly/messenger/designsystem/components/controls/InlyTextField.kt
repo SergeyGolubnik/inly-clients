@@ -29,13 +29,21 @@ import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyRadius
 
-/** Поле короткого текста. `placeholder` — подсказка в пустом поле. */
+/**
+ * Поле короткого текста. `placeholder` — подсказка в пустом поле; `keyboardOptions` — своя клавиатура (слова резервной
+ * фразы — латиница без заглавных, C-0050).
+ */
 @Composable
 public fun InlyTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Words,
+        autoCorrectEnabled = false,
+        imeAction = ImeAction.Done,
+    ),
 ) {
     // Палитра темы: рамка в фокусе и курсор — акцент.
     val colors = InlyTheme.colors
@@ -45,11 +53,7 @@ public fun InlyTextField(
         modifier = modifier.fillMaxWidth(),
         textStyle = InlyTheme.typography.body,
         placeholder = { InlyText(text = placeholder, color = colors.textSecondary, maxLines = 1) },
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Words,
-            autoCorrectEnabled = false,
-            imeAction = ImeAction.Done,
-        ),
+        keyboardOptions = keyboardOptions,
         singleLine = true,
         shape = InlyRadius.languageChipShape,
         colors = OutlinedTextFieldDefaults.colors(

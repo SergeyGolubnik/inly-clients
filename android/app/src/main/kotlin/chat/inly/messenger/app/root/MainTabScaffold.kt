@@ -195,6 +195,7 @@ private val SHEET_ROUTES = listOf(
     AppRoute.ChatPrivacy::class,
     AppRoute.Storage::class,
     AppRoute.LinkedDevices::class,
+    AppRoute.Transfer::class,
     AppRoute.IncomingLink::class,
 )
 
@@ -205,6 +206,7 @@ private val SETTINGS_ROUTES = listOf(
     AppRoute.ChatPrivacy::class,
     AppRoute.Storage::class,
     AppRoute.LinkedDevices::class,
+    AppRoute.Transfer::class,
 )
 
 /** Экраны контактов: подсвечена вкладка «Чаты». */

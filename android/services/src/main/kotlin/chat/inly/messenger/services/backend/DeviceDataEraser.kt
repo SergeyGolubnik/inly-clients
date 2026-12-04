@@ -13,4 +13,10 @@ package chat.inly.messenger.services.backend
 public interface DeviceDataEraser {
     /** Стирает данные на сервере, затем на телефоне; отказ сервера — на телефоне ничего не стирается. */
     public suspend fun erase(): BackendResult<Unit>
+
+    /**
+     * Стирает данные только на телефоне, сервер не трогает: учётная запись перенесена на новый телефон (C-0065) —
+     * на сервере она теперь его. После — приложение как после установки.
+     */
+    public suspend fun eraseLocal()
 }

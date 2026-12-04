@@ -37,6 +37,10 @@ import chat.inly.messenger.services.backend.HttpBackendClient
 import chat.inly.messenger.services.backend.KeystoreDeviceKey
 import chat.inly.messenger.services.backend.OkHttpBackendTransport
 import chat.inly.messenger.services.backend.StoredDeviceDataEraser
+import chat.inly.messenger.services.backup.AndroidBackup
+import chat.inly.messenger.services.backup.BackupKeyStore
+import chat.inly.messenger.services.backup.BackupService
+import chat.inly.messenger.services.backup.DriveAccess
 import chat.inly.messenger.services.call.CallGraph
 import chat.inly.messenger.services.call.CallJournal
 import chat.inly.messenger.services.call.CallLauncher
@@ -80,6 +84,8 @@ import chat.inly.messenger.services.push.BackendPushTaps
 import chat.inly.messenger.services.push.PushService
 import chat.inly.messenger.services.push.PushTaps
 import chat.inly.messenger.services.push.StoredPushService
+import chat.inly.messenger.services.recovery.HttpRecoveryService
+import chat.inly.messenger.services.recovery.RecoveryService
 import chat.inly.messenger.services.settings.AppSettings
 import chat.inly.messenger.services.settings.AppearanceSettings
 import chat.inly.messenger.services.settings.DataStoreAppSettings
@@ -90,6 +96,8 @@ import chat.inly.messenger.services.storage.SecureStore
 import chat.inly.messenger.services.stub.stubBackendTransport
 import chat.inly.messenger.services.text.AndroidStringProvider
 import chat.inly.messenger.services.text.StringProvider
+import chat.inly.messenger.services.transfer.HttpTransferService
+import chat.inly.messenger.services.transfer.TransferService
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -99,6 +107,7 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -351,9 +360,72 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
         monotonic = android.os.SystemClock::elapsedRealtime,
     )
 
-    /** «Удалить мои данные». */
+    /** Резервная фраза (C-0050, ADR-069): включить, выключить, восстановить учётную запись на этом телефоне. */
+    public val recovery: RecoveryService by lazy {
+        HttpRecoveryService(
+            gateway = httpBackend.gateway,
+            anonymousPost = httpBackend.anonymousPost,
+            identity = identity,
+            backupKeys = backupKeys,
+            afterEnable = { backup.onPhraseChanged() },
+            afterRecovery = {
+                chat.recheckKeys()
+                // Лента сразу: перед ней ключи E2E уходят на сервер — иначе собеседники не могут писать (E2E_ONLY).
+                chat.messages.sync()
+                push.resync()
+                // Переписка из копии в облаке (C-0065): нужен доступ к Drive без окна — иначе ключ фразы ждёт экран.
+                config.scope.launch { backup.restore() }
+            },
+        )
+    }
+
+    /** Ключ копии переписки и его обёртка ключом фразы (C-0065, ADR-070). */
+    public val backupKeys: BackupKeyStore by lazy { BackupKeyStore(secureStore) }
+
+    /** Копия переписки в скрытой папке Google Drive пользователя (C-0065, ADR-070 § «Пересмотр»). */
+    public val backup: AndroidBackup by lazy {
+        AndroidBackup(
+            drive = DriveAccess(appContext),
+            client = OkHttpClient(),
+            store = secureStore,
+            keys = backupKeys,
+            service = BackupService(
+                messages = { chat.messages },
+                keys = backupKeys,
+                deviceId = { identity.deviceId()?.value },
+                tempDir = File(appContext.cacheDir, "backup"),
+                io = config.dispatchers.io,
+            ),
+            tempDir = File(appContext.cacheDir, "backup-drive"),
+        )
+    }
+
+    /** Приложение ушло в фон: копия переписки, если прошлой больше суток (не держит экран). */
+    public fun backupInBackground() {
+        config.scope.launch { backup.onBackground() }
+    }
+
+    /** Перенос учётной записи и переписки на новый телефон по QR (C-0065, ADR-070). */
+    public val transfer: TransferService by lazy {
+        HttpTransferService(
+            gateway = httpBackend.gateway,
+            anonymousPost = httpBackend.anonymousPost,
+            anonymousGet = httpBackend.anonymousGet,
+            identity = identity,
+            history = historyTransfer,
+            afterReceive = {
+                chat.recheckKeys()
+                chat.messages.sync()
+                push.resync()
+            },
+            // Новый телефон пишет копию под тем же device_id — этот больше не пишет (фраза без обёртки → NoPhrase).
+            afterSend = { backupKeys.dropPhraseWrap() },
+        )
+    }
+
+    /** «Удалить мои данные»; после переноса — стирание только телефона. */
     public val dataEraser: DeviceDataEraser =
-        StoredDeviceDataEraser(backend, settingsStore, avatars, chat.messages)
+        StoredDeviceDataEraser(backend, settingsStore, avatars, chat.messages, forget = { identity.forget() })
 
     /**
      * Звук разговора на одном маршруте: через него идёт звук звонка. Создаётся при первом разговоре; само создание

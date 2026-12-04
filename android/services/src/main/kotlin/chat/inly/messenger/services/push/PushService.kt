@@ -17,6 +17,7 @@ package chat.inly.messenger.services.push
 import kotlinx.coroutines.flow.StateFlow
 
 /** Пуши: согласие, разрешение и профиль на сервере. */
+@Suppress("TooManyFunctions") // шаги жизненного цикла листа и профиля — один сервис
 public interface PushService {
     /** Разрешение, согласие, лист и просьба системного запроса. */
     public val state: StateFlow<PushState>
@@ -65,6 +66,9 @@ public interface PushService {
 
     /** Корень показал системный запрос: просьба погашена (поворот экрана не покажет его второй раз). */
     public fun permissionRequestHandled()
+
+    /** Профиль пушей — на сервер сейчас, даже если не менялся (восстановление по фразе стёрло его там, C-0050). */
+    public fun resync() {}
 
     /** Ответ на системный запрос: отказ запоминается (лист больше не просит), профиль — на сервер. */
     public fun permissionAnswered(granted: Boolean)

@@ -26,6 +26,21 @@ internal object BackendEndpoint {
     /** Вход по ключу: новый токен известного устройства. */
     const val AUTH_TOKEN = "v1/auth/token"
 
+    /** Восстановление учётной записи по резервной фразе (C-0050, ADR-069), без токена. */
+    const val AUTH_RECOVER = "v1/auth/recover"
+
+    /** Перенос на новый телефон по QR (C-0065, ADR-070): `POST` заявка, `/{id}` отмена, `/{id}/commit` передать. */
+    const val ACCOUNT_TRANSFER = "v1/account/transfer"
+
+    /** Перенос по QR: `GET /{nonce}` — состояние для нового телефона, без токена. */
+    const val AUTH_TRANSFER = "v1/auth/transfer"
+
+    /** Перенос по QR: новый телефон получает токен после commit, без токена. */
+    const val AUTH_TRANSFER_CLAIM = "v1/auth/transfer/claim"
+
+    /** Резервная фраза телефона: `GET` состояние, `PUT` включить/заменить, `DELETE` выключить. */
+    const val ACCOUNT_RECOVERY = "v1/account/recovery"
+
     /** «Удалить мои данные». */
     const val DELETE = "v1/delete"
 

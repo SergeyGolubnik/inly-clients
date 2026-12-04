@@ -28,6 +28,12 @@ internal class KeystoreDeviceKey : DeviceKey {
         sign()
     }
 
+    /** Стирает запись: следующее обращение создаст новый ключ (восстановление по фразе, C-0050). */
+    @Synchronized
+    override fun rotate() {
+        KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
+    }
+
     /** Запись ключа; нет — создаётся. */
     @Synchronized
     private fun entry(): KeyStore.PrivateKeyEntry {

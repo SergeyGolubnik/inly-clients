@@ -19,6 +19,8 @@ import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
@@ -31,7 +33,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.app.debug.launchOptionsOf
 import chat.inly.messenger.app.di.InlyViewModelFactory
@@ -42,10 +46,18 @@ import chat.inly.messenger.app.root.AppRoot
 import chat.inly.messenger.app.share.ShareIntents
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.lock.AppLockScreen
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** Экран-вход приложения. */
 class MainActivity : FragmentActivity() {
+    /** Окно Google «выберите аккаунт для копии переписки» (C-0065): ответ — сервису копии. */
+    private val driveConsent =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            val backup = (application as InlyApplication).container.services.backup
+            lifecycleScope.launch { backup.onConsent(result.data) }
+        }
+
     /** Показывает корень интерфейса; тема следует за темой системы. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +70,7 @@ class MainActivity : FragmentActivity() {
         val factory = InlyViewModelFactory.from(app.container)
         // Пересоздание (поворот, тема) повторяет старый интент — просьба ярлыка уже забрана.
         if (savedInstanceState == null) adoptLaunchIntent(intent)
+        askBackupAccount(app)
         setContent {
             // Выбор темы в Настройках: «как в системе», светлая или тёмная — приложение перекрашивается сразу.
             val choice by app.container.services.appearance.appearance.collectAsState()
@@ -123,8 +136,25 @@ class MainActivity : FragmentActivity() {
             inForeground = false
             services.appLock.movedToBackground()
             services.chat.messages.deactivate()
+            // Копия переписки раз в сутки (C-0065): после того как история записана на диск.
+            services.backupInBackground()
         }
         super.onStop()
+    }
+
+    /**
+     * Копия переписки включена по умолчанию (C-0065, ADR-070): когда появилась резервная фраза, один раз показать окно
+     * Google выбора аккаунта; отказ — копия ждёт кнопки в Настройках.
+     */
+    private fun askBackupAccount(app: InlyApplication) {
+        val backup = app.container.services.backup
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                backup.askAccount.filter { it }.collect {
+                    backup.connect()?.let { driveConsent.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
+                }
+            }
+        }
     }
 
     /** Приложение уже открыто, пришёл интент ярлыка, плитки или касания пуша (Activity — `singleTop`). */

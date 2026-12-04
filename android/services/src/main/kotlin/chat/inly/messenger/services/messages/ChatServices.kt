@@ -33,4 +33,5 @@ public class ChatServices(
     public val recorder: VoiceRecorder,
     public val player: VoicePlayer,
     public val calls: CallJournal = NoCallJournal,
+    internal val recheckKeys: suspend () -> Unit = {},
 )

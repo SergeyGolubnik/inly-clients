@@ -60,6 +60,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.kotlinx.coroutines.play.services)
+    // Копия переписки в Google Drive (C-0065): AuthorizationClient, scope drive.appdata
+    implementation(libs.play.services.auth)
 
     // Общие фейки отдают те же потоки и модели, что и боевые сервисы.
     testFixturesImplementation(libs.kotlinx.coroutines.core)

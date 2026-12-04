@@ -135,6 +135,8 @@ enum AccessibilityID {
     static let onboardingSkip = "onboardingSkip"
     /// Кнопка «Далее» / «Начать» онбординга.
     static let onboardingNext = "onboardingNext"
+    /// Кнопка «У меня есть резервная фраза» на последней странице онбординга (C-0050, Ф4b).
+    static let onboardingRestore = "onboardingRestore"
 
     /// Причина показа листа «Баланс».
     static let paywallReason = "paywallReason"

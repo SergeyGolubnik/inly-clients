@@ -20,6 +20,7 @@ import chat.inly.messenger.app.messages.ChatOpenViewModel
 import chat.inly.messenger.app.root.RootLinks
 import chat.inly.messenger.app.root.RootViewModel
 import chat.inly.messenger.app.share.ShareRequestsViewModel
+import chat.inly.messenger.features.backup.BackupSettingsViewModel
 import chat.inly.messenger.features.communication.call.CallViewModel
 import chat.inly.messenger.features.communication.callsetup.CallSetupViewModel
 import chat.inly.messenger.features.communication.chat.ChatDependencies
@@ -38,8 +39,12 @@ import chat.inly.messenger.features.lock.AppLockSettingsViewModel
 import chat.inly.messenger.features.lock.AppLockViewModel
 import chat.inly.messenger.features.onboarding.OnboardingViewModel
 import chat.inly.messenger.features.pushconsent.PushConsentViewModel
+import chat.inly.messenger.features.recovery.RecoveryRestoreViewModel
+import chat.inly.messenger.features.recovery.RecoverySettingsViewModel
 import chat.inly.messenger.features.settings.SettingsViewModel
 import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
+import chat.inly.messenger.features.transfer.TransferReceiveViewModel
+import chat.inly.messenger.features.transfer.TransferSendViewModel
 
 /** Фабрика ViewModel приложения. */
 internal object InlyViewModelFactory {
@@ -58,6 +63,14 @@ internal object InlyViewModelFactory {
         // Блокировка кодом (C-0047): экран блокировки и раздел Настроек.
         initializer { AppLockViewModel(container.services.appLock) }
         initializer { AppLockSettingsViewModel(container.services.appLock, container.biometric::canUse) }
+        // Резервная фраза (C-0050): раздел Настроек и восстановление учётной записи при первом входе.
+        initializer { RecoverySettingsViewModel(container.services.recovery) }
+        initializer { RecoveryRestoreViewModel(container.services.recovery, container.services.backup) }
+        // Копия переписки (C-0065): раздел Настроек.
+        initializer { BackupSettingsViewModel(container.services.backup) }
+        // Перенос на новый телефон по QR (C-0065, ADR-070): новый телефон показывает QR, старый сканирует.
+        initializer { TransferReceiveViewModel(container.services.transfer) }
+        initializer { TransferSendViewModel(container.services.transfer, container.services.dataEraser) }
         communicationViewModels(container)
         settingsCommunicationViewModels(container)
         callSetupViewModel(container)

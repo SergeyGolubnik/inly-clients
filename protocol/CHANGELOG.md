@@ -2,6 +2,15 @@
 # CHANGELOG протокола Inly
 Формат: `версия · дата · что`, новые сверху. Дата — из `date`.
 
+## v0 · 2026-12-04 · C-0065 — копия в скрытой папке облака
+- v0 · 2026-12-04 · ADR-070 § «Пересмотр»: место `.inlybak` — iCloud-контейнер `iCloud.chat.inly.messenger` (iOS) и Google Drive `appDataFolder` (Android), копия включена по умолчанию; iPhone ↔ Android без старого телефона — только перенос по QR
+
+## v0 · 2026-12-03 · C-0065 — переписка на новом телефоне
+- v0 · 2026-12-03 · ADR-070: `protocol/history-transfer.md`; `POST /v1/account/transfer`, `DELETE …/{id}`, `POST …/{id}/commit`, `GET /v1/auth/transfer/{nonce}`, `POST /v1/auth/transfer/claim`; `kind: transfer` в `/v1/devices/history`; коды `transfer_invalid`, `transfer_pending`, `transfer_expired`; QR `inly://transfer?v=1&k&n&e` (e — одноразовый ключ шифрования пакета); формат копии `.inlybak` в папке, выбранной пользователем (клиенты, сервер не участвует)
+
+## v0 · 2026-12-03 · C-0050 — резервная фраза
+- v0 · 2026-12-03 · ADR-069: `protocol/recovery.md`; `GET|PUT|DELETE /v1/account/recovery`, `POST /v1/auth/recover`; коды `recovery_invalid`, `key_in_use`, `recovery_taken`, `phone_only`; токены, выданные до восстановления, — `401 device_revoked`
+
 ## v0 · 2026-12-02 · C-0064 — самовосстановление E2E
 - v0 · 2026-12-02 · ADR-068: `POST /v1/messages/{id}/retry` (получатель не расшифровал), `GET /v1/messages/retries`, `POST /v1/messages/{id}/reseal` (новый конверт одному устройству, сообщение получает новый seq); схемы MessageRetries, MessageRetryQueued, MessageResealRequest, MessageResealed; e2e.md § «Самовосстановление»
 

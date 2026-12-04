@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,6 +42,8 @@ import chat.inly.messenger.app.navigation.SettingsNavigation
 import chat.inly.messenger.app.share.ShareRequestsViewModel
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.features.backup.BackupSettingsSection
+import chat.inly.messenger.features.backup.BackupSettingsViewModel
 import chat.inly.messenger.features.communication.chats.ChatsScreen
 import chat.inly.messenger.features.communication.chats.ChatsViewModel
 import chat.inly.messenger.features.communication.profile.ProfileSection
@@ -53,8 +56,14 @@ import chat.inly.messenger.features.onboarding.OnboardingScreen
 import chat.inly.messenger.features.onboarding.OnboardingViewModel
 import chat.inly.messenger.features.pushconsent.PushConsentScreen
 import chat.inly.messenger.features.pushconsent.PushConsentViewModel
+import chat.inly.messenger.features.recovery.RecoveryRestoreScreen
+import chat.inly.messenger.features.recovery.RecoveryRestoreViewModel
+import chat.inly.messenger.features.recovery.RecoverySettingsSection
+import chat.inly.messenger.features.recovery.RecoverySettingsViewModel
 import chat.inly.messenger.features.settings.SettingsScreen
 import chat.inly.messenger.features.settings.SettingsViewModel
+import chat.inly.messenger.features.transfer.TransferReceiveScreen
+import chat.inly.messenger.features.transfer.TransferReceiveViewModel
 
 /** Корень интерфейса. `factory` создаёт ViewModel из контейнера приложения. */
 @Composable
@@ -73,7 +82,7 @@ internal fun AppRoot(factory: ViewModelProvider.Factory, modifier: Modifier = Mo
         onChatHandled = viewModel<ChatOpenViewModel>(factory = factory)::onHandled,
         requestedCall = viewModel<CallOpenViewModel>(factory = factory).requested.collectAsStateWithLifecycle().value,
         onCallHandled = viewModel<CallOpenViewModel>(factory = factory)::onHandled,
-        onboarding = { OnboardingScreen(viewModel = viewModel<OnboardingViewModel>(factory = factory)) },
+        onboarding = onboardingSlot(factory),
         pushConsent = { PushConsentScreen(viewModel = viewModel<PushConsentViewModel>(factory = factory)) },
         chats = { openInvite, openContact, callByLink, openMessage ->
             ChatsScreen(
@@ -101,6 +110,7 @@ private fun settingsSlot(factory: ViewModelProvider.Factory): @Composable (Setti
             viewModel = viewModel<SettingsViewModel>(factory = factory),
             onOpenGuide = navigation.openGuide,
             onOpenLinkedDevices = navigation.openLinkedDevices,
+            onOpenTransfer = navigation.openTransfer,
             profile = { ProfileSection(viewModel = viewModel<ProfileViewModel>(factory = factory)) },
             communication = {
                 SettingsCommunicationSection(
@@ -112,8 +122,52 @@ private fun settingsSlot(factory: ViewModelProvider.Factory): @Composable (Setti
             },
             // Блокировка кодом (C-0047).
             lock = { AppLockSettingsSection(viewModel = viewModel<AppLockSettingsViewModel>(factory = factory)) },
+            // Резервная фраза (C-0050).
+            recovery = { RecoverySettingsSection(viewModel = viewModel<RecoverySettingsViewModel>(factory = factory)) },
+            // Копия переписки (C-0065).
+            backup = { BackupSettingsSection(viewModel = viewModel<BackupSettingsViewModel>(factory = factory)) },
         )
     }
+
+/**
+ * Онбординг первого запуска: восстановление учётной записи по резервной фразе (C-0050, ADR-069) и перенос с другого
+ * телефона по QR (C-0065, ADR-070). Оба экрана открываются поверх онбординга; итог завершает его как кнопка «Начать».
+ */
+private fun onboardingSlot(factory: ViewModelProvider.Factory): @Composable () -> Unit = {
+    // ViewModel онбординга: его же завершает восстановление, как кнопка «Начать» на последней странице.
+    val onboarding = viewModel<OnboardingViewModel>(factory = factory)
+    // Открыт экран восстановления поверх онбординга.
+    var restoring by rememberSaveable { mutableStateOf(false) }
+    // Открыт экран переноса с другого телефона поверх онбординга.
+    var transferring by rememberSaveable { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        OnboardingScreen(
+            viewModel = onboarding,
+            onRestore = { restoring = true },
+            onTransfer = { transferring = true },
+        )
+        if (restoring) {
+            RecoveryRestoreScreen(
+                viewModel = viewModel<RecoveryRestoreViewModel>(factory = factory),
+                onCancel = { restoring = false },
+                onDone = {
+                    restoring = false
+                    onboarding.onNextClick()
+                },
+            )
+        }
+        if (transferring) {
+            TransferReceiveScreen(
+                viewModel = viewModel<TransferReceiveViewModel>(factory = factory),
+                onCancel = { transferring = false },
+                onDone = {
+                    transferring = false
+                    onboarding.onNextClick()
+                },
+            )
+        }
+    }
+}
 
 /** Есть содержимое от «Поделиться»: корень открывает выбор получателя. */
 @Composable

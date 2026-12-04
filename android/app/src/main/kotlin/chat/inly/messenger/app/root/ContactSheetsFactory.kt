@@ -36,6 +36,8 @@ import chat.inly.messenger.features.communication.settings.storage.StorageViewMo
 import chat.inly.messenger.features.communication.share.ShareScreen
 import chat.inly.messenger.features.settings.devices.LinkedDevicesScreen
 import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
+import chat.inly.messenger.features.transfer.TransferSendScreen
+import chat.inly.messenger.features.transfer.TransferSendViewModel
 
 /** Экраны «Общения» поверх вкладок: каждый показ получает свою ViewModel записи навигации. */
 internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = ContactSheets(
@@ -89,6 +91,9 @@ internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = 
     },
     linkedDevices = { onBack ->
         LinkedDevicesScreen(viewModel = viewModel<LinkedDevicesViewModel>(factory = factory), onBack = onBack)
+    },
+    transfer = { onBack ->
+        TransferSendScreen(viewModel = viewModel<TransferSendViewModel>(factory = factory), onBack = onBack)
     },
     incomingLink = { onClose ->
         IncomingLinkScreen(viewModel = viewModel<IncomingLinkViewModel>(factory = factory), onClose = onClose)

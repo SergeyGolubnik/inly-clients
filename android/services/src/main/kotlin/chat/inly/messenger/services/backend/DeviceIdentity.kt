@@ -90,7 +90,29 @@ internal class DeviceIdentity(
         }
     }
 
-    /** base64url без `=`. */
+    /** Подпись произвольной строки входа (восстановление по фразе: `inly-recover-v1\n…`), base64url без `=`. */
+    suspend fun signText(text: String): String = withContext(dispatchers.io) { b64(key.sign(text.toByteArray())) }
+
+    /**
+     * Восстановление по фразе (C-0050): под замком входа (параллельный запрос не зарегистрирует новый ключ отдельной
+     * учётной записью) прежние id и токен забываются, ключ устройства заменяется новым, [send] отправляет
+     * восстановление с этим ключом; удачный итог — пара (id телефона, токен) — сохраняется.
+     */
+    suspend fun recover(send: suspend () -> BackendResult<Pair<String, String>>): BackendResult<Unit> =
+        registrationLock.withLock {
+            withContext(dispatchers.io) {
+                store.set(StorageKeys.Secure.DEVICE_TOKEN, null)
+                store.set(StorageKeys.Secure.DEVICE_ID, null)
+                key.rotate()
+            }
+            send().map { (deviceId, token) ->
+                withContext(dispatchers.io) {
+                    store.set(StorageKeys.Secure.DEVICE_ID, deviceId)
+                    store.set(StorageKeys.Secure.DEVICE_TOKEN, token)
+                }
+            }
+        }
+
     /** Забыть устройство (отвязка десктопа, C-0040): следующий запрос зарегистрирует ключ заново новым устройством. */
     suspend fun forget() {
         registrationLock.withLock {
@@ -101,5 +123,6 @@ internal class DeviceIdentity(
         }
     }
 
+    /** base64url без `=`. */
     private fun b64(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 }

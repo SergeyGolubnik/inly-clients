@@ -96,6 +96,17 @@ internal class HttpBackendClient(
         identity.tokenOrRegister(::register)
     }
 
+    /**
+     * Маршруты входа без токена (восстановление по фразе, C-0050): `POST` с телом JSON. Свойство, а не метод: у класса
+     * предел функций (detekt).
+     */
+    val anonymousPost: suspend (String, String) -> BackendResult<String> = { path, body -> post(path, body) }
+
+    /** Маршруты без токена: `GET` (опрос переноса по QR, C-0065). */
+    val anonymousGet: suspend (String) -> BackendResult<String> = { path ->
+        send(BackendRequest(method = "GET", url = url(path)))
+    }
+
     /** Запрос с токеном устройства и разбор удачного ответа в [strategy]; [timeoutSeconds] — свой срок. */
     private suspend fun <T> request(
         method: String,

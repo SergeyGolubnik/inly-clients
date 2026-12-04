@@ -21,4 +21,7 @@ internal interface DeviceKey {
 
     /** Закрытый ключ для ECDH (метки от телефона, C-0040); `null` — ключ в Keystore и не нужен (телефон). */
     fun agreementKey(): java.security.PrivateKey? = null
+
+    /** Новый ключ вместо прежнего (восстановление по фразе, C-0050); по умолчанию менять нечего. */
+    fun rotate() = Unit
 }

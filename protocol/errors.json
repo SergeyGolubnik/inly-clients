@@ -846,6 +846,67 @@
     "POST /v1/messages/attachments"
    ],
    "description_ru": "Порог перехода (E2E_ONLY, e2e.md): у собеседника есть ключи — открытое не принимается; обновить связки, зашифровать и повторить. Ключей нет — peer_outdated"
+  },
+  {
+   "code": "recovery_invalid",
+   "http": 401,
+   "where": [
+    "POST /v1/auth/recover"
+   ],
+   "description_ru": "Резервная фраза не подходит: нет такой или уже использована (ADR-069)"
+  },
+  {
+   "code": "key_in_use",
+   "http": 409,
+   "where": [
+    "POST /v1/auth/recover",
+    "POST /v1/account/transfer",
+    "POST /v1/account/transfer/{id}/commit"
+   ],
+   "description_ru": "Ключ устройства уже зарегистрирован — создать новый ключ и повторить"
+  },
+  {
+   "code": "recovery_taken",
+   "http": 409,
+   "where": [
+    "PUT /v1/account/recovery"
+   ],
+   "description_ru": "recovery_id занят другой учётной записью — создать новую фразу"
+  },
+  {
+   "code": "phone_only",
+   "http": 403,
+   "where": [
+    "/v1/account/recovery",
+    "/v1/account/transfer"
+   ],
+   "description_ru": "Резервная фраза — только у телефона; привязанный компьютер её не видит (ADR-069)"
+  },
+  {
+   "code": "transfer_invalid",
+   "http": 401,
+   "where": [
+    "POST /v1/auth/transfer/claim",
+    "GET /v1/auth/transfer/{nonce}",
+    "POST /v1/account/transfer/{id}/commit"
+   ],
+   "description_ru": "Заявки на перенос нет, она отменена, просрочена или уже использована (404 в GET и commit) — начать перенос заново (ADR-070)"
+  },
+  {
+   "code": "transfer_pending",
+   "http": 409,
+   "where": [
+    "POST /v1/auth/transfer/claim"
+   ],
+   "description_ru": "Старый телефон ещё не передал учётную запись — ждать (опрос GET /v1/auth/transfer/{nonce})"
+  },
+  {
+   "code": "transfer_expired",
+   "http": 410,
+   "where": [
+    "POST /v1/account/transfer/{id}/commit"
+   ],
+   "description_ru": "QR старше 10 минут — новый телефон показывает новый QR"
   }
  ]
 }

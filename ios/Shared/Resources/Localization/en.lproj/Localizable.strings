@@ -477,7 +477,7 @@
 /* «Мой QR»: выбрать контакт iPhone и отправить ему приглашение в «Сообщениях» */
 "invite.sendToContact" = "Send to a contact";
 /* Подсказка: контакты привязаны к iPhone */
-"invite.tiedToPhone" = "Contacts are stored on this iPhone. On a new phone, add them again by QR code.";
+"invite.tiedToPhone" = "Contacts belong to your account: “Move to a new phone” or your recovery phrase takes them to a new phone.";
 /* Поле «Как вас называть?» */
 "invite.name.title" = "Your name";
 /* Подсказка поля имени и запасное имя */
@@ -1004,3 +1004,189 @@
 "settings.lock.timeout.1m" = "After 1 minute";
 "settings.lock.timeout.5m" = "After 5 minutes";
 "settings.lock.timeout.1h" = "After 1 hour";
+
+/* ═══ recovery — Резервная фраза: Настройки, создание, восстановление (C-0050, ADR-069) ═══ */
+/* «У меня есть резервная фраза» — кнопка на последней странице онбординга (C-0050, Ф4b) */
+"recovery.onboarding.restore" = "I have a recovery phrase";
+/* «Резервная фраза» — заголовок раздела Настроек, SettingsRecoverySection */
+"recovery.settings.header" = "Recovery phrase";
+/* «Создана 3 дек. 2026» — состояние раздела, дата уже отформатирована */
+"recovery.settings.status.created" = "Created %@";
+/* «Не создана» — состояние раздела */
+"recovery.settings.status.none" = "Not created";
+/* «Создать фразу» — кнопка, когда фразы нет */
+"recovery.settings.action.create" = "Create phrase";
+/* «Создать новую» — кнопка, когда фраза есть */
+"recovery.settings.action.recreate" = "Create a new phrase";
+/* «Выключить» — кнопка, когда фраза есть */
+"recovery.settings.action.disable" = "Turn off";
+/* Подвал раздела: что даёт фраза (C-0050) */
+"recovery.settings.footer" = "Twelve words restore your account on a new phone, and with chat backup on — your chats too.";
+/* Состояние фразы не загрузилось */
+"recovery.settings.failed" = "Couldn't load the recovery phrase. Check your connection.";
+/* Подтверждение «Выключить»: заголовок */
+"recovery.settings.disable.title" = "Turn off the recovery phrase?";
+/* Подтверждение «Выключить»: пояснение */
+"recovery.settings.disable.message" = "You won't be able to restore your account with these words.";
+/* Выключить не удалось */
+"recovery.settings.disable.failed" = "Couldn't turn off the phrase. Check your connection.";
+/* Заголовок потока создания фразы */
+"recovery.create.title" = "Recovery phrase";
+/* Создание, шаг 1: заголовок */
+"recovery.create.intro.title" = "Save 12 words";
+/* Создание, шаг 1: пояснение */
+"recovery.create.intro.text" = "12 words bring your account back on a new phone. Write them down on paper and keep them like the key to your flat. Chats are not restored — they stay only on the devices.";
+/* Создание, шаг 2: заголовок со словами */
+"recovery.create.words.title" = "Your 12 words";
+/* Создание, шаг 2: пояснение */
+"recovery.create.words.text" = "Write them down in order on paper. Don't photograph them or send them in messages — paper only.";
+/* Создание, шаг 3: заголовок проверки */
+"recovery.create.check.title" = "Check yourself";
+/* Создание, шаг 3: пояснение (%@ — номера слов, «3, 7, 9») */
+"recovery.create.check.text" = "Enter words %@ to check you saved the phrase.";
+/* Поле проверки: подсказка в пустом поле */
+"recovery.create.check.placeholder" = "Word";
+/* Создание, шаг 3: неверное слово (%lld — номер слова) */
+"recovery.create.check.error" = "Wrong word %lld. Check the word and its number.";
+/* Включить фразу на сервере не удалось */
+"recovery.create.check.failed" = "Couldn't save the phrase. Check your connection.";
+/* «Проверить» — кнопка шага проверки */
+"recovery.create.action.submit" = "Check";
+/* Создание, шаг 4: заголовок «Готово» */
+"recovery.create.done.title" = "The phrase is created";
+/* Создание, шаг 4: пояснение */
+"recovery.create.done.text" = "Keep the 12 words safe — the phrase brings your account back on a new phone.";
+/* Заглушка при записи экрана: слова скрыты */
+"recovery.create.cover.captured" = "Screen recording — words are hidden";
+/* Заглушка, когда приложение не на экране: слова скрыты */
+"recovery.create.cover.inactive" = "The words are hidden while Inly is in the background";
+/* Заголовок экрана восстановления */
+"recovery.restore.title" = "Restore by phrase";
+/* Восстановление: пояснение над полями */
+"recovery.restore.intro" = "Enter the 12 words in order. You can paste the whole phrase into the first field.";
+/* Подпись поля восстановления (%lld — номер слова) */
+"recovery.restore.word" = "Word %lld";
+/* Подсказка в пустом поле восстановления */
+"recovery.restore.placeholder" = "Enter word";
+/* «Восстановить» — главная кнопка */
+"recovery.restore.action.restore" = "Restore";
+/* Введено не 12 слов */
+"recovery.restore.error.count" = "Enter all 12 words";
+/* Слова нет в словаре (%lld — номер слова) */
+"recovery.restore.error.word" = "Check word %lld — it's not in the list";
+/* Контрольная сумма не сходится */
+"recovery.restore.error.checksum" = "Check the words and their order";
+/* Сервер: фраза не подходит или уже использована */
+"recovery.restore.error.invalid" = "This phrase doesn't fit or has already been used";
+/* Сервер: слишком много попыток */
+"recovery.restore.error.rateLimited" = "Too many attempts, try again in an hour";
+/* Сеть или прочий отказ */
+"recovery.restore.error.network" = "No connection";
+/* Восстановление удалось: заголовок */
+"recovery.restore.done.title" = "Account restored";
+/* Восстановление удалось: пояснение */
+"recovery.restore.done.text" = "The old phrase no longer works — write down a new one.";
+/* «Записать новую» — кнопка после восстановления */
+"recovery.restore.action.newPhrase" = "Write a new one";
+/* «Позже» — кнопка после восстановления */
+"recovery.restore.action.later" = "Later";
+
+/* ═══ backup — Копия переписки в iCloud (C-0065, ADR-070) ═══ */
+/* «Копия переписки» — заголовок раздела Настроек */
+"backup.header" = "Chat backup";
+/* Переключатель раздела «Копия переписки» */
+"backup.toggle" = "Back up chats";
+/* Копия создаётся прямо сейчас */
+"backup.running" = "Backing up…";
+/* Время последней копии (%@ — дата и время) */
+"backup.last" = "Last backup: %@";
+/* Копии ещё не было */
+"backup.never" = "No backup yet";
+/* iCloud выключен — копию не записать */
+"backup.noAccess" = "iCloud is off — turn on iCloud Drive in iPhone Settings";
+/* Резервной фразы нет — копию не открыть */
+"backup.noPhrase" = "Create a recovery phrase first — the backup opens only with it";
+/* Копия не сохранилась */
+"backup.failed" = "The backup wasn't saved. We'll try again later";
+/* «Создать копию сейчас» */
+"backup.now" = "Back up now";
+/* Фото и файлы в копии */
+"backup.media" = "Photos and files";
+/* Видео среди вложений */
+"backup.video" = "Videos";
+/* Подвал раздела: что и куда сохраняется (C-0065) */
+"backup.footer" = "Chats are saved daily to a hidden Inly folder in your iCloud, encrypted. Only your recovery phrase opens them — not Apple, not us.";
+/* Идёт возврат переписки из копии после восстановления */
+"backup.restore.running" = "Bringing back your chats from the backup…";
+/* Сколько сообщений вернулось (%lld — число сообщений) */
+"backup.restore.done" = "Chats are back: %lld messages";
+/* Копии переписки в iCloud нет */
+"backup.restore.notFound" = "No chat backup in iCloud";
+/* Копию переписки открыть не удалось */
+"backup.restore.failed" = "Couldn't open the chat backup";
+/* iCloud выключен — переписку не вернуть */
+"backup.restore.noAccess" = "iCloud is off — chats can't be brought back";
+
+/* ═══ transfer — Перенос на новый телефон по QR (C-0065, ADR-070) ═══ */
+/* «Перенести с другого телефона» — кнопка последней страницы онбординга */
+"transfer.onboarding" = "Move from another phone";
+/* Новый телефон: заголовок экрана с QR */
+"transfer.receive.title" = "Move to this phone";
+/* Новый телефон: пояснение над QR */
+"transfer.receive.message" = "On your old phone open Inly → Settings → Move to a new phone and scan this code.";
+/* Заголовок хода переноса */
+"transfer.progress.title" = "Moving…";
+/* Этап: старый телефон отправляет переписку */
+"transfer.stage.sending" = "Old phone is sending your chats";
+/* Этап: перенос учётной записи */
+"transfer.stage.handover" = "Moving your account";
+/* Этап: сохранение переписки на новом телефоне */
+"transfer.stage.importing" = "Saving chats on this phone";
+/* Новый телефон: заголовок «Готово» */
+"transfer.done.title" = "Done";
+/* Новый телефон: учётная запись и переписка на месте */
+"transfer.done.message" = "Your account and chats are on this phone.";
+/* Новый телефон: учётная запись на месте, переписка не пришла */
+"transfer.done.noHistory" = "Your account is on this phone, but the chats didn't arrive.";
+/* «Продолжить» — закрыть перенос */
+"transfer.continue" = "Continue";
+/* Код устарел */
+"transfer.expired" = "The code has expired.";
+/* «Показать новый код» после просроченного QR */
+"transfer.newQr" = "Show a new code";
+/* Нет связи с сервером */
+"transfer.network" = "No connection to the server.";
+/* Перенос не удался */
+"transfer.failed" = "Moving failed.";
+/* «Повторить» после отказа */
+"transfer.retry" = "Try again";
+/* Строка Настроек: перенос на новый телефон */
+"transfer.settings.row" = "Move to a new phone";
+/* Старый телефон: пояснение, что будет с учётной записью */
+"transfer.send.message" = "On the new phone install Inly, tap “Move from another phone” and scan the code it shows. Your account and chats will move there, and this phone will be signed out.";
+/* «Сканировать код» */
+"transfer.scan" = "Scan code";
+/* Вопрос перед переносом: заголовок */
+"transfer.confirm.title" = "Move your account to the new phone?";
+/* Вопрос перед переносом: пояснение */
+"transfer.confirm.message" = "After moving, Inly on this phone will stop working and its data can be erased.";
+/* «Перенести» — ответ на вопрос */
+"transfer.confirm.action" = "Move";
+/* Старый телефон: заголовок «Перенесено» */
+"transfer.sent.title" = "Moved";
+/* Старый телефон: учётная запись теперь на новом телефоне */
+"transfer.sent.message" = "Your account now lives on the new phone.";
+/* «Стереть данные на этом телефоне» */
+"transfer.erase" = "Erase data on this phone";
+/* Данные стёрты */
+"transfer.erased" = "Data erased. Close the app.";
+/* Это не код переноса */
+"transfer.wrongQr" = "This isn't a transfer code.";
+/* Код устарел — показать новый на новом телефоне */
+"transfer.send.expired" = "The code has expired — show a new one on the new phone.";
+/* Новый телефон уже вошёл в другую учётную запись */
+"transfer.keyInUse" = "That phone is already signed in to another account.";
+/* Переносить можно только с телефона */
+"transfer.phoneOnly" = "You can only move from a phone.";
+/* «Сканировать снова» после отказа */
+"transfer.scanAgain" = "Scan again";

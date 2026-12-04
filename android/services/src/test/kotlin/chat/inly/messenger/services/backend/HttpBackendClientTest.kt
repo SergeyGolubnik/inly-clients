@@ -32,6 +32,10 @@ import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 
 /** Тесты клиента сервера на фейковом транспорте. */
 class HttpBackendClientTest {
@@ -122,6 +126,54 @@ class HttpBackendClientTest {
         // Тогда: запрос прошёл со вторым токеном; первый ушёл с отвергнутым, регистрация — между ними.
         assertEquals(BackendResult.Success(Unit), result)
         assertEquals(listOf(DELETE, REGISTER, DELETE), transport.paths())
+    }
+
+    /**
+     * F22 С4: учётную запись перенесли на другой телефон по резервной фразе (ADR-069) — прежний id и токен
+     * отозваны. Клиент молча регистрирует новую пустую учётную запись тем же ключом и повторяет запрос.
+     */
+    @Test
+    fun `F22 С4 отозванное устройство регистрируется заново`() = runTest {
+        // Дано: в хранилище id и токен прежнего устройства; сервер их уже не знает.
+        store.set(StorageKeys.Secure.DEVICE_ID, "old-id")
+        store.set(StorageKeys.Secure.DEVICE_TOKEN, "old")
+        // Ключ устройства: перенос учётной записи на другое устройство его не меняет.
+        val deviceKey = MemoryDeviceKey()
+        // Отказ сервера: устройство отозвано восстановлением на другом телефоне.
+        val revokedBody = """{"code":"device_revoked","error":"Учётная запись перенесена."}"""
+        val revoked = BackendResponse(HTTP_UNAUTHORIZED, revokedBody)
+        transport.handler = { request ->
+            when {
+                request.url.endsWith(BackendEndpoint.AUTH_CHALLENGE) -> FakeAuth.reply(request, "")
+                // Вход прежним ключом тоже отозван.
+                request.url.endsWith(BackendEndpoint.AUTH_TOKEN) -> revoked
+                // Регистрация тем же ключом — новая пустая учётная запись.
+                request.url.endsWith(BackendEndpoint.AUTH_REGISTER) -> BackendResponse(
+                    HTTP_OK,
+                    """{"device_id":"new-id","account_id":"new-id","token":"new-token","token_expires_at":0}""",
+                )
+                request.bearer == "old" -> revoked
+                request.bearer == "new-token" -> BackendResponse(HTTP_OK, ApiFixtures.read("delete.response"))
+                else -> refusal(HTTP_UNAUTHORIZED, "error.unauthorized")
+            }
+        }
+
+        // Когда: запрос с прежним токеном.
+        val result = client(key = deviceKey).deleteDevice()
+
+        // Тогда: запрос прошёл; отказ → вход прежним ключом → регистрация → повтор.
+        assertEquals(BackendResult.Success(Unit), result)
+        assertEquals(listOf(DELETE, TOKEN, REGISTER, DELETE), transport.paths())
+        // В хранилище — новые id устройства и токен.
+        assertEquals("new-id", store.values[StorageKeys.Secure.DEVICE_ID])
+        assertEquals("new-token", store.values[StorageKeys.Secure.DEVICE_TOKEN])
+        // Регистрация подписана тем же ключом: открытый ключ в теле прежний, подпись сходится с ним.
+        val body = BackendJson.format.decodeFromString(
+            AuthRegisterRequest.serializer(),
+            transport.requests.first { it.url.endsWith(REGISTER) }.body.orEmpty(),
+        )
+        assertEquals(deviceKey.publicKey().toBase64Url(), body.publicKey)
+        assertTrue(signatureMatches(body.challenge, body.publicKey, body.signature, deviceKey.publicKey()))
     }
 
     /**
@@ -219,16 +271,33 @@ class HttpBackendClientTest {
         assertTrue(result is BackendResult.Failure)
     }
 
-    /** Клиент на хранилище и транспорте теста. */
-    private fun TestScope.client(baseUrl: String = "https://example.test"): HttpBackendClient {
+    /** Клиент на хранилище и транспорте теста; [key] — ключ устройства (тест может его проверить). */
+    private fun TestScope.client(
+        baseUrl: String = "https://example.test",
+        key: MemoryDeviceKey = MemoryDeviceKey(),
+    ): HttpBackendClient {
         // Диспетчеры теста: ввод-вывод идёт по виртуальному времени.
         val dispatchers = FakeDispatcherProvider(StandardTestDispatcher(testScheduler))
         return HttpBackendClient(
             transport = transport,
-            identity = DeviceIdentity(store, MemoryDeviceKey(), dispatchers),
+            identity = DeviceIdentity(store, key, dispatchers),
             baseUrl = { baseUrl },
         )
     }
+
+    /** Подпись строки входа `inly-auth-v1\n<challenge>\n<subject>` сходится с открытым ключом устройства. */
+    private fun signatureMatches(challenge: String, subject: String, signature: String, key: ByteArray): Boolean =
+        Signature.getInstance("SHA256withECDSA").run {
+            initVerify(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(key)))
+            update("inly-auth-v1\n$challenge\n$subject".toByteArray())
+            verify(signature.fromBase64Url())
+        }
+
+    /** Байты в base64url без `=` — как в контракте. */
+    private fun ByteArray.toBase64Url(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(this)
+
+    /** Байты из base64url без `=` — как в контракте. */
+    private fun String.fromBase64Url(): ByteArray = Base64.getUrlDecoder().decode(this)
 
     /** «Сервер» контракта: регистрация выдаёт очередной токен, удаление отвечает примером контракта. */
     private fun serverReply(request: BackendRequest): BackendResponse {

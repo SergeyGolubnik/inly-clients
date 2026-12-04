@@ -6,6 +6,7 @@
      после того, как владелец включил capability у App ID (Docs/CarPlay.md, чеклист владельца). -->
 <!-- 26.09 (ADR-0018): aps-environment — push notifications; «development» here, the App Store / TestFlight export signs it as production. -->
 <!-- 11.10 (план «Общение», фаза 4): applinks — ссылки /c/<код> открывают приложение (AASA отдаёт backend); 12.10 (владелец): только новый домен — старый обслуживает старые версии и переводит /c/* на новый. -->
+<!-- 04.12 (C-0065, ADR-070): iCloud Documents — копия переписки в скрытом контейнере iCloud.chat.inly.messenger. -->
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
@@ -17,6 +18,18 @@
 	</array>
 	<key>aps-environment</key>
 	<string>development</string>
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.chat.inly.messenger</string>
+	</array>
+	<key>com.apple.developer.icloud-services</key>
+	<array>
+		<string>CloudDocuments</string>
+	</array>
+	<key>com.apple.developer.ubiquity-container-identifiers</key>
+	<array>
+		<string>iCloud.chat.inly.messenger</string>
+	</array>
 	<key>com.apple.developer.carplay-voice-based-conversation</key>
 	<true/>
 	<key>com.apple.developer.networking.HotspotConfiguration</key>

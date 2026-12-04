@@ -493,6 +493,96 @@ enum L10n {
         "settings.lock.timeout.1m",
         "settings.lock.timeout.5m",
         "settings.lock.timeout.1h",
+        "recovery.onboarding.restore",
+        "recovery.settings.header",
+        "recovery.settings.status.created",
+        "recovery.settings.status.none",
+        "recovery.settings.action.create",
+        "recovery.settings.action.recreate",
+        "recovery.settings.action.disable",
+        "recovery.settings.footer",
+        "recovery.settings.failed",
+        "recovery.settings.disable.title",
+        "recovery.settings.disable.message",
+        "recovery.settings.disable.failed",
+        "recovery.create.title",
+        "recovery.create.intro.title",
+        "recovery.create.intro.text",
+        "recovery.create.words.title",
+        "recovery.create.words.text",
+        "recovery.create.check.title",
+        "recovery.create.check.text",
+        "recovery.create.check.placeholder",
+        "recovery.create.check.error",
+        "recovery.create.check.failed",
+        "recovery.create.action.submit",
+        "recovery.create.done.title",
+        "recovery.create.done.text",
+        "recovery.create.cover.captured",
+        "recovery.create.cover.inactive",
+        "recovery.restore.title",
+        "recovery.restore.intro",
+        "recovery.restore.word",
+        "recovery.restore.placeholder",
+        "recovery.restore.action.restore",
+        "recovery.restore.error.count",
+        "recovery.restore.error.word",
+        "recovery.restore.error.checksum",
+        "recovery.restore.error.invalid",
+        "recovery.restore.error.rateLimited",
+        "recovery.restore.error.network",
+        "recovery.restore.done.title",
+        "recovery.restore.done.text",
+        "recovery.restore.action.newPhrase",
+        "recovery.restore.action.later",
+        "backup.header",
+        "backup.toggle",
+        "backup.running",
+        "backup.last",
+        "backup.never",
+        "backup.noAccess",
+        "backup.noPhrase",
+        "backup.failed",
+        "backup.now",
+        "backup.media",
+        "backup.video",
+        "backup.footer",
+        "backup.restore.running",
+        "backup.restore.done",
+        "backup.restore.notFound",
+        "backup.restore.failed",
+        "backup.restore.noAccess",
+        "transfer.onboarding",
+        "transfer.receive.title",
+        "transfer.receive.message",
+        "transfer.progress.title",
+        "transfer.stage.sending",
+        "transfer.stage.handover",
+        "transfer.stage.importing",
+        "transfer.done.title",
+        "transfer.done.message",
+        "transfer.done.noHistory",
+        "transfer.continue",
+        "transfer.expired",
+        "transfer.newQr",
+        "transfer.network",
+        "transfer.failed",
+        "transfer.retry",
+        "transfer.settings.row",
+        "transfer.send.message",
+        "transfer.scan",
+        "transfer.confirm.title",
+        "transfer.confirm.message",
+        "transfer.confirm.action",
+        "transfer.sent.title",
+        "transfer.sent.message",
+        "transfer.erase",
+        "transfer.erased",
+        "transfer.wrongQr",
+        "transfer.send.expired",
+        "transfer.keyInUse",
+        "transfer.phoneOnly",
+        "transfer.scanAgain",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -524,6 +614,44 @@ enum L10n {
         static var errorUnauthorizedDebug: String { Localizer.string("backend.error.unauthorizedDebug") }
         /// «Сервер Inly недоступен. Проверьте интернет и попробуйте снова.» — BackendSessionClient (en: «The Inly server can't be reached. Check your internet connection and try again.»)
         static var errorUnreachable: String { Localizer.string("backend.error.unreachable") }
+    }
+
+    /// Копия переписки в iCloud (C-0065, ADR-070).
+    enum Backup {
+        /// Копия не сохранилась (en: «The backup wasn't saved. We'll try again later»)
+        static var failed: String { Localizer.string("backup.failed") }
+        /// Подвал раздела: что и куда сохраняется (C-0065) (en: «Chats are saved daily to a hidden Inly folder in your iCloud, encrypted. Only your reco…»)
+        static var footer: String { Localizer.string("backup.footer") }
+        /// «Копия переписки» — заголовок раздела Настроек (en: «Chat backup»)
+        static var header: String { Localizer.string("backup.header") }
+        /// Время последней копии (%@ — дата и время) (en: «Last backup: %@»)
+        static func last(_ arg1: String) -> String { Localizer.format("backup.last", arg1) }
+        /// Фото и файлы в копии (en: «Photos and files»)
+        static var media: String { Localizer.string("backup.media") }
+        /// Копии ещё не было (en: «No backup yet»)
+        static var never: String { Localizer.string("backup.never") }
+        /// iCloud выключен — копию не записать (en: «iCloud is off — turn on iCloud Drive in iPhone Settings»)
+        static var noAccess: String { Localizer.string("backup.noAccess") }
+        /// Резервной фразы нет — копию не открыть (en: «Create a recovery phrase first — the backup opens only with it»)
+        static var noPhrase: String { Localizer.string("backup.noPhrase") }
+        /// «Создать копию сейчас» (en: «Back up now»)
+        static var now: String { Localizer.string("backup.now") }
+        /// Сколько сообщений вернулось (%lld — число сообщений) (en: «Chats are back: %lld messages»)
+        static func restoreDone(_ arg1: Int) -> String { Localizer.format("backup.restore.done", arg1) }
+        /// Копию переписки открыть не удалось (en: «Couldn't open the chat backup»)
+        static var restoreFailed: String { Localizer.string("backup.restore.failed") }
+        /// iCloud выключен — переписку не вернуть (en: «iCloud is off — chats can't be brought back»)
+        static var restoreNoAccess: String { Localizer.string("backup.restore.noAccess") }
+        /// Копии переписки в iCloud нет (en: «No chat backup in iCloud»)
+        static var restoreNotFound: String { Localizer.string("backup.restore.notFound") }
+        /// Идёт возврат переписки из копии после восстановления (en: «Bringing back your chats from the backup…»)
+        static var restoreRunning: String { Localizer.string("backup.restore.running") }
+        /// Копия создаётся прямо сейчас (en: «Backing up…»)
+        static var running: String { Localizer.string("backup.running") }
+        /// Переключатель раздела «Копия переписки» (en: «Back up chats»)
+        static var toggle: String { Localizer.string("backup.toggle") }
+        /// Видео среди вложений (en: «Videos»)
+        static var video: String { Localizer.string("backup.video") }
     }
 
     /// Звонок «Общения»: лист набора, ожидание, звонок, завершение (2.0).
@@ -1136,7 +1264,7 @@ enum L10n {
         static var tabMyQR: String { Localizer.string("invite.tab.myQR") }
         /// Вкладка листа «Сканировать» (en: «Scan»)
         static var tabScan: String { Localizer.string("invite.tab.scan") }
-        /// Подсказка: контакты привязаны к iPhone (en: «Contacts are stored on this iPhone. On a new phone, add them again by QR code.»)
+        /// Подсказка: контакты привязаны к iPhone (en: «Contacts belong to your account: “Move to a new phone” or your recovery phrase takes th…»)
         static var tiedToPhone: String { Localizer.string("invite.tiedToPhone") }
         /// Заголовок листа «Добавить контакт» — InviteSheet (en: «Add a contact»)
         static var title: String { Localizer.string("invite.title") }
@@ -1280,6 +1408,94 @@ enum L10n {
         static var errorUnknown: String { Localizer.string("realtime.error.unknown") }
     }
 
+    /// Резервная фраза: Настройки, создание, восстановление (C-0050, ADR-069).
+    enum Recovery {
+        /// «Проверить» — кнопка шага проверки (en: «Check»)
+        static var createActionSubmit: String { Localizer.string("recovery.create.action.submit") }
+        /// Создание, шаг 3: неверное слово (%lld — номер слова) (en: «Wrong word %lld. Check the word and its number.»)
+        static func createCheckError(_ arg1: Int) -> String { Localizer.format("recovery.create.check.error", arg1) }
+        /// Включить фразу на сервере не удалось (en: «Couldn't save the phrase. Check your connection.»)
+        static var createCheckFailed: String { Localizer.string("recovery.create.check.failed") }
+        /// Поле проверки: подсказка в пустом поле (en: «Word»)
+        static var createCheckPlaceholder: String { Localizer.string("recovery.create.check.placeholder") }
+        /// Создание, шаг 3: пояснение (%@ — номера слов, «3, 7, 9») (en: «Enter words %@ to check you saved the phrase.»)
+        static func createCheckText(_ arg1: String) -> String { Localizer.format("recovery.create.check.text", arg1) }
+        /// Создание, шаг 3: заголовок проверки (en: «Check yourself»)
+        static var createCheckTitle: String { Localizer.string("recovery.create.check.title") }
+        /// Заглушка при записи экрана: слова скрыты (en: «Screen recording — words are hidden»)
+        static var createCoverCaptured: String { Localizer.string("recovery.create.cover.captured") }
+        /// Заглушка, когда приложение не на экране: слова скрыты (en: «The words are hidden while Inly is in the background»)
+        static var createCoverInactive: String { Localizer.string("recovery.create.cover.inactive") }
+        /// Создание, шаг 4: пояснение (en: «Keep the 12 words safe — the phrase brings your account back on a new phone.»)
+        static var createDoneText: String { Localizer.string("recovery.create.done.text") }
+        /// Создание, шаг 4: заголовок «Готово» (en: «The phrase is created»)
+        static var createDoneTitle: String { Localizer.string("recovery.create.done.title") }
+        /// Создание, шаг 1: пояснение (en: «12 words bring your account back on a new phone. Write them down on paper and keep them…»)
+        static var createIntroText: String { Localizer.string("recovery.create.intro.text") }
+        /// Создание, шаг 1: заголовок (en: «Save 12 words»)
+        static var createIntroTitle: String { Localizer.string("recovery.create.intro.title") }
+        /// Заголовок потока создания фразы (en: «Recovery phrase»)
+        static var createTitle: String { Localizer.string("recovery.create.title") }
+        /// Создание, шаг 2: пояснение (en: «Write them down in order on paper. Don't photograph them or send them in messages — pap…»)
+        static var createWordsText: String { Localizer.string("recovery.create.words.text") }
+        /// Создание, шаг 2: заголовок со словами (en: «Your 12 words»)
+        static var createWordsTitle: String { Localizer.string("recovery.create.words.title") }
+        /// «У меня есть резервная фраза» — кнопка на последней странице онбординга (C-0050, Ф4b) (en: «I have a recovery phrase»)
+        static var onboardingRestore: String { Localizer.string("recovery.onboarding.restore") }
+        /// «Позже» — кнопка после восстановления (en: «Later»)
+        static var restoreActionLater: String { Localizer.string("recovery.restore.action.later") }
+        /// «Записать новую» — кнопка после восстановления (en: «Write a new one»)
+        static var restoreActionNewPhrase: String { Localizer.string("recovery.restore.action.newPhrase") }
+        /// «Восстановить» — главная кнопка (en: «Restore»)
+        static var restoreActionRestore: String { Localizer.string("recovery.restore.action.restore") }
+        /// Восстановление удалось: пояснение (en: «The old phrase no longer works — write down a new one.»)
+        static var restoreDoneText: String { Localizer.string("recovery.restore.done.text") }
+        /// Восстановление удалось: заголовок (en: «Account restored»)
+        static var restoreDoneTitle: String { Localizer.string("recovery.restore.done.title") }
+        /// Контрольная сумма не сходится (en: «Check the words and their order»)
+        static var restoreErrorChecksum: String { Localizer.string("recovery.restore.error.checksum") }
+        /// Введено не 12 слов (en: «Enter all 12 words»)
+        static var restoreErrorCount: String { Localizer.string("recovery.restore.error.count") }
+        /// Сервер: фраза не подходит или уже использована (en: «This phrase doesn't fit or has already been used»)
+        static var restoreErrorInvalid: String { Localizer.string("recovery.restore.error.invalid") }
+        /// Сеть или прочий отказ (en: «No connection»)
+        static var restoreErrorNetwork: String { Localizer.string("recovery.restore.error.network") }
+        /// Сервер: слишком много попыток (en: «Too many attempts, try again in an hour»)
+        static var restoreErrorRateLimited: String { Localizer.string("recovery.restore.error.rateLimited") }
+        /// Слова нет в словаре (%lld — номер слова) (en: «Check word %lld — it's not in the list»)
+        static func restoreErrorWord(_ arg1: Int) -> String { Localizer.format("recovery.restore.error.word", arg1) }
+        /// Восстановление: пояснение над полями (en: «Enter the 12 words in order. You can paste the whole phrase into the first field.»)
+        static var restoreIntro: String { Localizer.string("recovery.restore.intro") }
+        /// Подсказка в пустом поле восстановления (en: «Enter word»)
+        static var restorePlaceholder: String { Localizer.string("recovery.restore.placeholder") }
+        /// Заголовок экрана восстановления (en: «Restore by phrase»)
+        static var restoreTitle: String { Localizer.string("recovery.restore.title") }
+        /// Подпись поля восстановления (%lld — номер слова) (en: «Word %lld»)
+        static func restoreWord(_ arg1: Int) -> String { Localizer.format("recovery.restore.word", arg1) }
+        /// «Создать фразу» — кнопка, когда фразы нет (en: «Create phrase»)
+        static var settingsActionCreate: String { Localizer.string("recovery.settings.action.create") }
+        /// «Выключить» — кнопка, когда фраза есть (en: «Turn off»)
+        static var settingsActionDisable: String { Localizer.string("recovery.settings.action.disable") }
+        /// «Создать новую» — кнопка, когда фраза есть (en: «Create a new phrase»)
+        static var settingsActionRecreate: String { Localizer.string("recovery.settings.action.recreate") }
+        /// Выключить не удалось (en: «Couldn't turn off the phrase. Check your connection.»)
+        static var settingsDisableFailed: String { Localizer.string("recovery.settings.disable.failed") }
+        /// Подтверждение «Выключить»: пояснение (en: «You won't be able to restore your account with these words.»)
+        static var settingsDisableMessage: String { Localizer.string("recovery.settings.disable.message") }
+        /// Подтверждение «Выключить»: заголовок (en: «Turn off the recovery phrase?»)
+        static var settingsDisableTitle: String { Localizer.string("recovery.settings.disable.title") }
+        /// Состояние фразы не загрузилось (en: «Couldn't load the recovery phrase. Check your connection.»)
+        static var settingsFailed: String { Localizer.string("recovery.settings.failed") }
+        /// Подвал раздела: что даёт фраза (C-0050) (en: «Twelve words restore your account on a new phone, and with chat backup on — your chats …»)
+        static var settingsFooter: String { Localizer.string("recovery.settings.footer") }
+        /// «Резервная фраза» — заголовок раздела Настроек, SettingsRecoverySection (en: «Recovery phrase»)
+        static var settingsHeader: String { Localizer.string("recovery.settings.header") }
+        /// «Создана 3 дек. 2026» — состояние раздела, дата уже отформатирована (en: «Created %@»)
+        static func settingsStatusCreated(_ arg1: String) -> String { Localizer.format("recovery.settings.status.created", arg1) }
+        /// «Не создана» — состояние раздела (en: «Not created»)
+        static var settingsStatusNone: String { Localizer.string("recovery.settings.status.none") }
+    }
+
     /// Экран «Настройки».
     enum Settings {
         /// «Тёмная» — AppAppearance+Display (en: «Dark»)
@@ -1398,5 +1614,71 @@ enum L10n {
         static var storageVideos: String { Localizer.string("settings.storage.videos") }
         /// Правило автозагрузки: только Wi‑Fi (en: «Wi‑Fi only»)
         static var storageWifi: String { Localizer.string("settings.storage.wifi") }
+    }
+
+    /// Перенос на новый телефон по QR (C-0065, ADR-070).
+    enum Transfer {
+        /// «Перенести» — ответ на вопрос (en: «Move»)
+        static var confirmAction: String { Localizer.string("transfer.confirm.action") }
+        /// Вопрос перед переносом: пояснение (en: «After moving, Inly on this phone will stop working and its data can be erased.»)
+        static var confirmMessage: String { Localizer.string("transfer.confirm.message") }
+        /// Вопрос перед переносом: заголовок (en: «Move your account to the new phone?»)
+        static var confirmTitle: String { Localizer.string("transfer.confirm.title") }
+        /// «Продолжить» — закрыть перенос (en: «Continue»)
+        static var `continue`: String { Localizer.string("transfer.continue") }
+        /// Новый телефон: учётная запись и переписка на месте (en: «Your account and chats are on this phone.»)
+        static var doneMessage: String { Localizer.string("transfer.done.message") }
+        /// Новый телефон: учётная запись на месте, переписка не пришла (en: «Your account is on this phone, but the chats didn't arrive.»)
+        static var doneNoHistory: String { Localizer.string("transfer.done.noHistory") }
+        /// Новый телефон: заголовок «Готово» (en: «Done»)
+        static var doneTitle: String { Localizer.string("transfer.done.title") }
+        /// «Стереть данные на этом телефоне» (en: «Erase data on this phone»)
+        static var erase: String { Localizer.string("transfer.erase") }
+        /// Данные стёрты (en: «Data erased. Close the app.»)
+        static var erased: String { Localizer.string("transfer.erased") }
+        /// Код устарел (en: «The code has expired.»)
+        static var expired: String { Localizer.string("transfer.expired") }
+        /// Перенос не удался (en: «Moving failed.»)
+        static var failed: String { Localizer.string("transfer.failed") }
+        /// Новый телефон уже вошёл в другую учётную запись (en: «That phone is already signed in to another account.»)
+        static var keyInUse: String { Localizer.string("transfer.keyInUse") }
+        /// Нет связи с сервером (en: «No connection to the server.»)
+        static var network: String { Localizer.string("transfer.network") }
+        /// «Показать новый код» после просроченного QR (en: «Show a new code»)
+        static var newQr: String { Localizer.string("transfer.newQr") }
+        /// «Перенести с другого телефона» — кнопка последней страницы онбординга (en: «Move from another phone»)
+        static var onboarding: String { Localizer.string("transfer.onboarding") }
+        /// Переносить можно только с телефона (en: «You can only move from a phone.»)
+        static var phoneOnly: String { Localizer.string("transfer.phoneOnly") }
+        /// Заголовок хода переноса (en: «Moving…»)
+        static var progressTitle: String { Localizer.string("transfer.progress.title") }
+        /// Новый телефон: пояснение над QR (en: «On your old phone open Inly → Settings → Move to a new phone and scan this code.»)
+        static var receiveMessage: String { Localizer.string("transfer.receive.message") }
+        /// Новый телефон: заголовок экрана с QR (en: «Move to this phone»)
+        static var receiveTitle: String { Localizer.string("transfer.receive.title") }
+        /// «Повторить» после отказа (en: «Try again»)
+        static var retry: String { Localizer.string("transfer.retry") }
+        /// «Сканировать код» (en: «Scan code»)
+        static var scan: String { Localizer.string("transfer.scan") }
+        /// «Сканировать снова» после отказа (en: «Scan again»)
+        static var scanAgain: String { Localizer.string("transfer.scanAgain") }
+        /// Код устарел — показать новый на новом телефоне (en: «The code has expired — show a new one on the new phone.»)
+        static var sendExpired: String { Localizer.string("transfer.send.expired") }
+        /// Старый телефон: пояснение, что будет с учётной записью (en: «On the new phone install Inly, tap “Move from another phone” and scan the code it shows…»)
+        static var sendMessage: String { Localizer.string("transfer.send.message") }
+        /// Старый телефон: учётная запись теперь на новом телефоне (en: «Your account now lives on the new phone.»)
+        static var sentMessage: String { Localizer.string("transfer.sent.message") }
+        /// Старый телефон: заголовок «Перенесено» (en: «Moved»)
+        static var sentTitle: String { Localizer.string("transfer.sent.title") }
+        /// Строка Настроек: перенос на новый телефон (en: «Move to a new phone»)
+        static var settingsRow: String { Localizer.string("transfer.settings.row") }
+        /// Этап: перенос учётной записи (en: «Moving your account»)
+        static var stageHandover: String { Localizer.string("transfer.stage.handover") }
+        /// Этап: сохранение переписки на новом телефоне (en: «Saving chats on this phone»)
+        static var stageImporting: String { Localizer.string("transfer.stage.importing") }
+        /// Этап: старый телефон отправляет переписку (en: «Old phone is sending your chats»)
+        static var stageSending: String { Localizer.string("transfer.stage.sending") }
+        /// Это не код переноса (en: «This isn't a transfer code.»)
+        static var wrongQr: String { Localizer.string("transfer.wrongQr") }
     }
 }

@@ -182,6 +182,273 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/auth/recover:
+    post:
+      operationId: authRecover
+      tags: [device]
+      summary: Восстановить учётную запись по резервной фразе на новом телефоне (C-0050, ADR-069)
+      description: 'Новый ключ устройства получает прежний device_id телефона. Подпись над `inly-recover-v1\n<challenge>\n<public_key>\n<recovery_id>`.
+        Прежние токены, сокеты, пуши, ключи E2E и привязанные компьютеры гасятся, фраза погашена — protocol/recovery.md.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRecoverRequest'
+      responses:
+        '200':
+          description: Учётная запись восстановлена на этом устройстве
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRegisterResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: recovery_invalid | challenge_invalid | signature_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [recovery_invalid, challenge_invalid, signature_invalid]}}}]}
+        '409':
+          description: key_in_use
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [key_in_use]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/account/transfer:
+    post:
+      operationId: createAccountTransfer
+      tags: [device]
+      summary: Перенос учётной записи на новый телефон по QR (C-0065, ADR-070)
+      description: 'Старый телефон (токен, только primary) регистрирует открытый ключ и nonce из QR нового телефона. Потом грузит пакет
+        истории `kind: transfer` (box — ECIES на этот ключ) и делает commit. Новая заявка этого телефона заменяет прежнюю — protocol/history-transfer.md.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountTransferRequest'
+      responses:
+        '201':
+          description: Заявка создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountTransferCreated'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: phone_only
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [phone_only]}}}]}
+        '409':
+          description: key_in_use
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [key_in_use]}}}]}
+  /v1/account/transfer/{id}:
+    delete:
+      operationId: cancelAccountTransfer
+      tags: [device]
+      summary: Отменить перенос (идемпотентно); пакет переноса стирается
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204':
+          description: Отменено
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+  /v1/account/transfer/{id}/commit:
+    post:
+      operationId: commitAccountTransfer
+      tags: [device]
+      summary: Передать учётную запись новому телефону (C-0065, ADR-070)
+      description: 'Как POST /v1/auth/recover, но по токену старого телефона: device_id получает ключ из заявки; прежние токены, сокеты, пуши,
+        ключи E2E, привязанные компьютеры гасятся. Резервная фраза остаётся. Пакет `kind: transfer` сохраняется для нового телефона.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204':
+          description: Учётная запись передана; токен этого телефона больше не действует
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: transfer_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [transfer_invalid]}}}]}
+        '409':
+          description: key_in_use
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [key_in_use]}}}]}
+        '410':
+          description: transfer_expired
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [transfer_expired]}}}]}
+  /v1/auth/transfer/{nonce}:
+    get:
+      operationId: transferState
+      tags: [device]
+      summary: Состояние переноса для нового телефона (опрос раз в 2 с, без токена)
+      security: []
+      parameters:
+      - {name: nonce, in: path, required: true, schema: {type: string}, description: nonce из QR, 16 байт base64url}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountTransferState'
+        '404':
+          description: transfer_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [transfer_invalid]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/auth/transfer/claim:
+    post:
+      operationId: claimAccountTransfer
+      tags: [device]
+      summary: Новый телефон получает токен перенесённой учётной записи (C-0065, ADR-070)
+      description: 'После commit. Подпись ключом из QR над `inly-transfer-v1\n<challenge>\n<public_key>\n<nonce>`. Один раз; дальше — обычный
+        POST /v1/auth/token этим ключом.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthTransferClaimRequest'
+      responses:
+        '200':
+          description: Учётная запись на этом устройстве
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRegisterResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: transfer_invalid | challenge_invalid | signature_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [transfer_invalid, challenge_invalid, signature_invalid]}}}]}
+        '409':
+          description: transfer_pending
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [transfer_pending]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+  /v1/account/recovery:
+    get:
+      operationId: getRecovery
+      tags: [device]
+      summary: Включена ли резервная фраза (C-0050)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryStatus'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: phone_only
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [phone_only]}}}]}
+    put:
+      operationId: setRecovery
+      tags: [device]
+      summary: Включить или заменить резервную фразу (C-0050, ADR-069)
+      description: Клиент шлёт recovery_id и verifier = SHA-256(recovery_auth); фраза на сервер не уходит. Новая заменяет прежнюю.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoverySetRequest'
+      responses:
+        '204':
+          description: Сохранено
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: phone_only
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [phone_only]}}}]}
+        '409':
+          description: recovery_taken
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [recovery_taken]}}}]}
+    delete:
+      operationId: deleteRecovery
+      tags: [device]
+      summary: Выключить резервную фразу (идемпотентно)
+      responses:
+        '204':
+          description: Выключено
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: phone_only
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [phone_only]}}}]}
   /v1/delete:
     post:
       operationId: deleteMyData
@@ -405,8 +672,8 @@ paths:
       - name: kind
         in: query
         required: false
-        schema: {type: string, enum: [history, photos], default: history}
-        description: Вид пакетов (C-0043); без параметра — только history
+        schema: {type: string, enum: [history, photos, transfer], default: history}
+        description: Вид пакетов (C-0043; transfer — C-0065); без параметра — только history
       responses:
         '200':
           description: Список (обычно 0 или 1)
@@ -2738,6 +3005,58 @@ components:
         device_id: {type: string, format: uuid}
         challenge: {type: string}
         signature: {type: string, description: 'ECDSA P-256 SHA-256, DER, base64url над `inly-auth-v1\n<challenge>\n<device_id>`'}
+    AuthRecoverRequest:
+      type: object
+      required: [recovery_id, recovery_auth, public_key, challenge, signature]
+      properties:
+        recovery_id: {type: string, description: 'HKDF(E, "inly-recovery-v1", "id", 16), base64url — recovery.md'}
+        recovery_auth: {type: string, description: 'HKDF(E, "inly-recovery-v1", "auth", 32), base64url'}
+        public_key: {type: string, description: 'Новый ключ устройства P-256, SPKI DER, base64url'}
+        challenge: {type: string}
+        signature: {type: string, description: 'ECDSA P-256 SHA-256, DER, base64url над `inly-recover-v1\n<challenge>\n<public_key>\n<recovery_id>`'}
+        platform: {type: string, enum: [ios, android]}
+    AccountTransferRequest:
+      type: object
+      required: [public_key, nonce]
+      properties:
+        public_key: {type: string, description: 'Ключ устройства нового телефона из QR, P-256 SPKI DER, base64url'}
+        nonce: {type: string, description: 'Из QR, 16 случайных байт, base64url'}
+      additionalProperties: false
+    AccountTransferCreated:
+      type: object
+      required: [transfer_id, expires_at]
+      properties:
+        transfer_id: {type: string, format: uuid}
+        expires_at: {type: integer, description: 'До этого времени (unix-с) нужен commit — 10 минут'}
+      additionalProperties: false
+    AccountTransferState:
+      type: object
+      required: [state]
+      properties:
+        state: {type: string, enum: [waiting, pending, committed], description: 'waiting — QR ещё не отсканирован; pending — старый телефон собирает пакет; committed — можно claim'}
+      additionalProperties: false
+    AuthTransferClaimRequest:
+      type: object
+      required: [nonce, public_key, challenge, signature]
+      properties:
+        nonce: {type: string}
+        public_key: {type: string}
+        challenge: {type: string}
+        signature: {type: string, description: 'ECDSA P-256 SHA-256, DER, base64url над `inly-transfer-v1\n<challenge>\n<public_key>\n<nonce>`'}
+        platform: {type: string, enum: [ios, android]}
+      additionalProperties: false
+    RecoverySetRequest:
+      type: object
+      required: [recovery_id, verifier]
+      properties:
+        recovery_id: {type: string, description: 16 байт, base64url}
+        verifier: {type: string, description: 'SHA-256(recovery_auth), 32 байта, base64url'}
+    RecoveryStatus:
+      type: object
+      required: [enabled, created_at]
+      properties:
+        enabled: {type: boolean}
+        created_at: {type: [integer, 'null'], description: Когда создана текущая фраза; null — выключена}
     AuthToken:
       type: object
       required: [token, token_expires_at]
@@ -3354,7 +3673,7 @@ components:
       properties:
         to_device_id: {type: string, format: uuid, description: Привязанное устройство этой учётной записи}
         size: {type: integer, minimum: 1, description: Сумма байт всех частей (≤ HISTORY_MAX_MB)}
-        kind: {type: string, enum: [history, photos], default: history, description: 'history — пакет истории; photos — снимок фото из телефонной книги (C-0043, ADR-057); новый пакет заменяет только прежний того же вида'}
+        kind: {type: string, enum: [history, photos, transfer], default: history, description: 'history — пакет истории; photos — снимок фото из телефонной книги (C-0043, ADR-057); transfer — история для нового телефона (C-0065, ADR-070: to_device_id = свой device_id, нужна открытая заявка /v1/account/transfer, box на её ключ); новый пакет заменяет только прежний того же вида'}
         box:
           type: object
           description: 'LabelsBox (ECIES P-256, ws/device.json): ключ пакета AES-256 (32 байта base64url)'
@@ -3395,7 +3714,7 @@ components:
             ct: {type: string}
           additionalProperties: false
         created_at: {type: integer}
-        kind: {type: string, enum: [history, photos]}
+        kind: {type: string, enum: [history, photos, transfer]}
       additionalProperties: false
     HistoryTransferList:
       type: object

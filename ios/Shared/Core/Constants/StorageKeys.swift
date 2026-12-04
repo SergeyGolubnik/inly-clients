@@ -149,6 +149,14 @@ enum StorageKeys {
         static let hiddenCalls = "communication.hiddenCalls"
         /// Журнал звонков на этом iPhone (ADR-051): JSON-массив `RecentCall`, новые сверху.
         static let callJournal = "communication.callJournal"
+        /// Копия переписки выключена флажком (C-0065, ADR-070): true; нет записи — включена.
+        static let backupOff = "backup.off"
+        /// Время последней удачной копии переписки, с 1970.
+        static let backupLastAt = "backup.lastAt"
+        /// Вложения в копии переписки (по умолчанию нет).
+        static let backupMedia = "backup.media"
+        /// Видео среди вложений копии.
+        static let backupVideo = "backup.video"
         /// Сервер разрешил CallKit (`features.callkit` каталога, последний ответ; фаза 5).
         static let callKitServer = "communication.callKitServer"
         /// Страна магазина App Store (ISO alpha-3, StoreKit) — CallKit в Китае запрещён (фаза 5).
@@ -173,6 +181,7 @@ enum StorageKeys {
             callStartsOnSpeaker, callSpokenHint, callTranslateByDefault, autoDownloadPhotos, autoDownloadVideos, autoDownloadDocuments, callKitServer, callStorefront, debugCallAutoAnswer,
             debugCallAutoAnswerUntil,
             chatPinned, chatArchived, chatAutoTranslate, chatPinnedMessage, hiddenCalls, callJournal,
+            backupOff, backupLastAt, backupMedia, backupVideo,
         ]
     }
 
@@ -191,8 +200,12 @@ enum StorageKeys {
         static let appToken = "live.appToken"
         /// Постоянный ключ OpenAI в режиме «ключ на устройстве» (DEBUG).
         static let openAIKey = "live.openAIKey"
+        /// Ключ копии переписки MBK, 32 байта base64url (C-0065, ADR-070).
+        static let backupKey = "backup.mbk"
+        /// MBK под ключом фразы: JSON `{"iv","ct"}` (protocol/history-transfer.md § «Ключи»).
+        static let backupPhraseWrap = "backup.phraseWrap"
 
         /// Все имена записей Keychain — для проверки снимка и отсутствия дублей в тесте.
-        static let allAccounts: [String] = [deviceId, deviceKey, deviceToken, appToken, openAIKey]
+        static let allAccounts: [String] = [deviceId, deviceKey, deviceToken, appToken, openAIKey, backupKey, backupPhraseWrap]
     }
 }

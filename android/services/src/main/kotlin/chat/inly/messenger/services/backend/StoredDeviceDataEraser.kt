@@ -26,12 +26,14 @@ import java.io.IOException
  * @property store настройки приложения.
  * @property avatars фото профиля на телефоне.
  * @property messages сообщения на телефоне: история и файлы вложений.
+ * @property forget забыть устройство и прочее, что живёт в защищённом хранилище (только [eraseLocal]).
  */
 internal class StoredDeviceDataEraser(
     private val backend: BackendClient,
     private val store: DataStore<Preferences>,
     private val avatars: AvatarService,
     private val messages: MessagesSession,
+    private val forget: suspend () -> Unit = {},
 ) : DeviceDataEraser {
     /** Стирает данные. */
     override suspend fun erase(): BackendResult<Unit> {
@@ -41,6 +43,19 @@ internal class StoredDeviceDataEraser(
             AppLog.note("удаление данных: сервер отказал (${result.error})")
             return result
         }
+        clearPhone()
+        AppLog.note("данные устройства удалены")
+        return result
+    }
+
+    /** Стирает данные только на телефоне (после переноса на новый телефон). */
+    override suspend fun eraseLocal() {
+        clearPhone()
+        forget()
+        AppLog.note("данные на телефоне стёрты после переноса")
+    }
+
+    private suspend fun clearPhone() {
         avatars.clearLocal()
         messages.eraseAll()
         try {
@@ -48,7 +63,5 @@ internal class StoredDeviceDataEraser(
         } catch (error: IOException) {
             AppLog.note("удаление данных: настройки не стёрты (${error.javaClass.simpleName})")
         }
-        AppLog.note("данные устройства удалены")
-        return result
     }
 }

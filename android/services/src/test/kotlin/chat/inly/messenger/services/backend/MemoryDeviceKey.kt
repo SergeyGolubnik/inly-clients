@@ -16,7 +16,19 @@ import java.security.spec.ECGenParameterSpec
 /** Ключ в памяти процесса. */
 internal class MemoryDeviceKey : DeviceKey {
     /** Пара ключей теста. */
-    private val pair = KeyPairGenerator.getInstance("EC")
+    private var pair = newPair()
+
+    /** Сколько раз ключ меняли (восстановление по фразе). */
+    var rotations = 0
+        private set
+
+    /** Новая пара вместо прежней. */
+    override fun rotate() {
+        pair = newPair()
+        rotations += 1
+    }
+
+    private fun newPair() = KeyPairGenerator.getInstance("EC")
         .apply { initialize(ECGenParameterSpec("secp256r1")) }
         .generateKeyPair()
 

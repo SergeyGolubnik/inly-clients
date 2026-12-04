@@ -209,6 +209,20 @@ final class MessagesStore {
         for contactID in stale { clear(contactID: contactID) }
     }
 
+    /// Сливает историю из пакета (перенос на новый телефон, копия в облаке; C-0065): добавляет только сообщения,
+    /// которых нет по `id` и `client_id`; порядок — по времени.
+    func importHistory(_ chats: [String: [ChatMessage]]) {
+        for (contactID, incoming) in chats {
+            let current = archive.chats[contactID] ?? []
+            let ids = Set(current.map(\.id))
+            let clientIDs = Set(current.compactMap(\.clientID))
+            let added = incoming.filter { !ids.contains($0.id) && ($0.clientID.map { !clientIDs.contains($0) } ?? true) }
+            guard !added.isEmpty else { continue }
+            archive.chats[contactID] = (current + added).sorted { $0.createdAt < $1.createdAt }
+        }
+        scheduleSave()
+    }
+
     /// Всё стереть («Удалить мои данные»).
     func eraseAll() {
         archive = MessagesArchive()

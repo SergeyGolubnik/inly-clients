@@ -78,6 +78,43 @@ final class BackendSessionClientTests: XCTestCase {
                                       publicKey: identity.publicKey()))
     }
 
+    /// F22 С4: устройство отозвано восстановлением на другом телефоне — прежний токен и вход прежним ключом
+    /// получают 401; клиент молча регистрирует новую пустую учётную запись тем же ключом и повторяет запрос.
+    func testRevokedDeviceRegistersNewAccount() async throws {
+        identity.deviceId = "old-id"
+        identity.deviceToken = "old"
+        // Открытый ключ до запроса: перенос учётной записи ключ не меняет.
+        let keyBefore = try identity.publicKey()
+        StubURLProtocol.handler = { request in
+            switch (request.url?.path, request.value(forHTTPHeaderField: "Authorization")) {
+            case ("/v1/delete", "Bearer old"):
+                return Self.json(401, ["code": "device_revoked", "error": "Учётная запись перенесена."])
+            case ("/v1/auth/challenge", nil):
+                return Self.json(200, ["challenge": "c-3", "expires_at": 0])
+            case ("/v1/auth/token", nil):
+                return Self.json(401, ["code": "device_revoked", "error": "Учётная запись перенесена."])
+            case ("/v1/auth/register", nil):
+                return Self.json(201, ["device_id": "new-id", "account_id": "new-id", "token": "new", "token_expires_at": 0])
+            case ("/v1/delete", "Bearer new"):
+                return Self.json(200, ["deleted": true])
+            default:
+                return Self.json(500, ["error": "unexpected \(request.url?.path ?? "")"])
+            }
+        }
+        try await client().deleteMyData()
+        // Отказ → вход прежним ключом → отказ входа → регистрация → повтор запроса.
+        XCTAssertEqual(StubURLProtocol.paths,
+                       ["/v1/delete", "/v1/auth/challenge", "/v1/auth/token", "/v1/auth/challenge", "/v1/auth/register", "/v1/delete"])
+        XCTAssertEqual(identity.deviceId, "new-id")
+        // Ключ не менялся, и регистрация подписана им же: public_key в теле — прежний ключ.
+        XCTAssertEqual(try identity.publicKey(), keyBefore)
+        let sent = try XCTUnwrap(StubURLProtocol.bodies.compactMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            .first { $0["public_key"] != nil })
+        XCTAssertEqual(sent["public_key"] as? String, keyBefore)
+        XCTAssertEqual(sent["platform"] as? String, "ios")
+        XCTAssertTrue(try Self.verify(sent["signature"] as? String, challenge: "c-3", subject: keyBefore, publicKey: keyBefore))
+    }
+
     /// Новое устройство регистрируется по ключу: подпись над открытым ключом, id и токен сохраняются.
     func testFirstRequestRegistersByKey() async throws {
         StubURLProtocol.handler = { request in

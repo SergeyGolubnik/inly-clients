@@ -1,0 +1,7 @@
+{
+  "nonce": "AAECAwQFBgcICQoLDA0ODw",
+  "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE",
+  "challenge": "Zm9vYmFy",
+  "signature": "MEUCIQ",
+  "platform": "ios"
+}

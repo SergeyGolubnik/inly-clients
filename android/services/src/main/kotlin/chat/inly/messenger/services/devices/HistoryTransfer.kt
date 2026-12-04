@@ -101,6 +101,29 @@ public class HistoryTransferService internal constructor(
     }
 
     /**
+     * Пакет истории новому телефону этой учётной записи (C-0065, ADR-070): `kind: transfer`,
+     * адрес — свой [ownDeviceId], ключ пакета — ECIES на одноразовый ключ [agreementSpki] из QR.
+     * Нужна открытая заявка `/v1/account/transfer`.
+     * true — загружен целиком.
+     */
+    public suspend fun sendTransfer(ownDeviceId: String, agreementSpki: String): Boolean {
+        if (mutableState.value == HistoryTransferState.SENDING) return false
+        mutableState.value = HistoryTransferState.SENDING
+        val plain = File.createTempFile("transfer-", ".plain", tempDir.also { it.mkdirs() })
+        try {
+            val session = messages()
+            HistoryPackage.write(plain, session.state.value.chats, session.attachmentFiles)
+            val target = LinkedDevice(id = ownDeviceId, role = "primary", publicKey = agreementSpki)
+            val size = uploadPackage(target, KIND_TRANSFER, plain) ?: return failed("пакет переноса не загрузился")
+            AppLog.note("перенос: пакет $size Б загружен")
+            mutableState.value = HistoryTransferState.DONE
+            return true
+        } finally {
+            plain.delete()
+        }
+    }
+
+    /**
      * Снимок фото из книги [photos] (id контакта → байты миниатюры) устройству [device] пакетом `kind: photos`
      * (C-0043, ADR-057); состояние переноса истории не трогает. true — загружен целиком.
      */
@@ -170,6 +193,9 @@ public class HistoryTransferService internal constructor(
 
     /** Готовые снимки фото из книги этому устройству (кадр photos_ready мог потеряться, C-0043). */
     public suspend fun pendingPhotos(): List<HistoryReady> = pendingOf("$HISTORY?kind=$KIND_PHOTOS")
+
+    /** Готовый пакет переноса этому телефону (C-0065): после claim, кадра нет. */
+    public suspend fun pendingTransfer(): List<HistoryReady> = pendingOf("$HISTORY?kind=$KIND_TRANSFER")
 
     private suspend fun pendingOf(path: String): List<HistoryReady> =
         when (val reply = gateway.call(GET, path, null, ListDto.serializer())) {
@@ -259,6 +285,7 @@ public class HistoryTransferService internal constructor(
         const val HISTORY = "v1/devices/history"
         const val KIND_HISTORY = "history"
         const val KIND_PHOTOS = "photos"
+        const val KIND_TRANSFER = "transfer"
         const val KEY_BYTES = 32
         const val CHUNK = 524_288L
         const val OVERHEAD = 28
@@ -309,12 +336,16 @@ internal object HistoryPackage {
         encodeDefaults = true
     }
 
-    /** Пишет пакет из [chats] в [file]; файлы вложений из [files] — новые первыми до [FILES_LIMIT]. */
+    /**
+     * Пишет пакет из [chats] в [file]; файлы вложений из [files] — новые первыми до [FILES_LIMIT]; [refs] — ссылки на
+     * вложения копии в облаке (C-0065, кадры `file_ref`) вместо файлов.
+     */
     fun write(
         file: File,
         chats: Map<String, List<ChatMessage>>,
         files: AttachmentFiles?,
-        now: Long = System.currentTimeMillis() / MILLIS_PER_SECOND
+        now: Long = System.currentTimeMillis() / MILLIS_PER_SECOND,
+        refs: List<FileRef> = emptyList(),
     ) {
         DataOutputStream(file.outputStream().buffered()).use { out ->
             out.frame("""{"type":"history","version":1,"created_at":$now}""", ByteArray(0))
@@ -327,6 +358,7 @@ internal object HistoryPackage {
                 )
                 out.frame(header, ByteArray(0))
             }
+            for (ref in refs) out.frame(json.encodeToString(FileRef.serializer(), ref), ByteArray(0))
             if (files == null) return@use
             var total = 0L
             val withFiles = chats.values.flatten().filter {
@@ -353,15 +385,36 @@ internal object HistoryPackage {
         return total + local.length()
     }
 
-    /** Читает пакет: id контакта → сообщения; файлы пишутся в [files] и привязываются к сообщениям. */
-    fun read(input: InputStream, files: AttachmentFiles?): Map<String, List<ChatMessage>> {
+    /**
+     * Читает пакет: id контакта → сообщения; файлы пишутся в [files] и привязываются к сообщениям; ссылки на вложения
+     * копии (`file_ref`) складываются в [refs].
+     */
+    fun read(
+        input: InputStream,
+        files: AttachmentFiles?,
+        refs: MutableList<FileRef>? = null,
+    ): MutableMap<String, MutableList<ChatMessage>> {
         val chats = mutableMapOf<String, MutableList<ChatMessage>>()
         val data = DataInputStream(input.buffered())
         // Кадры читаются, пока не кончится поток или не испортится пакет.
-        while (readFrame(data, chats, files)) {
+        while (readFrame(data, chats, files, refs)) {
             // Один кадр за вызов.
         }
         return chats
+    }
+
+    /** Привязать файл [name] из [files] к вложению сообщения [messageId] чата [contactId]; true — привязан. */
+    fun attach(
+        chats: MutableMap<String, MutableList<ChatMessage>>,
+        contactId: String,
+        messageId: String,
+        name: String,
+    ): Boolean {
+        val list = chats[contactId.lowercase()] ?: return false
+        val index = list.indexOfFirst { it.id == messageId.lowercase() }
+        val attachment = list.getOrNull(index)?.attachment ?: return false
+        list[index] = list[index].copy(attachment = attachment.copy(localFile = name))
+        return true
     }
 
     /** Разбирает один кадр в [chats]; false — поток кончился или пакет испорчен. */
@@ -369,6 +422,7 @@ internal object HistoryPackage {
         data: DataInputStream,
         chats: MutableMap<String, MutableList<ChatMessage>>,
         files: AttachmentFiles?,
+        refs: MutableList<FileRef>?,
     ): Boolean {
         val length = try {
             data.readInt()
@@ -387,6 +441,8 @@ internal object HistoryPackage {
         when ((obj["type"] as? JsonPrimitive)?.contentOrNull) {
             "chat" -> readChat(header, chats)
             "file" -> readFileFrame(data, obj, size, chats, files)
+            "file_ref" -> runCatching { json.decodeFromString(FileRef.serializer(), header) }.getOrNull()
+                ?.let { refs?.add(it) }
             else -> data.skipFully(size)
         }
         return true
@@ -447,6 +503,26 @@ internal object HistoryPackage {
 
     private const val MAX_HEADER = 64 * 1024 * 1024
 }
+
+/**
+ * Ссылка на вложение копии в облаке (C-0065, protocol/history-transfer.md): файл `inly-media/<object>`, свой ключ.
+ *
+ * @property type всегда `file_ref`.
+ * @property contactId чат.
+ * @property messageId сообщение.
+ * @property objectName имя файла в `inly-media/`.
+ * @property key ключ AES-256 файла, base64url.
+ * @property size байт открытого файла.
+ */
+@Serializable
+internal data class FileRef(
+    val type: String = "file_ref",
+    @SerialName("contact_id") val contactId: String,
+    @SerialName("message_id") val messageId: String,
+    @SerialName("object") val objectName: String,
+    val key: String,
+    val size: Long,
+)
 
 @Serializable
 internal data class ChatFrame(

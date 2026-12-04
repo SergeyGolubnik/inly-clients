@@ -78,6 +78,10 @@ final class StorageKeysTests: XCTestCase {
         "chatPinnedMessage": "communication.chatPinnedMessage",
         "hiddenCalls": "communication.hiddenCalls",
         "callJournal": "communication.callJournal",
+        "backupOff": "backup.off",
+        "backupLastAt": "backup.lastAt",
+        "backupMedia": "backup.media",
+        "backupVideo": "backup.video",
     ]
 
     /// Ожидаемые имена записей Keychain (сервис `chat.inly.messenger`).
@@ -87,6 +91,8 @@ final class StorageKeysTests: XCTestCase {
         "deviceToken": "device.token",
         "appToken": "live.appToken",
         "openAIKey": "live.openAIKey",
+        "backupKey": "backup.mbk",
+        "backupPhraseWrap": "backup.phraseWrap",
     ]
 
     /// Каждая константа UserDefaults равна литералу из снимка.
@@ -127,6 +133,7 @@ final class StorageKeysTests: XCTestCase {
             "debugCallAutoAnswerUntil": K.debugCallAutoAnswerUntil,
             "chatPinned": K.chatPinned, "chatArchived": K.chatArchived, "chatAutoTranslate": K.chatAutoTranslate,
             "chatPinnedMessage": K.chatPinnedMessage, "hiddenCalls": K.hiddenCalls, "callJournal": K.callJournal,
+            "backupOff": K.backupOff, "backupLastAt": K.backupLastAt, "backupMedia": K.backupMedia, "backupVideo": K.backupVideo,
         ]
         XCTAssertEqual(actual, defaultsSnapshot)
         XCTAssertEqual(Set(K.all), Set(defaultsSnapshot.values), "StorageKeys.Defaults.all covers exactly the snapshot")
@@ -140,6 +147,7 @@ final class StorageKeysTests: XCTestCase {
         let actual: [String: String] = [
             "deviceId": K.deviceId, "deviceKey": K.deviceKey, "deviceToken": K.deviceToken,
             "appToken": K.appToken, "openAIKey": K.openAIKey,
+            "backupKey": K.backupKey, "backupPhraseWrap": K.backupPhraseWrap,
         ]
         XCTAssertEqual(actual, keychainSnapshot)
         XCTAssertEqual(Set(K.allAccounts), Set(keychainSnapshot.values), "StorageKeys.Keychain.allAccounts covers exactly the snapshot")
