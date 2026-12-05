@@ -29,12 +29,13 @@ internal data class GroupDto(
     val muted: Boolean = false,
     @SerialName("member_count") val memberCount: Int = 0,
     @SerialName("created_at") val createdAt: Long = 0,
+    @SerialName("invite_url") val inviteUrl: String? = null,
 ) {
     /** Модель. */
     fun toGroup(): Group = Group(
         id = id.lowercase(), title = title, photoVersion = photoVersion, myRole = GroupRole.fromWire(myRole),
         myMemberId = myMemberId.lowercase(), joinApproval = joinApproval, muted = muted, memberCount = memberCount,
-        createdAt = createdAt,
+        createdAt = createdAt, inviteUrl = inviteUrl,
     )
 }
 

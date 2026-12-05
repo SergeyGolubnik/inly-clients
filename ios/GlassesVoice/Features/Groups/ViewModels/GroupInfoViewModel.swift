@@ -138,8 +138,16 @@ final class GroupInfoViewModel {
     private(set) var hasLoaded = false
     /// Я вышел, удалил группу или меня удалили — лист закрывается.
     private(set) var isFinished = false
-    /// Ссылка группы, готовая к «Поделиться»; nil — ссылку не создавали.
-    private(set) var inviteURL: URL?
+    /// Ссылка, созданная на этом листе; nil — здесь не создавали.
+    private var createdInvite: URL?
+    /// Ссылку отозвали на этом листе — серверную из группы не показывать.
+    private var inviteRevoked = false
+    /// Активная ссылка группы, готовая к «Поделиться»: созданная здесь или с сервера (видна и после повторного входа,
+    /// C-0051); nil — ссылки нет.
+    var inviteURL: URL? {
+        if inviteRevoked { return nil }
+        return createdInvite ?? entry?.group.inviteURL.flatMap(URL.init(string:))
+    }
     /// Заявки на вступление (владелец и админы).
     private(set) var requestRows: [RequestRow] = []
     /// Открытые жалобы (владелец и админы).
@@ -307,14 +315,18 @@ final class GroupInfoViewModel {
     /// «Ссылка на группу»: новая ссылка на сервере (прежняя гаснет).
     func createInvite() async {
         guard inviteURL == nil else { return }
-        await perform { inviteURL = URL(string: try await groups.createInvite(groupID)) }
+        await perform {
+            createdInvite = URL(string: try await groups.createInvite(groupID))
+            inviteRevoked = false
+        }
     }
 
     /// «Отозвать ссылку».
     func revokeInvite() async {
         await perform {
             try await groups.revokeInvite(groupID)
-            inviteURL = nil
+            createdInvite = nil
+            inviteRevoked = true
         }
     }
 

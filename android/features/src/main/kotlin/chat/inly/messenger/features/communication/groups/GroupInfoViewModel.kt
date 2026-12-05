@@ -59,7 +59,8 @@ public class GroupInfoViewModel(
      *
      * @property requests заявки на вступление с сервера.
      * @property reports открытые жалобы с сервера.
-     * @property inviteUrl созданная ссылка группы.
+     * @property inviteUrl ссылка, созданная на этом экране (её отдаём «Поделиться»).
+     * @property inviteRevoked ссылку отозвали на этом экране — серверную из группы не показывать.
      * @property selected отмеченные контакты в окне «Добавить участников».
      * @property renaming открыто окно названия.
      * @property addingMembers открыто окно выбора контактов.
@@ -73,6 +74,7 @@ public class GroupInfoViewModel(
         val requests: List<GroupJoinRequest> = emptyList(),
         val reports: List<GroupReport> = emptyList(),
         val inviteUrl: String? = null,
+        val inviteRevoked: Boolean = false,
         val selected: Set<String> = emptySet(),
         val renaming: Boolean = false,
         val addingMembers: Boolean = false,
@@ -163,7 +165,9 @@ public class GroupInfoViewModel(
         local.update { it.copy(isBusy = true, error = null) }
         viewModelScope.launch {
             when (val result = groups.createInvite(groupId)) {
-                is GroupResult.Done -> local.update { it.copy(isBusy = false, inviteUrl = result.value) }
+                is GroupResult.Done -> local.update {
+                    it.copy(isBusy = false, inviteUrl = result.value, inviteRevoked = false)
+                }
                 is GroupResult.Failed -> local.update { it.copy(isBusy = false, error = result.failure.text()) }
             }
         }
@@ -171,7 +175,7 @@ public class GroupInfoViewModel(
 
     /** «Отозвать ссылку»: приглашения по ней больше не работают. */
     public fun onRevokeInvite() {
-        run({ groups.revokeInvite(groupId) }) { local.update { it.copy(inviteUrl = null) } }
+        run({ groups.revokeInvite(groupId) }) { local.update { it.copy(inviteUrl = null, inviteRevoked = true) } }
     }
 
     /** «Вступление с одобрением» переключено. */
@@ -301,7 +305,9 @@ public class GroupInfoViewModel(
             members = members.toImmutableList(),
             requests = own.requests.map { request -> requestOf(request, labels) }.toImmutableList(),
             reports = own.reports.map(::reportOf).toImmutableList(),
-            inviteUrl = own.inviteUrl,
+            // Активная ссылка: созданная здесь или с сервера (видна и после повторного входа, C-0051).
+            inviteUrl = if (own.inviteRevoked) null else own.inviteUrl ?: entry.group.inviteUrl,
+            shareUrl = own.inviteUrl,
             choices = choices.toImmutableList(),
             renaming = own.renaming,
             addingMembers = own.addingMembers,

@@ -67,7 +67,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
                 subtitle(contact, inputs, group),
             ),
             entries = entries(messages, inputs, rowContext(inputs, peerName)),
-            emptyText = emptyText(inputs.local.searchText, messagesEnabled),
+            emptyText = emptyText(inputs.local.searchText, messagesEnabled, groupId != null),
             pinned = pinned(messages, inputs),
             searchText = inputs.local.searchText,
             composer = composer(messages, inputs, canWrite, peerName),
@@ -183,8 +183,9 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
     }
 
     /** Пустая лента: при поиске — «Ничего не найдено»; иначе подсказка. */
-    private fun emptyText(search: String?, messagesEnabled: Boolean): UiText = when {
+    private fun emptyText(search: String?, messagesEnabled: Boolean, isGroup: Boolean): UiText = when {
         search != null -> UiText.Res(R.string.chat_search_empty)
+        isGroup -> UiText.Res(R.string.groups_chat_empty)
         messagesEnabled -> UiText.Res(R.string.chat_empty)
         else -> UiText.Res(R.string.communication_chat_empty)
     }

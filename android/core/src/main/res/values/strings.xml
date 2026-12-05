@@ -990,6 +990,8 @@
     <string name="chat_menu_report">Report</string>
     <!-- «Вы больше не участник» в шапке чата группы — ChatStateBuilder -->
     <string name="groups_chat_left">You are no longer a member</string>
+    <!-- Пустая лента группы (звонков в группе нет) — ChatStateBuilder -->
+    <string name="groups_chat_empty">No messages yet — write first, and the history will appear here</string>
     <!-- Заголовок листа «Пожаловаться» — ChatReportSheet -->
     <string name="groups_report_title">Report</string>
     <!-- «Жалоба отправлена админам группы» — ChatMessageMenu -->

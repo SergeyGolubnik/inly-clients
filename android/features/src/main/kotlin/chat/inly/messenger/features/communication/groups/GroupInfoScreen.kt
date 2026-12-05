@@ -77,9 +77,9 @@ public fun GroupInfoScreen(
     }
     // Системный выбор приложений для ссылки группы.
     val context = LocalContext.current
-    LaunchedEffect(state.inviteUrl) {
-        // Свежая ссылка группы; `null` — ссылку не создавали.
-        val url = state.inviteUrl ?: return@LaunchedEffect
+    LaunchedEffect(state.shareUrl) {
+        // Свежая ссылка группы; `null` — здесь ссылку не создавали (серверную не навязываем «Поделиться»).
+        val url = state.shareUrl ?: return@LaunchedEffect
         shareLinkText(context, url)
     }
     GroupInfoContent(state = state, viewModel = viewModel, onBack = onBack, modifier = modifier)

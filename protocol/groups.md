@@ -36,7 +36,7 @@
   удалить (свой `member_id` = выйти); `PATCH /v1/groups/{id}/members/{member_id} {role}` — `admin`/`member`/`owner` (передача).
 - `DELETE /v1/groups/{id}` — удалить группу (owner).
 - Ссылка: `POST /v1/groups/{id}/invite` → `{code, url: "https://inly.chat/g/<code>"}` (одна активная; повтор — новая, старая
-  гаснет), `DELETE /v1/groups/{id}/invite`; `GET /v1/groups/join/{code}` → `{title, photo_url, member_count}`;
+  гаснет; активная — в `Group.invite_url` для owner/admin), `DELETE /v1/groups/{id}/invite`; `GET /v1/groups/join/{code}` → `{title, photo_url, member_count}`;
   `GET` → `{group_id, title, photo_version, member_count, join_approval, member}`;
   `POST /v1/groups/join/{code}` → `200 {group}` или `202 {pending:true, group_id}` при `join_approval`; неверный/отозванный → `404 group_invite_invalid`.
   Заявки: `GET /v1/groups/{id}/requests` → `[{id, contact_id|null, avatar_version, created_at}]`, `POST /v1/groups/{id}/requests/{rid} {approve:bool}`.

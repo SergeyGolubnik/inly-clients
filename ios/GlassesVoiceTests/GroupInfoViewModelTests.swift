@@ -125,6 +125,17 @@ final class GroupInfoViewModelTests: XCTestCase {
         XCTAssertTrue(model.isMuted)
     }
 
+    /// Активная ссылка с сервера видна при повторном входе («Поделиться» и «Отозвать»); после отзыва — нет (C-0051).
+    func testServerInviteShowsRevoke() async {
+        var entry = FakeInfoGroups.makeEntry(role: .owner)
+        entry.group.inviteURL = "https://inly.chat/g/SERVER01"
+        server.entry = entry
+        await model.load()
+        XCTAssertEqual(model.inviteURL?.absoluteString, "https://inly.chat/g/SERVER01")
+        await model.revokeInvite()
+        XCTAssertNil(model.inviteURL, "revoked link is hidden even if the cached group still has it")
+    }
+
     /// Переименование: пустое и слишком длинное название не отправляются.
     func testRenameNeedsTitle() async {
         server.entry = FakeInfoGroups.makeEntry(role: .owner)

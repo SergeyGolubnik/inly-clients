@@ -222,6 +222,25 @@ class GroupInfoViewModelTest {
         assertTrue("setMuted true" in groups.calls)
     }
 
+    /** Активная ссылка с сервера видна при повторном входе (есть «Отозвать»), но «Поделиться» сама не открывается. */
+    @Test
+    fun serverInviteShowsRevokeWithoutShare() = runTest {
+        // Дано: у группы на сервере уже есть ссылка, я владелец.
+        groups.entry = entry(GroupRole.OWNER).let { it.copy(group = it.group.copy(inviteUrl = SERVER_INVITE)) }
+        val viewModel = collect()
+
+        // Тогда: ссылка активна, окна «Поделиться» нет.
+        assertEquals(SERVER_INVITE, viewModel.uiState.value.inviteUrl)
+        assertNull(viewModel.uiState.value.shareUrl)
+
+        // Когда: ссылку отозвали.
+        viewModel.onRevokeInvite()
+        advanceUntilIdle()
+
+        // Тогда: «Отозвать» больше нет, хотя каталог ещё помнит ссылку.
+        assertNull(viewModel.uiState.value.inviteUrl)
+    }
+
     /** ViewModel с подпиской на состояние: поток живёт, пока идёт тест. */
     private fun TestScope.collect(): GroupInfoViewModel {
         // ViewModel под проверкой.
@@ -275,6 +294,9 @@ class GroupInfoViewModelTest {
 
         /** Время создания группы, секунды Unix. */
         const val NOW = 1_790_000_000L
+
+        /** Ссылка группы, которую помнит сервер. */
+        const val SERVER_INVITE = "https://inly.chat/g/SERVER01"
 
         /** Номер устройства участника: ключи лежат на одном телефоне. */
         const val DEVICE_NO = 1

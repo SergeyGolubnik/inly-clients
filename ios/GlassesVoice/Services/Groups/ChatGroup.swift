@@ -29,6 +29,8 @@ struct ChatGroup: Codable, Equatable, Identifiable {
     var memberCount: Int
     /// Создана.
     let createdAt: Date
+    /// Активная ссылка группы (только owner/admin); nil — нет.
+    var inviteURL: String?
 
     /// Ключ чата группы в истории.
     var chatKey: String { GroupChat.key(id) }
@@ -40,12 +42,13 @@ struct ChatGroup: Codable, Equatable, Identifiable {
                   myRole: GroupRole(wire: o["my_role"] as? String), myMemberID: me.lowercased(),
                   joinApproval: o["join_approval"] as? Bool ?? true, muted: o["muted"] as? Bool ?? false,
                   memberCount: (o["member_count"] as? NSNumber)?.intValue ?? 0,
-                  createdAt: Date(timeIntervalSince1970: (o["created_at"] as? NSNumber)?.doubleValue ?? 0))
+                  createdAt: Date(timeIntervalSince1970: (o["created_at"] as? NSNumber)?.doubleValue ?? 0),
+                  inviteURL: o["invite_url"] as? String)
     }
 
     /// Группа из готовых полей.
     init(id: String, title: String, photoVersion: Int?, myRole: GroupRole, myMemberID: String, joinApproval: Bool,
-         muted: Bool, memberCount: Int, createdAt: Date) {
+         muted: Bool, memberCount: Int, createdAt: Date, inviteURL: String? = nil) {
         self.id = id
         self.title = title
         self.photoVersion = photoVersion
@@ -55,5 +58,6 @@ struct ChatGroup: Codable, Equatable, Identifiable {
         self.muted = muted
         self.memberCount = memberCount
         self.createdAt = createdAt
+        self.inviteURL = inviteURL
     }
 }

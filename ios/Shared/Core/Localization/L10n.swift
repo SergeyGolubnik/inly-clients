@@ -353,6 +353,7 @@ enum L10n {
         "groups.error.notFound",
         "groups.error.forbidden",
         "groups.chat.left",
+        "groups.chat.empty",
         "web.call.title",
         "web.call.titleNoName",
         "web.call.plain",
@@ -1272,6 +1273,8 @@ enum L10n {
         static var addMembersEmpty: String { Localizer.string("groups.addMembers.empty") }
         /// Лист добавления участников: заголовок (en: «Add members»)
         static var addMembersTitle: String { Localizer.string("groups.addMembers.title") }
+        /// Чат группы: пустая лента (звонков в группе нет) (en: «No messages yet — write first, and the history will appear here»)
+        static var chatEmpty: String { Localizer.string("groups.chat.empty") }
         /// Чат группы: меня удалили или я вышел — подпись в шапке (en: «You are no longer a member»)
         static var chatLeft: String { Localizer.string("groups.chat.left") }
         /// Пояснение к удалению группы (en: «The group and its chats disappear for every member.»)

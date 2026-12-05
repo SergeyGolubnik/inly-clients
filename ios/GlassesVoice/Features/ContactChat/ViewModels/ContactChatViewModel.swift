@@ -260,9 +260,10 @@ final class ContactChatViewModel {
     }
 
     /// Пустая лента: при поиске — «Ничего не найдено»; иначе подсказка (с сообщениями — «напишите или позвоните», без
-    /// них — «позвоните»).
+    /// них — «позвоните»); в группе звонков нет — «напишите первым».
     var emptyText: String {
         if isSearching { return L10n.Chat.searchEmpty }
+        if isGroup { return L10n.Groups.chatEmpty }
         return messagesEnabled ? L10n.Chat.empty : L10n.Communication.chatEmpty
     }
 

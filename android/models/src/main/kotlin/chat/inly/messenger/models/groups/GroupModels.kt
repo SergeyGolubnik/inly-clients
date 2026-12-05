@@ -48,6 +48,7 @@ public enum class GroupRole(public val wire: String) {
  * @property muted мой «без звука».
  * @property memberCount участников.
  * @property createdAt создана, секунды Unix.
+ * @property inviteUrl активная ссылка группы (только owner/admin); `null` — нет.
  */
 public data class Group(
     val id: String,
@@ -59,6 +60,7 @@ public data class Group(
     val muted: Boolean,
     val memberCount: Int,
     val createdAt: Long,
+    val inviteUrl: String? = null,
 ) {
     /** Ключ чата группы в истории. */
     public val chatKey: String get() = GroupChat.key(id)

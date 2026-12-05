@@ -371,6 +371,7 @@
 "groups.error.notFound" = "Du bist kein Mitglied dieser Gruppe mehr";
 "groups.error.forbidden" = "Du hast in dieser Gruppe keine Rechte";
 "groups.chat.left" = "Sie sind kein Mitglied mehr";
+"groups.chat.empty" = "Noch keine Nachrichten — schreib als Erste:r, dann erscheint der Verlauf hier";
 
 /* ═══ web — Страница собеседника /c/<код> на сайте ═══ */
 "web.call.title" = "%@ ruft dich über Inly an";

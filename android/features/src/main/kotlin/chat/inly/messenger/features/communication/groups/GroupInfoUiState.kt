@@ -29,7 +29,8 @@ import kotlinx.collections.immutable.persistentListOf
  * @property members участники группы.
  * @property requests заявки на вступление; пусто — заявок нет или я не админ.
  * @property reports открытые жалобы; пусто — жалоб нет или я не админ.
- * @property inviteUrl ссылка группы, готовая к «Поделиться»; `null` — ссылку не создавали.
+ * @property inviteUrl активная ссылка группы (есть что отзывать); `null` — нет.
+ * @property shareUrl ссылка, только что созданная здесь, — её отдаём системному «Поделиться».
  * @property choices мои контакты, которых в группе ещё нет.
  * @property renaming открыто окно названия.
  * @property addingMembers открыто окно выбора контактов.
@@ -51,6 +52,7 @@ public data class GroupInfoUiState(
     val requests: ImmutableList<Request> = persistentListOf(),
     val reports: ImmutableList<Report> = persistentListOf(),
     val inviteUrl: String? = null,
+    val shareUrl: String? = null,
     val choices: ImmutableList<Choice> = persistentListOf(),
     val renaming: Boolean = false,
     val addingMembers: Boolean = false,

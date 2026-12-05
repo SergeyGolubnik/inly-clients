@@ -5307,6 +5307,7 @@ components:
         member_count: {type: integer}
         created_at: {type: integer, format: int64, description: Unix-секунды}
         updated_at: {type: integer, format: int64, description: Unix-секунды}
+        invite_url: {type: [string, 'null'], description: 'Активная ссылка группы — только owner/admin; null — нет или я member'}
       additionalProperties: false
     GroupMember:
       type: object
