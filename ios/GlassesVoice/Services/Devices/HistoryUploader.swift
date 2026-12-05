@@ -140,6 +140,8 @@ enum HistoryUploader {
         if let sender = message.senderMemberID { object["sender_member_id"] = sender }
         if let name = message.senderName { object["sender_name"] = name }
         if let reactions = message.memberReactions, !reactions.isEmpty { object["member_reactions"] = reactions }
+        // Упоминания (C-0052) — как `m` в groups.md.
+        if let mentions = message.mentions, !mentions.isEmpty { object["mentions"] = mentions.map(\.json) }
         if let a = message.attachment {
             object["attachment"] = ["kind": a.kind.rawValue, "mime": a.mime, "size": a.size, "name": a.name ?? NSNull(),
                                     "duration_ms": a.durationMs ?? NSNull(), "width": a.width ?? NSNull(), "height": a.height ?? NSNull()]

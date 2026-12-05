@@ -614,6 +614,7 @@ internal data class HistoryMessage(
     @SerialName("sender_member_id") val senderMemberId: String? = null,
     @SerialName("sender_name") val senderName: String? = null,
     @SerialName("member_reactions") val memberReactions: Map<String, String>? = null,
+    val mentions: List<chat.inly.messenger.services.e2e.MentionDto>? = null,
 ) {
     fun toModel(contactId: String): ChatMessage? {
         if (id.isBlank()) return null
@@ -637,6 +638,7 @@ internal data class HistoryMessage(
             senderMemberId = senderMemberId?.lowercase(),
             senderName = senderName,
             memberReactions = memberReactions.orEmpty().mapKeys { it.key.lowercase() },
+            mentions = mentions.orEmpty().map { it.model() },
         )
     }
 
@@ -659,6 +661,7 @@ internal data class HistoryMessage(
             senderMemberId = message.senderMemberId,
             senderName = message.senderName,
             memberReactions = message.memberReactions.takeIf { it.isNotEmpty() },
+            mentions = chat.inly.messenger.services.e2e.MentionDto.of(message.mentions),
         )
     }
 }

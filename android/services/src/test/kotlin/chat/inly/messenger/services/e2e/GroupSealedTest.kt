@@ -12,6 +12,7 @@
 package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -215,6 +216,29 @@ class GroupSealedTest {
         bobServer.pages += MessageFeedPage(listOf(forged), 2, false)
         val rejected = opened(bobServer, bob, otherDir, since = 1)
         assertEquals(SealedMessagesBackend.unreadable(), rejected.text)
+    }
+
+    @Test
+    fun `упоминания (C-0052) — в шифрованном содержимом, получатель видит годные`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", all, contacts = mapOf("c-bob" to "bob"))) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", all, contacts = mapOf("c-alice" to "alice"))) { 1_000L }
+        for (e in listOf(alice, bob)) assertTrue(e.ready())
+        val aliceDir = GroupDirectory(Groups { view(ALICE_M, mapOf(BOB_M to "c-bob")) }, alice, null)
+        val aliceServer = FakeMessagesBackend()
+        val text = "@Боря, смотри"
+        // Второй отрезок — не с «@»: отбросится у получателя.
+        val marks = listOf(ChatMention(BOB_M, 0, 5), ChatMention(VERA_M, 7, 3))
+        SealedMessagesBackend(aliceServer, alice, groups = aliceDir)
+            .send(OutgoingMessage("k1", GroupChat.key(GROUP), text, null, null, false, null, mentions = marks))
+        val toBob = checkNotNull(aliceServer.sent.last().envelopes).first { it.memberId == BOB_M }
+
+        val bobDir = GroupDirectory(Groups { view(BOB_M, mapOf(ALICE_M to "c-alice")) }, bob, null)
+        val bobServer = FakeMessagesBackend()
+        bobServer.pages += MessageFeedPage(listOf(item("m1", ALICE_M, toBob)), 1, false)
+        val atBob = opened(bobServer, bob, bobDir)
+        assertEquals(text, atBob.text)
+        assertEquals(listOf(ChatMention(BOB_M, 0, 5)), atBob.mentions)
     }
 
     @Test

@@ -4690,6 +4690,12 @@ components:
           format: uuid
         forwarded:
           type: boolean
+        mentions:
+          type: array
+          description: 'Группа (C-0052, ADR-072): member_id упомянутых и автора reply_to — пуш сквозь «без звука»; не хранится. Чужие и свой — пропускаются'
+          maxItems: 50
+          uniqueItems: true
+          items: {type: string, format: uuid}
         envelopes:
           type: array
           description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся.

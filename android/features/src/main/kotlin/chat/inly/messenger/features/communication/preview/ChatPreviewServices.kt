@@ -14,6 +14,7 @@ import chat.inly.messenger.features.communication.chat.ChatDependencies
 import chat.inly.messenger.features.communication.chat.ChatViewModel
 import chat.inly.messenger.models.messages.AutoDownloadPolicy
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.messages.AttachmentFiles
 import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatPreferences
@@ -97,7 +98,13 @@ internal object ChatPreviewServices {
 
         override fun forgetLocalFiles() = Unit
 
-        override suspend fun send(text: String, contactId: String, replyTo: String?, forwarded: Boolean) = null
+        override suspend fun send(
+            text: String,
+            contactId: String,
+            replyTo: String?,
+            forwarded: Boolean,
+            mentions: List<ChatMention>,
+        ): MessageFailure? = null
 
         override suspend fun sendAttachment(
             attachment: ChatAttachment,

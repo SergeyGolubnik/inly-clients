@@ -108,6 +108,13 @@ HTTP v1, только `data` (уведомление строит приложе
 { "inly_kind": "message", "inly_message_id": "<uuid>", "inly_contact_id": "<uuid> | ''", "inly_link": "messages" }
 ```
 
+### Группы (C-0051, C-0052)
+Сообщение группы: APNs — как п. 1, `thread-id: g:<group_id>`, `inly: {link, kind: "group_message", message_id, group_id, mention?}`;
+FCM — `{inly_kind: "group_message", inly_message_id, inly_group_id, inly_link: "messages", inly_mention?}`. Участнику из
+`mentions` (ADR-072) — признак `mention: 1` / `inly_mention: "1"` (текст — ключ `push.mention.new` из ресурсов приложения),
+и пуш уходит даже при `muted`; остальным с `muted` пуша нет.
+iOS: в APNs для упоминания `loc-key` остаётся `push.message.new` (старые сборки), текст меняет расширение уведомлений по `mention`.
+
 Вид `call` у alert-пуша тоже есть в таблице кода, но Android-входящий всегда уходит data-пушем из п. 1.
 
 ## Удалено (C-0007-srv)

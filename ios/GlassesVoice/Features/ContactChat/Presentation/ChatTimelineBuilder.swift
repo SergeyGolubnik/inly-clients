@@ -4,7 +4,7 @@
 //
 //  Что делает: собирает ленту чата: сообщения и звонки по времени, разделитель перед каждым новым днём («Сегодня»,
 //  «Вчера», «12 окт.»), «Новые сообщения» перед первым непрочитанным на момент открытия чата; хвостик пузыря — у первого
-//  сообщения подряд с одной стороны (16.10).
+//  сообщения подряд с одной стороны (16.10); в группе — имя отправителя и упоминания «@Имя» (C-0052).
 //  Зачем: 2.0-B, Ф9 — лента «как в WhatsApp» (владелец 12.10); чистая функция без состояния проверяется тестом.
 //  Связи: ChatTimelineEntry, ChatMessageRow, ChatTimelineItem, ContactChatViewModel; ChatTimelineBuilderTests.
 //
@@ -14,18 +14,19 @@ import Foundation
 /// Сборка ленты чата.
 enum ChatTimelineBuilder {
     /// Лента: `messages` и `calls` контакта, `peerName` — для цитат, `firstUnreadID` — первое непрочитанное при открытии;
-    /// в группе — `isGroup`, права моей роли `canManage` и `senderTitle` (имя отправителя по сообщению).
+    /// в группе — `isGroup`, права моей роли `canManage`, `senderTitle` (имя отправителя по сообщению) и `myMemberID`
+    /// (упоминание меня в тексте).
     static func entries(messages: [ChatMessage], calls: [RecentCall], peerName: String,
                         firstUnreadID: String?, now: Date = Date(), calendar: Calendar = .current,
                         isGroup: Bool = false, canManage: Bool = false,
-                        senderTitle: ((ChatMessage) -> String?)? = nil) -> [ChatTimelineEntry] {
+                        senderTitle: ((ChatMessage) -> String?)? = nil, myMemberID: String? = nil) -> [ChatTimelineEntry] {
         // Сообщения по id — для цитат.
         let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // События ленты с временем.
         var events: [(date: Date, entry: ChatTimelineEntry)] = messages.map { message in
             let replied = message.replyTo.flatMap { byID[$0] }
             let row = ChatMessageRow(message: message, peerName: peerName, replied: replied, isGroup: isGroup,
-                                     canManage: canManage, senderTitle: senderTitle)
+                                     canManage: canManage, senderTitle: senderTitle, myMemberID: myMemberID)
             return (message.createdAt, .message(row))
         }
         for call in calls {

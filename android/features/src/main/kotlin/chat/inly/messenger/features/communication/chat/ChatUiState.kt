@@ -110,6 +110,7 @@ public data class ChatUiState(
      * @property canAttach «скрепка» доступна: вложения включены и контакт доступен.
      * @property voice запись голосового: идёт ли и сколько; `null` — записи нет и микрофона нет.
      * @property placeholder подсказка в пустом поле; `null` — «Сообщение».
+     * @property mentions подсказки «@» над полем: участники группы (C-0052); пусто — списка нет.
      */
     @Immutable
     public data class Composer(
@@ -120,7 +121,17 @@ public data class ChatUiState(
         val canAttach: Boolean = false,
         val voice: Voice? = null,
         val placeholder: UiText? = null,
+        val mentions: ImmutableList<MentionSuggestion> = persistentListOf(),
     )
+
+    /**
+     * Участник в подсказках «@» (C-0052).
+     *
+     * @property memberId `member_id` участника группы.
+     * @property name имя, как его вижу я; пусто — имени нет (экран пишет «Участник»).
+     */
+    @Immutable
+    public data class MentionSuggestion(val memberId: String, val name: String)
 
     /**
      * Запись голосового.

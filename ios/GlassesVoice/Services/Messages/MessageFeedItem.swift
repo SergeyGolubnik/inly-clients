@@ -55,6 +55,8 @@ struct MessageFeedItem: Equatable {
     let memberReactions: [String: String]
     /// Группа: имя отправителя из содержимого (`n`) — ставит расшифровка.
     var senderName: String?
+    /// Группа (C-0052): упоминания из содержимого (`m`); nil — нет.
+    var mentions: [ChatMention]?
 
     /// Разбор записи; nil — нет id или курсора.
     init?(json: Any?) {

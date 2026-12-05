@@ -2,7 +2,8 @@
  * ChatsListSection.kt
  * Inly Android · Общение · Чаты · Вид
  *
- * Что делает: показывает контакты «Чатов» карточкой со строками людей; нажатие открывает карточку контакта.
+ * Что делает: показывает контакты «Чатов» карточкой со строками людей; нажатие открывает карточку контакта;
+ * у группы с непрочитанным упоминанием меня — значок «@» (C-0052).
  * Зачем: список контактов вместо пустого состояния, когда контакты есть (блок D паритета).
  * Связи: рисует ChatsScreen; строка — InlyContactRow из кита; данные — ChatRow.
  */
@@ -59,6 +60,8 @@ internal fun ChatsListSection(
                         unread = row.unread,
                         isPinned = row.isPinned,
                         isMuted = row.isMuted,
+                        mention = if (row.hasMention) MENTION_SIGN else null,
+                        mentionLabel = if (row.hasMention) stringResource(R.string.chats_mention_badge) else null,
                         onLongClick = { menuFor = row.id },
                     )
                     InlyDropdownMenu(
@@ -75,6 +78,9 @@ internal fun ChatsListSection(
         }
     }
 }
+
+/** Знак значка упоминания меня: «собака» перед именем (C-0052). */
+private const val MENTION_SIGN: String = "@"
 
 /** Пункты меню чата [row]; каждое действие сперва закрывает меню через [close]. */
 @Composable

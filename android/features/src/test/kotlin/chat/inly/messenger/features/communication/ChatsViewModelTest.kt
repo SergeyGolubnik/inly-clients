@@ -4,7 +4,7 @@
  *
  * Что делает: проверяет вкладку «Чаты»: порядок контактов (по последнему звонку, затем по давности), метка вместо
  * «Контакта Inly», подписи («Говорит…», «Заблокирован», «Удалил данные»), блокированные не в списке, фото из
- * сервиса, пустое состояние только после загрузки.
+ * сервиса, пустое состояние только после загрузки, значок «@» у группы с непрочитанным упоминанием меня (C-0052).
  * Зачем: список контактов — единственный вход в «Общение»; имена живут только на телефоне.
  * Связи: ChatsViewModel; фейки — FakeCommunicationService, FakeCommunicationPreferences, FakeAvatarService.
  */
@@ -13,13 +13,18 @@ package chat.inly.messenger.features.communication
 
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
+import chat.inly.messenger.features.communication.chat.FakeChatGroups
 import chat.inly.messenger.features.communication.chats.ChatsViewModel
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
+import chat.inly.messenger.models.groups.Group
+import chat.inly.messenger.models.groups.GroupRole
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.communication.CommunicationFailure
 import chat.inly.messenger.services.communication.CommunicationPrefs
 import chat.inly.messenger.services.communication.CommunicationState
+import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.MessagesState
 import chat.inly.messenger.services.testing.FakeAttachmentPreparer
@@ -368,6 +373,78 @@ class ChatsViewModelTest {
         assertTrue(viewModel.uiState.value.archived.isEmpty())
     }
 
+    /** Непрочитанное упоминание меня в группе даёт строке значок «@»; прочитанное — нет (C-0052). */
+    @Test
+    fun groupRowShowsMentionOfMe() = runTest {
+        // Дано: группа «Семья», где меня упомянули, — сообщение прочитано.
+        val groups = FakeChatGroups()
+        groups.entry = groupEntry()
+        messages.mutableState.value = MessagesState(
+            chats = mapOf(GROUP_CHAT to listOf(groupMessage("g09").copy(readAt = NOW))),
+        )
+        // ViewModel под проверкой: вкладка с группами.
+        val viewModel = groupModel(groups)
+
+        // Когда: прочитанное сообщение с упоминанием.
+        advanceUntilIdle()
+
+        // Тогда: значка нет — упоминание прочитано.
+        assertFalse(viewModel.uiState.value.rows.single { it.id == GROUP_CHAT }.hasMention)
+
+        // Когда: пришло непрочитанное сообщение с упоминанием меня.
+        messages.mutableState.value = MessagesState(
+            chats = mapOf(GROUP_CHAT to listOf(groupMessage("g09").copy(readAt = NOW), groupMessage("g10"))),
+        )
+        advanceUntilIdle()
+
+        // Тогда: у строки группы значок «@».
+        assertTrue(viewModel.uiState.value.rows.single { it.id == GROUP_CHAT }.hasMention)
+    }
+
+    /** Группа «Семья»: я m1, m2 — второй участник. */
+    private fun groupEntry() = GroupEntry(
+        group = Group(
+            id = GROUP,
+            title = "Семья",
+            photoVersion = null,
+            myRole = GroupRole.MEMBER,
+            myMemberId = ME,
+            joinApproval = false,
+            muted = false,
+            memberCount = 2,
+            createdAt = 1L,
+        ),
+        members = emptyList(),
+    )
+
+    /** Сообщение группы с упоминанием меня: «Привет @Аня», отрезок с седьмого знака. */
+    private fun groupMessage(id: String) = ChatMessage(
+        id = id,
+        clientId = null,
+        contactId = GROUP_CHAT,
+        outgoing = false,
+        text = "Привет @Аня",
+        createdAt = NOW,
+        senderMemberId = "m2",
+        mentions = listOf(ChatMention(ME, MENTION_AT, MENTION_LENGTH)),
+    )
+
+    /** ViewModel вкладки с группами: подписка на состояние до конца теста. */
+    private fun TestScope.groupModel(groups: FakeChatGroups): ChatsViewModel {
+        // ViewModel под проверкой; часы и язык заданы тестом.
+        val viewModel = ChatsViewModel(
+            communication = communication,
+            preferences = preferences,
+            avatars = avatars,
+            chat = chat,
+            groups = groups,
+            wallClock = { NOW },
+            locale = { Locale.ENGLISH },
+        )
+        viewModel.uiState.onEach { }.launchIn(backgroundScope)
+        return viewModel
+    }
+
     /** Сообщение чата «c1»: [outgoing] — своё, [at] — секунды Unix. */
     private fun message(id: String, outgoing: Boolean, text: String, at: Long) =
         ChatMessage(id = id, clientId = null, contactId = "c1", outgoing = outgoing, text = text, createdAt = at)
@@ -395,5 +472,20 @@ class ChatsViewModelTest {
 
         /** Сутки, секунды. */
         const val DAY = 86_400L
+
+        /** id группы в протоколе. */
+        const val GROUP = "g1"
+
+        /** Ключ чата группы в истории. */
+        const val GROUP_CHAT = "g:g1"
+
+        /** Мой `member_id` в группе. */
+        const val ME = "m1"
+
+        /** С какого знака начинается «@Имя» в тексте «Привет @…». */
+        const val MENTION_AT = 7
+
+        /** Длина отрезка «@Аня», знаки. */
+        const val MENTION_LENGTH = 4
     }
 }

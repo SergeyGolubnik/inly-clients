@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,8 @@ private val bubbleMaxWidth = 300.dp
  * пузырём; [footnote] — подпись под пузырём ([footnoteIsError] — цвет предупреждения, [onFootnoteClick] — «Повторить»);
  * [isMuted] — приглушённый вид (удалено); [highlighted] — подсветка перехода из цитаты или закрепа; [attachment] —
  * вложение ([onAttachmentClick] — открыть или скачать, [onVoicePlay] — играть, [onVoiceSpeed] — скорость);
- * [markdown] — ответ Inly с разметкой (жирный, список, нажимаемые ссылки); [onLongClick] — меню.
+ * [markdown] — ответ Inly с разметкой (жирный, список, нажимаемые ссылки); [onLongClick] — меню;
+ * [annotatedText] — текст с готовыми отрезками стиля (подсветка упоминаний, C-0052): важнее [markdown].
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -94,6 +96,7 @@ public fun InlyMessageBubble(
     onVoiceSpeed: () -> Unit = {},
     markdown: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    annotatedText: AnnotatedString? = null,
 ) {
     // Фото и видео: поля узкие, подпись и время — со своим отступом.
     val isMedia = attachment?.kind == InlyAttachmentKind.PHOTO || attachment?.kind == InlyAttachmentKind.VIDEO
@@ -119,7 +122,7 @@ public fun InlyMessageBubble(
                 attachment?.let { model ->
                     InlyAttachmentView(model, onClick = onAttachmentClick, onPlay = onVoicePlay, onSpeed = onVoiceSpeed)
                 }
-                BodyText(text, secondaryText, isMuted, if (isMedia) InlySpacing.s else 0.dp, markdown)
+                BodyText(text, secondaryText, isMuted, if (isMedia) InlySpacing.s else 0.dp, markdown, annotatedText)
                 MetaRow(meta, status, statusLabel, if (isMedia) InlySpacing.s else 0.dp)
             }
             reaction?.let { emoji -> ReactionCapsule(emoji) }
@@ -205,7 +208,14 @@ private fun Quote(title: String, text: String?, onClick: (() -> Unit)?) {
 
 /** Текст сообщения на своём письме и оригинал мелко под ним; пустого текста нет (вложение без подписи). */
 @Composable
-private fun BodyText(text: String, secondaryText: String?, isMuted: Boolean, inset: Dp, markdown: Boolean) {
+private fun BodyText(
+    text: String,
+    secondaryText: String?,
+    isMuted: Boolean,
+    inset: Dp,
+    markdown: Boolean,
+    annotated: AnnotatedString? = null,
+) {
     if (text.isEmpty() && secondaryText == null) return
     // Сообщение на чужом письме выравнивается по своему письму (арабское в русском интерфейсе).
     InlyParagraphDirection(text = text) {
@@ -219,10 +229,14 @@ private fun BodyText(text: String, secondaryText: String?, isMuted: Boolean, ins
                     fontStyle = if (isMuted) FontStyle.Italic else FontStyle.Normal,
                 )
                 val color = if (isMuted) InlyTheme.colors.textSecondary else InlyTheme.colors.textPrimary
-                if (markdown) {
-                    InlyText(InlyMarkdown.annotate(text, InlyTheme.colors.accent), style = style, color = color)
-                } else {
-                    InlyText(text = text, style = style, color = color)
+                when {
+                    annotated != null -> InlyText(annotated, style = style, color = color)
+                    markdown -> {
+                        // Ответ с разметкой: жирный, списки и ссылки кита.
+                        val marked = InlyMarkdown.annotate(text, InlyTheme.colors.accent)
+                        InlyText(marked, style = style, color = color)
+                    }
+                    else -> InlyText(text = text, style = style, color = color)
                 }
             }
             secondaryText?.let { original -> InlyHintText(text = original) }

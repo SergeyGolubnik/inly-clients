@@ -15,6 +15,7 @@ import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.services.e2e.MentionDto
 import kotlinx.serialization.Serializable
 
 /**
@@ -110,6 +111,7 @@ internal data class StoredAttachment(
  * @property senderMemberId группа (C-0051): отправитель.
  * @property senderName группа: имя отправителя из содержимого.
  * @property memberReactions группа: реакции участников.
+ * @property mentions группа (C-0052): упоминания в тексте.
  */
 @Serializable
 internal data class StoredMessage(
@@ -138,6 +140,7 @@ internal data class StoredMessage(
     val senderMemberId: String? = null,
     val senderName: String? = null,
     val memberReactions: Map<String, String> = emptyMap(),
+    val mentions: List<MentionDto> = emptyList(),
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -167,6 +170,7 @@ internal data class StoredMessage(
         senderMemberId = senderMemberId,
         senderName = senderName,
         memberReactions = memberReactions,
+        mentions = mentions.map { it.model() },
     )
 
     /** Запись сообщения из модели. */
@@ -205,6 +209,7 @@ internal data class StoredMessage(
             senderMemberId = model.senderMemberId,
             senderName = model.senderName,
             memberReactions = model.memberReactions,
+            mentions = MentionDto.of(model.mentions).orEmpty(),
         )
     }
 }

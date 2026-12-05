@@ -5,6 +5,7 @@
 //  Что делает: сообщение ленты — пузырь кита и меню долгого нажатия «как в WhatsApp»: реакции, ответить, переслать,
 //  копировать, изменить, отправить ещё раз, пожаловаться (группа), удалить; касание «не отправлено» — повтор отправки.
 //  Свайп вправо — «Ответить», влево — «Переслать»; касание цитаты — к исходному; «Закрепить» в меню (приёмка 15.10).
+//  В группе «@Имя» в тексте подсвечено акцентом кита, упоминание меня — ещё и подложкой (C-0052).
 //  Зачем: 2.0-B, Ф9 (владелец 12.10); пункты меню зависят от `ChatMessageRow` (что можно), действие уходит одним
 //  замыканием.
 //  Связи: InlyMessageBubble, ChatMessageRow, ChatMessageAction, ContactChatScreen.
@@ -32,7 +33,7 @@ struct ChatMessageView: View {
                           rightToLeft: row.rightToLeft, highlighted: row.highlighted, showsTail: row.showsTail,
                           onQuoteTap: row.replyToID == nil ? nil : { onAction(.openQuote) }, attachment: row.attachment,
                           onAttachmentTap: { onAction(.openAttachment) }, onVoicePlay: { onAction(.playVoice) },
-                          onVoiceSpeed: { onAction(.voiceSpeed) })
+                          onVoiceSpeed: { onAction(.voiceSpeed) }, attributedText: mentionText)
             .contentShape(Rectangle())
             .onTapGesture { onAction(.tap) }
             .contextMenu { if !row.isDeleted { menu } }
@@ -40,6 +41,36 @@ struct ChatMessageView: View {
             .background(alignment: swipe > 0 ? .leading : .trailing) { swipeIcon }
             .gesture(InlyHorizontalPan(onChange: dragged, onEnd: released))
             .sensoryFeedback(.impact(weight: .light), trigger: abs(swipe) >= InlySpacing.messageSwipeThreshold)
+    }
+
+    /// Текст пузыря с подсветкой упоминаний; nil — упоминаний нет (обычный текст).
+    private var mentionText: AttributedString? {
+        guard !row.mentions.isEmpty, !row.text.isEmpty else { return nil }
+        return Self.highlighted(row.text, row.mentions, mentionsMe: row.mentionsMe, mine: row.isMine)
+    }
+
+    /// Текст с отрезками «@Имя»: цвет акцента кита и полужирный, упоминание меня — ещё и фоном акцента (C-0052).
+    /// Отрезки — смещения UTF-16 (как `NSRange`), проверены ядром; выходящие за текст здесь пропускаются.
+    static func highlighted(_ text: String, _ mentions: [ChatMention], mentionsMe: Bool, mine: Bool = false) -> AttributedString {
+        let ns = text as NSString
+        // Стиль упоминания: акцент и полужирное начертание; меня упомянули — ещё и подложка.
+        var style = AttributeContainer()
+        // На своём пузыре фон уже акцентный: только полужирный, иначе упоминание не видно.
+        if !mine { style.foregroundColor = InlyColor.accent }
+        style.inlinePresentationIntent = .stronglyEmphasized
+        if mentionsMe { style.backgroundColor = InlyColor.accent.opacity(InlyOpacity.chipFill) }
+        // Текст по кускам: до упоминания, сам отрезок, после — как есть.
+        var out = AttributedString()
+        var cursor = 0
+        for mention in mentions.sorted(by: { $0.offset < $1.offset }) {
+            let start = mention.offset, end = min(mention.end, ns.length)
+            guard start >= cursor, end > start else { continue }
+            out += AttributedString(ns.substring(with: NSRange(location: cursor, length: start - cursor)))
+            out += AttributedString(ns.substring(with: NSRange(location: start, length: end - start)), attributes: style)
+            cursor = end
+        }
+        out += AttributedString(ns.substring(from: cursor))
+        return out
     }
 
     /// Значок под пузырём, пока его тянут: «Ответить» слева, «Переслать» справа.

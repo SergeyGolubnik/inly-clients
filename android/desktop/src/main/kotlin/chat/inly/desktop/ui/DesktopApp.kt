@@ -180,6 +180,9 @@ fun DesktopApp(
                     onUnpinAll = state::unpinAll,
                     focusMessageId = focusMessage,
                     onFocusHandled = { state.focusMessage.value = null },
+                    mentionCandidates = state::mentionCandidates,
+                    onSendMentions = { text, mentions -> state.send(text, mentions) },
+                    myMemberId = selectedGroup?.group?.myMemberId,
                     modifier = Modifier.weight(1f),
                 )
             }

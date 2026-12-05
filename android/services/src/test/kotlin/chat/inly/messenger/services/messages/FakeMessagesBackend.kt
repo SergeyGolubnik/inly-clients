@@ -10,6 +10,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 
@@ -86,7 +87,12 @@ internal class FakeMessagesBackend : MessagesBackend {
     }
 
     /** Правка. */
-    override suspend fun edit(id: String, text: String, contactId: String): BackendResult<Unit> {
+    override suspend fun edit(
+        id: String,
+        text: String,
+        contactId: String,
+        mentions: List<ChatMention>,
+    ): BackendResult<Unit> {
         edits.add(id to text)
         return action()
     }

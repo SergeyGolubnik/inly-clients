@@ -65,9 +65,20 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var senderName: String?
     /// Группа: реакции участников `member_id → эмодзи`; nil — нет.
     var memberReactions: [String: String]?
+    /// Группа (C-0052): упоминания участников в тексте (`m`, ADR-072); nil — нет.
+    var mentions: [ChatMention]?
 
     /// Текст для показа; nil — сообщение удалено у всех.
     var displayText: String? {
         deleted ? nil : text
+    }
+
+    /// Упоминания, годные для текущего текста (удалённое — без упоминаний).
+    var displayMentions: [ChatMention] { ChatMention.valid(displayText, mentions) }
+
+    /// В тексте упомянут участник `memberID`.
+    func mentions(_ memberID: String?) -> Bool {
+        guard let memberID = memberID?.lowercased() else { return false }
+        return displayMentions.contains { $0.memberID.lowercased() == memberID }
     }
 }

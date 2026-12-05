@@ -28,7 +28,7 @@ struct CommunicationChatRow: View {
             InlyContactRow(title: row.title, subtitle: row.subtitle, initials: row.initials, avatar: row.avatar,
                            // Группа звонить не умеет, но предупреждающий тон — только у заблокированных и удалённых (C-0051).
                            tone: row.canCall || row.isGroup ? .accent : .warning, unread: row.unread, pinned: row.pinned, muted: row.muted,
-                           statusLabel: row.statusLabel) { onSelect(row.id) }
+                           statusLabel: row.statusLabel, mention: row.hasMention) { onSelect(row.id) }
                 .padding(.horizontal, InlySpacing.listRowHorizontal)
                 .padding(.vertical, InlySpacing.xxs)
         }

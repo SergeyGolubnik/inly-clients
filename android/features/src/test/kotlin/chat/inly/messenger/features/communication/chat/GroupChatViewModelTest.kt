@@ -4,8 +4,8 @@
  *
  * Что делает: проверяет чат группы (ключ `g:<id>`): шапка — название и число участников вместо «в сети» и звонков, имя
  * отправителя над сообщением (метка контакта, его имя из содержимого, «Участник») и только у первого подряд,
- * «Удалить у всех» чужого — только админу, «Пожаловаться» зовёт report с причиной, а удалённая группа остаётся
- * историей без композера.
+ * «Удалить у всех» чужого — только админу, «Пожаловаться» зовёт report с причиной, удалённая группа остаётся
+ * историей без композера, «@» показывает участников и отправляет упоминание (C-0052).
  * Зачем: C-0051 Ф3б, таблица «Права» `protocol/groups.md` и ADR-071: ошибка в правах отдаёт управление группой не
  * тому, а неверное имя отправителя путает людей в переписке.
  * Связи: ChatViewModel; фейк групп — FakeChatGroups (свой файл), сообщения и контакты — ChatRig (фейки :services).
@@ -19,7 +19,9 @@ import chat.inly.messenger.features.communication.chat.model.ChatEntry
 import chat.inly.messenger.models.groups.Group
 import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.communication.CommunicationPrefs
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.MessagesState
@@ -209,6 +211,7 @@ class GroupChatViewModelTest {
     fun removedGroupKeepsLastTitle() = runTest {
         // Дано: чат группы открыт, название известно.
         groups.entry = entry(GroupRole.OWNER)
+        // Модель чата под тестом.
         val model = model().also { collect(it) }
 
         // Когда: каталог убрал группу («Удалить группу» или меня удалили).
@@ -217,6 +220,89 @@ class GroupChatViewModelTest {
         // Тогда: название на месте, подпись «Вы больше не участник».
         assertEquals(UiText.Raw(GROUP_TITLE), model.uiState.value.header.name)
         assertEquals(UiText.Res(R.string.groups_chat_left), model.uiState.value.header.subtitle)
+    }
+
+    /** «@» в группе показывает участников по началу имени: мой контакт есть, меня самого нет (C-0052). */
+    @Test
+    fun typingAtShowsMembersButMe() = runTest {
+        // Дано: мой контакт «Боря» — участник группы.
+        groups.entry = entry(GroupRole.MEMBER)
+        rig.preferences.mutablePrefs.value =
+            CommunicationPrefs(isLoaded = true, labels = mapOf(ChatRig.CHAT to "Аня", ChatRig.OTHER to "Боря"))
+        // Модель чата под тестом.
+        val model = model().also { collect(it) }
+
+        // Когда: в поле набрано «Привет @Бо».
+        model.composer.onTextChange("Привет @Бо")
+
+        // Тогда: подсказка — мой контакт, меня в списке нет.
+        assertEquals(listOf(ChatUiState.MentionSuggestion("m2", "Боря")), model.uiState.value.composer.mentions)
+    }
+
+    /** Выбор подсказки вставляет «@Имя », а отправка шлёт упоминание с отрезком в тексте (C-0052). */
+    @Test
+    fun pickedMentionGoesWithMessage() = runTest {
+        // Дано: мой контакт «Боря» — участник группы.
+        groups.entry = entry(GroupRole.MEMBER)
+        rig.preferences.mutablePrefs.value =
+            CommunicationPrefs(isLoaded = true, labels = mapOf(ChatRig.CHAT to "Аня", ChatRig.OTHER to "Боря"))
+        // Модель чата под тестом.
+        val model = model().also { collect(it) }
+
+        // Когда: набрано «Привет @Бо» и выбран участник из подсказок.
+        model.composer.onTextChange("Привет @Бо")
+        model.composer.onMentionPicked(model.uiState.value.composer.mentions.single())
+
+        // Тогда: в поле «Привет @Боря », подсказки скрыты.
+        assertEquals("Привет @Боря ", model.uiState.value.composer.text)
+        assertTrue(model.uiState.value.composer.mentions.isEmpty())
+
+        // Когда: текст отправлен.
+        model.composer.onSend()
+
+        // Тогда: ушло упоминание m2 — отрезок «@Боря» с седьмого знака.
+        val sent = rig.messages.sentTexts.single()
+        assertEquals("Привет @Боря", sent.text)
+        assertEquals(listOf(ChatMention("m2", AT, BORIS_LENGTH)), sent.mentions)
+    }
+
+    /** В личном чате «@» подсказок не даёт: упоминания только в группе (C-0052). */
+    @Test
+    fun personalChatHasNoMentionSuggestions() = runTest {
+        // Модель личного чата под тестом.
+        val model = rig.model().also { collect(it) }
+
+        // Когда: в поле набрано «Привет @Бо».
+        model.composer.onTextChange("Привет @Бо")
+
+        // Тогда: подсказок нет и упоминание не уходит.
+        assertTrue(model.uiState.value.composer.mentions.isEmpty())
+        model.composer.onSend()
+        assertTrue(rig.messages.sentTexts.single().mentions.isEmpty())
+    }
+
+    /** Строка ленты с упоминанием меня помечена: отрезок в строке и `mentionsMe` (C-0052). */
+    @Test
+    fun rowTellsWhenMentioned() = runTest {
+        // Дано: сообщение участника с упоминанием меня в тексте.
+        rig.messages.mutableState.value = MessagesState(
+            chats = mapOf(
+                GROUP_CHAT to listOf(
+                    message(id = "m10", sender = "m2").copy(
+                        text = "Привет @Аня",
+                        mentions = listOf(ChatMention("m1", AT, ANYA_LENGTH)),
+                    ),
+                ),
+            ),
+        )
+        groups.entry = entry(GroupRole.MEMBER)
+
+        // Когда: лента собрана.
+        val model = model().also { collect(it) }
+
+        // Тогда: упоминание в строке, и это я.
+        assertEquals(listOf(ChatMention("m1", AT, ANYA_LENGTH)), row(model, "m10").mentions)
+        assertTrue(row(model, "m10").mentionsMe)
     }
 
     /** Чат группы над фейками. */
@@ -302,5 +388,14 @@ class GroupChatViewModelTest {
 
         /** Время сообщений теста, секунды. */
         const val CREATED_AT = 1_700_000_000L
+
+        /** С какого знака начинается «@Имя» в тексте «Привет @…». */
+        const val AT = 7
+
+        /** Длина отрезка «@Аня», знаки. */
+        const val ANYA_LENGTH = 4
+
+        /** Длина отрезка «@Боря», знаки. */
+        const val BORIS_LENGTH = 5
     }
 }

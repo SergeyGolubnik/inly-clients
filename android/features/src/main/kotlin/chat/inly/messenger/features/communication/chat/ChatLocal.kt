@@ -4,7 +4,7 @@
  *
  * Что делает: то, что экран чата помнит сам: текст в поле, ответ и изменение, где показан оригинал, уведомление, окна,
  * поиск, подсветка, прокрутка, первое непрочитанное, готовое вложение, просмотр, просьба к экрану, «замок» записи,
- * причина жалобы на сообщение группы.
+ * причина жалобы на сообщение группы, выбранные упоминания группы и подсказки «@».
  * Зачем: состояние экрана собирается из сервисов и этих локальных значений; контроллеры меняют их в одном месте.
  * Связи: хранит ChatContext; читает ChatStateBuilder; аналог на iOS — stored-поля ContactChatViewModel.
  */
@@ -19,6 +19,8 @@ import chat.inly.messenger.models.messages.ChatAttachment
  * Локальное состояние чата.
  *
  * @property composerText текст в поле ввода.
+ * @property pickedMentions выбранные в группе упоминания: `member_id` и имя, как вставили в текст (C-0052).
+ * @property mentionSuggestions подсказки «@» над полем: участники группы по началу имени; пусто — списка нет.
  * @property replyingToId сообщение, на которое пишется ответ.
  * @property editingId изменяемое сообщение.
  * @property notice уведомление над композером.
@@ -40,6 +42,8 @@ import chat.inly.messenger.models.messages.ChatAttachment
  */
 internal data class ChatLocal(
     val composerText: String = "",
+    val pickedMentions: List<Pair<String, String>> = emptyList(),
+    val mentionSuggestions: List<ChatUiState.MentionSuggestion> = emptyList(),
     val replyingToId: String? = null,
     val editingId: String? = null,
     val notice: ChatNotice? = null,

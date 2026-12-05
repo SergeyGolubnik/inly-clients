@@ -10,6 +10,7 @@
  */
 package chat.inly.desktop.ui
 
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.groups.GroupEntry
@@ -85,4 +86,60 @@ internal fun reactionSummary(reactions: Map<String, String>): String? {
     return counts.entries
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { entry -> entry.value }.thenBy { entry -> entry.key })
         .joinToString(separator = " ") { (emoji, count) -> "$emoji $count" }
+}
+
+/** Участник для «@»-списка (C-0052): `member_id` и имя, как его вижу я. */
+public data class MentionCandidate(val memberId: String, val name: String)
+
+/** Сколько участников показывает «@»-список. */
+private const val MENTION_SUGGESTIONS = 8
+
+/**
+ * Запрос «@»-списка: текст [draft] заканчивается на «@буквы» (без пробела), перед «@» — начало или пробел.
+ * `null` — список не нужен; пустая строка — сразу после «@».
+ */
+internal fun mentionQuery(draft: String): String? {
+    val at = draft.lastIndexOf('@').takeIf { it >= 0 } ?: return null
+    val query = draft.substring(at + 1)
+    val before = draft.getOrNull(at - 1)
+    return query.takeIf { (before == null || before.isWhitespace()) && query.none { it.isWhitespace() } }
+}
+
+/**
+ * Участники группы [entry] для «@»-списка по запросу [query]: кроме меня; имя — метка контакта, его собственное имя
+ * из последнего сообщения в [messages], иначе «Участник»; имя начинается с запроса (без регистра), не больше 8.
+ */
+internal fun mentionCandidates(
+    entry: GroupEntry?,
+    messages: List<ChatMessage>,
+    labelOf: (String) -> String?,
+    query: String,
+): List<MentionCandidate> {
+    entry ?: return emptyList()
+    return entry.members.asSequence()
+        .filter { member -> member.memberId != entry.group.myMemberId }
+        .map { member ->
+            // Имя, которое участник сам написал в последнем своём сообщении.
+            val written = messages.lastOrNull { it.senderMemberId == member.memberId && !it.senderName.isNullOrBlank() }?.senderName
+            val name = member.contactId?.let(labelOf) ?: written ?: DesktopStrings.memberUnknown
+            MentionCandidate(member.memberId, name)
+        }
+        .filter { it.name.startsWith(query, ignoreCase = true) }
+        .take(MENTION_SUGGESTIONS)
+        .toList()
+}
+
+/** Хвост «@запрос» черновика [draft] заменяется на «@Имя » выбранного [candidate]. */
+internal fun withMention(draft: String, candidate: MentionCandidate): String =
+    draft.substring(0, draft.lastIndexOf('@').coerceAtLeast(0)) + "@${candidate.name} "
+
+/** Упоминания выбранных [picked] в тексте [text]: «@Имя» ищется по порядку; не нашлось — пропущено. */
+internal fun mentionsIn(text: String, picked: List<MentionCandidate>): List<ChatMention> {
+    var from = 0
+    return picked.mapNotNull { candidate ->
+        val token = "@${candidate.name}"
+        val at = text.indexOf(token, from).takeIf { it >= 0 } ?: return@mapNotNull null
+        from = at + token.length
+        ChatMention(candidate.memberId, at, token.length)
+    }
 }

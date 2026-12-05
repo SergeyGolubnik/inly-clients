@@ -48,7 +48,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         let key = message.attachmentID.flatMap(attachmentKey)
         guard !message.text.isEmpty || key != nil else { return try await inner.send(message) }
         if let groupID = GroupChat.groupID(message.contactID) {
-            let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName())
+            let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName(),
+                                     mentions: message.mentions)
             let sent = try await sealedGroup(groupID, content) { envelopes in
                 var copy = message
                 copy.envelopes = envelopes
@@ -69,8 +70,13 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Правит сообщение: новый текст — конвертами, без ключей собеседника — открыто.
     func edit(id: String, text: String, contactID: String) async throws {
+        try await edit(id: id, text: text, contactID: contactID, mentions: [])
+    }
+
+    /// Правка с упоминаниями группы (C-0052).
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws {
         if let groupID = GroupChat.groupID(contactID) {
-            let content = E2eContent(text: text, group: groupID, name: myName())
+            let content = E2eContent(text: text, group: groupID, name: myName(), mentions: mentions)
             try await sealedGroup(groupID, content) { envelopes in try await self.inner.editSealed(id: id, envelopes: envelopes) }
             if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([id], bytes) }
             return
@@ -200,6 +206,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         out.text = content.text
         out.senderName = content.name
+        if groupID != nil {
+            let marks = ChatMention.valid(content.text, content.mentions)
+            out.mentions = marks.isEmpty ? nil : marks.map { ChatMention(memberID: $0.memberID.lowercased(), offset: $0.offset, length: $0.length) }
+        }
         if let key = content.attachment, key.id == item.attachment?.id {
             storeKey(key)
             out.attachment?.mime = key.mime

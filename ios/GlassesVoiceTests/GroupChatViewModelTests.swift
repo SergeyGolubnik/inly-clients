@@ -6,6 +6,8 @@
 //  имя отправителя над входящими (метка контакта, его имя из содержимого, «Участник») и только у первого подряд;
 //  «Удалить у всех» чужого — только владельцу и админам; «Пожаловаться» зовёт `POST v1/groups/<id>/reports` с причиной;
 //  меня удалили — композера нет, подпись «Вы больше не участник», история остаётся.
+//  Упоминания (C-0052): подсказки «@» в группе (кроме меня, имя контакта), выбор вставляет «@Имя », отправка несёт
+//  смещения в UTF-16, входящее с упоминанием меня помечается `mentionsMe`.
 //  Зачем: правила группы — в модели, а не во вью (ADR-0009); поведение — как GroupChatViewModelTest.kt на Android.
 //  Связи: ContactChatViewModel(+Messages), GroupsService, ChatTimelineBuilder, ChatMessageRow; фейки ниже.
 //
@@ -34,6 +36,8 @@ final class GroupChatViewModelTests: XCTestCase {
     private var groups: GroupsService!
     /// Имя набора настроек.
     private let suite = "GroupChatViewModelTests"
+    /// Сервер сообщений последнего `chat()`: что ушло на сервер (упоминания).
+    private var messagesBackend: FakeMessagesBackend!
 
     /// Свежие фейки: группа «Family» с владельцем, мной и участником.
     override func setUp() async throws {
@@ -64,6 +68,7 @@ final class GroupChatViewModelTests: XCTestCase {
     /// Модель чата группы; `feed` — записи ленты сервера.
     private func chat(_ feed: [MessageFeedItem] = [], groups serviceGroups: GroupsService? = nil) -> (ContactChatViewModel, MessagesService) {
         let messagesBackend = FakeMessagesBackend()
+        self.messagesBackend = messagesBackend
         if !feed.isEmpty { messagesBackend.pages = [MessageFeedPage(items: feed, next: feed.count, more: false)] }
         let messages = MessagesService(backend: messagesBackend, store: MessagesStore(fileURL: nil))
         let model = ContactChatViewModel(contactID: GroupChat.key(group), service: service, messages: messages,
@@ -73,12 +78,13 @@ final class GroupChatViewModelTests: XCTestCase {
 
     /// Запись ленты чужого сообщения группы; `name` — имя, которое отправитель написал сам (`n`).
     private func item(_ id: String, from sender: String, text: String, seq: Int, name: String? = nil,
-                      reactions: [String: String] = [:]) throws -> MessageFeedItem {
+                      reactions: [String: String] = [:], mentions: [ChatMention]? = nil) throws -> MessageFeedItem {
         var feedItem = try XCTUnwrap(MessageFeedItem(json: [
             "id": id, "seq": seq, "group_id": group, "sender_member_id": sender, "direction": "in", "text": text,
             "created_at": 1_760_500_000 + seq, "reactions": ["mine": NSNull(), "peer": NSNull(), "members": reactions],
         ]))
         feedItem.senderName = name
+        feedItem.mentions = mentions
         return feedItem
     }
 
@@ -221,6 +227,65 @@ final class GroupChatViewModelTests: XCTestCase {
         groupsBackend.entry = nil
         _ = try? await groups.refresh(group)
         XCTAssertNil(model.emptyText, "removed from the group — no «write first» above «no longer a member»")
+    }
+
+    /// «@» в группе: подсказка с именем контакта-участника, меня в списке нет (C-0052).
+    func testMentionSuggestionsInGroup() async throws {
+        service.store.setLabel("Боря", for: "c-bob")
+        let (model, _) = chat()
+        await model.onAppear()
+        // Набранное имя — префикс метки контакта (без учёта регистра).
+        model.composerText = "Привет @Бо"
+        XCTAssertEqual(model.mentionSuggestions, [MentionSuggestion(memberID: bobMember, name: "Боря")])
+        // Просто «@» — все участники, кроме меня; у Веры имени нет — «Участник».
+        model.composerText = "Привет @"
+        XCTAssertEqual(model.mentionSuggestions.map(\.memberID), [bobMember, veraMember])
+        XCTAssertEqual(model.mentionSuggestions.last?.name, L10n.Groups.memberUnknown)
+        XCTAssertFalse(model.mentionSuggestions.contains { $0.memberID == meMember }, "себя не упоминаю")
+        // «@» в середине слова и после закрытия списка подсказок не даёт.
+        model.composerText = "почта@адрес"
+        XCTAssertTrue(model.mentionSuggestions.isEmpty)
+        model.composerText = "Привет @Боря "
+        XCTAssertTrue(model.mentionSuggestions.isEmpty, "a space closes the list")
+    }
+
+    /// Выбор подсказки вставляет «@Имя » с пробелом, отправка несёт смещения в UTF-16 (C-0052).
+    func testPickMentionSendsOffsets() async throws {
+        service.store.setLabel("Боря", for: "c-bob")
+        let (model, _) = chat()
+        await model.onAppear()
+        model.composerText = "Привет @Бо"
+        let suggestion = try XCTUnwrap(model.mentionSuggestions.first)
+        model.pickMention(suggestion)
+        XCTAssertEqual(model.composerText, "Привет @Боря ")
+        XCTAssertTrue(model.mentionSuggestions.isEmpty, "the list closes after picking")
+        await model.send()
+        XCTAssertEqual(messagesBackend.sent.last?.mentions,
+                       [ChatMention(memberID: bobMember, offset: 7, length: 5)], "offsets are UTF-16 in the sent text")
+    }
+
+    /// Входящее с упоминанием меня: строка ленты знает об этом, чужое сообщение без упоминания — нет (C-0052).
+    func testIncomingMentionOfMe() async throws {
+        let feed = [try item("m1", from: bobMember, text: "@You hi", seq: 1,
+                             mentions: [ChatMention(memberID: meMember, offset: 0, length: 4)]),
+                    try item("m2", from: bobMember, text: "Hi again", seq: 2)]
+        let (model, _) = chat(feed)
+        await model.onAppear()
+        let list = rows(model)
+        XCTAssertEqual(list.first { $0.id == "m1" }?.mentionsMe, true)
+        XCTAssertEqual(list.first { $0.id == "m1" }?.mentions.count, 1)
+        XCTAssertEqual(list.first { $0.id == "m2" }?.mentionsMe, false)
+    }
+
+    /// Подсветка в пузыре: текст не меняется, отрезок «@Имя» — акцентом и полужирным (C-0052).
+    func testMentionHighlightInBubble() {
+        let text = "Привет @Боря, как дела"
+        let highlighted = ChatMessageView.highlighted(text, [ChatMention(memberID: bobMember, offset: 7, length: 5)],
+                                                      mentionsMe: true)
+        XCTAssertEqual(String(highlighted.characters), text, "the text is unchanged")
+        let styled = highlighted.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }
+        XCTAssertEqual(styled.count, 1, "only the mention is emphasized")
+        XCTAssertEqual(styled.first.map { String(highlighted[$0.range].characters) }, "@Боря")
     }
 }
 

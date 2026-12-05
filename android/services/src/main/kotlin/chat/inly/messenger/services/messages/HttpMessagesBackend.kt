@@ -12,6 +12,7 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.util.WallClock
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendEndpoint
 import chat.inly.messenger.services.backend.BackendResult
@@ -70,6 +71,7 @@ internal class HttpMessagesBackend(
                 forwarded = message.forwarded,
                 attachmentId = message.attachmentId,
                 envelopes = message.envelopes,
+                mentions = message.mentionIds.takeIf { it.isNotEmpty() && GroupChat.isGroup(message.contactId) },
             ),
         )
         return gateway.call(POST, BackendEndpoint.MESSAGES, body, SendResponseDto.serializer()).map { it.toSent() }
@@ -83,7 +85,12 @@ internal class HttpMessagesBackend(
     }
 
     /** Правка текста. */
-    override suspend fun edit(id: String, text: String, contactId: String): BackendResult<Unit> {
+    override suspend fun edit(
+        id: String,
+        text: String,
+        contactId: String,
+        mentions: List<ChatMention>,
+    ): BackendResult<Unit> {
         // Тело правки.
         val body = BackendJson.format.encodeToString(EditRequestDto.serializer(), EditRequestDto(text))
         return gateway.send(PATCH, "${BackendEndpoint.MESSAGES}/$id", body, binary = false).map { }

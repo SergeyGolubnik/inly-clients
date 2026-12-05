@@ -106,11 +106,16 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
     @Volatile
     var inForeground: Boolean = false
 
-    /** Пуши сообщений: забирают ленту, а при скрытом приложении показывают уведомление. */
+    /** Пуши сообщений: забирают ленту, а при скрытом приложении показывают уведомление (группе — с её названием). */
     val messagePush: MessagePushHandler = MessagePushHandler(
         context = context.applicationContext,
         messages = services.chat.messages,
         preferences = services.communicationPrefs,
+        groupTitle = { groupId ->
+            services.chat.groups?.groups?.value
+                ?.firstOrNull { it.group.id.equals(groupId, ignoreCase = true) }
+                ?.group?.title
+        },
         scope = appScope,
         isForeground = { inForeground },
     )

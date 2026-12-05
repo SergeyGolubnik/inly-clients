@@ -14,6 +14,7 @@
  */
 package chat.inly.desktop.ui
 
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.desktop.DesktopInstall
 import chat.inly.messenger.models.call.CallTarget
 import chat.inly.messenger.models.communication.AvatarPhoto
@@ -262,6 +263,12 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
      */
     fun senderTitle(message: ChatMessage): String? = senderTitleOf(message, selectedGroup.value, ::labelOf)
 
+    /** Участники выбранной группы для «@»-списка по запросу [query] (C-0052). */
+    fun mentionCandidates(query: String): List<MentionCandidate> {
+        val key = selected.value ?: return emptyList()
+        return chat.inly.desktop.ui.mentionCandidates(selectedGroup.value, messages.value.messages(key), ::labelOf, query)
+    }
+
     /** «Загрузить историю с телефона» в настройках: телефон соберёт пакет заново. */
     fun requestHistory() {
         graph.requestHistory()
@@ -391,10 +398,15 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
 
     /** Отправить [text] выбранному контакту; пустой текст не уходит. */
     fun send(text: String) {
+        send(text, emptyList())
+    }
+
+    /** Отправить [text] с упоминаниями группы [mentions] (C-0052; смещения — в [text]). */
+    fun send(text: String, mentions: List<ChatMention>) {
         val contactId = selected.value ?: return
         if (text.isBlank()) return
         scope.launch {
-            val failure = graph.chat.messages.send(text.trim(), contactId)
+            val failure = graph.chat.messages.send(text, contactId, mentions = mentions)
             sendOffline.value = failure == MessageFailure.NETWORK
         }
     }

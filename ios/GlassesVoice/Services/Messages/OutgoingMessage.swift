@@ -26,6 +26,10 @@ struct OutgoingMessage: Equatable {
     var attachmentID: String?
     /// Конверты сквозного шифрования (C-0049): тогда текст на сервер не уходит.
     var envelopes: [E2eEnvelopeOut]?
+    /// Группа (C-0052): упоминания — в шифрованное содержимое (`m`).
+    var mentions: [ChatMention] = []
+    /// Группа: открытый `mentions` запроса — упомянутые и автор `reply_to` (ADR-072).
+    var mentionIDs: [String] = []
 
     /// JSON-тело запроса.
     var body: [String: Any] {
@@ -40,6 +44,7 @@ struct OutgoingMessage: Equatable {
         }
         if let attachmentID { object["attachment_id"] = attachmentID }
         if let replyTo { object["reply_to"] = replyTo }
+        if GroupChat.groupID(contactID) != nil, !mentionIDs.isEmpty { object["mentions"] = mentionIDs }
         return object
     }
 }

@@ -627,8 +627,14 @@
     <!-- Список чатов: превью своего сообщения; аргумент — начало текста -->
     <string name="chat_preview_you">You: %1$s</string>
     <string name="chat_preview_draft">Draft: %1$s</string>
+    <!-- Чат в списке: значок «@» у группы, где меня упомянули (озвучивается TalkBack) -->
+    <string name="chats_mention_badge">Mention</string>
+    <!-- Поле ввода группы: список подсказок «@» (озвучивается TalkBack) -->
+    <string name="chat_mention_suggestions">Group members</string>
     <!-- Пуш сервера «Новое сообщение» (loc-key, без имени и текста) -->
     <string name="push_message_new">New message in Inly</string>
+    <!-- Пуш сервера «Вас упомянули»: сообщение группы с упоминанием меня (C-0052) -->
+    <string name="push_mention_new">You were mentioned in a group</string>
     <!-- Уведомление о сообщении: действие «Ответить» -->
     <string name="push_message_reply">Reply</string>
     <!-- Уведомление о сообщении: подсказка поля ответа -->

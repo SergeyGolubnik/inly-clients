@@ -3,7 +3,8 @@
  * Inly Android · Кит «Sova» · Компоненты · Содержимое
  *
  * Что делает: строка человека: аватар, имя (или «Контакт Inly»), вторая строка (язык, «был в сети»,
- * «Заблокирован», начало последнего сообщения), справа — стрелка или время, число непрочитанных и булавка закрепа.
+ * «Заблокирован», начало последнего сообщения), справа — стрелка или время, число непрочитанных, значок «@»
+ * (меня упомянули, C-0052) и булавка закрепа.
  * Вся строка нажимаема, высота не меньше 56 dp (цель касания ≥ 48 dp, ERR-0216 iOS).
  * Зачем: список «Чатов», «Заблокированные» и карточка контакта показывают людей одинаково (iOS 2.0).
  * Связи: используют экраны :features; аватар — InlyAvatar.
@@ -12,10 +13,13 @@
 package chat.inly.messenger.designsystem.components.content
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,6 +37,7 @@ import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
+import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.models.communication.AvatarPhoto
@@ -40,7 +45,8 @@ import chat.inly.messenger.models.communication.AvatarPhoto
 /**
  * Строка человека. [title] — имя, [subtitle] — вторая строка (пустая не показывается), [initials] и [photo] — аватар.
  * [onClick] = `null` — строка не нажимается; иначе справа стрелка, а с [time], [unread] или [isPinned] — они. Долгое
- * касание — [onLongClick]; [isMuted] — значок «Без звука». Для TalkBack строка читается как «имя, подпись».
+ * касание — [onLongClick]; [isMuted] — значок «Без звука»; [mention] — знак упоминания меня («@»), [mentionLabel] —
+ * его описание для TalkBack. Для TalkBack строка читается как «имя, подпись».
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -55,12 +61,13 @@ public fun InlyContactRow(
     unread: Int = 0,
     isPinned: Boolean = false,
     isMuted: Boolean = false,
+    mention: String? = null,
+    mentionLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    // Палитра темы.
-    val colors = InlyTheme.colors
-    // Читаемая подпись строки для TalkBack: имя и вторая строка.
-    val description = if (subtitle.isEmpty()) title else "$title, $subtitle"
+    // Читаемая подпись строки для TalkBack: имя, вторая строка и упоминание.
+    val description = listOfNotNull(title, subtitle.ifEmpty { null }, mentionLabel?.takeIf { mention != null })
+        .joinToString(", ")
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -82,26 +89,53 @@ public fun InlyContactRow(
             InlyText(text = title, style = InlyTheme.typography.body, maxLines = 1)
             if (subtitle.isNotEmpty()) InlyHintText(text = subtitle)
         }
-        // Есть что показать справа, кроме времени.
-        val hasBadge = unread > 0 || isPinned || isMuted
-        if (time != null || hasBadge) {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
-                if (time != null) InlyHintText(text = time)
-                if (unread > 0) InlyUnreadBadge(count = unread)
-                if (isPinned && unread == 0) {
-                    InlyIconImage(icon = InlyIcon.PIN, contentDescription = null, tint = colors.textSecondary)
-                }
-                if (isMuted) {
-                    InlyIconImage(
-                        icon = InlyIcon.NOTIFICATIONS_OFF,
-                        contentDescription = null,
-                        tint = colors.textSecondary,
-                    )
-                }
-            }
+        if (time != null || hasBadges(unread, isPinned, isMuted, mention)) {
+            Trailing(time = time, unread = unread, isPinned = isPinned, isMuted = isMuted, mention = mention)
         } else if (onClick != null) {
-            InlyIconImage(icon = InlyIcon.CHEVRON, contentDescription = null, tint = colors.textSecondary)
+            InlyIconImage(icon = InlyIcon.CHEVRON, contentDescription = null, tint = InlyTheme.colors.textSecondary)
         }
+    }
+}
+
+/** Есть что показать справа, кроме времени. */
+private fun hasBadges(unread: Int, isPinned: Boolean, isMuted: Boolean, mention: String?): Boolean =
+    unread > 0 || isPinned || isMuted || mention != null
+
+/** Правая часть строки: время, счётчик непрочитанных, значок «@», булавка закрепа и «Без звука». */
+@Composable
+private fun Trailing(time: String?, unread: Int, isPinned: Boolean, isMuted: Boolean, mention: String?) {
+    // Палитра темы.
+    val colors = InlyTheme.colors
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
+        if (time != null) InlyHintText(text = time)
+        if (unread > 0) InlyUnreadBadge(count = unread)
+        mention?.let { sign -> MentionBadge(sign) }
+        if (isPinned && unread == 0) {
+            InlyIconImage(icon = InlyIcon.PIN, contentDescription = null, tint = colors.textSecondary)
+        }
+        if (isMuted) {
+            InlyIconImage(
+                icon = InlyIcon.NOTIFICATIONS_OFF,
+                contentDescription = null,
+                tint = colors.textSecondary,
+            )
+        }
+    }
+}
+
+/** Знак упоминания меня: капсула на акценте, как счётчик непрочитанных, но со знаком [sign] («@», C-0052). */
+@Composable
+private fun MentionBadge(sign: String) {
+    // Палитра темы.
+    val colors = InlyTheme.colors
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = InlySize.unreadBadge, minHeight = InlySize.unreadBadge)
+            .background(colors.accent, InlyRadius.capsule)
+            .padding(horizontal = InlySpacing.badgeHorizontal),
+        contentAlignment = Alignment.Center,
+    ) {
+        InlyText(text = sign, style = InlyTheme.typography.caption2Bold, color = colors.onAccent, maxLines = 1)
     }
 }
 

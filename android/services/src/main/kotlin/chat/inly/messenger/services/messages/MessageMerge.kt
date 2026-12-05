@@ -33,6 +33,7 @@ internal fun newMessage(item: MessageFeedItem, contactId: String): ChatMessage =
         forwarded = item.forwarded,
         createdAt = item.createdAt,
         attachment = item.attachment,
+        mentions = item.mentions,
     ).merged(item)
 
 /** Сообщение после слияния с записью ленты [item]. */
@@ -75,14 +76,14 @@ private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): 
     // Была заглушка, пришёл переотправленный конверт (C-0064): текст и настоящее вложение — вместо заглушки.
     val healed = !placeholder && !item.deleted && original.text == SealedMessagesBackend.unreadable()
     return when {
-        item.deleted -> copy(text = null, attachment = null)
+        item.deleted -> copy(text = null, attachment = null, mentions = emptyList())
         healed -> healed(item, original)
         placeholder && (original.text != null || original.attachment != null) -> this
         remote != null -> copy(
             attachment = (original.attachment ?: remote).copy(serverId = remote.serverId, available = remote.available),
         )
         // Чужой текст — новый или изменённый; свой приходит с телом только с другого моего устройства (C-0042).
-        item.text != null && item.text != original.text -> copy(text = item.text)
+        item.text != null && item.text != original.text -> copy(text = item.text, mentions = item.mentions)
         else -> this
     }
 }
@@ -91,7 +92,7 @@ private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): 
 private fun ChatMessage.healed(item: MessageFeedItem, original: ChatMessage): ChatMessage {
     val remote = item.attachment
     val kept = original.attachment?.takeIf { it.isLocal && it.mime == remote?.mime }
-    return copy(text = item.text, attachment = remote?.let { kept ?: it })
+    return copy(text = item.text, attachment = remote?.let { kept ?: it }, mentions = item.mentions)
 }
 
 /**
@@ -108,6 +109,7 @@ internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
     return copy(
         text = copy.text,
         attachment = copy.attachment,
+        mentions = copy.mentions,
         senderName = senderName ?: copy.senderName,
         memberReactions = memberReactions.ifEmpty { copy.memberReactions },
     )

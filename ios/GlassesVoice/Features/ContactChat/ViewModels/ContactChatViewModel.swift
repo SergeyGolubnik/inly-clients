@@ -5,7 +5,8 @@
 //  Что делает: экран контакта = чат «как в WhatsApp» — шапка (аватар, имя; «печатает…», «в сети», «был(а) …»),
 //  лента сообщений и звонков с разделителями дней и «Новые сообщения», композер с черновиком, ответом и изменением,
 //  «Позвонить» (лист набора), «Инфо». Тот же экран — чат группы (ключ `g:<id>`, C-0051): название и «N участников»,
-//  без звонков и фото, «Инфо о группе», имена отправителей. Действия с сообщениями — `ContactChatViewModel+Messages`.
+//  без звонков и фото, «Инфо о группе», имена отправителей; в группе «@» подсказывает участников (C-0052).
+//  Действия с сообщениями — `ContactChatViewModel+Messages`.
 //  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с контактом.
 //  Связи: CommunicationService (контакт, недавние, метки), MessagesService (история, отправка), GroupsService (группа,
 //  жалоба), ChatTimelineBuilder, CallSetupTarget, ContactDetailSheet, GroupInfoSheet, ContactChatScreen; ContactChatViewModelTests.
@@ -16,6 +17,17 @@ import Observation
 import PhotosUI
 import SwiftUI
 import UIKit
+
+/// Подсказка «@» над полем ввода: участник группы и его имя, как оно попадает в текст (C-0052).
+struct MentionSuggestion: Identifiable, Equatable {
+    /// `member_id` участника.
+    let memberID: String
+    /// Имя участника (метка контакта, его имя из сообщений или «Участник»).
+    let name: String
+
+    /// Для списков.
+    var id: String { memberID }
+}
 
 /// Модель экрана контакта.
 @MainActor
@@ -43,8 +55,16 @@ final class ContactChatViewModel {
     static let restoredTextChecks = [0, 150, 400]
     /// Текст композера (черновик чата и «печатает…» собеседнику).
     var composerText = "" {
-        didSet { composerChanged(from: oldValue) }
+        didSet {
+            // Подсказки «@» — по новому тексту поля (C-0052).
+            mentionSuggestions = suggestions(for: composerText)
+            composerChanged(from: oldValue)
+        }
     }
+    /// Подсказки «@» в группе: участники, чьё имя начинается с набранного после «@» (C-0052); пусто — без списка.
+    var mentionSuggestions: [MentionSuggestion] = []
+    /// Выбранные упоминания: `member_id` и имя, как оно вставлено в текст (из них строятся смещения при отправке).
+    var pickedMentions: [(memberID: String, name: String)] = []
     /// Ответ на сообщение (id); nil — не ответ.
     var replyingToID: String?
     /// Изменяемое сообщение (id); nil — новое.
@@ -235,6 +255,79 @@ final class ContactChatViewModel {
         return written
     }
 
+    // MARK: - Упоминания (C-0052)
+
+    /// Сколько подсказок «@» показывать (как на Android).
+    static let mentionLimit = 8
+
+    /// Подсказки «@» по тексту поля: участники группы, кроме меня, чьё имя начинается с набранного после «@».
+    /// Личный чат и изменение прежнего сообщения подсказок не дают (новые упоминания при правке не появляются).
+    private func suggestions(for text: String) -> [MentionSuggestion] {
+        guard let entry = groupEntry, editingID == nil, let start = mentionStart(text) else { return [] }
+        // Набранное после «@»: пусто — все участники, кроме меня, в порядке состава группы.
+        let query = (text as NSString).substring(from: start + 1)
+        let me = entry.group.myMemberID
+        return entry.members
+            .filter { $0.memberID != me }
+            .map { MentionSuggestion(memberID: $0.memberID, name: mentionName($0)) }
+            .filter { query.isEmpty || $0.name.range(of: query, options: [.anchored, .caseInsensitive]) != nil }
+            .prefix(Self.mentionLimit)
+            .map { $0 }
+    }
+
+    /// Имя участника для подсказки: метка моего контакта, иначе имя из его сообщений этого чата, иначе «Участник».
+    private func mentionName(_ member: GroupMember) -> String {
+        if let contactID = member.contactID, let label = service.store.label(for: contactID), !label.isEmpty { return label }
+        let written = (messages?.store.messages(for: self.contactID) ?? [])
+            .last { $0.senderMemberID == member.memberID }?.senderName?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let written, !written.isEmpty else { return L10n.Groups.memberUnknown }
+        return written
+    }
+
+    /// Начало «@запроса» в конце текста (смещение в UTF-16); nil — текст им не кончается.
+    private func mentionStart(_ text: String) -> Int? {
+        guard let at = text.lastIndex(of: "@") else { return nil }
+        // Перед «@» — начало текста или пробел: «почта@адрес» подсказок не даёт.
+        if at != text.startIndex, !text[text.index(before: at)].isWhitespace { return nil }
+        // После «@» — только буквы и цифры (пробел закрывает подсказки).
+        guard text[text.index(after: at)...].allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+        return text[..<at].utf16.count
+    }
+
+    /// Выбран участник: хвост «@запрос» становится «@Имя » — с пробелом, чтобы подсказки закрылись (C-0052).
+    func pickMention(_ suggestion: MentionSuggestion) {
+        // Где начинается «@запрос»; текста нет — вставлять некуда.
+        guard let start = mentionStart(composerText) else {
+            mentionSuggestions = []
+            return
+        }
+        composerText = (composerText as NSString).substring(to: start) + "@" + suggestion.name + " "
+        pickedMentions.append((memberID: suggestion.memberID, name: suggestion.name))
+        mentionSuggestions = []
+    }
+
+    /// Сбросить выбранные упоминания и подсказки (отправка, отмена полоски, изменение).
+    func clearMentions() {
+        pickedMentions = []
+        mentionSuggestions = []
+    }
+
+    /// Упоминания к отправке: «@Имя» каждого выбранного ищется в `text` по порядку выбора; нет — пропускается.
+    /// Смещения — в UTF-16 и в НЕобрезанном тексте поля (сдвиг на обрезанное начало — в ядре отправки).
+    func mentions(in text: String) -> [ChatMention] {
+        let ns = text as NSString
+        // С какого места искать следующее «@Имя».
+        var from = 0
+        return pickedMentions.compactMap { picked in
+            let token = "@" + picked.name
+            let found = ns.range(of: token, range: NSRange(location: from, length: ns.length - from))
+            guard found.location != NSNotFound else { return nil }
+            from = found.location + found.length
+            return ChatMention(memberID: picked.memberID, offset: found.location, length: found.length)
+        }
+    }
+
     /// Лента: сообщения и звонки с контактом по времени, с разделителями; при поиске — только найденные сообщения;
     /// у строк сообщений — подсветка и закреп; в группе — имя отправителя над входящими.
     var entries: [ChatTimelineEntry] {
@@ -242,15 +335,18 @@ final class ContactChatViewModel {
         let all = messages?.store.messages(for: contactID) ?? []
         // Отправитель группы (nil — личный чат: имён над пузырями нет).
         let sender: ((ChatMessage) -> String?)? = isGroup ? { message in self.senderTitle(message) } : nil
+        // Мой `member_id`: по нему строка понимает, что упомянули меня.
+        let me = groupEntry?.group.myMemberID
         // Лента без отметок.
         let plain: [ChatTimelineEntry]
         if isSearching, !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             plain = ChatTimelineBuilder.entries(messages: ChatTimelineBuilder.matching(all, query: searchText), calls: [], peerName: name,
                                                 firstUnreadID: nil, isGroup: isGroup, canManage: canManageGroup,
-                                                senderTitle: sender)
+                                                senderTitle: sender, myMemberID: me)
         } else {
             plain = ChatTimelineBuilder.entries(messages: all, calls: calls, peerName: name, firstUnreadID: firstUnreadID,
-                                                isGroup: isGroup, canManage: canManageGroup, senderTitle: sender)
+                                                isGroup: isGroup, canManage: canManageGroup, senderTitle: sender,
+                                                myMemberID: me)
         }
         // Отметки строк: подсвеченное и закреплённое.
         let highlighted = highlightedMessageID

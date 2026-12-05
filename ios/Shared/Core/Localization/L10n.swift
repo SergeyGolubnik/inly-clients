@@ -470,6 +470,7 @@ enum L10n {
         "call.chat.peerOffline",
         "call.chat.notSent",
         "push.message.new",
+        "push.mention.new",
         "push.message.reply",
         "push.message.replySend",
         "push.message.replyPlaceholder",
@@ -653,6 +654,8 @@ enum L10n {
         "transfer.keyInUse",
         "transfer.phoneOnly",
         "transfer.scanAgain",
+        "chat.mention.suggestions",
+        "chats.mention.badge",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -1004,6 +1007,8 @@ enum L10n {
         static var listUnmute: String { Localizer.string("chat.list.unmute") }
         /// Чат: свайп — открепить (en: «Unpin»)
         static var listUnpin: String { Localizer.string("chat.list.unpin") }
+        /// Чат группы: список участников при наборе «@» в поле ввода (en: «Group members»)
+        static var mentionSuggestions: String { Localizer.string("chat.mention.suggestions") }
         /// Чат: меню — копировать (en: «Copy»)
         static var menuCopy: String { Localizer.string("chat.menu.copy") }
         /// Чат: меню — удалить (en: «Delete»)
@@ -1078,6 +1083,12 @@ enum L10n {
         static func voiceSpeed(_ arg1: String) -> String { Localizer.format("chat.voice.speed", arg1) }
         /// Чат: «Вы» в цитате ответа и полоске «Ответ …» (en: «You»)
         static var you: String { Localizer.string("chat.you") }
+    }
+
+    /// список чатов (C-0052).
+    enum Chats {
+        /// Список чатов: значок «@» — в группе меня упомянули в непрочитанном (en: «Mention»)
+        static var mentionBadge: String { Localizer.string("chats.mention.badge") }
     }
 
     /// Общее: кнопки, статусы, подписи, повторяющиеся на разных экранах.
@@ -1612,6 +1623,8 @@ enum L10n {
         static var consentPointTips: String { Localizer.string("push.consent.point.tips") }
         /// Заголовок листа согласия на уведомления (26.09, ADR-0018) — PushConsentScreen (en: «Let Inly keep you posted»)
         static var consentTitle: String { Localizer.string("push.consent.title") }
+        /// Текст (en: «You were mentioned in a group»).
+        static var mentionNew: String { Localizer.string("push.mention.new") }
         /// Пуш сервера «Новое сообщение» (loc-key, без имени и текста) (en: «New message in Inly»)
         static var messageNew: String { Localizer.string("push.message.new") }
         /// Уведомление о сообщении: действие «Ответить» (en: «Reply»)

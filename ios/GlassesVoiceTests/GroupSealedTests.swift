@@ -123,6 +123,33 @@ final class GroupSealedTests: XCTestCase {
         return try await sealed.feed(since: 0, limit: 50).items[0]
     }
 
+    /// Упоминания (C-0052): в шифрованном содержимом `m`; получатель видит только годные.
+    func testMentionsTravelInsideEnvelope() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        let bob = Member(server, "bob")
+        bob.contacts = ["c-alice": "alice"]
+        for m in [alice, bob] { _ = await m.engine.ready() }
+        let aliceGroups = Groups()
+        aliceGroups.view = view(aliceM, [bobM: "c-bob"])
+        let aliceServer = FakeMessagesBackend()
+        let sealed = SealedMessagesBackend(inner: aliceServer, engine: alice.engine, secure: E2eEngineTests.Memory())
+        sealed.groups = GroupsService(backend: aliceGroups, engine: alice.engine, fileURL: nil)
+        var message = OutgoingMessage(clientID: "k1", contactID: GroupChat.key(group), text: "@Боря, смотри")
+        // Второй отрезок — не с «@»: отбросится у получателя.
+        message.mentions = [ChatMention(memberID: bobM, offset: 0, length: 5), ChatMention(memberID: veraM, offset: 7, length: 3)]
+        _ = try await sealed.send(message)
+        let toBob = try XCTUnwrap(aliceServer.sent.last?.envelopes?.first { $0.memberID == bobM })
+
+        let bobGroups = Groups()
+        bobGroups.view = view(bobM, [aliceM: "c-alice"])
+        let atBob = try await opened(try item("m1", sender: aliceM, toBob), bob.engine,
+                                     GroupsService(backend: bobGroups, engine: bob.engine, fileURL: nil))
+        XCTAssertEqual(atBob.text, "@Боря, смотри")
+        XCTAssertEqual(atBob.mentions, [ChatMention(memberID: bobM, offset: 0, length: 5)])
+    }
+
     /// Отправка группе: конверт каждому участнику; Боря и Вера читают, чужая группа — заглушка.
     func testGroupMessageSealedPerMemberAndOpenedWithName() async throws {
         let server = E2eEngineTests.KeyServer()

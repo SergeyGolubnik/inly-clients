@@ -494,6 +494,7 @@
 "call.chat.peerOffline" = "Nicht gesendet — die andere Person ist nicht verbunden";
 "call.chat.notSent" = "Nicht gesendet";
 "push.message.new" = "Neue Nachricht in Inly";
+"push.mention.new" = "Sie wurden in einer Gruppe erwähnt";
 "push.message.reply" = "Antworten";
 "push.message.replySend" = "Senden";
 "push.message.replyPlaceholder" = "Nachricht";
@@ -689,3 +690,10 @@
 "transfer.keyInUse" = "Das neue Telefon ist bereits mit einem anderen Konto angemeldet.";
 "transfer.phoneOnly" = "Übertragen geht nur von einem Telefon.";
 "transfer.scanAgain" = "Erneut scannen";
+
+/* Чат группы: список участников при наборе «@» в поле ввода */
+"chat.mention.suggestions" = "Gruppenmitglieder";
+
+/* ══════════ chats — список чатов (C-0052) ══════════ */
+/* Список чатов: значок «@» — в группе меня упомянули в непрочитанном */
+"chats.mention.badge" = "Erwähnung";

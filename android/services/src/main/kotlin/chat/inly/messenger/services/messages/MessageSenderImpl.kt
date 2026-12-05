@@ -13,8 +13,10 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.backend.BackendResult
@@ -31,12 +33,24 @@ internal class MessageSenderImpl(
     private val uploader: AttachmentUploader,
 ) : MessageSender {
     /** Текст: пустой не отправляется; черновик очищается, «печатает…» гаснет. */
-    override suspend fun send(text: String, contactId: String, replyTo: String?, forwarded: Boolean): MessageFailure? {
-        // Текст без пробелов по краям.
+    override suspend fun send(
+        text: String,
+        contactId: String,
+        replyTo: String?,
+        forwarded: Boolean,
+        mentions: List<ChatMention>,
+    ): MessageFailure? {
+        // Текст без пробелов по краям; упоминания сдвигаются на обрезанное начало.
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
+        val dropped = text.indexOf(trimmed)
+        val marks = if (GroupChat.isGroup(contactId)) {
+            ChatMention.valid(trimmed, ChatMention.shifted(mentions, dropped))
+        } else {
+            emptyList()
+        }
         // Сообщение «отправляется» попадает в ленту сразу.
-        val message = outgoing(contactId, trimmed, null, replyTo, forwarded)
+        val message = outgoing(contactId, trimmed, null, replyTo, forwarded).copy(mentions = marks)
         core.parts.store.insert(message)
         core.parts.prefs.setDraft(contactId, "")
         core.signalTyping(contactId, on = false)
@@ -149,6 +163,8 @@ internal class MessageSenderImpl(
             replyTo = message.replyTo,
             forwarded = message.forwarded,
             attachmentId = attachmentId,
+            mentions = message.displayMentions,
+            mentionIds = mentionIds(message),
         )
         return when (val reply = core.parts.backend.send(request)) {
             is BackendResult.Failure -> failed(message, MessageFailure.from(reply.error))
@@ -157,6 +173,18 @@ internal class MessageSenderImpl(
                 null
             }
         }
+    }
+
+    /**
+     * Открытый список `mentions` (ADR-072): упомянутые и автор сообщения, на которое ответ (если оно не моё) —
+     * им пуш придёт и при «без звука». В личном чате — пусто.
+     */
+    private fun mentionIds(message: ChatMessage): List<String> {
+        if (!GroupChat.isGroup(message.contactId)) return emptyList()
+        val replied = message.replyTo?.let { core.parts.store.message(message.contactId, it) }
+            ?.takeIf { !it.outgoing }?.senderMemberId
+        return (message.displayMentions.map { it.memberId } + listOfNotNull(replied))
+            .map { it.lowercase() }.distinct().take(ChatMention.MAX)
     }
 
     /** Сервер принял: сообщение получает id и курсор сервера. */

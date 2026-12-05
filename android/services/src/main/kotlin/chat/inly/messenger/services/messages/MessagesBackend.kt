@@ -12,6 +12,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
@@ -30,8 +31,13 @@ internal interface MessagesBackend {
     /** Квитанция: [ids] доставлены ([read] — и прочитаны); [cursor] — курсор ленты, до которого тело можно стереть. */
     suspend fun acknowledge(ids: List<String>, read: Boolean, cursor: Long?): BackendResult<Unit>
 
-    /** Меняет текст своего сообщения [id] в чате [contactId]. */
-    suspend fun edit(id: String, text: String, contactId: String): BackendResult<Unit>
+    /** Меняет текст своего сообщения [id] в чате [contactId]; [mentions] — упоминания группы (C-0052). */
+    suspend fun edit(
+        id: String,
+        text: String,
+        contactId: String,
+        mentions: List<ChatMention> = emptyList(),
+    ): BackendResult<Unit>
 
     /** Правка зашифрованной: конверты [envelopes] вместо текста (C-0049). */
     suspend fun editSealed(id: String, envelopes: List<EnvelopeOutDto>): BackendResult<Unit> =

@@ -11,6 +11,12 @@
 package chat.inly.desktop
 
 import chat.inly.desktop.ui.DesktopStrings
+import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.desktop.ui.withMention
+import chat.inly.desktop.ui.mentionsIn
+import chat.inly.desktop.ui.mentionQuery
+import chat.inly.desktop.ui.mentionCandidates
+import chat.inly.desktop.ui.MentionCandidate
 import chat.inly.desktop.ui.groupActivity
 import chat.inly.desktop.ui.groupRow
 import chat.inly.desktop.ui.reactionSummary
@@ -160,5 +166,21 @@ class GroupRowsTest {
         assertEquals("👍 2 ❤️ 1", reactionSummary(reactions))
         assertEquals("❤️ 1", reactionSummary(mapOf("u1" to "❤️")))
         assertNull(reactionSummary(emptyMap()))
+    }
+
+    /** Упоминания (C-0052): запрос после «@», участники кроме меня с именами, вставка и разметка «@Имя». */
+    @Test
+    fun mentionsPickAndMark() {
+        assertEquals("Бо", mentionQuery("Привет @Бо"))
+        assertEquals("", mentionQuery("@"))
+        assertNull(mentionQuery("почта a@b"))
+        assertNull(mentionQuery("@Боря уже"))
+        val withName = listOf(message("m1", "u3", 1).copy(senderName = "Вера"))
+        val all = mentionCandidates(entry(), withName, { id -> if (id == "c2") "Боря" else null }, "")
+        assertEquals(listOf(MentionCandidate("u2", "Боря"), MentionCandidate("u3", "Вера")), all)
+        assertEquals(listOf(MentionCandidate("u2", "Боря")), mentionCandidates(entry(), withName, { "Боря" }, "бо").take(1))
+        val text = withMention("Привет @Бо", all[0]).trim()
+        assertEquals("Привет @Боря", text)
+        assertEquals(listOf(ChatMention("u2", 7, 5)), mentionsIn(text, all))
     }
 }

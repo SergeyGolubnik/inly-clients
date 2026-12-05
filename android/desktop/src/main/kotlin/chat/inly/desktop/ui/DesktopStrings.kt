@@ -145,6 +145,9 @@ object DesktopStrings {
     /** Группа (C-0051): имя отправителя, которого мы не знаем. */
     val memberUnknown: String get() = pick("Участник", "Member", "Mitglied")
 
+    /** Описание «@»-списка участников (C-0052). */
+    val mentionSuggestions: String get() = pick("Участники группы", "Group members", "Gruppenmitglieder")
+
     /** Кнопка в шапке группы: выйти из неё (дословно `groups_action_leave`). */
     val leaveGroup: String get() = pick("Выйти из группы", "Leave group", "Gruppe verlassen")
 

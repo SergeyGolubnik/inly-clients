@@ -102,7 +102,12 @@ class E2eSelfHealTest {
 
             override suspend fun acknowledge(ids: List<String>, read: Boolean, cursor: Long?) =
                 BackendResult.Success(Unit)
-            override suspend fun edit(id: String, text: String, contactId: String) = BackendResult.Success(Unit)
+            override suspend fun edit(
+                id: String,
+                text: String,
+                contactId: String,
+                mentions: List<chat.inly.messenger.models.messages.ChatMention>,
+            ) = BackendResult.Success(Unit)
             override suspend fun deleteForEveryone(id: String) = BackendResult.Success(Unit)
             override suspend fun react(id: String, emoji: String?) = BackendResult.Success(Unit)
             override suspend fun pin(id: String, pinned: Boolean) = BackendResult.Success(Unit)

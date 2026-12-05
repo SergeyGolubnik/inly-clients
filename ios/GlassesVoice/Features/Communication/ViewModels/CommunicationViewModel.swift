@@ -167,9 +167,23 @@ final class CommunicationViewModel {
                                    typing: messages?.isTyping(key) ?? false,
                                    draft: messages?.store.draft(for: key),
                                    pinnedAt: service.store.pinned[key],
-                                   archived: service.store.archived.contains(key))
+                                   archived: service.store.archived.contains(key),
+                                   hasMention: Self.hasMention(in: messages?.store.messages(for: key) ?? [],
+                                                               me: entry.group.myMemberID))
         }
         return contactRows + groupRows
+    }
+
+    /// У группы непрочитанное упоминание меня: «@Имя» в тексте или ответ на моё сообщение (C-0052, ADR-072).
+    private static func hasMention(in chat: [ChatMessage], me: String) -> Bool {
+        chat.contains { message in
+            // Только непрочитанное входящее.
+            guard message.isUnread else { return false }
+            if message.mentions(me) { return true }
+            // Ответ на моё: цитата указывает на моё отправленное сообщение этого чата.
+            guard let replied = message.replyTo else { return false }
+            return chat.contains { $0.outgoing && ($0.id == replied || $0.clientID == replied) }
+        }
     }
 
     /// Порядок списка: закреплённые сверху (свежий закреп выше), остальные — по свежести события.

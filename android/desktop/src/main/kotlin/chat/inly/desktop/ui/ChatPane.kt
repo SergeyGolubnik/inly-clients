@@ -114,6 +114,8 @@ private const val DEFAULT_PHOTO_ASPECT = 1.5f
  * [onPin] — закрепить/открепить, [onUnpinAll] — открепить все. Группа (C-0051): [isGroup] — чат группы,
  * [subtitle] — подпись под названием («N участников»), [canWrite] — я ещё участник (иначе поле ввода заменено
  * подписью), [senderTitle] — имя отправителя входящего сообщения, [onLeave] — выход из группы после подтверждения.
+ * Упоминания (C-0052): [mentionCandidates] — участники для «@»-списка по запросу, [onSendMentions] — отправка с
+ * упоминаниями, [myMemberId] — мой `member_id` (упоминание меня подсвечено ярче).
  */
 @Composable
 fun ChatPane(
@@ -141,6 +143,9 @@ fun ChatPane(
     onUnpinAll: () -> Unit = {},
     focusMessageId: String? = null,
     onFocusHandled: () -> Unit = {},
+    mentionCandidates: (String) -> List<MentionCandidate> = { emptyList() },
+    onSendMentions: (String, List<chat.inly.messenger.models.messages.ChatMention>) -> Unit = { text, _ -> onSend(text) },
+    myMemberId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -172,6 +177,8 @@ fun ChatPane(
     }
     // Черновик (C-0046): свой у каждого чата, сохраняется в настройках и возвращается при открытии чата.
     var draft by remember(title) { mutableStateOf(initialDraft) }
+    // Выбранные в «@»-списке участники (C-0052): по ним при отправке ищутся «@Имя» в тексте.
+    var picked by remember(title) { mutableStateOf(listOf<MentionCandidate>()) }
     // Диалог имени: открыт кнопкой «Переименовать» в шапке; введённое имя уходит в onRename.
     var renameOpen by remember(title) { mutableStateOf(false) }
     // Подтверждение выхода из группы (C-0051): открыто кнопкой «Выйти из группы» в шапке.
@@ -251,6 +258,7 @@ fun ChatPane(
             onDownload = onDownload,
             isGroup = isGroup,
             senderTitle = senderTitle,
+            myMemberId = myMemberId,
             modifier = Modifier.weight(1f),
         )
         // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
@@ -274,6 +282,16 @@ fun ChatPane(
         }
         // Меня больше нет в группе: вместо поля ввода — подпись, история переписки остаётся видна.
         if (canWrite) {
+            // «@»-список участников группы над полем ввода (C-0052).
+            val query = if (isGroup) mentionQuery(draft) else null
+            val suggestions = query?.let(mentionCandidates).orEmpty()
+            if (suggestions.isNotEmpty()) {
+                MentionSuggestions(suggestions) { candidate ->
+                    draft = withMention(draft, candidate)
+                    picked = picked + candidate
+                    onDraftChange(draft)
+                }
+            }
             ChatInput(
                 draft = draft,
                 onDraftChange = {
@@ -284,8 +302,9 @@ fun ChatPane(
                 onSend = {
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
-                        onSend(text)
+                        onSendMentions(text, if (isGroup) mentionsIn(text, picked) else emptyList())
                         draft = ""
+                        picked = emptyList()
                     }
                 },
             )
@@ -324,6 +343,7 @@ private fun ChatFeed(
     onDownload: (String) -> Unit,
     isGroup: Boolean = false,
     senderTitle: (ChatMessage) -> String? = { null },
+    myMemberId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // Новое сообщение — лента уходит к нему вниз.
@@ -385,6 +405,7 @@ private fun ChatFeed(
                         isPinned = isPinned,
                         senderName = senderName,
                         reactions = reactions,
+                        myMemberId = myMemberId,
                     )
                 }
             }
@@ -405,6 +426,7 @@ private fun MessageBubble(
     isPinned: Boolean = false,
     senderName: String? = null,
     reactions: String? = null,
+    myMemberId: String? = null,
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
@@ -471,7 +493,7 @@ private fun MessageBubble(
                 }
                 if (text.isNotEmpty()) {
                     Text(
-                        text = text,
+                        text = mentionText(text, if (message.deleted) emptyList() else message.displayMentions, myMemberId, message.outgoing),
                         style = InlyDesktop.typography.style(InlyTextStyle.BODY),
                         color = if (message.outgoing) colors.onAccent else colors.textPrimary,
                     )
@@ -791,4 +813,62 @@ private fun chooseFiles(onAttach: (String) -> Unit) {
     dialog.isMultipleMode = true
     dialog.isVisible = true
     dialog.files.orEmpty().forEach { file -> onAttach(file.absolutePath) }
+}
+
+/**
+ * Текст пузыря с упоминаниями (C-0052): «@Имя» — полужирным цветом акцента (на своём пузыре — onAccent),
+ * упоминание меня ([myMemberId]) — ещё и подложкой акцента.
+ */
+@Composable
+private fun mentionText(
+    text: String,
+    mentions: List<chat.inly.messenger.models.messages.ChatMention>,
+    myMemberId: String?,
+    outgoing: Boolean,
+): androidx.compose.ui.text.AnnotatedString {
+    val colors = InlyDesktop.colors
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        for (m in mentions) {
+            val start = m.offset.coerceIn(0, text.length)
+            val end = m.end.coerceIn(start, text.length)
+            val me = myMemberId != null && m.memberId.equals(myMemberId, ignoreCase = true)
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = if (outgoing) colors.onAccent else colors.accent,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    background = if (me) colors.accent.copy(alpha = InlyOpacity.chipFill) else androidx.compose.ui.graphics.Color.Unspecified,
+                ),
+                start,
+                end,
+            )
+        }
+    }
+}
+
+/** «@»-список участников группы (C-0052): строка на участника, щелчок вставляет «@Имя ». */
+@Composable
+private fun MentionSuggestions(candidates: List<MentionCandidate>, onPick: (MentionCandidate) -> Unit) {
+    val colors = InlyDesktop.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceCard)
+            .semantics { contentDescription = DesktopStrings.mentionSuggestions }
+            .padding(vertical = InlySpacing.xxs),
+    ) {
+        for (candidate in candidates) {
+            Text(
+                text = "@${candidate.name}",
+                style = InlyDesktop.typography.style(InlyTextStyle.BODY),
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(candidate) }
+                    .padding(horizontal = InlySpacing.m, vertical = InlySpacing.xs),
+            )
+        }
+    }
 }

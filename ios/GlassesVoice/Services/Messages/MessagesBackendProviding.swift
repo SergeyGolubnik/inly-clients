@@ -22,6 +22,8 @@ protocol MessagesBackendProviding: AnyObject {
     func acknowledge(ids: [String], read: Bool, cursor: Int?) async throws
     /// Изменить своё сообщение в чате `contactID`.
     func edit(id: String, text: String, contactID: String) async throws
+    /// Изменить с упоминаниями группы (C-0052); без шифрования упоминаний нет — обычная правка.
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws
     /// Изменить конвертами вместо текста (C-0049).
     func editSealed(id: String, envelopes: [E2eEnvelopeOut]) async throws
     /// Удалить своё сообщение у всех.
@@ -64,4 +66,11 @@ extension MessagesBackendProviding {
 
     /// Ответ на просьбу: новые конверты; `skip` — переотправить нечем. По умолчанию — ничего.
     func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32, memberID: String?)]) async throws {}
+}
+
+/// Правка без шифрования: упоминания не уходят (они живут только в шифрованном содержимом группы).
+extension MessagesBackendProviding {
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws {
+        try await edit(id: id, text: text, contactID: contactID)
+    }
 }

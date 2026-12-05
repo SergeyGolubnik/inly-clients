@@ -338,7 +338,10 @@
     <string name="chat_forward_empty">Других контактов пока нет</string>
     <string name="chat_preview_you">Ты: %1$s</string>
     <string name="chat_preview_draft">Черновик: %1$s</string>
+    <string name="chats_mention_badge">Упоминание</string>
+    <string name="chat_mention_suggestions">Участники группы</string>
     <string name="push_message_new">Новое сообщение в Inly</string>
+    <string name="push_mention_new">Вас упомянули в группе</string>
     <string name="push_message_reply">Ответить</string>
     <string name="push_message_replyPlaceholder">Сообщение</string>
     <string name="chat_list_pin">Закрепить</string>

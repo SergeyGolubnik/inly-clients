@@ -15,6 +15,7 @@ package chat.inly.messenger.features.communication.chat.model
 import androidx.compose.runtime.Immutable
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.designsystem.components.communication.InlyMessageStatus
+import chat.inly.messenger.models.messages.ChatMention
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -55,6 +56,8 @@ import kotlinx.collections.immutable.persistentListOf
  * @property senderMemberId `member_id` отправителя группы: по нему лента склеивает сообщения подряд идущих.
  * @property reactions сводка реакций группы: эмодзи, число и моя; пусто — реакций нет или чат личный.
  * @property canReport можно пожаловаться на чужое сообщение группы.
+ * @property mentions отрезки упоминаний участников в тексте группы (`@Имя`, C-0052); пусто — упоминаний нет.
+ * @property mentionsMe в тексте упомянут я: отрезки подсвечиваются сильнее (C-0052).
  */
 @Immutable
 public data class ChatMessageRow(
@@ -92,4 +95,6 @@ public data class ChatMessageRow(
     val senderMemberId: String? = null,
     val reactions: ImmutableList<ChatReactionChip> = persistentListOf(),
     val canReport: Boolean = false,
+    val mentions: ImmutableList<ChatMention> = persistentListOf(),
+    val mentionsMe: Boolean = false,
 )

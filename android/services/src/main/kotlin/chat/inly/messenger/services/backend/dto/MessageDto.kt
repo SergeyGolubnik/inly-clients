@@ -189,6 +189,7 @@ internal data class FeedResponseDto(
  * @property replyTo id сообщения, на которое ответ.
  * @property forwarded переслано.
  * @property attachmentId id загруженного вложения.
+ * @property mentions группа (C-0052): member_id упомянутых и автора reply_to — пуш сквозь «без звука».
  */
 @Serializable
 internal data class SendRequestDto(
@@ -201,6 +202,7 @@ internal data class SendRequestDto(
     @SerialName("attachment_id") val attachmentId: String? = null,
     val envelopes: List<EnvelopeOutDto>? = null,
     @SerialName("group_id") val groupId: String? = null,
+    val mentions: List<String>? = null,
 )
 
 /**

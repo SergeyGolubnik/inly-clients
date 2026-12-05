@@ -13,6 +13,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.backend.BackendResult
 
@@ -30,11 +31,13 @@ internal class MessageActionsImpl(private val core: MessagesCore) : MessageActio
         val editable = message != null && message.outgoing && !message.deleted &&
             message.delivery == MessageDelivery.SENT
         if (trimmed.isEmpty() || !editable || trimmed == message.text) return null
-        return when (val reply = core.parts.backend.edit(message.id, trimmed, contactId)) {
+        // Упоминания переезжают в новый текст, если их «@Имя» в нём осталось (C-0052).
+        val mentions = ChatMention.carried(message.text, trimmed, message.mentions)
+        return when (val reply = core.parts.backend.edit(message.id, trimmed, contactId, mentions)) {
             is BackendResult.Failure -> MessageFailure.from(reply.error)
             is BackendResult.Success -> {
                 core.parts.store.update(contactId, messageId) {
-                    it.copy(text = trimmed, editedAt = core.now())
+                    it.copy(text = trimmed, editedAt = core.now(), mentions = mentions)
                 }
                 null
             }

@@ -12,6 +12,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
 
 /**
@@ -39,6 +40,7 @@ import chat.inly.messenger.services.backend.dto.EnvelopeInDto
  * @property senderMemberId группа (C-0051): `member_id` отправителя.
  * @property memberReactions группа: реакции участников.
  * @property senderName группа: имя отправителя из содержимого (`n`).
+ * @property mentions группа: упоминания из содержимого (`m`, C-0052).
  */
 internal data class MessageFeedItem(
     val id: String,
@@ -64,4 +66,5 @@ internal data class MessageFeedItem(
     val senderMemberId: String? = null,
     val memberReactions: Map<String, String> = emptyMap(),
     val senderName: String? = null,
+    val mentions: List<ChatMention> = emptyList(),
 )

@@ -16,14 +16,22 @@ extension MessagesService {
     // MARK: - Отправка
 
     /// Отправляет текст контакту; nil — принято сервером, иначе отказ (сообщение остаётся в ленте «не отправлено»).
+    /// `mentions` — упоминания участников группы в `text` (C-0052; смещения — в необрезанном тексте).
     @discardableResult
-    func send(text: String, to contactID: String, replyTo: String? = nil, forwarded: Bool = false) async -> MessageFailure? {
+    func send(text: String, to contactID: String, replyTo: String? = nil, forwarded: Bool = false,
+              mentions: [ChatMention] = []) async -> MessageFailure? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         // Ключ идемпотентности — он же id до ответа сервера.
         let clientID = UUID().uuidString.lowercased()
-        store.insert(ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true, text: trimmed,
-                                 replyTo: replyTo, forwarded: forwarded, createdAt: now(), delivery: .sending))
+        var message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true, text: trimmed,
+                                  replyTo: replyTo, forwarded: forwarded, createdAt: now(), delivery: .sending)
+        // Упоминания — только в группе, сдвинутые на обрезанное начало.
+        if GroupChat.groupID(contactID) != nil {
+            let marks = ChatMention.valid(trimmed, ChatMention.shifted(mentions, by: ChatMention.leadingTrim(text)))
+            message.mentions = marks.isEmpty ? nil : marks
+        }
+        store.insert(message)
         store.setDraft("", for: contactID)
         sendTyping(false, contactID: contactID)
         typingSentAt[contactID] = nil
@@ -74,6 +82,8 @@ extension MessagesService {
         // Тело запроса.
         var outgoing = OutgoingMessage(clientID: clientID, contactID: contactID, text: text,
                                        replyTo: message.replyTo, forwarded: message.forwarded)
+        outgoing.mentions = message.displayMentions
+        outgoing.mentionIDs = mentionIDs(message)
         do {
             if message.attachment != nil { outgoing.attachmentID = try await uploadAttachment(clientID: clientID, contactID: contactID) }
             let sent = try await backend.send(outgoing)
@@ -97,6 +107,19 @@ extension MessagesService {
         }
     }
 
+    /// Открытый список `mentions` (ADR-072): упомянутые и автор сообщения, на которое ответ (если не моё), — им пуш
+    /// придёт и при «без звука». В личном чате — пусто.
+    private func mentionIDs(_ message: ChatMessage) -> [String] {
+        guard GroupChat.groupID(message.contactID) != nil else { return [] }
+        var ids = message.displayMentions.map { $0.memberID.lowercased() }
+        if let reply = message.replyTo, let quoted = store.message(id: reply, contactID: message.contactID), !quoted.outgoing,
+           let author = quoted.senderMemberID?.lowercased() {
+            ids.append(author)
+        }
+        var seen = Set<String>()
+        return Array(ids.filter { seen.insert($0).inserted }.prefix(ChatMention.max))
+    }
+
     // MARK: - Изменить, удалить, реакция
 
     /// Изменяет своё отправленное сообщение; nil — готово.
@@ -105,11 +128,14 @@ extension MessagesService {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let message = store.message(id: messageID, contactID: contactID), message.outgoing,
               message.delivery == .sent, !message.deleted, trimmed != message.text else { return nil }
+        // Упоминания переезжают в новый текст, если их «@Имя» в нём осталось (C-0052).
+        let mentions = ChatMention.carried(old: message.text, new: trimmed, message.mentions)
         do {
-            try await backend.edit(id: message.id, text: trimmed, contactID: contactID)
+            try await backend.edit(id: message.id, text: trimmed, contactID: contactID, mentions: mentions)
             store.update(id: message.id, contactID: contactID) {
                 $0.text = trimmed
                 $0.editedAt = self.now()
+                $0.mentions = mentions.isEmpty ? nil : mentions
             }
             return nil
         } catch {

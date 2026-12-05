@@ -27,6 +27,7 @@ import chat.inly.messenger.features.communication.presentation.subtitle
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationResult
@@ -298,7 +299,10 @@ public class ChatsViewModel(
         )
     }
 
-    /** Строка группы [entry]: название, подпись, время, непрочитанные, закреп и «без звука» (C-0051). */
+    /**
+     * Строка группы [entry]: название, подпись, время, непрочитанные, закреп, «без звука» (C-0051) и значок «@»
+     * у непрочитанного упоминания меня (C-0052).
+     */
     private fun groupRow(entry: GroupEntry, messages: MessagesState, chatPrefs: ChatPrefs): ChatRow {
         // Ключ чата группы: под ним лежат её сообщения.
         val key = GroupChat.key(entry.group.id)
@@ -320,7 +324,24 @@ public class ChatsViewModel(
             isPinned = key in chatPrefs.pinnedChats,
             isMuted = entry.group.muted,
             isArchived = key in chatPrefs.archivedChats,
+            hasMention = mentionOf(entry, messages),
         )
+    }
+
+    /** У группы непрочитанное упоминание меня: «@Имя» в тексте или ответ на моё сообщение (C-0052, ADR-072). */
+    private fun mentionOf(entry: GroupEntry, messages: MessagesState): Boolean {
+        // Лента группы: под ключом `g:<id>` лежат её сообщения.
+        val chat = messages.messages(GroupChat.key(entry.group.id))
+        // Мой `member_id`: по нему узнаётся упоминание.
+        val me = entry.group.myMemberId
+        return chat.any { message -> message.isUnread && (message.mentions(me) || repliesToMe(message, chat)) }
+    }
+
+    /** Сообщение [message] — ответ на моё: цитата указывает на моё отправленное сообщение этого чата. */
+    private fun repliesToMe(message: ChatMessage, chat: List<ChatMessage>): Boolean {
+        // Id сообщения из цитаты.
+        val replied = message.replyTo ?: return false
+        return chat.any { it.outgoing && it.matches(replied) }
     }
 
     /** Последняя активность группы [entry]: сообщение группы или её создание. */

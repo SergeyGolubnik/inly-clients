@@ -13,6 +13,7 @@ package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -60,7 +61,8 @@ internal class SealedMessagesBackend(
         val attachment = message.attachmentId?.let { keys?.get(it) }
         if (text == null && attachment == null) return inner.send(message)
         GroupChat.groupId(message.contactId)?.let { groupId ->
-            val content = E2eContent(text = text, attachment = attachment, g = groupId, n = myName())
+            val marks = MentionDto.of(message.mentions)
+            val content = E2eContent(text = text, attachment = attachment, g = groupId, n = myName(), m = marks)
             val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
             if (result is BackendResult.Success) {
                 engine.keepSent(listOf(message.clientId, result.value.id), encoded(content))
@@ -77,9 +79,14 @@ internal class SealedMessagesBackend(
         return result
     }
 
-    override suspend fun edit(id: String, text: String, contactId: String): BackendResult<Unit> {
+    override suspend fun edit(
+        id: String,
+        text: String,
+        contactId: String,
+        mentions: List<ChatMention>,
+    ): BackendResult<Unit> {
         GroupChat.groupId(contactId)?.let { groupId ->
-            val content = E2eContent(text = text, g = groupId, n = myName())
+            val content = E2eContent(text = text, g = groupId, n = myName(), m = MentionDto.of(mentions))
             val result = withGroupEnvelopes(groupId, content) { inner.editSealed(id, it) }
             if (result is BackendResult.Success) engine.keepSent(listOf(id), encoded(content))
             return result
@@ -209,7 +216,15 @@ internal class SealedMessagesBackend(
         key?.let { keys?.put(it) }
         val attachment = key?.let { k -> item.attachment?.copy(mime = k.mime, name = k.name, size = k.size) }
             ?: item.attachment
-        return item.copy(text = content.text, attachment = attachment, envelope = null, senderName = content.n)
+        val marks = content.m.orEmpty().map { it.model() }
+        val mentions = if (groupId == null) emptyList() else ChatMention.valid(content.text, marks)
+        return item.copy(
+            text = content.text,
+            attachment = attachment,
+            envelope = null,
+            senderName = content.n,
+            mentions = mentions,
+        )
     }
 
     /** Значения обёртки. */
@@ -244,6 +259,7 @@ internal class SealedMessagesBackend(
  * @property attachment ключ, тип, имя и размер шифрованного вложения.
  * @property g группа (C-0051): id группы — сверка, что конверт из этой группы.
  * @property n группа: имя отправителя (для тех, у кого он не в контактах).
+ * @property m группа: упоминания участников (C-0052).
  */
 @Serializable
 internal data class E2eContent(
@@ -252,4 +268,25 @@ internal data class E2eContent(
     val attachment: AttachmentKey? = null,
     val g: String? = null,
     val n: String? = null,
+    val m: List<MentionDto>? = null,
 )
+
+/**
+ * Упоминание в содержимом группы (`m`, protocol/groups.md § «Упоминания», C-0052).
+ *
+ * @property id `member_id` упомянутого.
+ * @property o смещение «@Имя» в тексте (UTF-16).
+ * @property l длина отрезка.
+ */
+@Serializable
+internal data class MentionDto(val id: String, val o: Int, val l: Int) {
+    /** Модель упоминания. */
+    fun model(): ChatMention = ChatMention(id.lowercase(), o, l)
+
+    /** Преобразование из моделей. */
+    companion object {
+        /** Список для содержимого; пустой — поля нет. */
+        fun of(mentions: List<ChatMention>): List<MentionDto>? =
+            mentions.takeIf { it.isNotEmpty() }?.map { MentionDto(it.memberId, it.offset, it.length) }
+    }
+}

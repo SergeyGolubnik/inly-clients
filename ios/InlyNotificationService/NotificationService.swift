@@ -27,6 +27,14 @@ final class NotificationService: UNNotificationServiceExtension {
            let name = NotificationNames.name(contactID: contactID) {
             content.title = name
         }
+        // Упоминание в группе (C-0052, ADR-072): свой текст вместо «Новое сообщение»; строки нет в сборке — как было.
+        if (inly?["mention"] as? Int) == 1 || (inly?["mention"] as? Bool) == true {
+            // Строки — в бандле приложения (расширение лежит в его PlugIns), затем в своём.
+            let app = Bundle(url: Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent())
+            let text = [app, Bundle.main].compactMap { $0?.localizedString(forKey: "push.mention.new", value: nil, table: nil) }
+                .first { $0 != "push.mention.new" }
+            if let text { content.body = text }
+        }
         contentHandler(content)
     }
 

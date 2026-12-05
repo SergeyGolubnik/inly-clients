@@ -4,7 +4,8 @@
 //
 //  Что делает: сообщение ленты, готовое для `InlyMessageBubble` и меню долгого нажатия: текст, время и «изменено»,
 //  галочки с подписью VoiceOver, «Переслано», имя отправителя группы, цитата ответа, реакции (в группе — сводка
-//  участников), подпись ошибки; что можно сделать (ответить, копировать, изменить, удалить у всех, пожаловаться, повторить).
+//  участников), упоминания «@Имя» в тексте (C-0052), подпись ошибки; что можно сделать (ответить, копировать, изменить,
+//  удалить у всех, пожаловаться, повторить).
 //  Зачем: 2.0-B, Ф9 — форматирование и правила «что можно» — не во вью (ADR-0009), проверяются тестом.
 //  Связи: ChatMessage, MessageFailure+Display, ChatTimelineBuilder, ContactChatScreen, ChatMessageView.
 //
@@ -77,11 +78,16 @@ struct ChatMessageRow: Identifiable, Equatable {
     let attachmentFile: String?
     /// Вид вложения.
     let attachmentKind: ChatAttachment.Kind?
+    /// Упоминания участников в тексте (C-0052): отрезки «@Имя» подсвечиваются в пузыре.
+    let mentions: [ChatMention]
+    /// В тексте упомянут я — отрезки ярче (фон акцента).
+    let mentionsMe: Bool
 
     /// Строка по сообщению: `peerName` — имя собеседника для цитаты, `replied` — сообщение, на которое ответили;
-    /// в группе — `isGroup`, права моей роли `canManage`, `senderTitle` — имя отправителя по сообщению (nil вне группы).
+    /// в группе — `isGroup`, права моей роли `canManage`, `senderTitle` — имя отправителя по сообщению (nil вне группы),
+    /// `myMemberID` — мой `member_id` группы (упоминание меня; nil вне группы).
     init(message: ChatMessage, peerName: String, replied: ChatMessage?, isGroup: Bool = false, canManage: Bool = false,
-         senderTitle: ((ChatMessage) -> String?)? = nil) {
+         senderTitle: ((ChatMessage) -> String?)? = nil, myMemberID: String? = nil) {
         id = message.id
         isMine = message.outgoing
         isDeleted = message.deleted
@@ -126,6 +132,9 @@ struct ChatMessageRow: Identifiable, Equatable {
         attachment = message.deleted ? nil : message.attachment?.model
         attachmentFile = message.deleted ? nil : message.attachment?.localFile
         attachmentKind = message.deleted ? nil : message.attachment?.kind
+        // Упоминания: годные для текста (удалённое — без них) и упоминание меня.
+        mentions = message.displayMentions
+        mentionsMe = !message.deleted && message.mentions(myMemberID)
         let sent = message.delivery == .sent && !message.deleted
         canReply = sent
         canReact = sent

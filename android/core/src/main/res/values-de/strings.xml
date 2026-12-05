@@ -332,7 +332,10 @@
     <string name="chat_forward_empty">Noch keine anderen Kontakte</string>
     <string name="chat_preview_you">Du: %1$s</string>
     <string name="chat_preview_draft">Entwurf: %1$s</string>
+    <string name="chats_mention_badge">Erwähnung</string>
+    <string name="chat_mention_suggestions">Gruppenmitglieder</string>
     <string name="push_message_new">Neue Nachricht in Inly</string>
+    <string name="push_mention_new">Sie wurden in einer Gruppe erwähnt</string>
     <string name="push_message_reply">Antworten</string>
     <string name="push_message_replyPlaceholder">Nachricht</string>
     <string name="chat_list_pin">Anheften</string>

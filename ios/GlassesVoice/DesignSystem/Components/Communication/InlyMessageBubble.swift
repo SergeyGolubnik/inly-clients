@@ -60,6 +60,8 @@ struct InlyMessageBubble: View {
     var onVoicePlay: () -> Void = {}
     /// Голосовое: скорость.
     var onVoiceSpeed: () -> Void = {}
+    /// Текст с готовыми отрезками стиля (подсветка упоминаний, C-0052); важнее `rendersMarkdown`.
+    var attributedText: AttributedString?
 
     /// Направление интерфейса: хвостик своего пузыря — у правого края, при ar/he — у левого.
     @Environment(\.layoutDirection) private var layoutDirection
@@ -173,6 +175,7 @@ struct InlyMessageBubble: View {
 
     /// Текст пузыря: Markdown — ссылки нажимаются, переводы строк сохраняются; не разобрался — как есть.
     private var bodyText: Text {
+        if let attributedText { return Text(attributedText) }
         guard rendersMarkdown,
               let attributed = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
             return Text(text)

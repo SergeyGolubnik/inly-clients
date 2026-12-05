@@ -3,7 +3,7 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: превращает сообщение в строку ленты: текст, время и «изменено», галочки, «Переслано», имя отправителя
- * группы, цитата ответа, реакции, подпись ошибки, вложение и правила «что можно».
+ * группы, цитата ответа, реакции, подпись ошибки, вложение, упоминания участников и правила «что можно».
  * Зачем: форматирование и правила — не в экране (ADR-0009 iOS), проверяются тестом; те же правила, что у iOS
  * (`ChatMessageRow.init`).
  * Связи: ChatMessage (:models), ChatMessageRow, ChatFormat, ChatFailureDisplay; пользуется ChatTimelineBuilder.
@@ -66,6 +66,9 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         senderName = if (outgoing) null else context.senderName(this),
         senderMemberId = senderMemberId,
         reactions = chips(context),
+        // Упоминания — только годные для показанного текста (ядро уже проверило отрезки).
+        mentions = displayMentions.toImmutableList(),
+        mentionsMe = mentions(context.myMemberId),
     )
 }
 

@@ -2,9 +2,9 @@
  * ChatBubbleItem.kt
  * Inly Android · Features · Общение · Чат · Вид
  *
- * Что делает: рисует одно сообщение ленты: имя отправителя группы, пузырь кита с цитатой, вложением, статусом и
- * реакцией, сводку реакций участников группы; долгое касание открывает меню с реакциями и действиями по правам
- * сообщения.
+ * Что делает: рисует одно сообщение ленты: имя отправителя группы, пузырь кита с цитатой, вложением, статусом,
+ * подсветкой упоминаний (C-0052) и реакцией, сводку реакций участников группы; долгое касание открывает меню
+ * с реакциями и действиями по правам сообщения.
  * Зачем: строка сообщения знает только свои данные и набор действий; лента и ViewModel ей не нужны.
  * Связи: ChatMessageRow, ChatMessageActions, ThumbnailDecoder; кит — InlyMessageBubble, InlyMessageMenu.
  */
@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.communication.InlyAttachmentKind
 import chat.inly.messenger.designsystem.components.communication.InlyAttachmentLabels
@@ -43,6 +46,7 @@ import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.designsystem.tokens.InlyOpacity
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTone
 import chat.inly.messenger.features.communication.chat.model.ChatAttachmentUi
@@ -50,6 +54,7 @@ import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
 import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
 import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import kotlinx.collections.immutable.ImmutableList
@@ -77,12 +82,15 @@ internal fun ChatBubbleItem(
 ) {
     // Меню открыто.
     var menuOpen by remember { mutableStateOf(false) }
+    // Текст пузыря и его упоминания: в группе «@Имя» подсвечивается (C-0052).
+    val text = row.text.resolve()
+    val annotated = if (row.mentions.isEmpty()) null else mentionText(text, row.mentions, row.mentionsMe, row.isMine)
     Box(modifier = modifier) {
         // Своё — у правого края, чужое — у левого: туда же ложатся имя отправителя и сводка реакций.
         Column(horizontalAlignment = if (row.isMine) Alignment.End else Alignment.Start) {
             row.senderName?.let { name -> SenderName(name.resolve()) }
             InlyMessageBubble(
-                text = row.text.resolve(),
+                text = text,
                 meta = row.meta.resolve(),
                 isMine = row.isMine,
                 showsTail = row.showsTail,
@@ -103,6 +111,7 @@ internal fun ChatBubbleItem(
                 onVoiceSpeed = actions.onVoiceSpeed,
                 markdown = row.rendersMarkdown,
                 onLongClick = { menuOpen = true },
+                annotatedText = annotated,
             )
             if (row.reactions.isNotEmpty()) ReactionChips(row.reactions)
         }
@@ -122,6 +131,35 @@ internal fun ChatBubbleItem(
 
 /** Быстрые реакции меню. */
 private val REACTIONS = MessagesTuning.REACTIONS.toImmutableList()
+
+/**
+ * Текст пузыря с подсветкой упоминаний (C-0052): отрезки «@Имя» — цветом акцента кита и полужирным; если в тексте
+ * упомянут я, у отрезков ещё и подложка акцента. Отрезки уже проверены ядром, длина всё равно ограничивается текстом.
+ */
+@Composable
+private fun mentionText(
+    text: String,
+    mentions: List<ChatMention>,
+    mentionsMe: Boolean,
+    mine: Boolean,
+): AnnotatedString {
+    // Палитра и шрифт кита: акцент и полужирное начертание подписи.
+    val accent = InlyTheme.colors.accent
+    // Обычное упоминание — акцентом и полужирным; когда упомянут я — ещё и подложкой акцента.
+    // На своём пузыре фон уже акцентный: упоминание только полужирным, иначе его не видно.
+    val weight = InlyTheme.typography.bodyEmphasized.fontWeight
+    val plain = if (mine) SpanStyle(fontWeight = weight) else SpanStyle(color = accent, fontWeight = weight)
+    val style = if (mentionsMe) plain.copy(background = accent.copy(alpha = InlyOpacity.chipFill)) else plain
+    return buildAnnotatedString {
+        append(text)
+        mentions.forEach { mention ->
+            // Начало и конец отрезка в границах текста.
+            val start = mention.offset.coerceIn(0, text.length)
+            val end = mention.end.coerceIn(start, text.length)
+            if (end > start) addStyle(style, start, end)
+        }
+    }
+}
 
 /** Имя отправителя группы над пузырём: мелким шрифтом кита, как подпись. */
 @Composable

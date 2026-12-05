@@ -5,11 +5,13 @@
  * Что делает: разбирает пуш сообщения из данных FCM (`inly_kind = message`, `inly_contact_id`, `inly_message_id`):
  * забирает ленту в фоне, а если приложение не на виду — показывает уведомление «Новое сообщение» без текста
  * (с именем из меток телефона); касание открывает чат с контактом, кнопка «Ответить» отвечает прямо из уведомления.
+ * Пуш группы (`inly_kind = group_message`, `inly_group_id`, `inly_mention`, C-0051) — уведомление с названием группы
+ * (ERR-0103) и своим текстом у упоминания (C-0052); касание открывает чат группы, кнопки «Ответить» нет.
  * Тот же путь проходит «пуш» сервера-заглушки.
  * Зачем: сообщения лежат на сервере до квитанции, но текст в пуше не передаётся (приватность, как на iOS); телефон
  * забирает его сам и квитирует после записи на диск.
- * Связи: вызывает InlyMessagingService; лента — MessagesSession; имена — CommunicationPreferences; задание серверу —
- * docs/ios-parity/H-server-task-message-push.md.
+ * Связи: вызывает InlyMessagingService; лента — MessagesSession; имена — CommunicationPreferences, названия групп —
+ * каталог групп; задание серверу — docs/ios-parity/H-server-task-message-push.md.
  */
 
 package chat.inly.messenger.app.messages
@@ -26,6 +28,7 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.core.constants.NotificationIds
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.designsystem.tokens.InlyIcon
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.messages.MessagesSession
 import chat.inly.messenger.services.push.PushLink
@@ -38,6 +41,7 @@ import kotlinx.coroutines.launch
  * @property context контекст приложения.
  * @property messages лента сообщений.
  * @property preferences метки контактов: имя в уведомлении.
+ * @property groupTitle название группы по её id: заголовок уведомления группы (C-0051).
  * @property scope область приложения.
  * @property isForeground приложение на виду: уведомление не нужно, чат и список обновляются сами.
  */
@@ -45,21 +49,43 @@ class MessagePushHandler(
     private val context: Context,
     private val messages: MessagesSession,
     private val preferences: CommunicationPreferences,
+    private val groupTitle: (String) -> String?,
     private val scope: CoroutineScope,
     private val isForeground: () -> Boolean,
 ) {
-    /** Данные пуша FCM: `true` — это пуш сообщения и он обработан. */
-    fun onData(data: Map<String, String>): Boolean {
-        if (data[KIND] != KIND_MESSAGE) return false
-        AppLog.note("пуш сообщения: пришёл")
-        scope.launch { messages.sync() }
-        if (!isForeground()) show(data[CONTACT].orEmpty())
-        return true
+    /** Данные пуша FCM: `true` — это пуш сообщения (личного или группы) и он обработан. */
+    fun onData(data: Map<String, String>): Boolean = when (data[KIND]) {
+        KIND_MESSAGE -> {
+            onMessage(data)
+            true
+        }
+        KIND_GROUP_MESSAGE -> {
+            onGroupMessage(data)
+            true
+        }
+        else -> false
     }
 
     /** Показывает уведомление контакта [contactId] снова: ответ из уведомления не ушёл. */
     fun restore(contactId: String) {
         show(contactId)
+    }
+
+    /** Пуш личного сообщения: лента забирается, уведомление — если приложение скрыто. */
+    private fun onMessage(data: Map<String, String>) {
+        AppLog.note("пуш сообщения: пришёл")
+        scope.launch { messages.sync() }
+        if (!isForeground()) show(data[CONTACT].orEmpty())
+    }
+
+    /** Пуш сообщения группы: лента забирается, уведомление — с названием группы (C-0051, C-0052). */
+    private fun onGroupMessage(data: Map<String, String>) {
+        AppLog.note("пуш сообщения группы: пришёл")
+        scope.launch { messages.sync() }
+        // id группы; без него открыть нечего.
+        val groupId = data[GROUP].orEmpty()
+        if (isForeground() || groupId.isEmpty()) return
+        showGroup(groupId, mention = data[MENTION] == MENTION_YES)
     }
 
     /** Уведомление «Новое сообщение» от контакта [contactId]: у каждого контакта своё, новое заменяет старое. */
@@ -94,6 +120,35 @@ class MessagePushHandler(
         manager.notify(contactId, NotificationIds.MESSAGE_NOTIFICATION, builder.build())
     }
 
+    /** Уведомление группы [groupId]: заголовок — её название, текст — упоминание или новое сообщение (C-0052). */
+    private fun showGroup(groupId: String, mention: Boolean) {
+        NotificationChannels.ensure(context)
+        // Служба уведомлений; выключены — показывать нечего.
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return
+        // Ключ чата группы: он же тег уведомления и id её чата для касания.
+        val key = GroupChat.key(groupId)
+        // Касание открывает чат группы (`g:<id>`).
+        val open = PendingIntent.getActivity(
+            context,
+            REQUEST_OPEN_GROUP + key.hashCode(),
+            MessageIntents.openChat(context, key),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        // Название группы из каталога; не знаем — «Контакт Inly», как у безымянного чата.
+        val title = groupTitle(groupId) ?: context.getString(R.string.communication_contact_unnamed)
+        // Текст: упоминание меня — своим текстом (ADR-072).
+        val text = context.getString(if (mention) R.string.push_mention_new else R.string.push_message_new)
+        val builder = Notification.Builder(context, NotificationIds.MESSAGES_CHANNEL)
+            .setSmallIcon(InlyIcon.MESSAGE.resId)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_MESSAGE)
+        manager.notify(key, NotificationIds.MESSAGE_NOTIFICATION, builder.build())
+    }
+
     /** Действие «Ответить» с полем ввода: ответ уходит приёмнику без открытия приложения. */
     private fun replyAction(contactId: String, code: Int): Notification.Action {
         // Поле ввода в уведомлении.
@@ -122,10 +177,25 @@ class MessagePushHandler(
         /** Значение вида: сообщение. */
         const val KIND_MESSAGE = "message"
 
+        /** Значение вида: сообщение группы (C-0051). */
+        const val KIND_GROUP_MESSAGE = "group_message"
+
         /** Поле контакта. */
         const val CONTACT = "inly_contact_id"
 
-        /** Код интента касания (у других уведомлений свои). */
+        /** Поле группы. */
+        const val GROUP = "inly_group_id"
+
+        /** Поле признака упоминания меня в группе. */
+        const val MENTION = "inly_mention"
+
+        /** Значение признака упоминания: да. */
+        const val MENTION_YES = "1"
+
+        /** Код интента касания уведомления контакта (у других уведомлений свои). */
         const val REQUEST_OPEN = 4
+
+        /** Код интента касания уведомления группы. */
+        const val REQUEST_OPEN_GROUP = 5
     }
 }

@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.testing
 
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.messages.AttachmentFiles
 import chat.inly.messenger.services.messages.MessageFailure
 import chat.inly.messenger.services.messages.MessagesService
@@ -59,8 +60,15 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
      * @property text текст.
      * @property replyTo ответ на.
      * @property forwarded переслано.
+     * @property mentions упоминания группы (C-0052).
      */
-    public data class SentText(val contactId: String, val text: String, val replyTo: String?, val forwarded: Boolean)
+    public data class SentText(
+        val contactId: String,
+        val text: String,
+        val replyTo: String?,
+        val forwarded: Boolean,
+        val mentions: List<ChatMention> = emptyList(),
+    )
 
     /**
      * Отправленное вложение.
@@ -133,8 +141,14 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
     }
 
     /** Отправка текста. */
-    override suspend fun send(text: String, contactId: String, replyTo: String?, forwarded: Boolean): MessageFailure? {
-        sentTexts += SentText(contactId, text.trim(), replyTo, forwarded)
+    override suspend fun send(
+        text: String,
+        contactId: String,
+        replyTo: String?,
+        forwarded: Boolean,
+        mentions: List<ChatMention>,
+    ): MessageFailure? {
+        sentTexts += SentText(contactId, text.trim(), replyTo, forwarded, mentions)
         return sendFailure
     }
 

@@ -259,6 +259,7 @@ struct ContactChatScreen: View {
                     .padding(.horizontal, InlySpacing.chatSideInset)
             }
             if viewModel.canWrite {
+                mentionSuggestions
                 InlyComposer(text: $viewModel.composerText, prompt: viewModel.composerPrompt, sendLabel: L10n.Chat.composerSend,
                              canSend: viewModel.canSend, accessoryTitle: viewModel.accessoryTitle, accessoryText: viewModel.accessoryText,
                              cancelLabel: L10n.Common.actionCancel, onCancelAccessory: viewModel.cancelAccessory,
@@ -280,6 +281,38 @@ struct ContactChatScreen: View {
                     .padding(.bottom, InlySpacing.s + InlySpacing.bottomControls)
                     .background(InlyColor.screenBackground)
             }
+        }
+    }
+
+    /// Подсказки «@» над полем ввода: участники группы с инициалами, касание — «@Имя » (C-0052); пусто — нет списка.
+    @ViewBuilder
+    private var mentionSuggestions: some View {
+        let suggestions = viewModel.mentionSuggestions
+        if !suggestions.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(suggestions) { suggestion in
+                    Button {
+                        viewModel.pickMention(suggestion)
+                    } label: {
+                        HStack(spacing: InlySpacing.s) {
+                            InlyAvatar(initials: InlyAvatar.initials(of: suggestion.name), size: InlySize.avatarSmall)
+                            Text(suggestion.name)
+                                .inlyFont(.body)
+                                .foregroundStyle(InlyColor.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: InlySpacing.xxs)
+                        }
+                        .padding(.horizontal, InlySpacing.chatSideInset)
+                        .padding(.vertical, InlySpacing.xs)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(InlyColor.surfaceCard)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.Chat.mentionSuggestions)
         }
     }
 

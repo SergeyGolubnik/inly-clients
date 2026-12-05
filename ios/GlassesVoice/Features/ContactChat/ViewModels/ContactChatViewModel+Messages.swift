@@ -26,15 +26,20 @@ extension ContactChatViewModel {
         if let editingID {
             self.editingID = nil
             composerText = messages.store.draft(for: contactID)
+            // Новые упоминания при правке не появляются (C-0052).
+            clearMentions()
             if let failure = await messages.edit(messageID: editingID, contactID: contactID, text: text) { notice = failure.noticeText }
             return
         }
         // Ответ на (до очистки полоски).
         let replyTo = replyingToID.flatMap(message)?.id
+        // Упоминания — по необрезанному тексту поля и до его очистки (C-0052).
+        let marks = mentions(in: composerText)
         replyingToID = nil
         composerText = ""
+        clearMentions()
         clearAgainIfRestored(text)
-        await messages.send(text: text, to: contactID, replyTo: replyTo)
+        await messages.send(text: text, to: contactID, replyTo: replyTo, mentions: marks)
     }
 
     /// Клавиатура iOS иногда возвращает отправленный текст в поле (автоисправление дописывает слово после очистки —
@@ -56,6 +61,7 @@ extension ContactChatViewModel {
             composerText = messages?.store.draft(for: contactID) ?? ""
         }
         replyingToID = nil
+        clearMentions()
     }
 
     /// «Ответить».
@@ -72,6 +78,7 @@ extension ContactChatViewModel {
         replyingToID = nil
         editingID = row.id
         composerText = original
+        clearMentions()
     }
 
     /// «Копировать».

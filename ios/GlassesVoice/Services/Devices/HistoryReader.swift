@@ -92,6 +92,9 @@ enum HistoryReader {
         if let reactions = object["member_reactions"] as? [String: String], !reactions.isEmpty {
             message.memberReactions = Dictionary(reactions.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
         }
+        if let marks = (object["mentions"] as? [[String: Any]])?.compactMap(ChatMention.init(json:)), !marks.isEmpty {
+            message.mentions = marks
+        }
         return message
     }
 

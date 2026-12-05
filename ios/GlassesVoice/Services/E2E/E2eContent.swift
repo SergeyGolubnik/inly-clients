@@ -22,6 +22,8 @@ struct E2eContent: Codable, Equatable {
     var group: String?
     /// Группа: имя отправителя (для тех, у кого он не в контактах).
     var name: String?
+    /// Группа (C-0052): упоминания участников (`m`).
+    var mentions: [ChatMention]?
 
     /// Имена полей протокола (`g`, `n` — groups.md).
     enum CodingKeys: String, CodingKey {
@@ -31,14 +33,18 @@ struct E2eContent: Codable, Equatable {
         case group = "g"
         /// Имя отправителя — `n`.
         case name = "n"
+        /// Упоминания — `m`.
+        case mentions = "m"
     }
 
     /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
-    init(text: String? = nil, attachment: E2eAttachmentKey? = nil, group: String? = nil, name: String? = nil) {
+    init(text: String? = nil, attachment: E2eAttachmentKey? = nil, group: String? = nil, name: String? = nil,
+         mentions: [ChatMention]? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
         self.name = name
+        self.mentions = mentions?.isEmpty == true ? nil : mentions
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -49,5 +55,7 @@ struct E2eContent: Codable, Equatable {
         attachment = try box.decodeIfPresent(E2eAttachmentKey.self, forKey: .attachment)
         group = try box.decodeIfPresent(String.self, forKey: .group)
         name = try box.decodeIfPresent(String.self, forKey: .name)
+        // Кривые упоминания не роняют сообщение — просто без них.
+        mentions = try? box.decodeIfPresent([ChatMention].self, forKey: .mentions)
     }
 }

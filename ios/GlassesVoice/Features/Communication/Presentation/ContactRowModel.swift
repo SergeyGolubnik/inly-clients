@@ -38,6 +38,8 @@ struct ContactRowModel: Identifiable, Equatable {
     var archived = false
     /// Чат группы (C-0051): строки групп — без звонка, без «Удалить чат».
     var isGroup = false
+    /// У группы непрочитанное упоминание меня (C-0052): значок «@» у счётчика непрочитанных.
+    var hasMention = false
 
     /// Чат закреплён.
     var pinned: Bool { pinnedAt != nil }
@@ -101,8 +103,9 @@ struct ContactRowModel: Identifiable, Equatable {
 
     /// Строка чата группы (C-0051): ключ `g:<id>`, название и инициалы из названия, подпись — «печатает…»,
     /// «Черновик: …», превью последнего сообщения, иначе «N участников»; звонить и удалять чат у группы нельзя.
+    /// `hasMention` — меня упомянули в непрочитанном (C-0052).
     init(group: ChatGroup, lastMessage: ChatMessage? = nil, unread: Int = 0, typing: Bool = false, draft: String? = nil,
-         pinnedAt: Date? = nil, archived: Bool = false) {
+         pinnedAt: Date? = nil, archived: Bool = false, hasMention: Bool = false) {
         id = GroupChat.key(group.id)
         title = group.title
         initials = InlyAvatar.initials(of: group.title)
@@ -111,6 +114,7 @@ struct ContactRowModel: Identifiable, Equatable {
         self.unread = unread
         self.pinnedAt = pinnedAt
         self.archived = archived
+        self.hasMention = hasMention
         muted = group.muted
         isGroup = true
         if typing {

@@ -76,6 +76,16 @@ final class ContactChatViewModelTests: XCTestCase {
         return (model, messages)
     }
 
+    /// Личный чат: «@» подсказок не даёт — упоминания только в группе (C-0052).
+    func testNoMentionSuggestionsInPersonalChat() async {
+        let (model, _) = chatModel(backend: FakeMessagesBackend())
+        await model.onAppear()
+        model.composerText = "Привет @"
+        XCTAssertTrue(model.mentionSuggestions.isEmpty)
+        model.composerText = "Привет @Ан"
+        XCTAssertTrue(model.mentionSuggestions.isEmpty)
+    }
+
     /// Отправка с цитатой, черновик чистится; изменение своего сохраняет новый текст и возвращает черновик.
     func testSendReplyAndEdit() async throws {
         let messagesBackend = FakeMessagesBackend()

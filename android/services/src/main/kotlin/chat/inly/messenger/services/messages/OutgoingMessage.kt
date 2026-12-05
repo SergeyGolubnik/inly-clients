@@ -10,6 +10,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 
 /**
@@ -22,6 +23,8 @@ import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
  * @property replyTo id сообщения, на которое ответ.
  * @property forwarded переслано.
  * @property attachmentId id вложения на сервере.
+ * @property mentions группа (C-0052): упоминания — в шифрованное содержимое (`m`).
+ * @property mentionIds группа: открытый список `mentions` запроса — упомянутые и автор `reply_to` (ADR-072).
  */
 internal data class OutgoingMessage(
     val clientId: String,
@@ -32,4 +35,6 @@ internal data class OutgoingMessage(
     val forwarded: Boolean,
     val attachmentId: String?,
     val envelopes: List<EnvelopeOutDto>? = null,
+    val mentions: List<ChatMention> = emptyList(),
+    val mentionIds: List<String> = emptyList(),
 )

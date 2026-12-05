@@ -90,11 +90,11 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         )
     }
 
-    /** Окружение строк ленты: язык, пояс, предел файла и, в группе, отправители и права моей роли. */
     /** Название группы; группы уже нет в каталоге и название неизвестно — «Группа», не «Контакт Inly» (C-0066). */
     private fun groupNameOf(title: String?): UiText =
         if (title.isNullOrBlank()) UiText.Res(R.string.groups_chat_untitled) else UiText.Raw(title)
 
+    /** Окружение строк ленты: язык, пояс, предел файла и, в группе, отправители и права моей роли. */
     private fun rowContext(inputs: ChatInputs, peerName: UiText): RowContext {
         // Группа чата: её участники решают, чьё имя показать над сообщением.
         val group = inputs.group
@@ -246,6 +246,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             } else {
                 null
             },
+            mentions = local.mentionSuggestions.toImmutableList(),
         )
     }
 

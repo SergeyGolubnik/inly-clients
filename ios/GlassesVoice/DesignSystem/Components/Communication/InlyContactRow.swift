@@ -3,7 +3,7 @@
 //  Inly · Кит «Sova» · Компоненты · Общение
 //
 //  Что делает: строка контакта — аватар-инициалы, имя, подпись вторичным цветом («был(а) недавно», «Гость по ссылке ·
-//  дата») и шеврон; вся строка — одна кнопка.
+//  дата»), число непрочитанных, значок «@» (меня упомянули в группе, C-0052) и шеврон; вся строка — одна кнопка.
 //  Зачем: список «Общения», «Заблокированные» и встроенный контакт «Сова (проверка связи)» выглядят одинаково
 //  (план §5 сценарии 5 и 8).
 //  Связи: InlyAvatar, InlySymbol.chevronRight; CommunicationContactsSection, BlockedContactsScreen.
@@ -34,6 +34,8 @@ struct InlyContactRow: View {
     var muted = false
     /// Подпись значков для VoiceOver («Закреплён», «Без звука»); пусто — без подписи.
     var statusLabel = ""
+    /// Меня упомянули в непрочитанном группы — значок «@» перед счётчиком (C-0052).
+    var mention = false
     /// Касание строки.
     let action: () -> Void
 
@@ -59,6 +61,7 @@ struct InlyContactRow: View {
                     }
                 }
                 Spacer(minLength: InlySpacing.s)
+                if mention { mentionBadge }
                 if unread > 0 { InlyUnreadBadge(count: unread) }
                 if showsChevron {
                     Image(sova: InlySymbol.chevronRight)
@@ -81,6 +84,16 @@ struct InlyContactRow: View {
             .inlyFont(.caption)
             .foregroundStyle(InlyColor.textSecondary)
             .accessibilityHidden(true)
+    }
+
+    /// Значок «@»: меня упомянули в непрочитанном группы (C-0052) — капсула акцента, как счётчик непрочитанных.
+    private var mentionBadge: some View {
+        Text("@")
+            .inlyFont(.caption2Bold)
+            .foregroundStyle(InlyColor.onAccent)
+            .frame(minWidth: InlySize.unreadBadge, minHeight: InlySize.unreadBadge)
+            .background(InlyColor.accent, in: Capsule())
+            .accessibilityLabel(L10n.Chats.mentionBadge)
     }
 }
 

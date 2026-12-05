@@ -30,6 +30,7 @@ package chat.inly.messenger.models.messages
  * @property senderMemberId группа (C-0051): участник-отправитель (`member_id`); в личном чате — `null`.
  * @property senderName группа: имя, которое отправитель сам написал в содержимое (`n`, protocol/groups.md).
  * @property memberReactions группа: реакции участников `member_id → эмодзи`.
+ * @property mentions группа (C-0052): упоминания участников в тексте (`m`, ADR-072).
  * @property deliveredAt доставлено собеседнику (своё) или квитанция ушла (чужое).
  * @property readAt прочитано собеседником (своё, если отчёты включены у обоих) или мной (чужое).
  * @property reactionMine моя реакция.
@@ -63,12 +64,20 @@ public data class ChatMessage(
     val senderMemberId: String? = null,
     val senderName: String? = null,
     val memberReactions: Map<String, String> = emptyMap(),
+    val mentions: List<ChatMention> = emptyList(),
 ) {
     /** Чужое, не удалённое и ещё не прочитанное мной. */
     public val isUnread: Boolean get() = !outgoing && !deleted && readAt == null
 
     /** Текст для показа: текст сообщения; удалённое у всех — `null`. */
     public val displayText: String? get() = if (deleted) null else text
+
+    /** Упоминания, годные для текущего текста (удалённое — без упоминаний). */
+    public val displayMentions: List<ChatMention> get() = ChatMention.valid(displayText, mentions)
+
+    /** В тексте упомянут участник [memberId]. */
+    public fun mentions(memberId: String?): Boolean =
+        memberId != null && displayMentions.any { it.memberId.equals(memberId, ignoreCase = true) }
 
     /** Это сообщение — запись по id или `client_id` [key]. */
     public fun matches(key: String): Boolean = id == key || clientId == key

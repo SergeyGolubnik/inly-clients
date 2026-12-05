@@ -40,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButtonStyle
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
@@ -140,10 +142,22 @@ private fun AttachButton(label: String, menu: ImmutableList<InlyMenuItem>) {
 private fun Field(text: String, onTextChange: (String) -> Unit, prompt: String, hidden: Boolean) {
     // Палитра темы.
     val colors = InlyTheme.colors
+    // Значение с курсором: текст, заменённый снаружи (выбор «@Имя», правка), ставит курсор в конец — иначе набранное
+    // дальше вклеивалось внутрь вставки (C-0052).
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    // Последний текст снаружи: сравнение с ним, а не с полем, не теряет быстрый ввод, пока состояние догоняет.
+    var external by remember { mutableStateOf(text) }
+    if (text != external) {
+        external = text
+        if (text != value.text) value = TextFieldValue(text, TextRange(text.length))
+    }
     InlyParagraphDirection(text = text) {
         BasicTextField(
-            value = text,
-            onValueChange = onTextChange,
+            value = value,
+            onValueChange = { next ->
+                value = next
+                if (next.text != text) onTextChange(next.text)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(if (hidden) 0f else 1f)
