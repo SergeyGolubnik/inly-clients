@@ -57,7 +57,7 @@ class ChatPrivacyViewModelTest {
         // Дано: на сервере «Был в сети» выключено.
         privacy.current = MessagePrivacy(readReceipts = true, lastSeen = false)
         // ViewModel под проверкой.
-        val viewModel = ChatPrivacyViewModel(privacy)
+        val viewModel = ChatPrivacyViewModel(privacy, chat.inly.messenger.services.testing.FakeChatPreferences())
         viewModel.uiState.onEach { }.launchIn(backgroundScope)
         assertFalse(viewModel.uiState.value.isReady)
 
@@ -110,7 +110,7 @@ class ChatPrivacyViewModelTest {
         // Дано: сервер недоступен.
         privacy.fails = true
         // ViewModel под проверкой.
-        val viewModel = ChatPrivacyViewModel(privacy)
+        val viewModel = ChatPrivacyViewModel(privacy, chat.inly.messenger.services.testing.FakeChatPreferences())
         viewModel.uiState.onEach { }.launchIn(backgroundScope)
 
         // Когда: экран открыт.
@@ -128,7 +128,7 @@ class ChatPrivacyViewModelTest {
     /** ViewModel с прочитанными значениями. */
     private fun TestScope.ready(): ChatPrivacyViewModel {
         // ViewModel под проверкой.
-        val viewModel = ChatPrivacyViewModel(privacy)
+        val viewModel = ChatPrivacyViewModel(privacy, chat.inly.messenger.services.testing.FakeChatPreferences())
         viewModel.uiState.onEach { }.launchIn(backgroundScope)
         viewModel.onAppear()
         advanceUntilIdle()

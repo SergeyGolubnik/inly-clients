@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,6 +96,8 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 import java.awt.FileDialog
 import java.awt.Frame
+import chat.inly.messenger.models.messages.LinkPreview
+import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
 import java.io.File
 
 /** Наибольшая ширина пузыря: доля от читаемой колонки, чтобы длинные сообщения не растягивались на окно. */
@@ -146,6 +149,10 @@ fun ChatPane(
     mentionCandidates: (String) -> List<MentionCandidate> = { emptyList() },
     onSendMentions: (String, List<chat.inly.messenger.models.messages.ChatMention>) -> Unit = { text, _ -> onSend(text) },
     myMemberId: String? = null,
+    linkPreview: LinkPreviewDraft? = null,
+    linkLoading: String? = null,
+    onDismissLinkPreview: () -> Unit = {},
+    onOpenLink: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -259,6 +266,7 @@ fun ChatPane(
             isGroup = isGroup,
             senderTitle = senderTitle,
             myMemberId = myMemberId,
+            onOpenLink = onOpenLink,
             modifier = Modifier.weight(1f),
         )
         // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
@@ -285,6 +293,10 @@ fun ChatPane(
             // «@»-список участников группы над полем ввода (C-0052).
             val query = if (isGroup) mentionQuery(draft) else null
             val suggestions = query?.let(mentionCandidates).orEmpty()
+            // Плашка превью ссылки (C-0053): готовое превью или «Загрузка превью…», крестик убирает.
+            if (linkPreview != null || linkLoading != null) {
+                LinkPreviewBar(linkPreview, linkLoading, attachmentPath, onDismissLinkPreview)
+            }
             if (suggestions.isNotEmpty()) {
                 MentionSuggestions(suggestions) { candidate ->
                     draft = withMention(draft, candidate)
@@ -344,6 +356,7 @@ private fun ChatFeed(
     isGroup: Boolean = false,
     senderTitle: (ChatMessage) -> String? = { null },
     myMemberId: String? = null,
+    onOpenLink: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Новое сообщение — лента уходит к нему вниз.
@@ -406,6 +419,7 @@ private fun ChatFeed(
                         senderName = senderName,
                         reactions = reactions,
                         myMemberId = myMemberId,
+                        onOpenLink = onOpenLink,
                     )
                 }
             }
@@ -427,11 +441,14 @@ private fun MessageBubble(
     senderName: String? = null,
     reactions: String? = null,
     myMemberId: String? = null,
+    onOpenLink: (String) -> Unit = {},
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
+    // Превью ссылки (C-0053): картинка превью — вложение сообщения, она рисуется в карточке, а не фото.
+    val linkPreview = message.displayLinkPreview
     // Вложение удалённого сообщения не показываем: файла у собеседников уже нет.
-    val attachment = message.attachment?.takeUnless { message.deleted }
+    val attachment = message.attachment?.takeUnless { message.deleted || message.attachmentIsLinkImage }
     // Текст: удалённое у всех показывается пометкой; у вложения текст — подпись, её может не быть
     // (само вложение показывает строка «📎 имя · размер» ниже).
     val text = when {
@@ -496,6 +513,16 @@ private fun MessageBubble(
                         text = mentionText(text, if (message.deleted) emptyList() else message.displayMentions, myMemberId, message.outgoing),
                         style = InlyDesktop.typography.style(InlyTextStyle.BODY),
                         color = if (message.outgoing) colors.onAccent else colors.textPrimary,
+                    )
+                }
+                if (linkPreview != null) {
+                    LinkPreviewCard(
+                        preview = linkPreview,
+                        image = message.attachment?.takeIf { message.attachmentIsLinkImage },
+                        outgoing = message.outgoing,
+                        attachmentPath = attachmentPath,
+                        onDownload = onDownload,
+                        onOpen = { onOpenLink(linkPreview.url) },
                     )
                 }
                 MessageMeta(message = message, isPinned = isPinned, modifier = Modifier.align(Alignment.End))
@@ -872,3 +899,132 @@ private fun MentionSuggestions(candidates: List<MentionCandidate>, onPick: (Ment
         }
     }
 }
+
+/**
+ * Плашка превью ссылки над полем ввода (C-0053): миниатюра, заголовок и сайт готового превью или «Загрузка превью…»
+ * с хостом; крестик [onDismiss] убирает превью этой ссылки.
+ */
+@Composable
+private fun LinkPreviewBar(
+    draft: LinkPreviewDraft?,
+    loading: String?,
+    attachmentPath: (String) -> File,
+    onDismiss: () -> Unit,
+) {
+    val colors = InlyDesktop.colors
+    val thumbnail = draft?.image?.localFile?.let(attachmentPath)?.let { file -> rememberImage(file) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceCard)
+            .padding(horizontal = InlySpacing.m, vertical = InlySpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.width(InlySize.hairline * 2).height(InlySize.composerMinHeight).background(colors.accent))
+        if (thumbnail != null) {
+            Image(
+                bitmap = thumbnail,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(InlySize.composerMinHeight).clip(RoundedCornerShape(InlyRadius.stripe)),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = draft?.preview?.title ?: draft?.preview?.description ?: DesktopStrings.linkPreviewLoading,
+                style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD),
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = draft?.preview?.site ?: loading?.let(::linkHost).orEmpty(),
+                style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        DesktopIconButton(DesktopIcon.CLOSE, DesktopStrings.linkPreviewDismiss, onDismiss, colors.textSecondary)
+    }
+}
+
+/**
+ * Карточка превью ссылки в пузыре (C-0053): полоска акцента, сайт, заголовок, описание и картинка — вложение
+ * сообщения (не скачано — кнопка загрузки как у фото); щелчок открывает ссылку в браузере.
+ */
+@Composable
+private fun LinkPreviewCard(
+    preview: LinkPreview,
+    image: ChatAttachment?,
+    outgoing: Boolean,
+    attachmentPath: (String) -> File,
+    onDownload: (String) -> Unit,
+    onOpen: () -> Unit,
+) {
+    val colors = InlyDesktop.colors
+    val main = if (outgoing) colors.onAccent else colors.textPrimary
+    val accent = if (outgoing) colors.onAccent else colors.accent
+    val local = image?.localFile?.let(attachmentPath)?.takeIf { it.isFile }
+    val bitmap = local?.let { rememberImage(it) }
+    Row(
+        modifier = Modifier
+            .width(InlySize.mediaWidth)
+            .clip(RoundedCornerShape(InlyRadius.stripe))
+            .clickable(onClick = onOpen)
+            .semantics { contentDescription = DesktopStrings.linkPreviewOpen }
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs),
+    ) {
+        Box(modifier = Modifier.width(InlySize.hairline * 2).fillMaxHeight().background(accent))
+        Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
+            preview.site?.let {
+                Text(it, style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD), color = accent, maxLines = 1)
+            }
+            preview.title?.let {
+                Text(
+                    it,
+                    style = InlyDesktop.typography.style(InlyTextStyle.BODY_EMPHASIZED),
+                    color = main,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            preview.description?.let {
+                Text(
+                    it,
+                    style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+                    color = main,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(previewHeight(image)).clip(RoundedCornerShape(InlyRadius.stripe)),
+                )
+            } else if (image?.serverId != null && image.available) {
+                Text(
+                    text = DesktopStrings.download,
+                    style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD),
+                    color = accent,
+                    modifier = Modifier.clickable { image.serverId?.let(onDownload) },
+                )
+            }
+        }
+    }
+}
+
+/** Картинка файла [file], прочитанная один раз на путь и дату изменения; не читается — `null`. */
+@Composable
+private fun rememberImage(file: File): ImageBitmap? = remember(file.path, file.lastModified()) {
+    runCatching { file.inputStream().use { stream -> loadImageBitmap(stream) } }.getOrNull()
+}
+
+/** Хост ссылки без `www.` для плашки «Загрузка превью…». */
+private fun linkHost(url: String): String =
+    runCatching { java.net.URI(url).host }.getOrNull()?.removePrefix("www.").orEmpty()

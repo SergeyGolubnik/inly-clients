@@ -25,6 +25,8 @@ import chat.inly.messenger.services.e2e.E2eWiring
 import chat.inly.messenger.services.groups.FileGroupSnapshot
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.HttpGroupsBackend
+import chat.inly.messenger.services.linkpreview.HttpLinkPreviewLoader
+import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
 import chat.inly.messenger.services.messages.history.HistoryDatabase
 import chat.inly.messenger.services.messages.history.RoomHistoryStorage
 import chat.inly.messenger.services.messages.voice.AndroidVoicePlayer
@@ -69,21 +71,23 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
 
     /** Сервисы чатов; сообщения собираются при первом обращении к ним. */
     val services: ChatServices by lazy {
+        val preparer = AndroidAttachmentPreparer(
+            context = graph.appContext,
+            files = files,
+            maxBytes = { MessagesTuning.FALLBACK_ATTACHMENT_MAX_BYTES },
+            io = config.dispatchers.io,
+            transcoder = Media3VideoTranscoder(graph.appContext, config.dispatchers.main, config.dispatchers.io),
+        )
         ChatServices(
             messages = messages(),
             preferences = preferences,
-            preparer = AndroidAttachmentPreparer(
-                context = graph.appContext,
-                files = files,
-                maxBytes = { MessagesTuning.FALLBACK_ATTACHMENT_MAX_BYTES },
-                io = config.dispatchers.io,
-                transcoder = Media3VideoTranscoder(graph.appContext, config.dispatchers.main, config.dispatchers.io),
-            ),
+            preparer = preparer,
             recorder = AndroidVoiceRecorder(graph.appContext, config.scope, config.clock),
             player = AndroidVoicePlayer(graph.appContext, config.scope + config.dispatchers.main),
             calls = graph.callJournal,
             recheckKeys = { e2e.engine.recheck() },
             groups = groups,
+            linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, preferences, files::remove),
         )
     }
 

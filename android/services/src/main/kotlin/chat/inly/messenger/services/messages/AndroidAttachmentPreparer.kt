@@ -74,6 +74,40 @@ internal class AndroidAttachmentPreparer(
         }
     }
 
+    /** Картинка превью ссылки: уменьшается при чтении, JPEG с понижением качества до предела (C-0053). */
+    override suspend fun linkImage(image: ByteArray): PrepareOutcome = withContext(io) {
+        try {
+            val source = ImageDecoder.createSource(java.nio.ByteBuffer.wrap(image))
+            val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val (width, height) = PhotoGeometry.fit(info.size.width, info.size.height, PhotoGeometry.LINK_SIDE)
+                decoder.setTargetSize(width, height)
+            }
+            val width = bitmap.width
+            val height = bitmap.height
+            val jpeg = PhotoGeometry.LINK_QUALITIES.asSequence().map { compress(bitmap, it) }
+                .firstOrNull { it.size <= PhotoGeometry.LINK_MAX_BYTES }
+            bitmap.recycle()
+            if (jpeg == null) return@withContext failed(PrepareFailure.TOO_LARGE)
+            PrepareOutcome.Ready(
+                ChatAttachment(
+                    kind = AttachmentKind.IMAGE,
+                    mime = "image/jpeg",
+                    size = jpeg.size.toLong(),
+                    width = width,
+                    height = height,
+                    localFile = files.write(jpeg, "jpg"),
+                ),
+            )
+        } catch (error: IOException) {
+            AppLog.note("превью ссылки: картинка не прочиталась (${error.javaClass.simpleName})")
+            failed(PrepareFailure.UNREADABLE)
+        } catch (error: ImageDecoder.DecodeException) {
+            AppLog.note("превью ссылки: картинка не разобрана (${error.javaClass.simpleName})")
+            failed(PrepareFailure.UNREADABLE)
+        }
+    }
+
     /**
      * Видео → MP4 (H.264 + AAC) в папке вложений: перекодируется, если есть перекодировщик; не получилось — копия
      * исходника, если он укладывается в предел сервера.

@@ -31,6 +31,7 @@ package chat.inly.messenger.models.messages
  * @property senderName группа: имя, которое отправитель сам написал в содержимое (`n`, protocol/groups.md).
  * @property memberReactions группа: реакции участников `member_id → эмодзи`.
  * @property mentions группа (C-0052): упоминания участников в тексте (`m`, ADR-072).
+ * @property linkPreview превью первой ссылки текста (`lp`, C-0053, ADR-073); `image` — картинка превью в [attachment].
  * @property deliveredAt доставлено собеседнику (своё) или квитанция ушла (чужое).
  * @property readAt прочитано собеседником (своё, если отчёты включены у обоих) или мной (чужое).
  * @property reactionMine моя реакция.
@@ -65,6 +66,7 @@ public data class ChatMessage(
     val senderName: String? = null,
     val memberReactions: Map<String, String> = emptyMap(),
     val mentions: List<ChatMention> = emptyList(),
+    val linkPreview: LinkPreview? = null,
 ) {
     /** Чужое, не удалённое и ещё не прочитанное мной. */
     public val isUnread: Boolean get() = !outgoing && !deleted && readAt == null
@@ -74,6 +76,12 @@ public data class ChatMessage(
 
     /** Упоминания, годные для текущего текста (удалённое — без упоминаний). */
     public val displayMentions: List<ChatMention> get() = ChatMention.valid(displayText, mentions)
+
+    /** Превью ссылки, годное для текущего текста (удалённое и после правки без этой ссылки — без превью). */
+    public val displayLinkPreview: LinkPreview? get() = linkPreview?.takeIf { it.fits(displayText) }
+
+    /** Вложение — картинка превью ссылки, а не фото: рисуется карточкой превью. */
+    public val attachmentIsLinkImage: Boolean get() = displayLinkPreview?.image == true && attachment != null
 
     /** В тексте упомянут участник [memberId]. */
     public fun mentions(memberId: String?): Boolean =

@@ -76,6 +76,11 @@ public class FakeChatPreferences : ChatPreferences {
         mutablePrefs.update { it.copy(autoDownload = policy) }
     }
 
+    /** Превью ссылок. */
+    override fun setLinkPreviews(on: Boolean) {
+        mutablePrefs.update { it.copy(linkPreviews = on) }
+    }
+
     /** Убирает данные чата. */
     override fun forget(contactId: String) {
         mutablePrefs.update {

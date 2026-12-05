@@ -30,6 +30,32 @@ class HistoryTransferTest {
     val folder = TemporaryFolder()
 
     /** Чаты и файл проходят запись и чтение; неотправленное не переносится; файл ложится в папку получателя. */
+
+    /** Превью ссылки (C-0053) переносится полем `link_preview` вместе с признаком картинки. */
+    @Test
+    fun linkPreviewSurvivesPackage() {
+        val preview = chat.inly.messenger.models.messages.LinkPreview(
+            url = "https://example.org/a",
+            title = "T",
+            description = "D",
+            site = "S",
+            image = true,
+        )
+        val message = ChatMessage(
+            id = "m1",
+            clientId = null,
+            contactId = "c1",
+            outgoing = false,
+            text = "https://example.org/a",
+            createdAt = 1,
+            linkPreview = preview,
+        )
+        val json = kotlinx.serialization.json.Json { explicitNulls = false }
+        val encoded = json.encodeToString(HistoryMessage.serializer(), HistoryMessage.of(message))
+        assertEquals(true, encoded.contains("\"link_preview\":{\"u\":\"https://example.org/a\""))
+        assertEquals(preview, json.decodeFromString(HistoryMessage.serializer(), encoded).toModel("c1")?.linkPreview)
+    }
+
     @Test
     fun packageRoundTrip() {
         // Дано: чат с текстом, своим фото и неотправленным; файл фото на телефоне.

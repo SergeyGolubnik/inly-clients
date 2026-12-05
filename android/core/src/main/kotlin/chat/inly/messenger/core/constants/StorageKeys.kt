@@ -193,6 +193,9 @@ public object StorageKeys {
 
         /** Автозагрузка документов (строка `always|wifi|never`; нет записи — по Wi‑Fi). */
         public const val AUTO_DOCUMENTS: String = "messages.autoDownload.documents"
+
+        /** Превью ссылок при отправке (C-0053, ADR-073; `true|false`, нет записи — включено). */
+        public const val LINK_PREVIEWS: String = "messages.linkPreviews"
     }
 
     /** Ключи звонков (DataStore, паритет H–J): журнал звонков с контактами для ленты чата. Только на этом телефоне. */

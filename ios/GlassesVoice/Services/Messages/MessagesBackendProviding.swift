@@ -24,6 +24,8 @@ protocol MessagesBackendProviding: AnyObject {
     func edit(id: String, text: String, contactID: String) async throws
     /// Изменить с упоминаниями группы (C-0052); без шифрования упоминаний нет — обычная правка.
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws
+    /// Изменить с упоминаниями и превью ссылки (C-0053); без шифрования превью нет — правка с упоминаниями.
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention], linkPreview: LinkPreview?) async throws
     /// Изменить конвертами вместо текста (C-0049).
     func editSealed(id: String, envelopes: [E2eEnvelopeOut]) async throws
     /// Удалить своё сообщение у всех.
@@ -72,5 +74,9 @@ extension MessagesBackendProviding {
 extension MessagesBackendProviding {
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws {
         try await edit(id: id, text: text, contactID: contactID)
+    }
+
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention], linkPreview: LinkPreview?) async throws {
+        try await edit(id: id, text: text, contactID: contactID, mentions: mentions)
     }
 }

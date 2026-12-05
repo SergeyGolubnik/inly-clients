@@ -107,6 +107,7 @@ class E2eSelfHealTest {
                 text: String,
                 contactId: String,
                 mentions: List<chat.inly.messenger.models.messages.ChatMention>,
+                linkPreview: chat.inly.messenger.models.messages.LinkPreview?,
             ) = BackendResult.Success(Unit)
             override suspend fun deleteForEveryone(id: String) = BackendResult.Success(Unit)
             override suspend fun react(id: String, emoji: String?) = BackendResult.Success(Unit)

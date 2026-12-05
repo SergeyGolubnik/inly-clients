@@ -44,6 +44,9 @@ final class ChatPrivacyViewModel {
     /// «Отчёты о прочтении» включены.
     var readReceipts: Bool { privacy?.readReceipts ?? true }
 
+    /// «Превью ссылок» включено (C-0053): локальная настройка телефона, сервер её не знает.
+    private(set) var linkPreviews = LinkPreviewSettings.enabled
+
     /// Загрузить настройки (появление, «Повторить»).
     func load() async {
         do {
@@ -63,6 +66,13 @@ final class ChatPrivacyViewModel {
     /// Переключить «Отчёты о прочтении».
     func setReadReceipts(_ on: Bool) async {
         await update(readReceipts: on, lastSeen: nil)
+    }
+
+    /// Переключить «Превью ссылок» (C-0053): локально, без сервера — ссылку открывает сам телефон.
+    func setLinkPreviews(_ on: Bool) {
+        LinkPreviewSettings.enabled = on
+        linkPreviews = on
+        log.note(.talk, "превью ссылок: \(on ? "вкл" : "выкл")")
     }
 
     /// Показать новое значение сразу, записать на сервер; сбой — вернуть прежнее.

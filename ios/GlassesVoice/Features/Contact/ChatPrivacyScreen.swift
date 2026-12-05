@@ -45,6 +45,16 @@ struct ChatPrivacyScreen: View {
             } footer: {
                 Text(L10n.Communication.settingsReadReceiptsFooter)
             }
+            // «Превью ссылок» — локальная настройка телефона (C-0053): работает и без ответа сервера.
+            Section {
+                Toggle(isOn: Binding(get: { viewModel.linkPreviews }, set: viewModel.setLinkPreviews)) {
+                    Label(L10n.Settings.linkPreviews, sova: InlySymbol.link)
+                }
+                .tint(InlyColor.accent)
+            } footer: {
+                Text(L10n.Settings.linkPreviewsHint)
+            }
+            .disabled(false)
         }
         .disabled(!viewModel.isReady && viewModel.errorText == nil)
         .inlyFormBackdrop()

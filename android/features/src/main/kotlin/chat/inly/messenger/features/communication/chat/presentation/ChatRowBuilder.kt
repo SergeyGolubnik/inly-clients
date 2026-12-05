@@ -37,6 +37,8 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
     val shown = text
     val quote = quoteOf(replied, context)
     val rules = rules(context)
+    // Вложение: удалённого нет; картинка превью ссылки рисуется карточкой, а не фотографией (C-0053).
+    val picture = if (deleted) null else attachment?.toUi()
     return ChatMessageRow(
         id = id,
         isMine = outgoing,
@@ -53,7 +55,7 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         footnoteIsError = outgoing && delivery == MessageDelivery.FAILED,
         isDeleted = deleted,
         copyText = if (deleted) null else shown,
-        attachment = if (deleted) null else attachment?.toUi(),
+        attachment = picture.takeUnless { attachmentIsLinkImage },
         canReply = rules.canReply,
         canEdit = rules.canEdit,
         canDeleteForEveryone = rules.canDeleteForEveryone,
@@ -69,8 +71,27 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         // Упоминания — только годные для показанного текста (ядро уже проверило отрезки).
         mentions = displayMentions.toImmutableList(),
         mentionsMe = mentions(context.myMemberId),
+        linkPreview = linkCard(),
+        linkImage = picture.takeIf { attachmentIsLinkImage },
     )
 }
+
+/** Карточка превью ссылки: только превью, годное для текста (ядро уже проверило ссылку — `displayLinkPreview`). */
+private fun ChatMessage.linkCard(): ChatMessageRow.ChatLinkPreviewUi? {
+    if (deleted) return null
+    // Годное превью текста; картинка превью приходит вложением этого же сообщения.
+    val preview = displayLinkPreview ?: return null
+    return ChatMessageRow.ChatLinkPreviewUi(
+        url = preview.url,
+        title = preview.title.orEmpty().ifBlank { preview.site ?: hostOf(preview.url) },
+        description = preview.description?.takeIf(String::isNotBlank),
+        site = preview.site?.takeIf(String::isNotBlank) ?: hostOf(preview.url),
+    )
+}
+
+/** Хост ссылки [url] без схемы, пути и запроса: «example.org» (карточка и плашка превью, C-0053). */
+internal fun hostOf(url: String): String =
+    url.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
 
 /** Сводка реакций группы: по эмодзи — сколько участников и моя ли; в личном чате пусто. */
 private fun ChatMessage.chips(context: RowContext): ImmutableList<ChatReactionChip> {

@@ -13,6 +13,7 @@ package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -239,6 +240,37 @@ class GroupSealedTest {
         val atBob = opened(bobServer, bob, bobDir)
         assertEquals(text, atBob.text)
         assertEquals(listOf(ChatMention(BOB_M, 0, 5)), atBob.mentions)
+    }
+
+    @Test
+    fun `превью ссылки (C-0053) — в содержимом, без вложения картинки нет, без ссылки в тексте превью нет`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", all, contacts = mapOf("c-bob" to "bob"))) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", all, contacts = mapOf("c-alice" to "alice"))) { 1_000L }
+        for (e in listOf(alice, bob)) assertTrue(e.ready())
+        val aliceDir = GroupDirectory(Groups { view(ALICE_M, mapOf(BOB_M to "c-bob")) }, alice, null)
+        val aliceServer = FakeMessagesBackend()
+        val text = "смотри https://example.org/a"
+        val preview = LinkPreview(
+            url = "https://example.org/a",
+            title = "Заголовок",
+            description = "Описание",
+            site = "Example",
+            image = true,
+        )
+        val sealed = SealedMessagesBackend(aliceServer, alice, groups = aliceDir)
+        val chat = GroupChat.key(GROUP)
+        sealed.send(OutgoingMessage("k1", chat, text, null, null, false, null, linkPreview = preview))
+        sealed.send(OutgoingMessage("k2", chat, "без ссылки", null, null, false, null, linkPreview = preview))
+        val first = checkNotNull(aliceServer.sent[0].envelopes).first { it.memberId == BOB_M }
+        val second = checkNotNull(aliceServer.sent[1].envelopes).first { it.memberId == BOB_M }
+
+        val bobDir = GroupDirectory(Groups { view(BOB_M, mapOf(ALICE_M to "c-alice")) }, bob, null)
+        val bobServer = FakeMessagesBackend()
+        bobServer.pages += MessageFeedPage(listOf(item("m1", ALICE_M, first)), 1, false)
+        assertEquals(preview.copy(image = false), opened(bobServer, bob, bobDir).linkPreview)
+        bobServer.pages += MessageFeedPage(listOf(item("m2", ALICE_M, second)), 2, false)
+        assertNull(opened(bobServer, bob, bobDir, since = 1).linkPreview)
     }
 
     @Test

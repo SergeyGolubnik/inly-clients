@@ -12,12 +12,14 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 
 /** Отправка сообщений. Результат `null` — принято сервером, иначе причина (сообщение остаётся «не отправлено»). */
 public interface MessageSender {
     /**
      * Отправляет [text] контакту [contactId]; [replyTo] — ответ на сообщение, [forwarded] — «переслано»;
-     * [mentions] — упоминания участников группы в [text] (C-0052; смещения — в неурезанном [text]).
+     * [mentions] — упоминания участников группы в [text] (C-0052; смещения — в неурезанном [text]);
+     * [linkPreview] — превью первой ссылки без картинки (C-0053).
      */
     public suspend fun send(
         text: String,
@@ -25,15 +27,20 @@ public interface MessageSender {
         replyTo: String? = null,
         forwarded: Boolean = false,
         mentions: List<ChatMention> = emptyList(),
+        linkPreview: LinkPreview? = null,
     ): MessageFailure?
 
-    /** Отправляет вложение (файл уже в папке вложений) с подписью [caption] (может быть пустой). */
+    /**
+     * Отправляет вложение (файл уже в папке вложений) с подписью [caption] (может быть пустой); [linkPreview] с
+     * `image` — вложение и есть картинка превью ссылки из подписи (C-0053, ADR-073).
+     */
     public suspend fun sendAttachment(
         attachment: ChatAttachment,
         caption: String,
         contactId: String,
         replyTo: String? = null,
         forwarded: Boolean = false,
+        linkPreview: LinkPreview? = null,
     ): MessageFailure?
 
     /** Повторяет отправку «не отправлено» тем же `client_id`. */

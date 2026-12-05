@@ -67,7 +67,8 @@ private val bubbleMaxWidth = 300.dp
  * [isMuted] — приглушённый вид (удалено); [highlighted] — подсветка перехода из цитаты или закрепа; [attachment] —
  * вложение ([onAttachmentClick] — открыть или скачать, [onVoicePlay] — играть, [onVoiceSpeed] — скорость);
  * [markdown] — ответ Inly с разметкой (жирный, список, нажимаемые ссылки); [onLongClick] — меню;
- * [annotatedText] — текст с готовыми отрезками стиля (подсветка упоминаний, C-0052): важнее [markdown].
+ * [annotatedText] — текст с готовыми отрезками стиля (подсветка упоминаний, C-0052): важнее [markdown];
+ * [linkPreview] — карточка под текстом (превью ссылки, C-0053), пустая — пузырь без неё.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -97,6 +98,7 @@ public fun InlyMessageBubble(
     markdown: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     annotatedText: AnnotatedString? = null,
+    linkPreview: (@Composable () -> Unit)? = null,
 ) {
     // Фото и видео: поля узкие, подпись и время — со своим отступом.
     val isMedia = attachment?.kind == InlyAttachmentKind.PHOTO || attachment?.kind == InlyAttachmentKind.VIDEO
@@ -123,6 +125,7 @@ public fun InlyMessageBubble(
                     InlyAttachmentView(model, onClick = onAttachmentClick, onPlay = onVoicePlay, onSpeed = onVoiceSpeed)
                 }
                 BodyText(text, secondaryText, isMuted, if (isMedia) InlySpacing.s else 0.dp, markdown, annotatedText)
+                linkPreview?.invoke()
                 MetaRow(meta, status, statusLabel, if (isMedia) InlySpacing.s else 0.dp)
             }
             reaction?.let { emoji -> ReactionCapsule(emoji) }

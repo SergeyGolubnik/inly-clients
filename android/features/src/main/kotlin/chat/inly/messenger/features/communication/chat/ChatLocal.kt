@@ -4,7 +4,7 @@
  *
  * Что делает: то, что экран чата помнит сам: текст в поле, ответ и изменение, где показан оригинал, уведомление, окна,
  * поиск, подсветка, прокрутка, первое непрочитанное, готовое вложение, просмотр, просьба к экрану, «замок» записи,
- * причина жалобы на сообщение группы, выбранные упоминания группы и подсказки «@».
+ * причина жалобы на сообщение группы, выбранные упоминания группы и подсказки «@», превью первой ссылки текста.
  * Зачем: состояние экрана собирается из сервисов и этих локальных значений; контроллеры меняют их в одном месте.
  * Связи: хранит ChatContext; читает ChatStateBuilder; аналог на iOS — stored-поля ContactChatViewModel.
  */
@@ -14,6 +14,7 @@ package chat.inly.messenger.features.communication.chat
 import chat.inly.messenger.features.communication.chat.model.ChatNotice
 import chat.inly.messenger.features.communication.chat.model.ChatRequest
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
 
 /**
  * Локальное состояние чата.
@@ -39,6 +40,9 @@ import chat.inly.messenger.models.messages.ChatAttachment
  * @property voiceLocked запись голосового закреплена «замком».
  * @property isPreparing готовится вложение (галерея, копирование).
  * @property clearAsked открыт вопрос «Очистить чат с Inly?».
+ * @property linkDraft готовый черновик превью ссылки из текста поля (C-0053); `null` — плашки нет.
+ * @property linkLoadingUrl ссылка, превью которой строится сейчас; `null` — не строится.
+ * @property linkDismissedUrl ссылка, превью которой убрали крестиком: для неё плашка больше не появляется.
  */
 internal data class ChatLocal(
     val composerText: String = "",
@@ -62,4 +66,7 @@ internal data class ChatLocal(
     val voiceLocked: Boolean = false,
     val isPreparing: Boolean = false,
     val clearAsked: Boolean = false,
+    val linkDraft: LinkPreviewDraft? = null,
+    val linkLoadingUrl: String? = null,
+    val linkDismissedUrl: String? = null,
 )

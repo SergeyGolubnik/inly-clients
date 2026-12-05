@@ -334,6 +334,9 @@
     <string name="chat_preview_draft">Entwurf: %1$s</string>
     <string name="chats_mention_badge">Erwähnung</string>
     <string name="chat_mention_suggestions">Gruppenmitglieder</string>
+    <string name="chat_link_preview_dismiss">Linkvorschau entfernen</string>
+    <string name="chat_link_preview_loading">Vorschau wird geladen…</string>
+    <string name="chat_link_preview_open">Link öffnen</string>
     <string name="push_message_new">Neue Nachricht in Inly</string>
     <string name="push_mention_new">Sie wurden in einer Gruppe erwähnt</string>
     <string name="push_message_reply">Antworten</string>
@@ -362,6 +365,8 @@
     <string name="communication_settings_readReceipts">Lesebestätigungen</string>
     <string name="communication_settings_readReceiptsFooter">Wenn du das abschaltest, sehen andere nicht, dass du ihre Nachrichten gelesen hast — und du siehst es auch nicht bei ihnen.</string>
     <string name="communication_settings_privacyFailed">Einstellungen nicht verfügbar — prüf die Verbindung und versuch es noch einmal.</string>
+    <string name="settings_link_previews">Linkvorschauen</string>
+    <string name="settings_link_previews_hint">Ihr Telefon öffnet den Link selbst, um die Vorschau zu erstellen: Die Website sieht Ihre IP-Adresse, der Inly-Server sieht den Link nicht.</string>
     <string name="chat_list_title">Chats</string>
     <string name="chat_list_newChat">Neuer Chat</string>
     <string name="communication_settings_photoChoose">Foto wählen</string>

@@ -18,6 +18,7 @@ import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.backend.BackendResult
 import java.util.concurrent.atomic.AtomicBoolean
@@ -39,6 +40,7 @@ internal class MessageSenderImpl(
         replyTo: String?,
         forwarded: Boolean,
         mentions: List<ChatMention>,
+        linkPreview: LinkPreview?,
     ): MessageFailure? {
         // Текст без пробелов по краям; упоминания сдвигаются на обрезанное начало.
         val trimmed = text.trim()
@@ -50,7 +52,9 @@ internal class MessageSenderImpl(
             emptyList()
         }
         // Сообщение «отправляется» попадает в ленту сразу.
-        val message = outgoing(contactId, trimmed, null, replyTo, forwarded).copy(mentions = marks)
+        val preview = linkPreview?.takeIf { it.fits(trimmed) }?.copy(image = false)
+        val message = outgoing(contactId, trimmed, null, replyTo, forwarded)
+            .copy(mentions = marks, linkPreview = preview)
         core.parts.store.insert(message)
         core.parts.prefs.setDraft(contactId, "")
         core.signalTyping(contactId, on = false)
@@ -64,9 +68,12 @@ internal class MessageSenderImpl(
         contactId: String,
         replyTo: String?,
         forwarded: Boolean,
+        linkPreview: LinkPreview?,
     ): MessageFailure? {
         // Подпись без пробелов по краям; пустая — без текста.
-        val message = outgoing(contactId, caption.trim().ifEmpty { null }, attachment, replyTo, forwarded)
+        val text = caption.trim().ifEmpty { null }
+        val message = outgoing(contactId, text, attachment, replyTo, forwarded)
+            .copy(linkPreview = linkPreview?.takeIf { it.fits(text) })
         core.parts.store.insert(message)
         return deliver(message.id, contactId)
     }
@@ -165,6 +172,7 @@ internal class MessageSenderImpl(
             attachmentId = attachmentId,
             mentions = message.displayMentions,
             mentionIds = mentionIds(message),
+            linkPreview = message.displayLinkPreview,
         )
         return when (val reply = core.parts.backend.send(request)) {
             is BackendResult.Failure -> failed(message, MessageFailure.from(reply.error))

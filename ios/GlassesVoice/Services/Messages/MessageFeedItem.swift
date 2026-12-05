@@ -57,6 +57,8 @@ struct MessageFeedItem: Equatable {
     var senderName: String?
     /// Группа (C-0052): упоминания из содержимого (`m`); nil — нет.
     var mentions: [ChatMention]?
+    /// Превью ссылки из содержимого (`lp`, C-0053) — ставит расшифровка.
+    var linkPreview: LinkPreview?
 
     /// Разбор записи; nil — нет id или курсора.
     init?(json: Any?) {

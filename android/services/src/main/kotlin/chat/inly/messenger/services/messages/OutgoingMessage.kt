@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 
 /**
@@ -37,4 +38,5 @@ internal data class OutgoingMessage(
     val envelopes: List<EnvelopeOutDto>? = null,
     val mentions: List<ChatMention> = emptyList(),
     val mentionIds: List<String> = emptyList(),
+    val linkPreview: LinkPreview? = null,
 )

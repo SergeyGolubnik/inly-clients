@@ -21,6 +21,7 @@ import chat.inly.messenger.models.messages.AutoDownloadPolicy
  * @property pinnedChats закреплённые чаты списка по порядку закрепа.
  * @property archivedChats чаты в архиве списка «Чаты» (только на этом телефоне).
  * @property autoDownload правила автозагрузки вложений.
+ * @property linkPreviews строить превью ссылок при отправке (C-0053; локально, по умолчанию включено).
  */
 public data class ChatPrefs(
     val isLoaded: Boolean = false,
@@ -29,6 +30,7 @@ public data class ChatPrefs(
     val pinnedChats: List<String> = emptyList(),
     val archivedChats: Set<String> = emptySet(),
     val autoDownload: AutoDownloadPolicy = AutoDownloadPolicy(),
+    val linkPreviews: Boolean = true,
 )
 
 /** Закрепы после закрепа/открепа [messageId] в чате [contactId]: новый — в конец, пустой список убирается. */

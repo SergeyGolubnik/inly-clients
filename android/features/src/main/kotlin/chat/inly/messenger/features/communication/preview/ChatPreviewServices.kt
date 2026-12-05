@@ -15,6 +15,7 @@ import chat.inly.messenger.features.communication.chat.ChatViewModel
 import chat.inly.messenger.models.messages.AutoDownloadPolicy
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.messages.AttachmentFiles
 import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatPreferences
@@ -104,6 +105,7 @@ internal object ChatPreviewServices {
             replyTo: String?,
             forwarded: Boolean,
             mentions: List<ChatMention>,
+            linkPreview: LinkPreview?,
         ): MessageFailure? = null
 
         override suspend fun sendAttachment(
@@ -112,6 +114,7 @@ internal object ChatPreviewServices {
             contactId: String,
             replyTo: String?,
             forwarded: Boolean,
+            linkPreview: LinkPreview?,
         ): MessageFailure? = null
 
         override suspend fun retry(messageId: String, contactId: String): MessageFailure? = null
@@ -146,6 +149,7 @@ internal object ChatPreviewServices {
         override fun setArchivedChat(contactId: String, archived: Boolean) = Unit
 
         override fun setAutoDownload(policy: AutoDownloadPolicy) = Unit
+        override fun setLinkPreviews(on: Boolean) = Unit
 
         override fun forget(contactId: String) = Unit
     }

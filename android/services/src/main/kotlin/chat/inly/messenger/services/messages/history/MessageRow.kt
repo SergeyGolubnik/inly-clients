@@ -14,6 +14,7 @@ package chat.inly.messenger.services.messages.history
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
+import chat.inly.messenger.services.e2e.LinkPreviewDto
 import chat.inly.messenger.services.e2e.MentionDto
 import chat.inly.messenger.services.messages.StoredAttachment
 import chat.inly.messenger.services.messages.StoredMessage
@@ -96,6 +97,7 @@ internal data class MessageRow(
     @ColumnInfo(name = "sender_name") val senderName: String? = null,
     @ColumnInfo(name = "member_reactions") val memberReactions: String? = null,
     @ColumnInfo(name = "mentions") val mentions: String? = null,
+    @ColumnInfo(name = "link_preview") val linkPreview: String? = null,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -125,6 +127,7 @@ internal data class MessageRow(
         senderName = senderName,
         memberReactions = memberReactions?.let(::decodeReactions).orEmpty(),
         mentions = mentions?.let(::decodeMentions).orEmpty(),
+        linkPreview = linkPreview?.let(::decodeLinkPreview),
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -189,6 +192,7 @@ internal data class MessageRow(
                 senderName = message.senderName,
                 memberReactions = message.memberReactions.takeIf { it.isNotEmpty() }?.let(::encodeReactions),
                 mentions = message.mentions.takeIf { it.isNotEmpty() }?.let(::encodeMentions),
+                linkPreview = message.linkPreview?.let(::encodeLinkPreview),
             )
         }
     }
@@ -209,3 +213,10 @@ private fun encodeMentions(list: List<MentionDto>): String = Json.encodeToString
 
 private fun decodeMentions(text: String): List<MentionDto>? =
     runCatching { Json.decodeFromString(MENTIONS, text) }.getOrNull()
+
+/** Превью ссылки в колонке `link_preview` — JSON `{u, t, d, s, img}` (C-0053). */
+private fun encodeLinkPreview(preview: LinkPreviewDto): String =
+    Json.encodeToString(LinkPreviewDto.serializer(), preview)
+
+private fun decodeLinkPreview(text: String): LinkPreviewDto? =
+    runCatching { Json.decodeFromString(LinkPreviewDto.serializer(), text) }.getOrNull()

@@ -14,13 +14,13 @@ import chat.inly.messenger.services.messages.voice.VoicePlayer
 import chat.inly.messenger.services.messages.voice.VoiceRecord
 import chat.inly.messenger.services.messages.voice.VoiceRecorder
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
-import java.io.File
-import java.io.IOException
-import java.nio.file.Files
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 /** Источник — путь к файлу на диске (из диалога выбора или перетаскивания). */
 internal class FileAttachmentPreparer(
@@ -35,6 +35,17 @@ internal class FileAttachmentPreparer(
     override suspend fun document(source: String): PrepareOutcome = copy(source, AttachmentKind.FILE)
 
     override suspend fun voice(recording: File, durationMs: Int): PrepareOutcome = PrepareOutcome.Failed(PrepareFailure.UNSUPPORTED)
+
+    /** Картинка превью ссылки (C-0053): ImageIO, ≤ 600 px, JPEG с понижением качества до предела. */
+    override suspend fun linkImage(image: ByteArray): PrepareOutcome = withContext(io) {
+        val jpeg = runCatching { DesktopLinkImage.shrink(image) }.getOrNull()
+            ?: return@withContext PrepareOutcome.Failed(PrepareFailure.UNREADABLE)
+        val local = files.write(jpeg.bytes, "jpg")
+        PrepareOutcome.Ready(
+            ChatAttachment(kind = AttachmentKind.IMAGE, mime = "image/jpeg", size = jpeg.bytes.size.toLong(),
+                width = jpeg.width, height = jpeg.height, localFile = local),
+        )
+    }
 
     private suspend fun copy(source: String, kind: AttachmentKind): PrepareOutcome = withContext(io) {
         val file = File(source)

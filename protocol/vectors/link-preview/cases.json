@@ -1,0 +1,128 @@
+{
+  "_": "C-0053, ADR-073: общие векторы превью ссылок для Android/десктопа (LinkPreviewHtmlTest) и iOS (LinkPreviewTests). Правила — protocol/e2e.md § «Превью ссылок».",
+  "first_link": [
+    {
+      "text": "смотри https://example.org/a",
+      "link": "https://example.org/a"
+    },
+    {
+      "text": "Тут: https://example.org/a.",
+      "link": "https://example.org/a"
+    },
+    {
+      "text": "(см. https://example.org/a)",
+      "link": "https://example.org/a"
+    },
+    {
+      "text": "https://en.wikipedia.org/wiki/Kit_(animal) и всё",
+      "link": "https://en.wikipedia.org/wiki/Kit_(animal)"
+    },
+    {
+      "text": "«https://example.org/q?x=1&y=2»",
+      "link": "https://example.org/q?x=1&y=2"
+    },
+    {
+      "text": "http://example.org и https://second.org/b",
+      "link": "https://second.org/b"
+    },
+    {
+      "text": "HTTPS://Example.org/A",
+      "link": "HTTPS://Example.org/A"
+    },
+    {
+      "text": "xhttps://example.org",
+      "link": null
+    },
+    {
+      "text": "https://localhost/a",
+      "link": null
+    },
+    {
+      "text": "https:// пусто",
+      "link": null
+    },
+    {
+      "text": "без ссылки",
+      "link": null
+    }
+  ],
+  "html": [
+    {
+      "name": "og",
+      "base": "https://example.org/a",
+      "html": "<html><head><meta property=\"og:title\" content=\"Заголовок OG\"><meta property=\"og:description\" content=\"Описание &amp; детали\"><meta property=\"og:site_name\" content=\"Example\"><meta property=\"og:image\" content=\"https://cdn.example.org/i.jpg\"><title>Не этот</title></head><body></body></html>",
+      "expect": {
+        "t": "Заголовок OG",
+        "d": "Описание & детали",
+        "s": "Example",
+        "img": "https://cdn.example.org/i.jpg"
+      }
+    },
+    {
+      "name": "twitter-and-title",
+      "base": "https://www.example.org/b",
+      "html": "<head><title>\n  Просто   заголовок \n</title><meta name='twitter:description' content='Твит'><meta name=\"twitter:image\" content=\"/img/p.png\"></head>",
+      "expect": {
+        "t": "Просто заголовок",
+        "d": "Твит",
+        "s": "example.org",
+        "img": "https://www.example.org/img/p.png"
+      }
+    },
+    {
+      "name": "content-before-property",
+      "base": "https://example.org/c",
+      "html": "<meta content=\"Сначала content\" property=\"og:title\"/><meta name=\"description\" content=\"Мета&#39;описание &#x263A;\">",
+      "expect": {
+        "t": "Сначала content",
+        "d": "Мета'описание ☺",
+        "s": "example.org",
+        "img": null
+      }
+    },
+    {
+      "name": "http-image-rejected",
+      "base": "https://example.org/d",
+      "html": "<head><meta property=\"og:title\" content=\"T\"><meta property=\"og:image\" content=\"http://example.org/i.jpg\"></head>",
+      "expect": {
+        "t": "T",
+        "d": null,
+        "s": "example.org",
+        "img": null
+      }
+    },
+    {
+      "name": "after-head-ignored",
+      "base": "https://example.org/e",
+      "html": "<head><title>Голова</title></head><body><meta property=\"og:title\" content=\"Тело\"></body>",
+      "expect": {
+        "t": "Голова",
+        "d": null,
+        "s": "example.org",
+        "img": null
+      }
+    },
+    {
+      "name": "empty",
+      "base": "https://example.org/f",
+      "html": "<html><body>ничего</body></html>",
+      "expect": {
+        "t": null,
+        "d": null,
+        "s": "example.org",
+        "img": null
+      }
+    },
+    {
+      "name": "long-title-cut",
+      "base": "https://example.org/g",
+      "html": "<title>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</title>",
+      "expect": {
+        "t": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…",
+        "d": null,
+        "s": "example.org",
+        "img": null
+      }
+    }
+  ]
+}

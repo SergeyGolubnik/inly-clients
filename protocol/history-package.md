@@ -26,7 +26,8 @@
 - Неизвестный `type` пропускается (тело — по `size`, если есть).
 
 `HistoryMessage`: `id, client_id|null, outgoing, text|null, reply_to|null, forwarded, created_at, edited_at|null, deleted,
-delivered_at|null, read_at|null, reaction_mine|null, reaction_peer|null, attachment|null`; у чата группы (`contact_id` —
+delivered_at|null, read_at|null, reaction_mine|null, reaction_peer|null, attachment|null, link_preview|null`
+(`{u, t, d, s, img}` как `lp` в `e2e.md`, картинка — `attachment`, C-0053); у чата группы (`contact_id` —
 ключ `g:<group_id>`, C-0051) ещё `sender_member_id|null` (участник-отправитель), `sender_name|null` (имя, которое он сам
 написал, `n`) `member_reactions|null` (`{member_id: эмодзи}`) и `mentions|null` (`[{id, o, l}]`, как `m` в `groups.md`, C-0052); без них в группе пропало бы, кто написал. Сами группы
 (состав, роли) не переносятся — новый телефон той же учётной записи берёт их с сервера (`GET /v1/groups`).

@@ -3,9 +3,9 @@
  * Inly Android · Features · Тесты · Чат
  *
  * Что делает: собирает ViewModel чата для теста из фейков сервисов и даёт помощников: окружение, чужое и своё
- * сообщение, сообщение с вложением, строку ленты, подмену контакта.
+ * сообщение, сообщение с вложением, строку ленты, подмену контакта; превью ссылок — загрузчик и черновики (C-0053).
  * Зачем: тесты чата делятся на два класса (предел размера в detekt), а фейков и помощников у них общий набор.
- * Связи: пользуются ChatViewModelTest и ChatMediaViewModelTest.
+ * Связи: пользуются ChatViewModelTest, ChatMediaViewModelTest и LinkPreviewChatTest.
  */
 
 package chat.inly.messenger.features.communication.chat
@@ -16,10 +16,16 @@ import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.communication.CommunicationPrefs
 import chat.inly.messenger.services.communication.CommunicationState
+import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
+import chat.inly.messenger.services.linkpreview.LinkPreviewLoader
+import chat.inly.messenger.services.linkpreview.LoadedLinkPreview
+import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatServices
+import chat.inly.messenger.services.messages.PrepareOutcome
 import chat.inly.messenger.services.testing.FakeAttachmentFiles
 import chat.inly.messenger.services.testing.FakeAttachmentPreparer
 import chat.inly.messenger.services.testing.FakeAvatarService
@@ -68,6 +74,9 @@ internal class ChatRig {
     /** Календарные часы теста. */
     val clock = FakeWallClock()
 
+    /** Загрузчик превью ссылок: отдаёт заданные поля и помнит, что грузили (C-0053). */
+    val linkLoader = LinkLoader()
+
     init {
         communication.mutableState.value = CommunicationState(
             contacts = listOf(Contact(id = CHAT), Contact(id = OTHER)),
@@ -77,14 +86,20 @@ internal class ChatRig {
             CommunicationPrefs(isLoaded = true, labels = mapOf(CHAT to "Аня", OTHER to "Боб"))
     }
 
-    /** Модель чата CHAT над фейками. */
-    fun model(env: ChatEnvironment = environment()): ChatViewModel = ChatViewModel(
+    /** Черновики превью ссылок чата: загрузчик теста и подготовка картинки-вложения (C-0053). */
+    fun linkPreviews(): LinkPreviewDrafts = LinkPreviewDrafts(linkLoader, LinkPreparer(preparer), chatPrefs)
+
+    /** Модель чата CHAT над фейками; [linkPreviews] — превью ссылок, без него плашки нет. */
+    fun model(
+        env: ChatEnvironment = environment(),
+        linkPreviews: LinkPreviewDrafts? = null,
+    ): ChatViewModel = ChatViewModel(
         contactId = CHAT,
         deps = ChatDependencies(
             communication = communication,
             preferences = preferences,
             avatars = FakeAvatarService(),
-            chat = ChatServices(messages, chatPrefs, preparer, recorder, player),
+            chat = ChatServices(messages, chatPrefs, preparer, recorder, player, linkPreviews = linkPreviews),
         ),
         env = env,
     )
@@ -149,6 +164,66 @@ internal class ChatRig {
         ),
     )
 
+    /** Чужое сообщение [text] со ссылкой, превью и, если [withImage], его картинкой-вложением (C-0053). */
+    fun linkMessage(id: String, text: String, withImage: Boolean = false): ChatMessage = incoming(id, text).copy(
+        linkPreview = LinkPreview(
+            LINK,
+            title = "Example Domain",
+            description = "Описание",
+            site = SITE,
+            image = withImage,
+        ),
+        attachment = if (withImage) {
+            ChatAttachment(
+                kind = AttachmentKind.IMAGE,
+                mime = "image/jpeg",
+                size = 1_024,
+                localFile = LINK_IMAGE,
+                serverId = "srv-$id",
+                available = true,
+            )
+        } else {
+            null
+        },
+    )
+
+    /** Загрузчик превью ссылок в памяти: поля задаёт тест. */
+    class LinkLoader : LinkPreviewLoader {
+        /** Заголовок страницы. */
+        var title: String? = "Example Domain"
+
+        /** Описание страницы. */
+        var description: String? = "Описание"
+
+        /** Сайт. */
+        var site: String? = SITE
+
+        /** Картинка страницы, байт; `null` — без картинки. */
+        var image: ByteArray? = null
+
+        /** Ссылки, которые загружали. */
+        val loaded: MutableList<String> = mutableListOf()
+
+        /** Превью ссылки [url]; страница без заголовка и описания — `null` (как настоящая загрузка). */
+        override suspend fun load(url: String): LoadedLinkPreview? {
+            loaded += url
+            if (title == null && description == null) return null
+            return LoadedLinkPreview(LinkPreview(url, title, description, site), image)
+        }
+    }
+
+    /**
+     * Подготовка вложений, у которой картинка превью ссылки всегда готова: файл лежит в папке вложений.
+     *
+     * @param base боевая подготовка вложений теста: картинка превью — единственное отличие.
+     */
+    class LinkPreparer(base: AttachmentPreparer) : AttachmentPreparer by base {
+        /** Картинка превью [image]: готовое вложение-фото. */
+        override suspend fun linkImage(image: ByteArray): PrepareOutcome = PrepareOutcome.Ready(
+            ChatAttachment(AttachmentKind.IMAGE, "image/jpeg", image.size.toLong(), localFile = LINK_IMAGE),
+        )
+    }
+
     /** Значения тестов. */
     companion object {
         /** Чат под тестом. */
@@ -156,6 +231,15 @@ internal class ChatRig {
 
         /** Другой контакт. */
         const val OTHER = "chat-2"
+
+        /** Ссылка теста. */
+        const val LINK = "https://example.org/a"
+
+        /** Сайт ссылки теста. */
+        const val SITE = "example.org"
+
+        /** Имя файла картинки превью в папке вложений. */
+        const val LINK_IMAGE = "link-image.jpg"
 
         /** Предел файла в мегабайтах. */
         val MAX_MB: Int = (MessagesTuning.FALLBACK_ATTACHMENT_MAX_BYTES / BYTES_PER_MB).toInt()

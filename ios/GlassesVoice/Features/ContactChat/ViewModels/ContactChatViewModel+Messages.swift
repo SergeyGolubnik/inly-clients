@@ -35,11 +35,30 @@ extension ContactChatViewModel {
         let replyTo = replyingToID.flatMap(message)?.id
         // Упоминания — по необрезанному тексту поля и до его очистки (C-0052).
         let marks = mentions(in: composerText)
+        // Готовое превью ссылки — тоже до очистки поля: плашка убирается (C-0053).
+        let draft = takeLinkDraft(for: text)
         replyingToID = nil
         composerText = ""
         clearMentions()
         clearAgainIfRestored(text)
-        await messages.send(text: text, to: contactID, replyTo: replyTo, mentions: marks)
+        // Картинка превью уходит вложением сообщения, если упоминаний нет (ADR-073): сервер видит фото с подписью.
+        if let draft, let image = draft.image, marks.isEmpty {
+            // Файл теперь принадлежит сообщению — и после неудачной отправки тоже (повтор берёт его же).
+            linkDrafts?.consumed(draft)
+            await messages.send(attachment: image, caption: text, to: contactID, replyTo: replyTo, linkPreview: draft.preview)
+            return
+        }
+        // Превью без картинки: файл брошенной картинки убирается.
+        if let draft { linkDrafts?.discard(draft) }
+        // Вложение ушло бы вместо картинки превью — с упоминаниями картинка не отправляется.
+        await messages.send(text: text, to: contactID, replyTo: replyTo, mentions: marks, linkPreview: draft.map(previewText(of:)))
+    }
+
+    /// Превью для отправки текстом: только поля, без картинки (картинка — вложение или её нет).
+    private func previewText(of draft: LinkPreviewDraft) -> LinkPreview {
+        var preview = draft.preview
+        preview.image = false
+        return preview
     }
 
     /// Клавиатура iOS иногда возвращает отправленный текст в поле (автоисправление дописывает слово после очистки —
@@ -56,6 +75,9 @@ extension ContactChatViewModel {
 
     /// Крестик полоски: отменить ответ или изменение (при изменении вернуть черновик).
     func cancelAccessory() {
+        // Превью отменённого ответа или изменения больше не нужно (C-0053).
+        clearLinkPreview()
+        linkDismissedURL = nil
         if editingID != nil {
             editingID = nil
             composerText = messages?.store.draft(for: contactID) ?? ""
@@ -74,6 +96,9 @@ extension ContactChatViewModel {
     /// «Изменить»: текст сообщения в композер (черновик остаётся в истории).
     func edit(_ row: ChatMessageRow) {
         guard row.canEdit, let original = message(row.id)?.text else { return }
+        // Превью нового сообщения к правке не относится: черновик брошен (C-0053).
+        clearLinkPreview()
+        linkDismissedURL = nil
         messages?.store.setDraft(composerText, for: contactID)
         replyingToID = nil
         editingID = row.id
@@ -159,15 +184,21 @@ extension ContactChatViewModel {
     func forward(_ row: ChatMessageRow? = nil, to targetID: String) async {
         guard let row = row ?? forwardTarget else { return }
         forwardTarget = nil
+        // Превью ссылки переезжает вместе с сообщением (C-0053).
+        let preview = row.linkPreview
+        // Картинка превью без файла на телефоне — пересылается текст с превью, картинки нет (как Android).
+        let source = message(row.id)
+        let linkImageMissing = source?.attachmentIsLinkImage == true && source?.attachment?.localFile == nil
         // Вложение (Ф9b): копия файла уходит заново, подпись — вместе с ним.
-        if let attachment = copiedAttachment(of: row) {
-            if let failure = await messages?.send(attachment: attachment, caption: row.copyText ?? "", to: targetID, forwarded: true) {
+        if !linkImageMissing, let attachment = copiedAttachment(of: row) {
+            if let failure = await messages?.send(attachment: attachment, caption: row.copyText ?? "", to: targetID, forwarded: true,
+                                                 linkPreview: preview) {
                 notice = failure.sendText
             }
             return
         }
         guard let text = row.copyText else { return }
-        if let failure = await messages?.send(text: text, to: targetID, forwarded: true) { notice = failure.sendText }
+        if let failure = await messages?.send(text: text, to: targetID, forwarded: true, linkPreview: preview) { notice = failure.sendText }
     }
 
 }

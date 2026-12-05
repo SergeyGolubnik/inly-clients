@@ -24,6 +24,21 @@ internal object PhotoGeometry {
     /** Качество JPEG «HD», процентов. */
     const val HD_QUALITY: Int = 90
 
+    /** Большая сторона картинки превью ссылки, px (protocol/e2e.md § «Превью ссылок»). */
+    const val LINK_SIDE: Int = 600
+
+    /** Предел картинки превью ссылки, байт. */
+    const val LINK_MAX_BYTES: Int = 150 * 1024
+
+    /** Качества JPEG картинки превью: по очереди, пока не уложится в [LINK_MAX_BYTES]. */
+    val LINK_QUALITIES: List<Int> = listOf(STANDARD_QUALITY, LINK_QUALITY_LOWER, LINK_QUALITY_LOWEST)
+
+    /** Качество картинки превью второй попытки, процентов. */
+    private const val LINK_QUALITY_LOWER: Int = 65
+
+    /** Качество картинки превью последней попытки, процентов. */
+    private const val LINK_QUALITY_LOWEST: Int = 50
+
     /** Размер после уменьшения: ширина и высота; меньшее [limit] возвращается как есть. */
     fun fit(width: Int, height: Int, limit: Int): Pair<Int, Int> {
         // Большая сторона исходного кадра.

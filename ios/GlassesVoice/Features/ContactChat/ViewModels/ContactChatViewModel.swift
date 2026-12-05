@@ -29,6 +29,20 @@ struct MentionSuggestion: Identifiable, Equatable {
     var id: String { memberID }
 }
 
+/// Плашка превью ссылки над полем ввода (C-0053): ссылка, поля страницы и картинка.
+struct LinkPreviewBar: Equatable {
+    /// Ссылка как в тексте.
+    let url: String
+    /// Заголовок страницы; nil — ещё грузится или страница без заголовка.
+    let title: String?
+    /// Сайт (хост); nil — неизвестен.
+    let site: String?
+    /// Файл картинки превью в папке вложений; nil — без картинки.
+    let imageFile: String?
+    /// Страница ещё грузится.
+    let loading: Bool
+}
+
 /// Модель экрана контакта.
 @MainActor
 @Observable
@@ -59,8 +73,24 @@ final class ContactChatViewModel {
             // Подсказки «@» — по новому тексту поля (C-0052).
             mentionSuggestions = suggestions(for: composerText)
             composerChanged(from: oldValue)
+            // Превью ссылки в тексте — плашкой над полем ввода (C-0053).
+            refreshLinkPreview()
         }
     }
+    /// Плашка превью ссылки над полем ввода; nil — плашки нет (C-0053).
+    var linkPreviewBar: LinkPreviewBar?
+    /// Черновики превью ссылок: строятся над папкой вложений; nil — сообщений нет (C-0053).
+    @ObservationIgnored var linkDrafts: LinkPreviewDrafts?
+    /// Черновик, построенный для плашки (файл картинки готов к отправке).
+    @ObservationIgnored private var linkDraft: LinkPreviewDraft?
+    /// Ссылка, превью которой строится сейчас.
+    @ObservationIgnored private var linkLoadingURL: String?
+    /// Ссылка, чьё превью убрали крестиком: пока её не сменят, плашки нет.
+    @ObservationIgnored var linkDismissedURL: String?
+    /// Задача построения превью (отменяется сменой ссылки и крестиком).
+    @ObservationIgnored private var linkTask: Task<Void, Never>?
+    /// Пауза набора перед открытием страницы, мс (как на Android).
+    static let linkPreviewDelay = 600
     /// Подсказки «@» в группе: участники, чьё имя начинается с набранного после «@» (C-0052); пусто — без списка.
     var mentionSuggestions: [MentionSuggestion] = []
     /// Выбранные упоминания: `member_id` и имя, как оно вставлено в текст (из них строятся смещения при отправке).
@@ -138,6 +168,12 @@ final class ContactChatViewModel {
         self.maxChars = maxChars
         self.videoAvailable = videoAvailable
         self.copyToPasteboard = copyToPasteboard
+        // Черновики превью ссылок — над папкой вложений чата (C-0053); папки нет — превью не строятся.
+        if let files = messages?.store.files {
+            let preparer = AttachmentPreparer(files: files, maxBytes: BackendFeatures.fallbackAttachmentMaxBytes)
+            linkDrafts = LinkPreviewDrafts(loader: HTTPLinkPreviewLoader(), prepare: { try preparer.linkImage($0) },
+                                           removeFile: { files.remove($0) })
+        }
     }
 
     /// Модель над контейнером приложения.
@@ -328,6 +364,122 @@ final class ContactChatViewModel {
         }
     }
 
+    // MARK: - Превью ссылки (C-0053)
+
+    /// Превью первой ссылки текста: строит плашку, если ссылка новая и её не убирали крестиком (C-0053).
+    private func refreshLinkPreview() {
+        // Черновиков нет (нет сообщений или папки файлов) — плашки не бывает.
+        guard let linkDrafts else {
+            clearLinkPreview()
+            return
+        }
+        // При изменении сообщения превью не строится: оно относится к новому сообщению.
+        guard editingID == nil else { return }
+        // Ссылка, для которой надо строить превью (настройка «Превью ссылок» — в черновиках).
+        let url = linkDrafts.link(in: composerText)
+        // Ссылки нет или её превью убрали крестиком — плашки нет.
+        if url == nil || url == linkDismissedURL {
+            clearLinkPreview()
+            return
+        }
+        guard let url else { return }
+        // Эта же ссылка уже в черновике или грузится: заново не строим.
+        if linkDraft?.preview.url == url || linkLoadingURL == url { return }
+        buildLinkPreview(linkDrafts, url: url)
+    }
+
+    /// Строит черновик превью `url` для текущего текста: короткая пауза набора, затем загрузка страницы.
+    private func buildLinkPreview(_ drafts: LinkPreviewDrafts, url: String) {
+        // Прежняя загрузка больше не нужна.
+        linkTask?.cancel()
+        linkLoadingURL = url
+        // Плашка «загрузка» с хостом ссылки — сразу, чтобы человек видел, что превью едет.
+        linkPreviewBar = LinkPreviewBar(url: url, title: nil, site: Self.host(of: url), imageFile: nil, loading: true)
+        // Текст на момент запроса: черновик строится для первой ссылки этого текста.
+        let text = composerText
+        linkTask = Task { [weak self] in
+            // Человек ещё печатает — страницу пока не открываем.
+            try? await Task.sleep(for: .milliseconds(Self.linkPreviewDelay))
+            guard !Task.isCancelled, let self else { return }
+            // Готовый черновик; nil — страница без заголовка или настройка выключена.
+            let draft = await drafts.build(text)
+            // Пока грузили, ссылку сменили или превью убрали: результат выбрасывается вместе с файлом.
+            guard self.linkLoadingURL == url else {
+                if let draft { drafts.discard(draft) }
+                return
+            }
+            // Прежний черновик другой ссылки: его файл картинки убирается.
+            let previous = self.linkDraft
+            self.linkDraft = draft
+            self.linkLoadingURL = nil
+            self.linkPreviewBar = draft.map { built in
+                LinkPreviewBar(url: url, title: built.preview.title, site: built.preview.site ?? Self.host(of: url),
+                               imageFile: built.image?.localFile, loading: false)
+            }
+            if let previous, previous != draft { drafts.discard(previous) }
+        }
+    }
+
+    /// Крестик плашки: превью этой ссылки больше не строится, пока ссылку не сменят (C-0053).
+    func dismissLinkPreview() {
+        // Ссылка плашки: готовый черновик или идущая загрузка; плашки нет — нечего убирать.
+        guard let url = linkDraft?.preview.url ?? linkLoadingURL ?? linkPreviewBar?.url else { return }
+        linkDismissedURL = url
+        clearLinkPreview()
+    }
+
+    /// Убирает плашку: загрузка отменена, брошенный черновик и его файл убраны.
+    func clearLinkPreview() {
+        // Брошенный черновик: файл его картинки убирается из папки вложений.
+        if let draft = linkDraft {
+            linkDrafts?.discard(draft)
+            linkDraft = nil
+        }
+        linkTask?.cancel()
+        linkTask = nil
+        linkLoadingURL = nil
+        linkPreviewBar = nil
+    }
+
+    /// Черновик превью для отправки `text`; плашка убирается (C-0053). nil — правка или другая ссылка.
+    /// Файлом картинки дальше владеет отправка: ушёл с сообщением — `consumed`, иначе — `discard`.
+    func takeLinkDraft(for text: String) -> LinkPreviewDraft? {
+        // Готовое превью уходит с сообщением, только если построено для этой же ссылки.
+        let current = linkDraft
+        let draft = editingID == nil ? current.flatMap { $0.preview.url == LinkPreview.firstLink(text) ? $0 : nil } : nil
+        linkTask?.cancel()
+        linkTask = nil
+        linkLoadingURL = nil
+        linkDraft = nil
+        linkPreviewBar = nil
+        linkDismissedURL = nil
+        // Ссылка в поле сменилась — прежний черновик брошен.
+        if let current, draft == nil { linkDrafts?.discard(current) }
+        return draft
+    }
+
+    /// Миниатюра картинки превью для плашки (C-0053); ещё считается — nil.
+    func linkThumbnail(_ name: String?) -> UIImage? {
+        guard let name else { return nil }
+        return media?.thumbnails.image(for: name, kind: .image)
+    }
+
+    /// Строка ленты с миниатюрой картинки превью ссылки — как у фото (C-0053).
+    func withLinkThumbnail(_ row: ChatMessageRow) -> ChatMessageRow {
+        guard row.linkImage != nil, let file = row.attachmentFile else { return row }
+        var copy = row
+        copy.linkImage?.thumbnail = media?.thumbnails.image(for: file, kind: .image)
+        return copy
+    }
+
+    /// Хост ссылки — «example.com»; nil — не разобрана.
+    static func host(of link: String) -> String? {
+        // Сайт без «www.» — как `og:site_name` на Android, когда его нет.
+        let host = URL(string: link)?.host?.lowercased()
+        guard let host, !host.isEmpty else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
     /// Лента: сообщения и звонки с контактом по времени, с разделителями; при поиске — только найденные сообщения;
     /// у строк сообщений — подсветка и закреп; в группе — имя отправителя над входящими.
     var entries: [ChatTimelineEntry] {
@@ -355,6 +507,8 @@ final class ContactChatViewModel {
             guard case .message(var row) = entry else { return entry }
             // Вложение: миниатюра и проигрывание голосового (Ф9b).
             if row.attachment != nil { row = decorated(row) }
+            // Картинка превью ссылки — часть карточки под текстом: миниатюра как у фото (C-0053).
+            if row.linkImage != nil { row = withLinkThumbnail(row) }
             guard row.id == highlighted || pinned.contains(row.id) else { return .message(row) }
             row.highlighted = row.id == highlighted
             row.isPinned = pinned.contains(row.id)
@@ -437,6 +591,9 @@ final class ContactChatViewModel {
         // Голосовое: запись отменяется, проигрывание останавливается.
         if recorder.isRecording { cancelVoice() }
         media?.player.stop()
+        // Превью ссылки брошено: файл картинки убирается, при возврате плашка снова возможна (C-0053).
+        clearLinkPreview()
+        linkDismissedURL = nil
         guard let messages else { return }
         if messages.openChatID == contactID { messages.openChatID = nil }
         if editingID == nil { messages.store.setDraft(composerText, for: contactID) }

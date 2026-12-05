@@ -15,6 +15,7 @@
 package chat.inly.desktop.ui
 
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.desktop.DesktopInstall
 import chat.inly.messenger.models.call.CallTarget
 import chat.inly.messenger.models.communication.AvatarPhoto
@@ -32,6 +33,7 @@ import chat.inly.messenger.services.desktop.DesktopGraph
 import chat.inly.messenger.services.desktop.DesktopLink
 import chat.inly.messenger.services.devices.HistoryTransferState
 import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
 import chat.inly.messenger.services.desktop.DesktopUpdate
 import chat.inly.messenger.services.desktop.DesktopVersion
 import chat.inly.messenger.services.desktop.DesktopPaths
@@ -346,6 +348,10 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
 
     /** Выбран чат [id]: его входящие сразу «прочитаны», пуш не показывается. */
     fun select(id: String) {
+        if (selected.value != id) {
+            clearLinkPreview()
+            linkDismissed = null
+        }
         selected.value = id
         graph.chat.messages.openChat(id)
     }
@@ -401,14 +407,70 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         send(text, emptyList())
     }
 
-    /** Отправить [text] с упоминаниями группы [mentions] (C-0052; смещения — в [text]). */
+    /** Отправить [text] с упоминаниями группы [mentions] (C-0052; смещения — в [text]); готовое превью ссылки — с ним. */
     fun send(text: String, mentions: List<ChatMention>) {
         val contactId = selected.value ?: return
         if (text.isBlank()) return
+        val draft = linkPreview.value?.takeIf { it.preview.url == LinkPreview.firstLink(text.trim()) }
+        clearLinkPreview(keepDraft = draft)
+        linkDismissed = null
         scope.launch {
-            val failure = graph.chat.messages.send(text, contactId, mentions = mentions)
+            val image = draft?.image?.takeIf { mentions.isEmpty() }
+            val failure = if (draft != null && image != null) {
+                graph.chat.linkPreviews?.consumed(draft)
+                graph.chat.messages.sendAttachment(image, text, contactId, linkPreview = draft.preview)
+            } else {
+                draft?.let { graph.chat.linkPreviews?.discard(it) }
+                val preview = draft?.preview?.copy(image = false)
+                graph.chat.messages.send(text, contactId, mentions = mentions, linkPreview = preview)
+            }
             sendOffline.value = failure == MessageFailure.NETWORK
         }
+    }
+
+    /** Превью ссылки для поля ввода (C-0053, ADR-073); `null` — плашки нет. */
+    val linkPreview = MutableStateFlow<LinkPreviewDraft?>(null)
+
+    /** Ссылка, превью которой грузится (плашка «Загрузка превью…»); `null` — не грузится. */
+    val linkLoading = MutableStateFlow<String?>(null)
+
+    /** Ссылка, превью которой человек убрал крестиком: для неё не строим, пока текст её содержит. */
+    private var linkDismissed: String? = null
+    private var linkJob: Job? = null
+
+    /** Текст поля ввода изменился: превью первой ссылки — через паузу, другая ссылка — заново. */
+    fun onComposerText(text: String) {
+        val drafts = graph.chat.linkPreviews ?: return
+        val url = drafts.linkIn(text)?.takeUnless { it == linkDismissed }
+        if (url == null) {
+            clearLinkPreview()
+            return
+        }
+        if (url == linkPreview.value?.preview?.url || url == linkLoading.value) return
+        linkJob?.cancel()
+        linkLoading.value = url
+        linkJob = scope.launch {
+            delay(LINK_PREVIEW_PAUSE_MS)
+            val draft = drafts.build(text)
+            if (linkLoading.value != url) return@launch
+            linkPreview.value?.takeIf { it != draft }?.let(drafts::discard)
+            linkPreview.value = draft
+            linkLoading.value = null
+        }
+    }
+
+    /** Крестик плашки: для этой ссылки превью больше не строим. */
+    fun dismissLinkPreview() {
+        linkDismissed = linkPreview.value?.preview?.url ?: linkLoading.value
+        clearLinkPreview()
+    }
+
+    /** Плашку убрать; черновик (кроме [keepDraft] — он уходит с сообщением) — выбросить. */
+    private fun clearLinkPreview(keepDraft: LinkPreviewDraft? = null) {
+        linkJob?.cancel()
+        linkLoading.value = null
+        linkPreview.value?.takeIf { it != keepDraft }?.let { graph.chat.linkPreviews?.discard(it) }
+        linkPreview.value = null
     }
 
     /**
@@ -616,6 +678,9 @@ internal fun sizeLabel(bytes: Long): String = if (bytes >= BYTES_IN_MEGA) {
 
 /** Пауза между опросами приглашения, мс (лимит сервера /v1/links — 30 в минуту с IP). */
 private const val INVITE_POLL_MILLIS = 4_000L
+
+/** Пауза после ввода, прежде чем строить превью ссылки (C-0053). */
+private const val LINK_PREVIEW_PAUSE_MS = 600L
 
 /** Сколько раз опрашивать приглашение: ~10 минут, дольше диалог не держат. */
 private const val INVITE_POLLS = 150

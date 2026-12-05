@@ -12,6 +12,7 @@ package chat.inly.messenger.services.testing
 
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.messages.AttachmentFiles
 import chat.inly.messenger.services.messages.MessageFailure
 import chat.inly.messenger.services.messages.MessagesService
@@ -61,6 +62,7 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
      * @property replyTo ответ на.
      * @property forwarded переслано.
      * @property mentions упоминания группы (C-0052).
+     * @property linkPreview превью ссылки (C-0053).
      */
     public data class SentText(
         val contactId: String,
@@ -68,6 +70,7 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         val replyTo: String?,
         val forwarded: Boolean,
         val mentions: List<ChatMention> = emptyList(),
+        val linkPreview: LinkPreview? = null,
     )
 
     /**
@@ -78,6 +81,7 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
      * @property caption подпись.
      * @property replyTo ответ на.
      * @property forwarded переслано.
+     * @property linkPreview превью ссылки (C-0053).
      */
     public data class SentAttachment(
         val contactId: String,
@@ -85,6 +89,7 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         val caption: String,
         val replyTo: String?,
         val forwarded: Boolean,
+        val linkPreview: LinkPreview? = null,
     )
 
     /** Включение. */
@@ -147,8 +152,9 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         replyTo: String?,
         forwarded: Boolean,
         mentions: List<ChatMention>,
+        linkPreview: LinkPreview?,
     ): MessageFailure? {
-        sentTexts += SentText(contactId, text.trim(), replyTo, forwarded, mentions)
+        sentTexts += SentText(contactId, text.trim(), replyTo, forwarded, mentions, linkPreview)
         return sendFailure
     }
 
@@ -159,8 +165,9 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         contactId: String,
         replyTo: String?,
         forwarded: Boolean,
+        linkPreview: LinkPreview?,
     ): MessageFailure? {
-        sentAttachments += SentAttachment(contactId, attachment, caption.trim(), replyTo, forwarded)
+        sentAttachments += SentAttachment(contactId, attachment, caption.trim(), replyTo, forwarded, linkPreview)
         return sendFailure
     }
 

@@ -13,6 +13,7 @@ package chat.inly.messenger.services.messages
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -78,6 +79,7 @@ internal class StoredChatPreferences(
                         videos = AutoDownloadRule.fromWire(stored[AUTO_VIDEOS], AutoDownloadRule.WIFI),
                         documents = AutoDownloadRule.fromWire(stored[AUTO_DOCUMENTS], AutoDownloadRule.WIFI),
                     ),
+                    linkPreviews = stored[LINK_PREVIEWS] ?: current.linkPreviews,
                 )
             }
         }
@@ -170,6 +172,12 @@ internal class StoredChatPreferences(
         }
     }
 
+    /** Превью ссылок. */
+    override fun setLinkPreviews(on: Boolean) {
+        _prefs.update { it.copy(linkPreviews = on) }
+        persist { it[LINK_PREVIEWS] = on }
+    }
+
     /** Убирает данные чата. */
     override fun forget(contactId: String) {
         // Данные после очистки.
@@ -237,6 +245,9 @@ internal class StoredChatPreferences(
 
         /** Автозагрузка документов. */
         val AUTO_DOCUMENTS = stringPreferencesKey(StorageKeys.Messages.AUTO_DOCUMENTS)
+
+        /** Превью ссылок. */
+        val LINK_PREVIEWS = booleanPreferencesKey(StorageKeys.Messages.LINK_PREVIEWS)
 
         /** Словарь строк. */
         val STRING_MAP = MapSerializer(String.serializer(), String.serializer())

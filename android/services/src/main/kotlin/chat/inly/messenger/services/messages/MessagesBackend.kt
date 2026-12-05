@@ -13,6 +13,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
@@ -37,6 +38,7 @@ internal interface MessagesBackend {
         text: String,
         contactId: String,
         mentions: List<ChatMention> = emptyList(),
+        linkPreview: LinkPreview? = null,
     ): BackendResult<Unit>
 
     /** Правка зашифрованной: конверты [envelopes] вместо текста (C-0049). */

@@ -33,6 +33,17 @@ struct AttachmentPreparer {
                               height: Int(scaled.size.height * scaled.scale), localFile: name)
     }
 
+    /// Картинка превью ссылки (C-0053, ADR-073) → JPEG ≤ 600 px по большей стороне и ≤ 150 КБ.
+    func linkImage(_ data: Data) throws -> ChatAttachment {
+        guard let image = UIImage(data: data) else { throw AttachmentPrepareError.unreadable }
+        let scaled = Self.scaled(image, maxSide: 600)
+        guard let jpeg = [0.8, 0.65, 0.5].lazy.compactMap({ scaled.jpegData(compressionQuality: $0) })
+            .first(where: { $0.count <= 150 * 1024 }) else { throw AttachmentPrepareError.tooLarge(150 * 1024) }
+        let name = try files.write(jpeg, extension: "jpg")
+        return ChatAttachment(kind: .image, mime: "image/jpeg", size: jpeg.count, width: Int(scaled.size.width * scaled.scale),
+                              height: Int(scaled.size.height * scaled.scale), localFile: name)
+    }
+
     /// Фото из данных галереи (HEIC, PNG, JPEG) → JPEG.
     func photo(data: Data, hd: Bool) throws -> ChatAttachment {
         guard let image = UIImage(data: data) else { throw AttachmentPrepareError.unreadable }

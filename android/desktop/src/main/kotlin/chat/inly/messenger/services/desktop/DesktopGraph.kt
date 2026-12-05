@@ -5,20 +5,25 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.call.CallIncoming
+import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.ServicesConfig
 import chat.inly.messenger.services.backend.BackendClient
 import chat.inly.messenger.services.backend.BackendEndpoint
+import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendRequest
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.BackendTransport
+import chat.inly.messenger.services.backend.DeviceDataEraser
 import chat.inly.messenger.services.backend.DeviceIdentity
 import chat.inly.messenger.services.backend.HttpBackendClient
 import chat.inly.messenger.services.backend.OkHttpBackendTransport
-import chat.inly.messenger.models.call.CallIncoming
+import chat.inly.messenger.services.backend.StoredDeviceDataEraser
 import chat.inly.messenger.services.call.CallEnvironment
 import chat.inly.messenger.services.call.CallJournal
 import chat.inly.messenger.services.call.CallJournalWatcher
@@ -29,42 +34,44 @@ import chat.inly.messenger.services.call.LiveCallEngine
 import chat.inly.messenger.services.call.LiveCallLauncher
 import chat.inly.messenger.services.call.NoCallSystem
 import chat.inly.messenger.services.call.OkHttpCallSignalTransport
-import chat.inly.messenger.services.desktop.call.DesktopAudioPipeline
-import chat.inly.messenger.services.desktop.call.JavaWebRtcVideoMediaProvider
 import chat.inly.messenger.services.call.StoredCallJournal
-import chat.inly.messenger.services.backend.DeviceDataEraser
-import chat.inly.messenger.services.backend.StoredDeviceDataEraser
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.BackendAvatarService
 import chat.inly.messenger.services.communication.BackendCommunicationService
-import chat.inly.messenger.services.communication.FileAvatarFiles
-import chat.inly.messenger.services.communication.HttpAvatarBackend
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationService
 import chat.inly.messenger.services.communication.CommunicationSettings
+import chat.inly.messenger.services.communication.FileAvatarFiles
+import chat.inly.messenger.services.communication.HttpAvatarBackend
 import chat.inly.messenger.services.communication.HttpCommunicationBackend
 import chat.inly.messenger.services.communication.InterfaceLanguage
 import chat.inly.messenger.services.communication.StoredCommunicationPreferences
 import chat.inly.messenger.services.communication.StoredCommunicationSettings
 import chat.inly.messenger.services.config.DataStoreConfigCache
 import chat.inly.messenger.services.config.ServerDirectory
-import chat.inly.messenger.models.communication.AvatarPhoto
+import chat.inly.messenger.services.desktop.call.DesktopAudioPipeline
+import chat.inly.messenger.services.desktop.call.JavaWebRtcVideoMediaProvider
 import chat.inly.messenger.services.devices.HistoryReady
 import chat.inly.messenger.services.devices.HistoryTransferService
 import chat.inly.messenger.services.devices.LABELS_KEY
-import chat.inly.messenger.services.messages.BackendMessagesService
-import chat.inly.messenger.services.messages.ChatPreferences
-import chat.inly.messenger.services.messages.ChatServices
-import chat.inly.messenger.services.messages.DeviceChannel
-import chat.inly.messenger.services.messages.DeviceChannelTicket
-import chat.inly.messenger.services.messages.FileAttachmentFiles
-import chat.inly.messenger.services.messages.HttpAttachmentsBackend
-import chat.inly.messenger.services.messages.HttpMessagePrivacy
+import chat.inly.messenger.services.devices.LinkedDevicesService
 import chat.inly.messenger.services.e2e.E2eWiring
 import chat.inly.messenger.services.groups.FileGroupSnapshot
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.HttpGroupsBackend
+import chat.inly.messenger.services.linkpreview.HttpLinkPreviewLoader
+import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
+import chat.inly.messenger.services.messages.BackendMessagesService
+import chat.inly.messenger.services.messages.ChatPreferences
+import chat.inly.messenger.services.messages.ChatServices
+import chat.inly.messenger.services.messages.DeviceChannel
+import chat.inly.messenger.services.messages.DeviceChannelEvent
+import chat.inly.messenger.services.messages.DeviceChannelTicket
+import chat.inly.messenger.services.messages.FileAttachmentFiles
+import chat.inly.messenger.services.messages.HttpAttachmentsBackend
+import chat.inly.messenger.services.messages.HttpMessagePrivacy
 import chat.inly.messenger.services.messages.HttpMessagesBackend
+import chat.inly.messenger.services.messages.LabelsCipher
 import chat.inly.messenger.services.messages.MessagePrivacyService
 import chat.inly.messenger.services.messages.MessagesEnvironment
 import chat.inly.messenger.services.messages.MessagesParts
@@ -74,24 +81,19 @@ import chat.inly.messenger.services.messages.OkHttpDeviceChannelTransport
 import chat.inly.messenger.services.messages.StoredChatPreferences
 import chat.inly.messenger.services.settings.AppSettings
 import chat.inly.messenger.services.settings.AppearanceSettings
-import chat.inly.messenger.services.settings.StoredAppearanceSettings
 import chat.inly.messenger.services.settings.DataStoreAppSettings
-import chat.inly.messenger.services.devices.LinkedDevicesService
-import chat.inly.messenger.services.messages.DeviceChannelEvent
-import chat.inly.messenger.services.messages.LabelsCipher
-import chat.inly.messenger.services.backend.BackendError
+import chat.inly.messenger.services.settings.StoredAppearanceSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.util.Locale
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import androidx.datastore.preferences.core.edit
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
 
 /** Сервисы десктопа поверх папки данных [dataDir]. */
 public class DesktopGraph(
@@ -183,14 +185,16 @@ public class DesktopGraph(
     }
 
     public val chat: ChatServices by lazy {
+        val preparer = FileAttachmentPreparer(files, { MessagesTuning.FALLBACK_ATTACHMENT_MAX_BYTES }, config.dispatchers.io)
         ChatServices(
             messages = messages(),
             preferences = chatPrefs,
-            preparer = FileAttachmentPreparer(files, { MessagesTuning.FALLBACK_ATTACHMENT_MAX_BYTES }, config.dispatchers.io),
+            preparer = preparer,
             recorder = NoVoiceRecorder,
             player = NoVoicePlayer,
             calls = callJournal,
             groups = groups,
+            linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, chatPrefs, files::remove),
         )
     }
 

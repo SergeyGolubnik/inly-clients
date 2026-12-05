@@ -148,6 +148,15 @@ object DesktopStrings {
     /** Описание «@»-списка участников (C-0052). */
     val mentionSuggestions: String get() = pick("Участники группы", "Group members", "Gruppenmitglieder")
 
+    /** Крестик плашки превью ссылки над полем ввода (C-0053). */
+    val linkPreviewDismiss: String get() = pick("Убрать превью ссылки", "Remove link preview", "Linkvorschau entfernen")
+
+    /** Плашка превью, пока страница грузится (C-0053). */
+    val linkPreviewLoading: String get() = pick("Загрузка превью…", "Loading preview…", "Vorschau wird geladen…")
+
+    /** Карточка превью в пузыре: открыть ссылку (C-0053). */
+    val linkPreviewOpen: String get() = pick("Открыть ссылку", "Open link", "Link öffnen")
+
     /** Кнопка в шапке группы: выйти из неё (дословно `groups_action_leave`). */
     val leaveGroup: String get() = pick("Выйти из группы", "Leave group", "Gruppe verlassen")
 

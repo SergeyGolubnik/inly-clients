@@ -3,8 +3,9 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: сообщение ленты, готовое для пузыря и меню долгого касания: текст, время и «изменено», галочки с
- * подписью для TalkBack, «Переслано», имя отправителя группы, цитата ответа, реакции, подпись ошибки; что можно
- * сделать (ответить, копировать, изменить, удалить у всех, повторить, закрепить, переслать, пожаловаться).
+ * подписью для TalkBack, «Переслано», имя отправителя группы, цитата ответа, реакции, подпись ошибки, карточка превью
+ * ссылки (C-0053); что можно сделать (ответить, копировать, изменить, удалить у всех, повторить, закрепить,
+ * переслать, пожаловаться).
  * Зачем: форматирование и правила «что можно» — не в экране (ADR-0009 iOS), поэтому проверяются тестом; подсветка и
  * закреп лежат в данных строки, чтобы ленивая лента их перерисовала (15.10 iOS).
  * Связи: строит ChatRowBuilder; рисует ChatTimeline; аналог на iOS — ChatMessageRow.swift.
@@ -58,6 +59,8 @@ import kotlinx.collections.immutable.persistentListOf
  * @property canReport можно пожаловаться на чужое сообщение группы.
  * @property mentions отрезки упоминаний участников в тексте группы (`@Имя`, C-0052); пусто — упоминаний нет.
  * @property mentionsMe в тексте упомянут я: отрезки подсвечиваются сильнее (C-0052).
+ * @property linkPreview превью ссылки для карточки под текстом (C-0053); `null` — карточки нет.
+ * @property linkImage картинка превью: вложение сообщения, нарисованное карточкой, а не фотографией (C-0053).
  */
 @Immutable
 public data class ChatMessageRow(
@@ -97,4 +100,22 @@ public data class ChatMessageRow(
     val canReport: Boolean = false,
     val mentions: ImmutableList<ChatMention> = persistentListOf(),
     val mentionsMe: Boolean = false,
-)
+    val linkPreview: ChatLinkPreviewUi? = null,
+    val linkImage: ChatAttachmentUi? = null,
+) {
+    /**
+     * Карточка превью ссылки в пузыре (C-0053).
+     *
+     * @property url ссылка, открывается касанием карточки.
+     * @property title заголовок страницы.
+     * @property description описание страницы; `null` — без описания.
+     * @property site сайт; `null` — показывается хост ссылки.
+     */
+    @Immutable
+    public data class ChatLinkPreviewUi(
+        val url: String,
+        val title: String,
+        val description: String?,
+        val site: String?,
+    )
+}

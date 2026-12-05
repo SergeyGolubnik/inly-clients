@@ -22,6 +22,8 @@ struct ChatMessageView: View {
 
     /// Сдвиг пузыря пальцем (вправо — «Ответить», влево — «Переслать»).
     @State private var swipe: CGFloat = 0
+    /// Открыть ссылку превью в системном браузере (C-0053).
+    @Environment(\.openURL) private var openURL
 
     /// Пузырь с касанием, свайпом и меню.
     var body: some View {
@@ -33,7 +35,7 @@ struct ChatMessageView: View {
                           rightToLeft: row.rightToLeft, highlighted: row.highlighted, showsTail: row.showsTail,
                           onQuoteTap: row.replyToID == nil ? nil : { onAction(.openQuote) }, attachment: row.attachment,
                           onAttachmentTap: { onAction(.openAttachment) }, onVoicePlay: { onAction(.playVoice) },
-                          onVoiceSpeed: { onAction(.voiceSpeed) }, attributedText: mentionText)
+                          onVoiceSpeed: { onAction(.voiceSpeed) }, attributedText: mentionText, linkCard: linkCard)
             .contentShape(Rectangle())
             .onTapGesture { onAction(.tap) }
             .contextMenu { if !row.isDeleted { menu } }
@@ -71,6 +73,78 @@ struct ChatMessageView: View {
         }
         out += AttributedString(ns.substring(from: cursor))
         return out
+    }
+
+    /// Карточка превью ссылки под текстом (C-0053); nil — превью нет.
+    private var linkCard: AnyView? {
+        guard let preview = row.linkPreview else { return nil }
+        return AnyView(linkCard(preview, image: row.linkImage))
+    }
+
+    /// Карточка превью: полоска акцента слева, сайт, заголовок, описание и картинка во всю ширину.
+    /// Касание открывает ссылку в браузере телефона (как на Android).
+    private func linkCard(_ preview: LinkPreview, image: InlyAttachmentModel?) -> some View {
+        // Сайт: из превью, иначе — хост ссылки.
+        let site = preview.site ?? ContactChatViewModel.host(of: preview.url)
+        return VStack(alignment: .leading, spacing: InlySpacing.xxxs) {
+            // Сайт: мелким акцентом, как подпись цитаты.
+            if let site, !site.isEmpty {
+                Text(site)
+                    .inlyFont(.captionBold)
+                    .foregroundStyle(InlyColor.accent)
+                    .lineLimit(1)
+            }
+            // Заголовок страницы: полужирным, не больше двух строк.
+            if let title = preview.title, !title.isEmpty {
+                Text(title)
+                    .inlyFont(.subheadlineEmphasized)
+                    .foregroundStyle(InlyColor.textPrimary)
+                    .lineLimit(2)
+            }
+            // Описание страницы: вторичным цветом, не больше трёх строк.
+            if let description = preview.description, !description.isEmpty {
+                Text(description)
+                    .inlyFont(.footnote)
+                    .foregroundStyle(InlyColor.textSecondary)
+                    .lineLimit(3)
+            }
+            if let image { linkImage(image) }
+        }
+        .padding(.leading, InlySpacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Полоска акцента слева — как у цитаты ответа.
+        .overlay(alignment: .leading) {
+            Rectangle().fill(InlyColor.accent).frame(width: InlySize.quoteBar)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard let url = URL(string: preview.url) else { return }
+            openURL(url)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(L10n.Chat.linkPreviewOpen)
+    }
+
+    /// Картинка карточки во всю ширину: миниатюра из папки вложений, пока её нет — подложка как у фото.
+    private func linkImage(_ image: InlyAttachmentModel) -> some View {
+        Rectangle()
+            .fill(InlyColor.surfaceCardStroke)
+            // Пропорции кадра в пределах пузыря: вертикальные картинки не вытягивают ленту.
+            .aspectRatio(linkImageAspect(image), contentMode: .fit)
+            .overlay {
+                if let thumbnail = image.thumbnail {
+                    Image(uiImage: thumbnail).resizable().scaledToFill()
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: InlyRadius.cardCompact))
+    }
+
+    /// Ширина к высоте картинки карточки — в тех же пределах, что фото в пузыре (нет кадра — квадрат).
+    private func linkImageAspect(_ image: InlyAttachmentModel) -> CGFloat {
+        let narrowest = InlySize.bubbleMediaMin / InlySize.bubbleMediaMax
+        let widest = InlySize.bubbleMediaMax / InlySize.bubbleMediaMin
+        return max(narrowest, min(widest, image.aspect ?? 1))
     }
 
     /// Значок под пузырём, пока его тянут: «Ответить» слева, «Переслать» справа.

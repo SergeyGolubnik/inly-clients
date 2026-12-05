@@ -14,6 +14,7 @@ package chat.inly.messenger.services.e2e
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -62,14 +63,25 @@ internal class SealedMessagesBackend(
         if (text == null && attachment == null) return inner.send(message)
         GroupChat.groupId(message.contactId)?.let { groupId ->
             val marks = MentionDto.of(message.mentions)
-            val content = E2eContent(text = text, attachment = attachment, g = groupId, n = myName(), m = marks)
+            val content = E2eContent(
+                text = text,
+                attachment = attachment,
+                g = groupId,
+                n = myName(),
+                m = marks,
+                lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
+            )
             val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
             if (result is BackendResult.Success) {
                 engine.keepSent(listOf(message.clientId, result.value.id), encoded(content))
             }
             return result
         }
-        val content = E2eContent(text = text, attachment = attachment)
+        val content = E2eContent(
+            text = text,
+            attachment = attachment,
+            lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
+        )
         val result = withEnvelopes(message.contactId, content) { envelopes ->
             if (envelopes == null) inner.send(message) else inner.send(message.copy(envelopes = envelopes))
         }
@@ -84,14 +96,17 @@ internal class SealedMessagesBackend(
         text: String,
         contactId: String,
         mentions: List<ChatMention>,
+        linkPreview: LinkPreview?,
     ): BackendResult<Unit> {
+        // Правка вложение не меняет: превью — то, что решил MessageActions (prot. e2e.md § «Превью ссылок»).
+        val lp = linkPreview?.takeIf { it.fits(text) }?.let(LinkPreviewDto::of)
         GroupChat.groupId(contactId)?.let { groupId ->
-            val content = E2eContent(text = text, g = groupId, n = myName(), m = MentionDto.of(mentions))
+            val content = E2eContent(text = text, g = groupId, n = myName(), m = MentionDto.of(mentions), lp = lp)
             val result = withGroupEnvelopes(groupId, content) { inner.editSealed(id, it) }
             if (result is BackendResult.Success) engine.keepSent(listOf(id), encoded(content))
             return result
         }
-        val content = E2eContent(text = text)
+        val content = E2eContent(text = text, lp = lp)
         val result = withEnvelopes(contactId, content) { envelopes ->
             if (envelopes == null) inner.edit(id, text, contactId) else inner.editSealed(id, envelopes)
         }
@@ -224,6 +239,7 @@ internal class SealedMessagesBackend(
             envelope = null,
             senderName = content.n,
             mentions = mentions,
+            linkPreview = content.lp?.received(content.text, attachment != null),
         )
     }
 
@@ -260,6 +276,7 @@ internal class SealedMessagesBackend(
  * @property g группа (C-0051): id группы — сверка, что конверт из этой группы.
  * @property n группа: имя отправителя (для тех, у кого он не в контактах).
  * @property m группа: упоминания участников (C-0052).
+ * @property lp превью ссылки (C-0053, ADR-073).
  */
 @Serializable
 internal data class E2eContent(
@@ -269,6 +286,7 @@ internal data class E2eContent(
     val g: String? = null,
     val n: String? = null,
     val m: List<MentionDto>? = null,
+    val lp: LinkPreviewDto? = null,
 )
 
 /**
@@ -288,5 +306,47 @@ internal data class MentionDto(val id: String, val o: Int, val l: Int) {
         /** Список для содержимого; пустой — поля нет. */
         fun of(mentions: List<ChatMention>): List<MentionDto>? =
             mentions.takeIf { it.isNotEmpty() }?.map { MentionDto(it.memberId, it.offset, it.length) }
+    }
+}
+
+/**
+ * Превью ссылки в содержимом (`lp`, protocol/e2e.md § «Превью ссылок», C-0053).
+ *
+ * @property u ссылка ровно как в тексте.
+ * @property t заголовок.
+ * @property d описание.
+ * @property s сайт.
+ * @property img картинка превью — вложение этого сообщения.
+ */
+@Serializable
+internal data class LinkPreviewDto(
+    val u: String,
+    val t: String? = null,
+    val d: String? = null,
+    val s: String? = null,
+    val img: Boolean? = null,
+) {
+    /** Принятое превью: только годное для [text]; «картинка» — только если вложение и правда есть (ADR-073). */
+    fun received(text: String?, hasAttachment: Boolean): LinkPreview? =
+        model().takeIf { it.fits(text) }?.let { if (it.image && !hasAttachment) it.copy(image = false) else it }
+
+    /** Модель превью; поля — в пределах протокола. */
+    fun model(): LinkPreview = LinkPreview(
+        url = u,
+        title = t?.take(LinkPreview.TITLE_MAX),
+        description = d?.take(LinkPreview.DESCRIPTION_MAX),
+        site = s?.take(LinkPreview.SITE_MAX),
+        image = img == true,
+    )
+
+    /** Преобразование из модели. */
+    companion object {
+        /** Запись модели. */
+        fun of(preview: LinkPreview): LinkPreviewDto =
+            LinkPreviewDto(preview.url, preview.title, preview.description, preview.site, preview.image.takeIf { it })
+
+        /** `lp` отправляемого: годное для [text]; `img` — только если вложение [attachment] и правда уходит. */
+        fun sent(preview: LinkPreview?, text: String?, attachment: AttachmentKey?): LinkPreviewDto? =
+            preview?.takeIf { it.fits(text) }?.let { of(if (attachment == null) it.copy(image = false) else it) }
     }
 }

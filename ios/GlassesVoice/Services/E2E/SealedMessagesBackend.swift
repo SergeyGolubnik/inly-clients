@@ -43,13 +43,20 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     // MARK: - Сообщения
 
+    /// `lp` отправляемого: годное для `text`; `img` — только если вложение `key` и правда уходит (ADR-073).
+    private static func sent(_ preview: LinkPreview?, _ text: String, _ key: E2eAttachmentKey?) -> LinkPreview? {
+        guard var preview, preview.fits(text) else { return nil }
+        if key == nil { preview.image = false }
+        return preview
+    }
+
     /// Отправляет сообщение: текст и ключ вложения — конвертами, без ключей собеседника — открыто.
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
         let key = message.attachmentID.flatMap(attachmentKey)
         guard !message.text.isEmpty || key != nil else { return try await inner.send(message) }
         if let groupID = GroupChat.groupID(message.contactID) {
             let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName(),
-                                     mentions: message.mentions)
+                                     mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key))
             let sent = try await sealedGroup(groupID, content) { envelopes in
                 var copy = message
                 copy.envelopes = envelopes
@@ -58,7 +65,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([message.clientID, sent.id], bytes) }
             return sent
         }
-        let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key)
+        let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key,
+                                 linkPreview: Self.sent(message.linkPreview, message.text, key))
         let sent = try await sealed(contactID: message.contactID, content) { envelopes in
             var copy = message
             copy.envelopes = envelopes
@@ -75,13 +83,19 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Правка с упоминаниями группы (C-0052).
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws {
+        try await edit(id: id, text: text, contactID: contactID, mentions: mentions, linkPreview: nil)
+    }
+
+    /// Правка с упоминаниями и превью ссылки (C-0053): вложение правка не меняет — превью решил MessagesService.
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention], linkPreview: LinkPreview?) async throws {
+        let preview = linkPreview?.fits(text) == true ? linkPreview : nil
         if let groupID = GroupChat.groupID(contactID) {
-            let content = E2eContent(text: text, group: groupID, name: myName(), mentions: mentions)
+            let content = E2eContent(text: text, group: groupID, name: myName(), mentions: mentions, linkPreview: preview)
             try await sealedGroup(groupID, content) { envelopes in try await self.inner.editSealed(id: id, envelopes: envelopes) }
             if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([id], bytes) }
             return
         }
-        let content = E2eContent(text: text)
+        let content = E2eContent(text: text, linkPreview: preview)
         try await sealed(contactID: contactID, content) { envelopes in
             if let envelopes { try await self.inner.editSealed(id: id, envelopes: envelopes) } else {
                 try await self.inner.edit(id: id, text: text, contactID: contactID)
@@ -206,6 +220,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         out.text = content.text
         out.senderName = content.name
+        // Превью ссылки — только годное для текста; «картинка» — только если вложение есть (ADR-073).
+        out.linkPreview = content.linkPreview?.received(text: content.text, hasAttachment: item.attachment != nil)
         if groupID != nil {
             let marks = ChatMention.valid(content.text, content.mentions)
             out.mentions = marks.isEmpty ? nil : marks.map { ChatMention(memberID: $0.memberID.lowercased(), offset: $0.offset, length: $0.length) }

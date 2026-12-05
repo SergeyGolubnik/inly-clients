@@ -97,6 +97,10 @@
 "settings.appearance.picker" = "Theme";
 /* «Системная» — тема как в системе iPhone, AppAppearance+Display */
 "settings.appearance.system.title" = "System";
+/* Настройки → «Конфиденциальность в чатах»: переключатель превью ссылок (C-0053) */
+"settings.linkPreviews" = "Link previews";
+/* Пояснение под переключателем: ссылку открывает сам телефон, сайт видит IP (C-0053, ADR-073) */
+"settings.linkPreviews.hint" = "Your phone opens the link itself to build a preview: the site sees your IP address, Inly's server does not see the link.";
 /* Настройки → «Данные и хранилище» (Ф9b) */
 "settings.storage.title" = "Data and storage";
 /* Заголовок: автозагрузка вложений */
@@ -926,6 +930,12 @@
 "chat.header.online" = "online";
 /* Чат: шапка — был(а) в сети; аргумент — дата и время */
 "chat.header.lastSeen" = "last seen %@";
+/* Чат: превью ссылки — крестик на плашке над полем ввода (C-0053) */
+"chat.linkPreview.dismiss" = "Remove link preview";
+/* Чат: превью ссылки — плашка над полем ввода, пока страница грузится (C-0053) */
+"chat.linkPreview.loading" = "Loading preview…";
+/* Чат: превью ссылки — VoiceOver касания карточки в пузыре: открыть ссылку (C-0053) */
+"chat.linkPreview.open" = "Open link";
 /* Чат: меню — реакция */
 "chat.menu.react" = "React";
 /* Чат: меню — ответить */

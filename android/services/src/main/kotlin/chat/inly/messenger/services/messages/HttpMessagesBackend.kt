@@ -13,6 +13,7 @@ package chat.inly.messenger.services.messages
 import chat.inly.messenger.core.util.WallClock
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendEndpoint
 import chat.inly.messenger.services.backend.BackendResult
@@ -90,6 +91,7 @@ internal class HttpMessagesBackend(
         text: String,
         contactId: String,
         mentions: List<ChatMention>,
+        linkPreview: LinkPreview?,
     ): BackendResult<Unit> {
         // Тело правки.
         val body = BackendJson.format.encodeToString(EditRequestDto.serializer(), EditRequestDto(text))

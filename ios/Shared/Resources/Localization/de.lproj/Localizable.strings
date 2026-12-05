@@ -57,6 +57,8 @@
 "settings.appearance.light.title" = "Hell";
 "settings.appearance.picker" = "Design";
 "settings.appearance.system.title" = "System";
+"settings.linkPreviews" = "Linkvorschauen";
+"settings.linkPreviews.hint" = "Ihr Telefon öffnet den Link selbst, um die Vorschau zu erstellen: Die Website sieht Ihre IP-Adresse, der Inly-Server sieht den Link nicht.";
 "settings.storage.title" = "Daten und Speicher";
 "settings.storage.autoDownload" = "Automatisch laden";
 "settings.storage.photos" = "Fotos";
@@ -469,6 +471,9 @@
 "chat.header.typing" = "schreibt…";
 "chat.header.online" = "online";
 "chat.header.lastSeen" = "zuletzt online %@";
+"chat.linkPreview.dismiss" = "Linkvorschau entfernen";
+"chat.linkPreview.loading" = "Vorschau wird geladen…";
+"chat.linkPreview.open" = "Link öffnen";
 "chat.menu.react" = "Reagieren";
 "chat.menu.reply" = "Antworten";
 "chat.menu.forward" = "Weiterleiten";

@@ -28,4 +28,10 @@ public interface AttachmentPreparer {
 
     /** Голосовое из записи [recording] длиной [durationMs]; запись после копирования удаляется. */
     public suspend fun voice(recording: File, durationMs: Int): PrepareOutcome
+
+    /**
+     * Картинка превью ссылки (C-0053, ADR-073) из байтов [image]: JPEG ≤ [PhotoGeometry.LINK_SIDE] px по большей
+     * стороне и ≤ [PhotoGeometry.LINK_MAX_BYTES]; не вышло — без картинки.
+     */
+    public suspend fun linkImage(image: ByteArray): PrepareOutcome = PrepareOutcome.Failed(PrepareFailure.UNSUPPORTED)
 }

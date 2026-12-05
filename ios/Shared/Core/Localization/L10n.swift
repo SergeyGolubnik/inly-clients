@@ -53,6 +53,8 @@ enum L10n {
         "settings.appearance.light.title",
         "settings.appearance.picker",
         "settings.appearance.system.title",
+        "settings.linkPreviews",
+        "settings.linkPreviews.hint",
         "settings.storage.title",
         "settings.storage.autoDownload",
         "settings.storage.photos",
@@ -445,6 +447,9 @@ enum L10n {
         "chat.header.typing",
         "chat.header.online",
         "chat.header.lastSeen",
+        "chat.linkPreview.dismiss",
+        "chat.linkPreview.loading",
+        "chat.linkPreview.open",
         "chat.menu.react",
         "chat.menu.reply",
         "chat.menu.forward",
@@ -973,6 +978,12 @@ enum L10n {
         static var headerOnline: String { Localizer.string("chat.header.online") }
         /// Чат: шапка и строка чата — собеседник печатает (en: «typing…»)
         static var headerTyping: String { Localizer.string("chat.header.typing") }
+        /// Чат: превью ссылки — крестик на плашке над полем ввода (C-0053) (en: «Remove link preview»)
+        static var linkPreviewDismiss: String { Localizer.string("chat.linkPreview.dismiss") }
+        /// Чат: превью ссылки — плашка над полем ввода, пока страница грузится (C-0053) (en: «Loading preview…»)
+        static var linkPreviewLoading: String { Localizer.string("chat.linkPreview.loading") }
+        /// Чат: превью ссылки — VoiceOver касания карточки в пузыре: открыть ссылку (C-0053) (en: «Open link»)
+        static var linkPreviewOpen: String { Localizer.string("chat.linkPreview.open") }
         /// Чат: свайп — убрать в архив (en: «Archive»)
         static var listArchive: String { Localizer.string("chat.list.archive") }
         /// Список чатов: раздел «Архив» (en: «Archived»)
@@ -1775,6 +1786,10 @@ enum L10n {
         static var helpOnboarding: String { Localizer.string("settings.help.onboarding") }
         /// «Оценить Inly в App Store» — SettingsHelpSection (en: «Rate Inly on the App Store»)
         static var helpRateApp: String { Localizer.string("settings.help.rateApp") }
+        /// Настройки → «Конфиденциальность в чатах»: переключатель превью ссылок (C-0053) (en: «Link previews»)
+        static var linkPreviews: String { Localizer.string("settings.linkPreviews") }
+        /// Пояснение под переключателем: ссылку открывает сам телефон, сайт видит IP (C-0053, ADR-073) (en: «Your phone opens the link itself to build a preview: the site sees your IP address, Inl…»)
+        static var linkPreviewsHint: String { Localizer.string("settings.linkPreviews.hint") }
         /// Текст (en: «Auto-lock»).
         static var lockAutoLock: String { Localizer.string("settings.lock.autoLock") }
         /// Текст (en: «Face ID or Touch ID»).

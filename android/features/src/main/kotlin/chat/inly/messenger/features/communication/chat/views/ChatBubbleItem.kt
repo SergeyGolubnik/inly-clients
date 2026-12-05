@@ -3,8 +3,8 @@
  * Inly Android · Features · Общение · Чат · Вид
  *
  * Что делает: рисует одно сообщение ленты: имя отправителя группы, пузырь кита с цитатой, вложением, статусом,
- * подсветкой упоминаний (C-0052) и реакцией, сводку реакций участников группы; долгое касание открывает меню
- * с реакциями и действиями по правам сообщения.
+ * подсветкой упоминаний (C-0052), карточкой превью ссылки (C-0053) и реакцией, сводку реакций участников группы;
+ * долгое касание открывает меню с реакциями и действиями по правам сообщения.
  * Зачем: строка сообщения знает только свои данные и набор действий; лента и ViewModel ей не нужны.
  * Связи: ChatMessageRow, ChatMessageActions, ThumbnailDecoder; кит — InlyMessageBubble, InlyMessageMenu.
  */
@@ -12,11 +12,20 @@
 package chat.inly.messenger.features.communication.chat.views
 
 import android.text.format.Formatter
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,10 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -47,6 +60,8 @@ import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyOpacity
+import chat.inly.messenger.designsystem.tokens.InlyRadius
+import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTone
 import chat.inly.messenger.features.communication.chat.model.ChatAttachmentUi
@@ -112,6 +127,7 @@ internal fun ChatBubbleItem(
                 markdown = row.rendersMarkdown,
                 onLongClick = { menuOpen = true },
                 annotatedText = annotated,
+                linkPreview = { LinkPreviewSlot(row, fileOf) },
             )
             if (row.reactions.isNotEmpty()) ReactionChips(row.reactions)
         }
@@ -271,6 +287,17 @@ private fun rememberThumbnail(attachment: ChatAttachmentUi, fileOf: (String) -> 
     }.value
 }
 
+/**
+ * Карточка превью ссылки под текстом пузыря (C-0053): полоска акцента, сайт, заголовок, описание и картинка.
+ * Касание открывает ссылку в браузере.
+ */
+@Composable
+private fun LinkPreviewSlot(row: ChatMessageRow, fileOf: (String) -> File?) {
+    // Карточка нужна, только если ядро признало превью годным для текста.
+    val preview = row.linkPreview ?: return
+    LinkPreviewCard(preview, row.linkImage, fileOf)
+}
+
 /** Пункты меню сообщения по его правам; каждое действие сначала закрывает меню через [close]. */
 @Composable
 private fun rowMenu(
@@ -316,6 +343,86 @@ private fun rowMenu(
 
 /** Размер картинки вложения в ленте, пикселей по большей стороне. */
 private const val THUMBNAIL_SIDE = 640
+
+/**
+ * Карточка превью ссылки в пузыре: полоска акцента слева, сайт, заголовок, описание и картинка во всю ширину.
+ * Касание открывает ссылку в браузере телефона.
+ */
+@Composable
+private fun LinkPreviewCard(
+    preview: ChatMessageRow.ChatLinkPreviewUi,
+    image: ChatAttachmentUi?,
+    fileOf: (String) -> File?,
+) {
+    // Открытие ссылки — системным браузером.
+    val uriHandler = LocalUriHandler.current
+    // Палитра темы: акцент для полоски и сайта, вторичный цвет для описания.
+    val colors = InlyTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.chat_link_preview_open),
+            ) { uriHandler.openUri(preview.url) },
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs),
+    ) {
+        // Полоска цвета акцента слева — как у цитаты ответа.
+        Box(modifier = Modifier.width(InlySize.quoteBar).fillMaxHeight().background(colors.accent))
+        Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
+            // Сайт: мелким акцентом, как подпись цитаты.
+            InlyText(
+                text = preview.site.orEmpty(),
+                style = InlyTheme.typography.captionBold,
+                color = colors.accent,
+                maxLines = 1,
+            )
+            // Заголовок страницы: полужирным, не больше двух строк.
+            InlyText(text = preview.title, style = InlyTheme.typography.footnoteEmphasized, maxLines = 2)
+            preview.description?.let { text ->
+                // Описание страницы: вторичным цветом, не больше трёх строк.
+                InlyText(
+                    text = text,
+                    style = InlyTheme.typography.footnote,
+                    color = colors.textSecondary,
+                    maxLines = 3,
+                )
+            }
+            image?.let { picture -> LinkPreviewImage(picture, fileOf) }
+        }
+    }
+}
+
+/** Картинка карточки во всю ширину: миниатюра из папки вложений, пока её нет — заглушка как у фото. */
+@Composable
+private fun LinkPreviewImage(image: ChatAttachmentUi, fileOf: (String) -> File?) {
+    // Палитра темы: подложка заглушки.
+    val colors = InlyTheme.colors
+    // Пропорции кадра в пределах пузыря: вертикальные картинки не вытягивают ленту.
+    val aspect = (image.aspect ?: DEFAULT_LINK_ASPECT).coerceIn(InlySize.mediaMinAspect, InlySize.mediaMaxAspect)
+    // Миниатюра читается в фоне; пока её нет — подложка.
+    val thumbnail = rememberThumbnail(image, fileOf)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(aspect)
+            .clip(InlyRadius.bannerShape)
+            .background(colors.controlFill),
+    ) {
+        thumbnail?.let { picture ->
+            Image(
+                bitmap = picture,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
+
+/** Пропорции карточки без известного кадра: как у прямоугольной миниатюры. */
+private const val DEFAULT_LINK_ASPECT = 1.9f
 
 @InlyPreviews
 @Composable

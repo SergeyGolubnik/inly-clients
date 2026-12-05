@@ -20,6 +20,7 @@ import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
 import chat.inly.messenger.features.communication.chat.presentation.ChatTimelineBuilder
 import chat.inly.messenger.features.communication.chat.presentation.RowContext
 import chat.inly.messenger.features.communication.chat.presentation.TimelineMarks
+import chat.inly.messenger.features.communication.chat.presentation.hostOf
 import chat.inly.messenger.features.communication.chat.presentation.snippet
 import chat.inly.messenger.features.communication.chat.presentation.title
 import chat.inly.messenger.features.communication.groups.memberCountText
@@ -87,6 +88,39 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             playback = inputs.playback,
             // Меня удалили из группы: писать некуда, история остаётся.
             hidesComposer = groupId != null && group == null,
+            linkPreviewBar = linkPreviewBar(inputs.local),
+        )
+    }
+
+    /**
+     * Плашка превью ссылки над полем ввода (C-0053): готовый черновик, загрузка или ничего. При правке превью нет:
+     * оно относится к новому сообщению.
+     */
+    private fun linkPreviewBar(local: ChatLocal): ChatUiState.LinkPreviewBar? {
+        if (local.editingId != null) return null
+        // Готовый черновик: заголовок, сайт и картинка из него.
+        local.linkDraft?.let { draft ->
+            // Поля превью и хост ссылки, если сайт не указан.
+            val preview = draft.preview
+            val host = hostOf(preview.url)
+            return ChatUiState.LinkPreviewBar(
+                url = preview.url,
+                title = preview.title?.takeIf(String::isNotBlank) ?: preview.site ?: host,
+                site = preview.site?.takeIf(String::isNotBlank) ?: host,
+                imageFile = draft.image?.localFile,
+                loading = false,
+            )
+        }
+        // Идёт загрузка: хост ссылки вместо заголовка и сайта.
+        val loadingUrl = local.linkLoadingUrl ?: return null
+        // Хост загружаемой ссылки: его видно, пока нет заголовка.
+        val host = hostOf(loadingUrl)
+        return ChatUiState.LinkPreviewBar(
+            url = loadingUrl,
+            title = host,
+            site = host,
+            imageFile = null,
+            loading = true,
         )
     }
 

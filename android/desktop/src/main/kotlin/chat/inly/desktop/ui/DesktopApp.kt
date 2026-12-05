@@ -65,6 +65,9 @@ fun DesktopApp(
     // Поиск по чатам и сообщениям (C-0045).
     var query by remember { mutableStateOf("") }
     val focusMessage by state.focusMessage.collectAsState()
+    // Превью ссылки в поле ввода (C-0053).
+    val linkPreview by state.linkPreview.collectAsState()
+    val linkLoading by state.linkLoading.collectAsState()
     // Закрепы сообщений по чатам (C-0056).
     val pinnedMessages by state.pinnedMessages.collectAsState()
     val selected by state.selected.collectAsState()
@@ -161,7 +164,10 @@ fun DesktopApp(
                     messages = selected?.let { id -> messages.messages(id) }.orEmpty(),
                     onSend = state::send,
                     initialDraft = selected?.let { id -> state.drafts.value[id] }.orEmpty(),
-                    onDraftChange = { text -> selected?.let { id -> state.setDraft(id, text) } },
+                    onDraftChange = { text ->
+                        selected?.let { id -> state.setDraft(id, text) }
+                        state.onComposerText(text)
+                    },
                     onAttach = state::sendFile,
                     onOpenAttachment = state::openAttachment,
                     onDownload = state::download,
@@ -183,6 +189,10 @@ fun DesktopApp(
                     mentionCandidates = state::mentionCandidates,
                     onSendMentions = { text, mentions -> state.send(text, mentions) },
                     myMemberId = selectedGroup?.group?.myMemberId,
+                    linkPreview = linkPreview,
+                    linkLoading = linkLoading,
+                    onDismissLinkPreview = state::dismissLinkPreview,
+                    onOpenLink = state::openInBrowser,
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -16,10 +16,11 @@ extension MessagesService {
     // MARK: - Отправка
 
     /// Отправляет текст контакту; nil — принято сервером, иначе отказ (сообщение остаётся в ленте «не отправлено»).
-    /// `mentions` — упоминания участников группы в `text` (C-0052; смещения — в необрезанном тексте).
+    /// `mentions` — упоминания участников группы в `text` (C-0052; смещения — в необрезанном тексте);
+    /// `linkPreview` — превью первой ссылки без картинки (C-0053).
     @discardableResult
     func send(text: String, to contactID: String, replyTo: String? = nil, forwarded: Bool = false,
-              mentions: [ChatMention] = []) async -> MessageFailure? {
+              mentions: [ChatMention] = [], linkPreview: LinkPreview? = nil) async -> MessageFailure? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         // Ключ идемпотентности — он же id до ответа сервера.
@@ -30,6 +31,10 @@ extension MessagesService {
         if GroupChat.groupID(contactID) != nil {
             let marks = ChatMention.valid(trimmed, ChatMention.shifted(mentions, by: ChatMention.leadingTrim(text)))
             message.mentions = marks.isEmpty ? nil : marks
+        }
+        if var preview = linkPreview, preview.fits(trimmed) {
+            preview.image = false
+            message.linkPreview = preview
         }
         store.insert(message)
         store.setDraft("", for: contactID)
@@ -64,14 +69,18 @@ extension MessagesService {
     }
 
     /// Отправляет вложение (файл уже в папке вложений) с подписью; nil — принято сервером, иначе «не отправлено».
+    /// `linkPreview` с `image` — вложение и есть картинка превью ссылки из подписи (C-0053, ADR-073).
     @discardableResult
-    func send(attachment: ChatAttachment, caption: String, to contactID: String, replyTo: String? = nil, forwarded: Bool = false) async -> MessageFailure? {
+    func send(attachment: ChatAttachment, caption: String, to contactID: String, replyTo: String? = nil, forwarded: Bool = false,
+              linkPreview: LinkPreview? = nil) async -> MessageFailure? {
         let trimmed = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         // Ключ идемпотентности — он же id до ответа сервера.
         let clientID = UUID().uuidString.lowercased()
-        store.insert(ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true, text: trimmed.isEmpty ? nil : trimmed,
-                                 replyTo: replyTo, forwarded: forwarded, createdAt: now(), delivery: .sending,
-                                 attachment: attachment))
+        var message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
+                                  text: trimmed.isEmpty ? nil : trimmed, replyTo: replyTo, forwarded: forwarded, createdAt: now(),
+                                  delivery: .sending, attachment: attachment)
+        if let linkPreview, linkPreview.fits(message.text) { message.linkPreview = linkPreview }
+        store.insert(message)
         return await deliver(clientID: clientID, contactID: contactID)
     }
 
@@ -84,6 +93,7 @@ extension MessagesService {
                                        replyTo: message.replyTo, forwarded: message.forwarded)
         outgoing.mentions = message.displayMentions
         outgoing.mentionIDs = mentionIDs(message)
+        outgoing.linkPreview = message.displayLinkPreview
         do {
             if message.attachment != nil { outgoing.attachmentID = try await uploadAttachment(clientID: clientID, contactID: contactID) }
             let sent = try await backend.send(outgoing)
@@ -130,11 +140,14 @@ extension MessagesService {
               message.delivery == .sent, !message.deleted, trimmed != message.text else { return nil }
         // Упоминания переезжают в новый текст, если их «@Имя» в нём осталось (C-0052).
         let mentions = ChatMention.carried(old: message.text, new: trimmed, message.mentions)
+        // Превью остаётся, только если первая ссылка та же (C-0053): правка вложение не меняет.
+        let preview = message.linkPreview.flatMap { LinkPreview.firstLink(trimmed) == $0.url ? $0 : nil }
         do {
-            try await backend.edit(id: message.id, text: trimmed, contactID: contactID, mentions: mentions)
+            try await backend.edit(id: message.id, text: trimmed, contactID: contactID, mentions: mentions, linkPreview: preview)
             store.update(id: message.id, contactID: contactID) {
                 $0.text = trimmed
                 $0.editedAt = self.now()
+                $0.linkPreview = preview
                 $0.mentions = mentions.isEmpty ? nil : mentions
             }
             return nil

@@ -30,6 +30,8 @@ struct OutgoingMessage: Equatable {
     var mentions: [ChatMention] = []
     /// Группа: открытый `mentions` запроса — упомянутые и автор `reply_to` (ADR-072).
     var mentionIDs: [String] = []
+    /// Превью ссылки (C-0053) — в шифрованное содержимое (`lp`).
+    var linkPreview: LinkPreview?
 
     /// JSON-тело запроса.
     var body: [String: Any] {

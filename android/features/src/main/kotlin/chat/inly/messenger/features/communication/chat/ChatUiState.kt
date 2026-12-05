@@ -47,6 +47,7 @@ import kotlinx.collections.immutable.persistentListOf
  * @property scrollRequest id строки, к которой прокрутить ленту.
  * @property playback проигрывание голосового.
  * @property hidesComposer композера нет: меня удалили из группы, история только для чтения.
+ * @property linkPreviewBar плашка превью ссылки над полем ввода (C-0053); `null` — плашки нет.
  */
 @Immutable
 public data class ChatUiState(
@@ -71,6 +72,7 @@ public data class ChatUiState(
     val scrollRequest: String? = null,
     val playback: VoicePlayback = VoicePlayback(),
     val hidesComposer: Boolean = false,
+    val linkPreviewBar: LinkPreviewBar? = null,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -211,4 +213,22 @@ public data class ChatUiState(
      */
     @Immutable
     public data class Viewer(val kind: AttachmentKind, val fileName: String)
+
+    /**
+     * Плашка превью ссылки над полем ввода (C-0053, ADR-073).
+     *
+     * @property url ссылка ровно как в тексте: по ней же решается, уходит ли превью с сообщением.
+     * @property title заголовок страницы; при загрузке — хост ссылки.
+     * @property site сайт или хост ссылки.
+     * @property imageFile имя файла картинки превью в папке вложений; `null` — картинки нет или она ещё грузится.
+     * @property loading страница ещё загружается: вместо картинки кольцо, вместо заголовка «Загрузка превью…».
+     */
+    @Immutable
+    public data class LinkPreviewBar(
+        val url: String,
+        val title: String,
+        val site: String,
+        val imageFile: String?,
+        val loading: Boolean,
+    )
 }

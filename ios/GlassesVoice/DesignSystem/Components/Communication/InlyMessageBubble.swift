@@ -62,6 +62,8 @@ struct InlyMessageBubble: View {
     var onVoiceSpeed: () -> Void = {}
     /// Текст с готовыми отрезками стиля (подсветка упоминаний, C-0052); важнее `rendersMarkdown`.
     var attributedText: AttributedString?
+    /// Карточка под текстом (превью ссылки, C-0053); `nil` — без неё. Готовая вью от экрана: кит не знает про ссылки.
+    var linkCard: AnyView?
 
     /// Направление интерфейса: хвостик своего пузыря — у правого края, при ar/he — у левого.
     @Environment(\.layoutDirection) private var layoutDirection
@@ -129,6 +131,11 @@ struct InlyMessageBubble: View {
                     // Направление письма без растяжения на всю ширину (пузырь — по тексту, 15.10).
                     .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
                     .textSelection(.enabled)
+                    .padding(.horizontal, captionInset)
+            }
+            if let linkCard {
+                // Карточка превью ссылки: под текстом, во всю ширину пузыря (C-0053).
+                linkCard
                     .padding(.horizontal, captionInset)
             }
             HStack(spacing: InlySpacing.xxs) {

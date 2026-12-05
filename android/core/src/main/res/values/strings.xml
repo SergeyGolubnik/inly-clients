@@ -631,6 +631,12 @@
     <string name="chats_mention_badge">Mention</string>
     <!-- Поле ввода группы: список подсказок «@» (озвучивается TalkBack) -->
     <string name="chat_mention_suggestions">Group members</string>
+    <!-- Плашка превью ссылки над полем ввода: крестик «убрать» (озвучивается TalkBack, C-0053) -->
+    <string name="chat_link_preview_dismiss">Remove link preview</string>
+    <!-- Плашка превью ссылки: страница ещё загружается -->
+    <string name="chat_link_preview_loading">Loading preview…</string>
+    <!-- Карточка превью в пузыре: действие касания (озвучивается TalkBack, C-0053) -->
+    <string name="chat_link_preview_open">Open link</string>
     <!-- Пуш сервера «Новое сообщение» (loc-key, без имени и текста) -->
     <string name="push_message_new">New message in Inly</string>
     <!-- Пуш сервера «Вас упомянули»: сообщение группы с упоминанием меня (C-0052) -->
@@ -687,6 +693,10 @@
     <string name="communication_settings_readReceiptsFooter">If you turn this off, others won’t see that you read their messages, and you won’t see that they read yours.</string>
     <!-- Конфиденциальность: настройки не загрузились или не сохранились -->
     <string name="communication_settings_privacyFailed">Settings are unavailable — check the connection and try again.</string>
+    <!-- Настройки: «Превью ссылок» — карточки ссылок в сообщениях (C-0053) -->
+    <string name="settings_link_previews">Link previews</string>
+    <!-- Настройки: пояснение — превью строит телефон, сервер Inly ссылку не видит -->
+    <string name="settings_link_previews_hint">Your phone opens the link itself to build a preview: the site sees your IP address, Inly’s server does not see the link.</string>
     <!-- Вкладка и заголовок списка чатов (как в WhatsApp; владелец 15.10) -->
     <string name="chat_list_title">Chats</string>
     <!-- Список чатов: кнопка «+» (меню «Добавить контакт» / «Позвонить по ссылке») -->

@@ -35,6 +35,9 @@ public interface ChatPreferences {
     /** Меняет правила автозагрузки. */
     public fun setAutoDownload(policy: AutoDownloadPolicy)
 
+    /** Включает или выключает превью ссылок при отправке (C-0053). */
+    public fun setLinkPreviews(on: Boolean)
+
     /** Убирает данные чата [contactId]: чат очищен или контакт удалён. */
     public fun forget(contactId: String)
 

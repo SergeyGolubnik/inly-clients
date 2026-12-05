@@ -74,6 +74,10 @@ struct ChatMessageRow: Identifiable, Equatable {
     var canReact: Bool
     /// Вложение для пузыря (Ф9b); миниатюру и проигрывание добавляет модель экрана.
     var attachment: InlyAttachmentModel?
+    /// Превью ссылки для карточки под текстом (C-0053); nil — превью нет.
+    let linkPreview: LinkPreview?
+    /// Картинка превью ссылки — та же модель, что у фото: рисуется карточкой, а не фото-пузырём.
+    var linkImage: InlyAttachmentModel?
     /// Файл вложения на телефоне (миниатюра, просмотр); nil — нет.
     let attachmentFile: String?
     /// Вид вложения.
@@ -129,7 +133,11 @@ struct ChatMessageRow: Identifiable, Equatable {
             footnote = nil
             footnoteIsError = false
         }
-        attachment = message.deleted ? nil : message.attachment?.model
+        // Превью ссылки: карточка под текстом; картинка превью — её часть, а не фото-пузырь (C-0053).
+        let isLinkImage = !message.deleted && message.attachmentIsLinkImage
+        linkPreview = message.deleted ? nil : message.displayLinkPreview
+        linkImage = isLinkImage ? message.attachment?.model : nil
+        attachment = message.deleted || isLinkImage ? nil : message.attachment?.model
         attachmentFile = message.deleted ? nil : message.attachment?.localFile
         attachmentKind = message.deleted ? nil : message.attachment?.kind
         // Упоминания: годные для текста (удалённое — без них) и упоминание меня.

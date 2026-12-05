@@ -259,6 +259,7 @@ struct ContactChatScreen: View {
                     .padding(.horizontal, InlySpacing.chatSideInset)
             }
             if viewModel.canWrite {
+                linkPreviewBar
                 mentionSuggestions
                 InlyComposer(text: $viewModel.composerText, prompt: viewModel.composerPrompt, sendLabel: L10n.Chat.composerSend,
                              canSend: viewModel.canSend, accessoryTitle: viewModel.accessoryTitle, accessoryText: viewModel.accessoryText,
@@ -281,6 +282,48 @@ struct ContactChatScreen: View {
                     .padding(.bottom, InlySpacing.s + InlySpacing.bottomControls)
                     .background(InlyColor.screenBackground)
             }
+        }
+    }
+
+    /// Плашка превью ссылки над полем ввода (C-0053): миниатюра, заголовок, сайт и крестик.
+    @ViewBuilder
+    private var linkPreviewBar: some View {
+        if let bar = viewModel.linkPreviewBar {
+            HStack(spacing: InlySpacing.s) {
+                // Миниатюра картинки превью; пока страница грузится — кольцо.
+                ZStack {
+                    if bar.loading {
+                        ProgressView()
+                    } else if let image = viewModel.linkThumbnail(bar.imageFile) {
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: InlySize.avatar, height: InlySize.avatar).clipped()
+                    }
+                }
+                .frame(width: InlySize.avatar, height: InlySize.avatar)
+                .background(InlyColor.surfaceCardStroke)
+                .clipShape(RoundedRectangle(cornerRadius: InlyRadius.languageChip))
+                VStack(alignment: .leading, spacing: InlySpacing.xxxs) {
+                    // Заголовок одной строкой (пока грузится — «Загрузка превью…», без заголовка — ссылка).
+                    Text(bar.title ?? (bar.loading ? L10n.Chat.linkPreviewLoading : bar.url))
+                        .inlyFont(.subheadlineEmphasized)
+                        .foregroundStyle(InlyColor.textPrimary)
+                        .lineLimit(1)
+                    if let site = bar.site {
+                        Text(site)
+                            .inlyFont(.caption)
+                            .foregroundStyle(InlyColor.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Крестик: превью этой ссылки больше не строится.
+                InlyIconButton(symbol: InlySymbol.close, accessibilityLabel: L10n.Chat.linkPreviewDismiss, style: .muted,
+                               action: viewModel.dismissLinkPreview)
+            }
+            .padding(.horizontal, InlySpacing.l)
+            .padding(.vertical, InlySpacing.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(InlyColor.surfaceCard)
         }
     }
 

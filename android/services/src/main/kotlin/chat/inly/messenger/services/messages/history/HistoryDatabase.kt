@@ -17,11 +17,16 @@ import androidx.room.RoomDatabase
 /** База истории чатов на телефоне. */
 // Версия 2 (C-0051): поля сообщений групп — sender_member_id, sender_name, member_reactions
 // (новые колонки, без потерь). Версия 3 (C-0052): колонка mentions — упоминания группы.
+// Версия 4 (C-0053): колонка link_preview — превью ссылки.
 @Database(
     entities = [MessageRow::class, MetaRow::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 internal abstract class HistoryDatabase : RoomDatabase() {
     /** Запросы к истории. */

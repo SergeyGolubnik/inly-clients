@@ -67,6 +67,8 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var memberReactions: [String: String]?
     /// Группа (C-0052): упоминания участников в тексте (`m`, ADR-072); nil — нет.
     var mentions: [ChatMention]?
+    /// Превью первой ссылки текста (`lp`, C-0053, ADR-073); `image` — картинка превью в `attachment`.
+    var linkPreview: LinkPreview?
 
     /// Текст для показа; nil — сообщение удалено у всех.
     var displayText: String? {
@@ -75,6 +77,15 @@ struct ChatMessage: Identifiable, Equatable, Codable {
 
     /// Упоминания, годные для текущего текста (удалённое — без упоминаний).
     var displayMentions: [ChatMention] { ChatMention.valid(displayText, mentions) }
+
+    /// Превью ссылки, годное для текущего текста (удалённое и после правки без этой ссылки — без превью).
+    var displayLinkPreview: LinkPreview? {
+        guard let linkPreview, linkPreview.fits(displayText) else { return nil }
+        return linkPreview
+    }
+
+    /// Вложение — картинка превью ссылки, а не фото: рисуется карточкой превью.
+    var attachmentIsLinkImage: Bool { displayLinkPreview?.image == true && attachment != nil }
 
     /// В тексте упомянут участник `memberID`.
     func mentions(_ memberID: String?) -> Bool {

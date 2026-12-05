@@ -15,6 +15,7 @@ import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.services.e2e.LinkPreviewDto
 import chat.inly.messenger.services.e2e.MentionDto
 import kotlinx.serialization.Serializable
 
@@ -141,6 +142,7 @@ internal data class StoredMessage(
     val senderName: String? = null,
     val memberReactions: Map<String, String> = emptyMap(),
     val mentions: List<MentionDto> = emptyList(),
+    val linkPreview: LinkPreviewDto? = null,
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -171,6 +173,7 @@ internal data class StoredMessage(
         senderName = senderName,
         memberReactions = memberReactions,
         mentions = mentions.map { it.model() },
+        linkPreview = linkPreview?.model(),
     )
 
     /** Запись сообщения из модели. */
@@ -210,6 +213,7 @@ internal data class StoredMessage(
             senderName = model.senderName,
             memberReactions = model.memberReactions,
             mentions = MentionDto.of(model.mentions).orEmpty(),
+            linkPreview = model.linkPreview?.let(LinkPreviewDto::of),
         )
     }
 }

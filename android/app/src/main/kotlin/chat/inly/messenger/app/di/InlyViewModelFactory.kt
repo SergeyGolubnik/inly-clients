@@ -93,7 +93,7 @@ internal object InlyViewModelFactory {
 
     /** ViewModel разделов Настроек «Звонки» и «Сообщения» (блок J): приватность, хранилище, настройки общения. */
     private fun InitializerViewModelFactoryBuilder.settingsCommunicationViewModels(container: AppContainer) {
-        initializer { ChatPrivacyViewModel(container.services.messagePrivacy) }
+        initializer { ChatPrivacyViewModel(container.services.messagePrivacy, container.services.chat.preferences) }
         initializer { StorageViewModel(container.services.chat) }
         initializer { SettingsCommunicationViewModel(container.services.communicationSettings) }
         initializer { LinkedDevicesViewModel(container.services.linkedDevices) }

@@ -56,6 +56,8 @@
 "settings.appearance.light.title" = "Светлая";
 "settings.appearance.picker" = "Тема";
 "settings.appearance.system.title" = "Системная";
+"settings.linkPreviews" = "Превью ссылок";
+"settings.linkPreviews.hint" = "Превью строит ваш телефон, сам открывая ссылку: сайт видит ваш IP-адрес, сервер Inly ссылку не видит.";
 "settings.storage.title" = "Данные и хранилище";
 "settings.storage.autoDownload" = "Автозагрузка";
 "settings.storage.photos" = "Фото";
@@ -470,6 +472,9 @@
 "chat.header.typing" = "печатает…";
 "chat.header.online" = "в сети";
 "chat.header.lastSeen" = "был(а) %@";
+"chat.linkPreview.dismiss" = "Убрать превью ссылки";
+"chat.linkPreview.loading" = "Загрузка превью…";
+"chat.linkPreview.open" = "Открыть ссылку";
 "chat.menu.react" = "Реакция";
 "chat.menu.reply" = "Ответить";
 "chat.menu.forward" = "Переслать";

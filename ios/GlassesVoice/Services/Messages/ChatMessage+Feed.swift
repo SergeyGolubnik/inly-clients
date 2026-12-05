@@ -20,6 +20,7 @@ extension ChatMessage {
                   replyTo: item.replyTo, forwarded: item.forwarded, createdAt: item.createdAt)
         attachment = item.attachment?.attachment
         mentions = item.mentions
+        linkPreview = item.linkPreview
         apply(item)
     }
 
@@ -42,10 +43,12 @@ extension ChatMessage {
             text = nil
             attachment = nil
             mentions = nil
+            linkPreview = nil
         } else if text == stub, !placeholder {
             // Была заглушка — пришёл новый конверт: текст и настоящее вложение вместо заглушки.
             text = item.text
             mentions = item.mentions
+            linkPreview = item.linkPreview
             attachment = item.attachment?.attachment
             attachment?.serverID = item.attachment?.id
             attachment?.available = item.attachment?.available ?? false
@@ -60,6 +63,7 @@ extension ChatMessage {
             // Чужое изменено (или пришло впервые) или своё с другого моего устройства (C-0042, ADR-056): новый текст.
             text = body
             mentions = item.mentions
+            linkPreview = item.linkPreview
         }
         editedAt = item.editedAt
         deliveredAt = item.deliveredAt ?? deliveredAt
@@ -83,6 +87,7 @@ extension ChatMessage {
         result.text = copy.text
         result.attachment = copy.attachment
         result.mentions = copy.mentions
+        result.linkPreview = copy.linkPreview
         if result.senderName == nil { result.senderName = copy.senderName }
         if result.memberReactions?.isEmpty ?? true { result.memberReactions = copy.memberReactions }
         return result

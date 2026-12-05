@@ -3,8 +3,9 @@
  * Inly Android · Настройки · Конфиденциальность в чатах · Экран
  *
  * Что делает: экран «Конфиденциальность в чатах»: переключатели «Прочитано» и «Был в сети», каждый с пояснением
- * простыми словами; отказ сервера — строкой над ними.
+ * простыми словами, и локальный «Превью ссылок» (C-0053); отказ сервера — строкой над ними.
  * Зачем: приватность сообщений меняется в приложении, в любой момент; выключение взаимное, это сказано в подсказке.
+ * Превью ссылок строится на телефоне, поэтому переключатель работает и без ответа сервера.
  * Связи: ChatPrivacyViewModel; кит — InlySheetScaffold, InlyCard, InlySwitchRow, InlyStatusText; открывает AppRoot.
  * Аналог на iOS — ChatPrivacyScreen.swift.
  */
@@ -28,8 +29,13 @@ import chat.inly.messenger.designsystem.components.text.InlyStatusText
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.models.messages.AutoDownloadPolicy
+import chat.inly.messenger.services.messages.ChatPreferences
+import chat.inly.messenger.services.messages.ChatPrefs
 import chat.inly.messenger.services.messages.MessagePrivacy
 import chat.inly.messenger.services.messages.MessagePrivacyService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** Экран «Конфиденциальность в чатах»; [onBack] закрывает его. */
 @Composable
@@ -41,6 +47,7 @@ public fun ChatPrivacyScreen(viewModel: ChatPrivacyViewModel, onBack: () -> Unit
         state = state,
         onReadReceipts = viewModel::onReadReceipts,
         onLastSeen = viewModel::onLastSeen,
+        onLinkPreviews = viewModel::onLinkPreviews,
         onBack = onBack,
         modifier = modifier,
     )
@@ -52,6 +59,7 @@ internal fun ChatPrivacyContent(
     state: ChatPrivacyUiState,
     onReadReceipts: (Boolean) -> Unit,
     onLastSeen: (Boolean) -> Unit,
+    onLinkPreviews: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -77,8 +85,36 @@ internal fun ChatPrivacyContent(
                 subtitle = stringResource(R.string.communication_settings_lastSeenFooter),
                 enabled = state.isReady,
             )
+            // Превью ссылок — локальная настройка: работает и без ответа сервера.
+            InlySwitchRow(
+                title = stringResource(R.string.settings_link_previews),
+                checked = state.linkPreviews,
+                onCheckedChange = onLinkPreviews,
+                subtitle = stringResource(R.string.settings_link_previews_hint),
+            )
         }
     }
+}
+
+/** Настройки чатов для превью: значения по умолчанию, ничего не сохраняют. */
+private val PREVIEW_CHAT_PREFS: ChatPreferences = object : ChatPreferences {
+    override val prefs: StateFlow<ChatPrefs> = MutableStateFlow(ChatPrefs(isLoaded = true))
+
+    override fun setDraft(contactId: String, text: String) = Unit
+
+    override fun setPinnedMessage(contactId: String, messageId: String, pinned: Boolean) = Unit
+
+    override fun clearPinnedMessages(contactId: String) = Unit
+
+    override fun setPinnedChat(contactId: String, pinned: Boolean): Boolean = false
+
+    override fun setArchivedChat(contactId: String, archived: Boolean) = Unit
+
+    override fun setAutoDownload(policy: AutoDownloadPolicy) = Unit
+
+    override fun setLinkPreviews(on: Boolean) = Unit
+
+    override fun forget(contactId: String) = Unit
 }
 
 @InlyPreviews
@@ -94,6 +130,7 @@ private fun ChatPrivacyScreenPreview() {
                         override suspend fun update(readReceipts: Boolean?, lastSeen: Boolean?): MessagePrivacy =
                             MessagePrivacy(readReceipts ?: true, lastSeen ?: true)
                     },
+                    PREVIEW_CHAT_PREFS,
                 )
             },
             onBack = {},
@@ -109,6 +146,7 @@ private fun ChatPrivacyContentPreview() {
             state = ChatPrivacyUiState(isReady = true, lastSeen = false),
             onReadReceipts = {},
             onLastSeen = {},
+            onLinkPreviews = {},
             onBack = {},
         )
     }
@@ -122,6 +160,7 @@ private fun ChatPrivacyContentFailedPreview() {
             state = ChatPrivacyUiState(error = UiText.Res(R.string.communication_settings_privacyFailed)),
             onReadReceipts = {},
             onLastSeen = {},
+            onLinkPreviews = {},
             onBack = {},
         )
     }

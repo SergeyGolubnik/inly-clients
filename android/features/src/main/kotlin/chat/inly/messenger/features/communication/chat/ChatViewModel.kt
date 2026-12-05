@@ -150,6 +150,7 @@ public class ChatViewModel(
         deps.player.stop()
         deps.messages.openChat(null)
         if (local.value.editingId == null) deps.chatPrefs.setDraft(contactId, local.value.composerText)
+        composer.onLeave()
     }
 
     /**

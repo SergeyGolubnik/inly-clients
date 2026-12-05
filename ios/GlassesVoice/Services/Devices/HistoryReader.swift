@@ -95,6 +95,10 @@ enum HistoryReader {
         if let marks = (object["mentions"] as? [[String: Any]])?.compactMap(ChatMention.init(json:)), !marks.isEmpty {
             message.mentions = marks
         }
+        if let preview = object["link_preview"] as? [String: Any],
+           let data = try? JSONSerialization.data(withJSONObject: preview) {
+            message.linkPreview = try? JSONDecoder().decode(LinkPreview.self, from: data)
+        }
         return message
     }
 

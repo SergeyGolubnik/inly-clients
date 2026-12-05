@@ -17,6 +17,7 @@ import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
@@ -294,5 +295,18 @@ class MessageSenderTest {
         assertEquals(listOf(ChatMention("m-bob", 0, 5)), rig.store.messages(group).last().mentions)
         assertTrue(rig.backend.sent.last().mentions.isEmpty())
         assertTrue(rig.backend.sent.last().mentionIds.isEmpty())
+    }
+
+    /** Превью ссылки (C-0053): годное уходит без картинки у текста, с картинкой — у вложения; без ссылки — нет. */
+    @Test
+    fun linkPreviewGoesWithMessageOnlyWhenTextHasLink() = runTest(dispatcher) {
+        val preview = LinkPreview("https://example.org/a", "Заголовок", image = true)
+
+        rig.service.send("смотри https://example.org/a", CHAT, linkPreview = preview)
+        rig.service.send("ссылку стёр", CHAT, linkPreview = preview)
+
+        assertEquals(preview.copy(image = false), rig.backend.sent[0].linkPreview)
+        assertNull(rig.backend.sent[1].linkPreview)
+        assertEquals(preview.copy(image = false), rig.store.messages(CHAT).first().linkPreview)
     }
 }

@@ -69,7 +69,9 @@ public class ChatMessageDialogs internal constructor(private val ctx: ChatContex
         ctx.update { it.copy(forwardTarget = null) }
         ctx.scope.launch {
             // Отказ пересылки: вложение или текст.
-            val failure = if (message.attachment != null) {
+            // Картинка превью ссылки без файла на телефоне — пересылается текст с превью без картинки (C-0053).
+            val linkImageMissing = message.attachmentIsLinkImage && message.attachment?.localFile == null
+            val failure = if (message.attachment != null && !linkImageMissing) {
                 forwardAttachment(message, targetId)
             } else {
                 forwardText(message, targetId)
@@ -80,12 +82,20 @@ public class ChatMessageDialogs internal constructor(private val ctx: ChatContex
 
     /** Пересылает текст сообщения [message] контакту [targetId]. */
     private suspend fun forwardText(message: ChatMessage, targetId: String) =
-        message.displayText?.let { ctx.deps.messages.send(it, targetId, forwarded = true) }
+        message.displayText?.let {
+            ctx.deps.messages.send(it, targetId, forwarded = true, linkPreview = message.displayLinkPreview)
+        }
 
     /** Пересылает вложение сообщения [message]: файл копируется, подпись остаётся; нет файла — пересылать нечего. */
     private suspend fun forwardAttachment(message: ChatMessage, targetId: String) =
         copyOf(message.attachment)?.let { copy ->
-            ctx.deps.messages.sendAttachment(copy, message.text.orEmpty(), targetId, forwarded = true)
+            ctx.deps.messages.sendAttachment(
+                copy,
+                message.text.orEmpty(),
+                targetId,
+                forwarded = true,
+                linkPreview = message.displayLinkPreview,
+            )
         }
 
     /** Копия вложения с новым файлом в папке вложений; `null` — файла нет на телефоне. */

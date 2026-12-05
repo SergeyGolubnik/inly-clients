@@ -340,6 +340,9 @@
     <string name="chat_preview_draft">Черновик: %1$s</string>
     <string name="chats_mention_badge">Упоминание</string>
     <string name="chat_mention_suggestions">Участники группы</string>
+    <string name="chat_link_preview_dismiss">Убрать превью ссылки</string>
+    <string name="chat_link_preview_loading">Загрузка превью…</string>
+    <string name="chat_link_preview_open">Открыть ссылку</string>
     <string name="push_message_new">Новое сообщение в Inly</string>
     <string name="push_mention_new">Вас упомянули в группе</string>
     <string name="push_message_reply">Ответить</string>
@@ -368,6 +371,8 @@
     <string name="communication_settings_readReceipts">Отчёты о прочтении</string>
     <string name="communication_settings_readReceiptsFooter">Если выключить, собеседники не увидят, что ты прочитал(а) их сообщения, а ты — что они прочитали твои.</string>
     <string name="communication_settings_privacyFailed">Настройки недоступны — проверь связь и попробуй ещё раз.</string>
+    <string name="settings_link_previews">Превью ссылок</string>
+    <string name="settings_link_previews_hint">Превью строит ваш телефон, сам открывая ссылку: сайт видит ваш IP-адрес, сервер Inly ссылку не видит.</string>
     <string name="chat_list_title">Чаты</string>
     <string name="chat_list_newChat">Новый чат</string>
     <string name="communication_settings_photoChoose">Выбрать фото</string>
