@@ -571,6 +571,9 @@ internal data class HistoryMessage(
     @SerialName("reaction_mine") val reactionMine: String? = null,
     @SerialName("reaction_peer") val reactionPeer: String? = null,
     val attachment: HistoryAttachment? = null,
+    @SerialName("sender_member_id") val senderMemberId: String? = null,
+    @SerialName("sender_name") val senderName: String? = null,
+    @SerialName("member_reactions") val memberReactions: Map<String, String>? = null,
 ) {
     fun toModel(contactId: String): ChatMessage? {
         if (id.isBlank()) return null
@@ -591,6 +594,9 @@ internal data class HistoryMessage(
             reactionPeer = reactionPeer,
             delivery = MessageDelivery.SENT,
             attachment = attachment?.toModel(),
+            senderMemberId = senderMemberId?.lowercase(),
+            senderName = senderName,
+            memberReactions = memberReactions.orEmpty().mapKeys { it.key.lowercase() },
         )
     }
 
@@ -610,6 +616,9 @@ internal data class HistoryMessage(
             reactionMine = message.reactionMine,
             reactionPeer = message.reactionPeer,
             attachment = message.attachment?.let(HistoryAttachment::of),
+            senderMemberId = message.senderMemberId,
+            senderName = message.senderName,
+            memberReactions = message.memberReactions.takeIf { it.isNotEmpty() },
         )
     }
 }

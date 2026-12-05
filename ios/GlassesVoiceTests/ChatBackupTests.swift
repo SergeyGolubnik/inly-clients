@@ -111,6 +111,87 @@ final class ChatBackupTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: target.url(for: local)), photo)
     }
 
+    /// Векторы между платформами (F23 С1, protocol/vectors/history): пакет и копия Android и iOS читаются одинаково.
+    func testCrossPlatformVectors() throws {
+        // Папка векторов в корне репозитория.
+        let folder = vectorsFolder()
+        // Открытый текст пакета вектора — он же открытый текст копии.
+        let plain = url("vectors-package")
+        try HistoryUploader.write(chats: Self.vectorChats, files: nil, to: plain,
+                                  now: Date(timeIntervalSince1970: TimeInterval(Self.vectorCreatedAt)),
+                                  refs: Self.vectorRefs, labels: Self.vectorLabels)
+        // Ключ фразы вектора.
+        let phraseKey = BackupCrypto.phraseKey(Self.vectorEntropy)
+        // Генерация: пишем свои файлы векторов и дальше не читаем — чужие могут быть ещё не созданы.
+        if ProcessInfo.processInfo.environment["INLY_WRITE_VECTORS"] == "1" {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let package = try Data(contentsOf: plain)
+            try package.base64EncodedString()
+                .write(to: folder.appendingPathComponent("package-ios.b64"), atomically: true, encoding: .utf8)
+            let wrap = try XCTUnwrap(BackupCrypto.wrapMbk(phraseKey: phraseKey, mbk: Self.vectorMbk))
+            let sealed = url("vectors-backup")
+            try BackupFile.write(plain: plain, to: sealed, mbk: Self.vectorMbk, deviceID: Self.vectorDevice,
+                                 createdAt: Self.vectorCreatedAt,
+                                 wraps: [BackupWrap(type: BackupFile.wrapPhrase, iv: wrap.iv, ct: wrap.ct)])
+            let backup = try Data(contentsOf: sealed)
+            try backup.base64EncodedString()
+                .write(to: folder.appendingPathComponent("backup-ios.inlybak.b64"), atomically: true, encoding: .utf8)
+            return
+        }
+        // Пакеты: свой и чужой.
+        for name in ["package-android.b64", "package-ios.b64"] {
+            let package = try unbase64(name, from: folder, to: url("read-\(name)"))
+            var refs: [FileRef] = []
+            var labels: [String: String] = [:]
+            let chats = HistoryReader.read(package, files: nil, refs: &refs, labels: &labels)
+            assertVectorChats(chats, name: name)
+            XCTAssertEqual(refs, Self.vectorRefs, name)
+            XCTAssertEqual(labels, Self.vectorLabels, name)
+        }
+        // Копии: своя и чужая открываются ключом фразы, MBK = 0x22…
+        let unwrap: ([BackupWrap]) -> Data? = { wraps in
+            wraps.lazy.compactMap {
+                BackupCrypto.unwrapMbk(phraseKey: phraseKey, wrapped: WrappedKey(iv: $0.iv, ct: $0.ct))
+            }
+            .first
+        }
+        let foreignKey = BackupCrypto.phraseKey(Self.foreignEntropy)
+        let unwrapForeign: ([BackupWrap]) -> Data? = { wraps in
+            wraps.lazy.compactMap {
+                BackupCrypto.unwrapMbk(phraseKey: foreignKey, wrapped: WrappedKey(iv: $0.iv, ct: $0.ct))
+            }
+            .first
+        }
+        for name in ["backup-android.inlybak.b64", "backup-ios.inlybak.b64"] {
+            let backup = try unbase64(name, from: folder, to: url("backup-\(name)"))
+            let opened = url("opened-\(name)")
+            guard case .opened(let header, let mbk) = BackupFile.read(backup, to: opened, unwrap: unwrap) else {
+                return XCTFail("\(name): копия не открылась")
+            }
+            XCTAssertEqual(header.deviceID, Self.vectorDevice, name)
+            XCTAssertEqual(header.createdAt, Self.vectorCreatedAt, name)
+            XCTAssertEqual(mbk, Self.vectorMbk, name)
+            // Открытый текст копии — тот же пакет.
+            var refs: [FileRef] = []
+            var labels: [String: String] = [:]
+            let chats = HistoryReader.read(opened, files: nil, refs: &refs, labels: &labels)
+            assertVectorChats(chats, name: name)
+            XCTAssertEqual(refs, Self.vectorRefs, name)
+            XCTAssertEqual(labels, Self.vectorLabels, name)
+            // Чужая фраза — «не та фраза».
+            guard case .wrongKey = BackupFile.read(backup, to: url("wrong-\(name)"), unwrap: unwrapForeign) else {
+                return XCTFail("\(name): чужая фраза открыла")
+            }
+        }
+    }
+
+    /// Правило имён (ERR-0091, F23 С7): своя метка не затирается, пустая — заменяется, пустое входящее — мимо.
+    func testContactNamesMissing() {
+        let own = ["c1": "Своя метка", "c2": ""]
+        let incoming = ["c1": "Мама", "c2": "Папа", "c3": ""]
+        XCTAssertEqual(ContactNames.missing(own: own, incoming: incoming), ["c2": "Папа"])
+    }
+
     /// Копия с вложением → «новый телефон» ключом той же фразы; копия прежнего телефона не затирается новой фразой.
     func testBackupServiceRestoreAndForeignCopy() async throws {
         let cloud = DirectoryBackupStorage(root: dir.appendingPathComponent("cloud"))
@@ -168,6 +249,92 @@ final class ChatBackupTests: XCTestCase {
     }
 
     // MARK: - Помощники
+
+    /// Время пакета и копии вектора, unix-с.
+    private static let vectorCreatedAt = 1_764_800_000
+    /// Энтропия фразы E — 16 байт `0x11`.
+    private static let vectorEntropy = Data(repeating: 0x11, count: 16)
+    /// Чужая энтропия фразы — 16 байт `0x12`.
+    private static let foreignEntropy = Data(repeating: 0x12, count: 16)
+    /// Ключ копии MBK — 32 байта `0x22`.
+    private static let vectorMbk = Data(repeating: 0x22, count: 32)
+    /// id телефона копии.
+    private static let vectorDevice = "vec-device"
+    /// Ссылка на вложение копии в облаке (кадр `file_ref`).
+    private static let vectorRefs = [FileRef(contactID: "c1", messageID: "m3", object: "abc", key: "k", size: 4)]
+    /// Имена контактов (кадр `labels`).
+    private static let vectorLabels = ["c1": "Мама"]
+
+    /// Сообщения вектора: m1 своё «привет», m2 чужой ответ с правкой и реакцией, m3 своё фото без файла.
+    private static var vectorChats: [String: [ChatMessage]] {
+        var reply = ChatMessage(id: "m2", clientID: nil, contactID: "c1", outgoing: false, text: "ответ",
+                                createdAt: Date(timeIntervalSince1970: 110))
+        reply.replyTo = "m1"
+        reply.editedAt = Date(timeIntervalSince1970: 150)
+        reply.reactionMine = "👍"
+        var photo = ChatMessage(id: "m3", clientID: nil, contactID: "c1", outgoing: true,
+                                createdAt: Date(timeIntervalSince1970: 120))
+        photo.attachment = ChatAttachment(kind: .image, mime: "image/jpeg", name: nil, size: 4, localFile: nil)
+        let first = ChatMessage(id: "m1", clientID: nil, contactID: "c1", outgoing: true, text: "привет",
+                                createdAt: Date(timeIntervalSince1970: 100))
+        // Чат группы (C-0051): отправитель, его имя и реакции участников.
+        var group = ChatMessage(id: "m4", clientID: nil, contactID: "g:g1", outgoing: false, text: "всем",
+                                createdAt: Date(timeIntervalSince1970: 130))
+        group.senderMemberID = "u2"
+        group.senderName = "Боря"
+        group.memberReactions = ["u1": "❤️", "u2": "👍"]
+        return ["c1": [first, reply, photo], "g:g1": [group]]
+    }
+
+    /// Папка векторов `protocol/vectors/history`: от файла теста вверх до корня репозитория.
+    private func vectorsFolder() -> URL {
+        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while dir.path != "/" {
+            if FileManager.default.fileExists(atPath: dir.appendingPathComponent("protocol/history-package.md").path) {
+                return dir.appendingPathComponent("protocol/vectors/history", isDirectory: true)
+            }
+            dir.deleteLastPathComponent()
+        }
+        XCTFail("не найден корень репозитория с protocol/vectors/history")
+        return dir
+    }
+
+    /// Файл вектора `name` из папки `folder`, байты из base64; по пути `target`.
+    private func unbase64(_ name: String, from folder: URL, to target: URL) throws -> URL {
+        // Строка base64 из файла вектора.
+        let text = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+        guard let bytes = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        try bytes.write(to: target)
+        return target
+    }
+
+    /// Сверка сообщений вектора: m1 «привет», m2 ответ с правкой и реакцией, m3 фото без файла.
+    private func assertVectorChats(_ chats: [String: [ChatMessage]], name: String) {
+        guard let list = chats["c1"] else { return XCTFail("\(name): нет чата c1") }
+        XCTAssertEqual(list.map(\.id), ["m1", "m2", "m3"], name)
+        guard list.count == 3 else { return XCTFail("\(name): сообщений \(list.count)") }
+        XCTAssertEqual(list[0].outgoing, true, name)
+        XCTAssertEqual(list[0].text, "привет", name)
+        XCTAssertEqual(list[0].createdAt, Date(timeIntervalSince1970: 100), name)
+        XCTAssertEqual(list[1].outgoing, false, name)
+        XCTAssertEqual(list[1].text, "ответ", name)
+        XCTAssertEqual(list[1].replyTo, "m1", name)
+        XCTAssertEqual(list[1].editedAt, Date(timeIntervalSince1970: 150), name)
+        XCTAssertEqual(list[1].reactionMine, "👍", name)
+        XCTAssertEqual(list[2].outgoing, true, name)
+        XCTAssertEqual(list[2].attachment?.kind, .image, name)
+        XCTAssertEqual(list[2].attachment?.mime, "image/jpeg", name)
+        XCTAssertEqual(list[2].attachment?.size, 4, name)
+        XCTAssertNil(list[2].attachment?.localFile, name)
+        // Чат группы: кто написал и реакции участников (C-0051).
+        guard let group = chats["g:g1"]?.first else { return XCTFail("\(name): нет чата группы") }
+        XCTAssertEqual(group.text, "всем", name)
+        XCTAssertEqual(group.senderMemberID, "u2", name)
+        XCTAssertEqual(group.senderName, "Боря", name)
+        XCTAssertEqual(group.memberReactions, ["u1": "❤️", "u2": "👍"], name)
+    }
 
     /// Файл в папке теста.
     private func url(_ name: String) -> URL { dir.appendingPathComponent(name) }

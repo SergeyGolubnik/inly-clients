@@ -3,7 +3,7 @@
 //  Inly · Оболочка: переходы
 //
 //  Что делает: переходы по приложению не из его экранов — выбранная вкладка (и её восстановление при запуске), просьба
-//  открыть «Настройки», код ссылки «Общения», которую открыли снаружи; касание пуша ведёт по своей ссылке.
+//  открыть «Настройки», код ссылки «Общения» или группы, которую открыли снаружи; касание пуша ведёт по своей ссылке.
 //  Зачем: пуш-уведомления: касание ведёт на вкладку по ссылке, а ссылки на снятые экраны («Помощник», «Баланс» и
 //  старые пуши `translator`) открывают «Общение» (ADR-025). «Общение» — первая вкладка, вход по ссылке `/c/<код>` —
 //  «Общение».
@@ -26,6 +26,9 @@ final class AppNavigation {
     /// Код ссылки «Общения», открытой снаружи (Universal Link, `inly://c/<код>`, QR камерой iPhone); вкладка
     /// «Общение» забирает его и показывает экран ответа или «Добавить в контакты?».
     private(set) var pendingLinkCode: String?
+    /// Код ссылки группы `/g/<код>`, открытой снаружи (C-0051); вкладка «Общение» забирает его и показывает лист
+    /// вступления.
+    private(set) var pendingGroupCode: String?
     /// В этом запуске открывали ссылку «Общения»: согласие на уведомления после онбординга не показывается (ERR-0018).
     @ObservationIgnored private(set) var openedLinkThisLaunch = false
     /// Чат, который открыть на вкладке «Общение» (касание пуша «Новое сообщение», 2.0-B); вкладка забирает его.
@@ -79,6 +82,13 @@ final class AppNavigation {
         tab = .communication
     }
 
+    /// Ссылка группы с кодом `/g/<код>`: вкладка «Общение» и лист вступления (C-0051).
+    func openGroupLink(code: String) {
+        pendingGroupCode = code
+        openedLinkThisLaunch = true
+        tab = .communication
+    }
+
     /// Чат контакта: вкладка «Общение» и экран чата.
     func openChat(contactID: String) {
         pendingChatID = contactID
@@ -107,6 +117,12 @@ final class AppNavigation {
     func takePendingLinkCode() -> String? {
         defer { pendingLinkCode = nil }
         return pendingLinkCode
+    }
+
+    /// Забирает код открытой ссылки группы (один раз).
+    func takePendingGroupCode() -> String? {
+        defer { pendingGroupCode = nil }
+        return pendingGroupCode
     }
 
     /// Запоминает вкладку и отметку «был в «Общении»».

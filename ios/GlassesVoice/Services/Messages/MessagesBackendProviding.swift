@@ -49,7 +49,7 @@ protocol MessagesBackendProviding: AnyObject {
     /// Просьбы переотправить к этому устройству.
     func retries() async throws -> [E2eRetryRequest]
     /// Ответ на просьбу: новые конверты; `skip` — кому переотправить нечем.
-    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws
+    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32, memberID: String?)]) async throws
 }
 
 // MARK: - Самовосстановление E2E (C-0064)
@@ -63,5 +63,5 @@ extension MessagesBackendProviding {
     func retries() async throws -> [E2eRetryRequest] { [] }
 
     /// Ответ на просьбу: новые конверты; `skip` — переотправить нечем. По умолчанию — ничего.
-    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws {}
+    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32, memberID: String?)]) async throws {}
 }

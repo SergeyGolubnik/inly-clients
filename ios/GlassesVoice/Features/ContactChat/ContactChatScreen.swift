@@ -5,12 +5,12 @@
 //  Что делает: экран контакта = чат «как в WhatsApp» (push из списка «Общения»): в шапке — аватар, имя и «печатает…» /
 //  «в сети» / «Говорит на: …» (касание — «Инфо»), справа — «Позвонить» и меню с «Переводить входящие»; лента
 //  сообщений и звонков с разделителями дней и «Новые сообщения»; снизу — композер (ответ, изменение) или подпись,
-//  почему писать нельзя; без сообщений на сервере — «Позвонить», как в 2.0. Листы: набор, «Инфо», «Переслать»;
-//  вопрос «Удалить у меня / у всех»; поиск по чату (меню «Поиск» — поле над лентой, найденное касанием показывается в
-//  чате; Ф9c); клавиатура: лента поднимается к последней строке, касание ленты её убирает (приёмка 15.10).
+//  почему писать нельзя; без сообщений на сервере — «Позвонить», как в 2.0. Листы: набор, «Инфо», «Инфо о группе»,
+//  «Переслать», причины жалобы; вопрос «Удалить у меня / у всех»; поиск по чату (меню «Поиск» — поле над лентой, найденное
+//  касанием показывается в чате; Ф9c); клавиатура: лента поднимается к последней строке, касание ленты её убирает (приёмка 15.10).
 //  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с переводом.
 //  Связи: ContactChatViewModel(+Messages), ContactChatHeader, ChatMessageView, InlyComposer, InlyDaySeparator,
-//  InlyEventBubble, CallSetupSheet, ContactDetailSheet, ChatForwardSheet; CommunicationScreen.
+//  InlyEventBubble, CallSetupSheet, ContactDetailSheet, ChatForwardSheet, ChatReportSheet, GroupInfoSheet; CommunicationScreen.
 //
 
 import SwiftUI
@@ -66,6 +66,10 @@ struct ContactChatScreen: View {
             }
             .sheet(isPresented: $viewModel.showsInfo) {
                 ContactDetailSheet(viewModel: ContactDetailViewModel(container: container, contactID: viewModel.contactID))
+            }
+            .sheet(isPresented: $viewModel.showsGroupInfo) { groupInfoSheet }
+            .sheet(item: $viewModel.reportTarget) { row in
+                ChatReportSheet { reason in Task { await viewModel.report(row, reason: reason) } }
             }
             .sheet(isPresented: $showsPinnedList) {
                 ChatPinnedListSheet(rows: viewModel.pinnedMessages, onSelect: { id in
@@ -297,11 +301,25 @@ struct ContactChatScreen: View {
             if viewModel.messagesEnabled {
                 Menu {
                     Button(action: viewModel.openSearch) { Label(L10n.Chat.searchAction, sova: InlySymbol.search) }
-                    Button(action: viewModel.openInfo) { Label(L10n.Communication.chatInfo, sova: InlySymbol.contacts) }
+                    Button(action: viewModel.openInfo) {
+                        Label(viewModel.isGroup ? L10n.Groups.infoTitle : L10n.Communication.chatInfo, sova: InlySymbol.contacts)
+                    }
                 } label: {
                     Image(sova: InlySymbol.more).accessibilityLabel(L10n.Chat.menuMore)
                 }
             }
+        }
+    }
+
+    /// «Инфо о группе»: лист группы; вышел или меня удалили — экран чата закрывается.
+    @ViewBuilder
+    private var groupInfoSheet: some View {
+        if let groupID = viewModel.groupID,
+           let model = GroupInfoViewModel(container: container, groupID: groupID, onLeft: {
+               viewModel.showsGroupInfo = false
+               dismiss()
+           }) {
+            GroupInfoSheet(viewModel: model)
         }
     }
 

@@ -11,6 +11,7 @@
 
 package chat.inly.messenger.services.backend.dto
 
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.services.e2e.SealedMessagesBackend
@@ -68,7 +69,11 @@ internal data class FeedAttachmentDto(
  * @property peer реакция собеседника.
  */
 @Serializable
-internal data class ReactionsDto(val mine: String? = null, val peer: String? = null)
+internal data class ReactionsDto(
+    val mine: String? = null,
+    val peer: String? = null,
+    val members: Map<String, String> = emptyMap(),
+)
 
 /**
  * Запись ленты сообщений.
@@ -113,12 +118,15 @@ internal data class FeedItemDto(
     val pinned: Boolean? = null,
     val attachment: FeedAttachmentDto? = null,
     val envelope: EnvelopeInDto? = null,
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("sender_member_id") val senderMemberId: String? = null,
 ) {
     /** Запись ленты модели приложения; [now] — время, если сервер не прислал `created_at`. */
     fun toItem(now: Long): MessageFeedItem = MessageFeedItem(
         id = id.lowercase(),
         seq = seq,
-        contactId = contactId?.lowercase(),
+        // Группа (C-0051): ключ чата — `g:<group_id>`, история и слияние те же.
+        contactId = groupId?.let { GroupChat.key(it) } ?: contactId?.lowercase(),
         outgoing = direction == DIRECTION_OUT,
         clientId = clientId,
         text = if (sealedForOthers()) SealedMessagesBackend.unreadable() else text,
@@ -136,6 +144,8 @@ internal data class FeedItemDto(
         pinned = pinned,
         attachment = attachment?.toAttachment()?.let { if (sealedForOthers()) it.copy(available = false) else it },
         envelope = envelope,
+        senderMemberId = senderMemberId?.lowercase(),
+        memberReactions = reactions.members,
     )
 
     /**
@@ -183,13 +193,14 @@ internal data class FeedResponseDto(
 @Serializable
 internal data class SendRequestDto(
     @SerialName("client_id") val clientId: String,
-    @SerialName("contact_id") val contactId: String,
+    @SerialName("contact_id") val contactId: String? = null,
     val text: String? = null,
     val lang: String? = null,
     @SerialName("reply_to") val replyTo: String? = null,
     val forwarded: Boolean = false,
     @SerialName("attachment_id") val attachmentId: String? = null,
     val envelopes: List<EnvelopeOutDto>? = null,
+    @SerialName("group_id") val groupId: String? = null,
 )
 
 /**
@@ -270,6 +281,7 @@ internal data class EnvelopeOutDto(
     @SerialName("device_no") val deviceNo: Int,
     val type: String,
     val body: String,
+    @SerialName("member_id") val memberId: String? = null,
 )
 
 /**
@@ -285,9 +297,11 @@ internal data class EnvelopeOutDto(
 internal data class RetryRequestDto(
     @SerialName("message_id") val messageId: String,
     @SerialName("client_id") val clientId: String,
-    @SerialName("contact_id") val contactId: String,
+    @SerialName("contact_id") val contactId: String? = null,
     val to: String,
     @SerialName("device_no") val deviceNo: Int,
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("member_id") val memberId: String? = null,
 )
 
 /** Ответ `GET /v1/messages/retries`. */
@@ -305,7 +319,11 @@ internal data class RetryQueuedDto(val queued: Boolean = false)
  * @property deviceNo номер устройства.
  */
 @Serializable
-internal data class RetryTargetDto(val to: String, @SerialName("device_no") val deviceNo: Int)
+internal data class RetryTargetDto(
+    val to: String,
+    @SerialName("device_no") val deviceNo: Int,
+    @SerialName("member_id") val memberId: String? = null,
+)
 
 /** Тело `POST /v1/messages/{id}/reseal`. */
 @Serializable

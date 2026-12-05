@@ -12,6 +12,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.MessagesTuning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +56,9 @@ internal class MessagesCore(val parts: MessagesParts, val scope: CoroutineScope,
             if (on && last != null && nowMillis - last < MessagesTuning.TYPING_THROTTLE_MILLIS) return
             if (on) typingSentAt[contactId] = nowMillis else typingSentAt.remove(contactId)
         }
-        channel?.send("""{"type":"typing","contact_id":"$contactId","on":$on}""")
+        // Группа (C-0051): ключ чата g:<id> — кадр с group_id, сервер разошлёт участникам.
+        val target = GroupChat.groupId(contactId)?.let { "\"group_id\":\"$it\"" } ?: "\"contact_id\":\"$contactId\""
+        channel?.send("""{"type":"typing",$target,"on":$on}""")
     }
 
     /** Живое состояние сейчас. */

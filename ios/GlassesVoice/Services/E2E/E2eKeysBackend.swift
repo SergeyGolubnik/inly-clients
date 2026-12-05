@@ -24,4 +24,12 @@ protocol E2eKeysBackend: AnyObject {
     func contactBundles(contactID: String) async throws -> [E2eBundle]
     /// Связки моих других устройств — им уходит копия конверта.
     func selfBundles() async throws -> [E2eBundle]
+    /// `GET /v1/keys/groups/{id}/members/{member_id}` — связки участника группы (C-0051).
+    func memberBundles(groupID: String, memberID: String) async throws -> [E2eBundle]
+}
+
+/// Значения по умолчанию для серверов ключей без групп.
+extension E2eKeysBackend {
+    /// Без групп (фейки тестов) — связок нет.
+    func memberBundles(groupID: String, memberID: String) async throws -> [E2eBundle] { [] }
 }

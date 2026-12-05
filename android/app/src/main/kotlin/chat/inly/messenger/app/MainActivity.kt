@@ -39,6 +39,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.app.debug.launchOptionsOf
 import chat.inly.messenger.app.di.InlyViewModelFactory
+import chat.inly.messenger.app.entry.GroupLinkInbox
 import chat.inly.messenger.app.entry.InviteIntents
 import chat.inly.messenger.app.messages.MessageIntents
 import chat.inly.messenger.app.push.PushIntents
@@ -187,6 +188,8 @@ class MainActivity : FragmentActivity() {
         if (!fromHistory) PushIntents.linkOf(intent)?.let(container.services.pushTaps::openLink)
         // Ссылка приглашения `https://inly.chat/c/<код>` или `inly://c/<код>`: экран «Добавить в контакты?».
         if (!fromHistory) InviteIntents.codeOf(intent)?.let(container.services.incomingLinks::receive)
+        // Ссылка группы `https://inly.chat/g/<код>` или `inly://g/<код>`: экран вступления в группу.
+        if (!fromHistory) InviteIntents.groupCodeOf(intent)?.let(GroupLinkInbox::offer)
     }
 
     /** Запрос отпечатка или лица над этой Activity. */

@@ -12,6 +12,7 @@ import chat.inly.desktop.ui.ChatListPane
 import chat.inly.desktop.ui.ChatListRow
 import chat.inly.desktop.ui.MessageSearch
 import chat.inly.desktop.ui.ChatPane
+import chat.inly.desktop.ui.DesktopStrings
 import chat.inly.desktop.ui.SettingsContent
 import chat.inly.messenger.designsystem.tokens.InlyColors
 import chat.inly.messenger.models.call.CallPhase
@@ -146,6 +147,23 @@ class DesktopScreensSnapshotTest {
         ),
     )
 
+    /** Лента группы (C-0051): двое подряд от Наташи, Боря и своё — у первого сводка реакций участников. */
+    private val groupMessages = listOf(
+        groupMessage(
+            id = "g1",
+            memberId = "u2",
+            text = "Привет! Кто едет в субботу?",
+            at = 1_763_000_000,
+            reactions = mapOf("u2" to "👍", "u3" to "👍", "u1" to "❤️"),
+        ),
+        groupMessage(id = "g2", memberId = "u2", text = "Я могу взять мангал", at = 1_763_000_060),
+        groupMessage(id = "g3", memberId = "u3", text = "Я приеду к обеду", at = 1_763_000_120),
+        message(id = "g4", outgoing = true, text = "Отлично, договорились", at = 1_763_000_180),
+    )
+
+    /** Имена участников группы для кадра: `u2` — Наташа, `u3` — Боря. */
+    private val groupNames = mapOf("u2" to "Наташа", "u3" to "Боря")
+
     @Test fun rendersBothThemes() {
         // Папка кадров модуля десктопа.
         val out = File("build/snapshots").apply { mkdirs() }
@@ -245,6 +263,42 @@ class DesktopScreensSnapshotTest {
         for ((theme, dark) in listOf("light" to false, "dark" to true)) {
             render(File(out, "chat-pinned-$theme.png"), 660, 680, dark) {
                 ChatPane(title = "Аня", messages = messages, onSend = {}, pinnedIds = messages.take(2).map { it.id })
+            }
+        }
+    }
+
+    /**
+     * Кадр чата группы (C-0051): в шапке название и «3 участника» без звонков и «Как записать?», над пузырём —
+     * имя отправителя у первого из подряд идущих, под первым пузырём — сводка реакций участников.
+     * Второй кадр — меня убрали из группы: в шапке «Ты больше не участник», кнопки выхода нет, поля ввода нет.
+     */
+    @Test fun rendersGroupChat() {
+        // Папка кадров модуля десктопа.
+        val out = File("build/snapshots").apply { mkdirs() }
+        for (dark in listOf(true, false)) {
+            // Тема кадра: тёмная и светлая.
+            val theme = if (dark) "dark" else "light"
+            render(File(out, "chat-group-$theme.png"), 660, 680, dark) {
+                ChatPane(
+                    title = "Дача",
+                    messages = groupMessages,
+                    onSend = {},
+                    isGroup = true,
+                    subtitle = "3 участника",
+                    senderTitle = { message -> if (message.outgoing) null else groupNames[message.senderMemberId] },
+                    onLeave = {},
+                )
+            }
+            render(File(out, "chat-group-left-$theme.png"), 660, 680, dark) {
+                ChatPane(
+                    title = "Дача",
+                    messages = groupMessages,
+                    onSend = {},
+                    isGroup = true,
+                    subtitle = DesktopStrings.noLongerMember,
+                    canWrite = false,
+                    senderTitle = { message -> if (message.outgoing) null else groupNames[message.senderMemberId] },
+                )
             }
         }
     }
@@ -372,6 +426,24 @@ class DesktopScreensSnapshotTest {
         outgoing = outgoing,
         text = text,
         createdAt = at,
+    )
+
+    /** Сообщение группы для кадра: отправитель [memberId], реакции участников [reactions]. */
+    private fun groupMessage(
+        id: String,
+        memberId: String,
+        text: String,
+        at: Long,
+        reactions: Map<String, String> = emptyMap(),
+    ) = ChatMessage(
+        id = id,
+        clientId = null,
+        contactId = "g:1",
+        outgoing = false,
+        text = text,
+        createdAt = at,
+        senderMemberId = memberId,
+        memberReactions = reactions,
     )
 
     /** Сообщение с вложением: текст — подпись, её нет. */

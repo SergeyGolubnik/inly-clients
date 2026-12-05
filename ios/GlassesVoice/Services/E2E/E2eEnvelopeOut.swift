@@ -13,7 +13,7 @@ import Foundation
 
 /// Конверт отправки.
 struct E2eEnvelopeOut: Equatable {
-    /// Адресат: `peer` — собеседник, `self` — моё другое устройство.
+    /// Адресат: `peer` — собеседник, `self` — моё другое устройство, `member` — участник группы.
     let to: String
     /// Номер устройства адресата.
     let deviceNo: UInt32
@@ -21,7 +21,13 @@ struct E2eEnvelopeOut: Equatable {
     let type: String
     /// Тело конверта: байты протокола Signal в base64.
     let body: String
+    /// Группа (C-0051): участник-адресат при `to: member`; иначе nil.
+    var memberID: String?
 
     /// Тело запроса: те же значения именами протокола.
-    var json: [String: Any] { ["to": to, "device_no": deviceNo, "type": type, "body": body] }
+    var json: [String: Any] {
+        var o: [String: Any] = ["to": to, "device_no": deviceNo, "type": type, "body": body]
+        if let memberID { o["member_id"] = memberID }
+        return o
+    }
 }

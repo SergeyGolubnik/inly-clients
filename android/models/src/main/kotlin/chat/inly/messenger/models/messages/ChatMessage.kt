@@ -27,6 +27,9 @@ package chat.inly.messenger.models.messages
  * @property createdAt когда создано, секунды Unix.
  * @property editedAt когда изменено; `null` — не менялось.
  * @property deleted удалено у всех.
+ * @property senderMemberId группа (C-0051): участник-отправитель (`member_id`); в личном чате — `null`.
+ * @property senderName группа: имя, которое отправитель сам написал в содержимое (`n`, protocol/groups.md).
+ * @property memberReactions группа: реакции участников `member_id → эмодзи`.
  * @property deliveredAt доставлено собеседнику (своё) или квитанция ушла (чужое).
  * @property readAt прочитано собеседником (своё, если отчёты включены у обоих) или мной (чужое).
  * @property reactionMine моя реакция.
@@ -57,6 +60,9 @@ public data class ChatMessage(
     val failureCode: String? = null,
     val seq: Long? = null,
     val attachment: ChatAttachment? = null,
+    val senderMemberId: String? = null,
+    val senderName: String? = null,
+    val memberReactions: Map<String, String> = emptyMap(),
 ) {
     /** Чужое, не удалённое и ещё не прочитанное мной. */
     public val isUnread: Boolean get() = !outgoing && !deleted && readAt == null

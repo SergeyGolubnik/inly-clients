@@ -2,9 +2,11 @@
  * ChatPane.kt
  * Inly · Десктоп · Чаты · Справа
  *
- * Что делает: правая панель окна десктопа — переписка выбранного контакта: заголовок с именем и кнопками
+ * Что делает: правая панель окна десктопа — переписка выбранного контакта или группы: заголовок с именем и кнопками
  * с аватаркой и кнопками «Позвонить»/«Видео», лента пузырей (свои справа цветом акцента, чужие слева карточкой), автопрокрутка
  * к последнему, поле ввода снизу (Enter — отправить, Shift+Enter — перевод строки) и кнопка «Прикрепить».
+ * В группе (C-0051) — «N участников» под названием, имя отправителя над пузырём, сводка реакций участников,
+ * «Выйти из группы» с подтверждением; звонков и переименования нет, вышедшему поле ввода заменено подписью.
  * Вложения: превью фото 240 dp, строка «📎 имя · размер», «Скачать» для файла с сервера, полоска передачи;
  * файлы можно перетащить на ленту. Правый щелчок по пузырю — «Закрепить»/«Открепить»; под шапкой — плашка
  * закреплённых (PinnedBar, C-0056): щелчок прокручивает ленту к сообщению.
@@ -109,7 +111,9 @@ private const val DEFAULT_PHOTO_ASPECT = 1.5f
  * [onCall] — позвонить выбранному контакту, [onVideoCall] — видеозвонок, [label] — записанное имя контакта
  * (`null` — имени нет), [onRename] — записать имя из диалога «Как записать?» (C-0042), [photo] — фото собеседника
  * (`null` — фото нет, аватарка показывает буквы), [pinnedIds] — закреплённые сообщения чата (C-0056),
- * [onPin] — закрепить/открепить, [onUnpinAll] — открепить все.
+ * [onPin] — закрепить/открепить, [onUnpinAll] — открепить все. Группа (C-0051): [isGroup] — чат группы,
+ * [subtitle] — подпись под названием («N участников»), [canWrite] — я ещё участник (иначе поле ввода заменено
+ * подписью), [senderTitle] — имя отправителя входящего сообщения, [onLeave] — выход из группы после подтверждения.
  */
 @Composable
 fun ChatPane(
@@ -127,6 +131,11 @@ fun ChatPane(
     label: String? = null,
     onRename: (String) -> Unit = {},
     photo: AvatarPhoto? = null,
+    isGroup: Boolean = false,
+    subtitle: String? = null,
+    canWrite: Boolean = true,
+    senderTitle: (ChatMessage) -> String? = { null },
+    onLeave: () -> Unit = {},
     pinnedIds: List<String> = emptyList(),
     onPin: (String, Boolean) -> Unit = { _, _ -> },
     onUnpinAll: () -> Unit = {},
@@ -165,6 +174,8 @@ fun ChatPane(
     var draft by remember(title) { mutableStateOf(initialDraft) }
     // Диалог имени: открыт кнопкой «Переименовать» в шапке; введённое имя уходит в onRename.
     var renameOpen by remember(title) { mutableStateOf(false) }
+    // Подтверждение выхода из группы (C-0051): открыто кнопкой «Выйти из группы» в шапке.
+    var leaveOpen by remember(title) { mutableStateOf(false) }
     // Положение ленты: плашка закрепа прокручивает к сообщению.
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -172,6 +183,7 @@ fun ChatPane(
     val pinned = remember(messages, pinnedIds) { pinnedOf(messages, pinnedIds) }
     Column(modifier = modifier.fillMaxSize().background(colors.screenBackground)) {
         // Шапка чата: аватарка и имя слева, иконки «Позвонить», «Видео», «Переименовать» справа (C-0063).
+        // В группе (C-0051) под названием — «N участников», а справа вместо звонков — «Выйти из группы».
         Row(
             modifier = Modifier.fillMaxWidth().height(InlySize.markHeader + InlySpacing.s)
                 .padding(start = InlySpacing.l, end = InlySpacing.s),
@@ -180,17 +192,43 @@ fun ChatPane(
         ) {
             // Аватарка шапки меньше строки списка: шапка сама компактная (токен кита, не литерал).
             DesktopAvatar(name = title, photo = photo, size = InlySize.roundButton)
-            Text(
-                text = title,
-                style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            DesktopIconButton(DesktopIcon.CALL, DesktopStrings.call, onCall, colors.accent)
-            DesktopIconButton(DesktopIcon.VIDEO, DesktopStrings.videoCall, onVideoCall, colors.accent)
-            DesktopIconButton(DesktopIcon.RENAME, DesktopStrings.rename, { renameOpen = true }, colors.accent)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
+                Text(
+                    text = title,
+                    style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // Подпись под названием: «N участников» или «Ты больше не участник» — только у группы.
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (!isGroup) {
+                DesktopIconButton(DesktopIcon.CALL, DesktopStrings.call, onCall, colors.accent)
+                DesktopIconButton(DesktopIcon.VIDEO, DesktopStrings.videoCall, onVideoCall, colors.accent)
+                DesktopIconButton(DesktopIcon.RENAME, DesktopStrings.rename, { renameOpen = true }, colors.accent)
+            } else if (canWrite) {
+                // Выход из группы: подтверждение появляется полосой над полем ввода, как отказ сети.
+                TextButton(
+                    onClick = { leaveOpen = true },
+                    modifier = Modifier.heightIn(min = InlySize.buttonCompact),
+                ) {
+                    Text(
+                        text = DesktopStrings.leaveGroup,
+                        style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+                        color = colors.error,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
         PinnedBar(
@@ -211,6 +249,8 @@ fun ChatPane(
             onAttach = onAttach,
             onOpenAttachment = onOpenAttachment,
             onDownload = onDownload,
+            isGroup = isGroup,
+            senderTitle = senderTitle,
             modifier = Modifier.weight(1f),
         )
         // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
@@ -222,21 +262,36 @@ fun ChatPane(
                 onFocusHandled()
             }
         }
-        ChatInput(
-            draft = draft,
-            onDraftChange = {
-                draft = it
-                onDraftChange(it)
-            },
-            onAttach = onAttach,
-            onSend = {
-                val text = draft.trim()
-                if (text.isNotEmpty()) {
-                    onSend(text)
-                    draft = ""
-                }
-            },
-        )
+        // Выход из группы (C-0051): вопрос и две кнопки — вышедшему писать уже нельзя.
+        if (leaveOpen) {
+            LeaveConfirmStrip(
+                onConfirm = {
+                    leaveOpen = false
+                    onLeave()
+                },
+                onCancel = { leaveOpen = false },
+            )
+        }
+        // Меня больше нет в группе: вместо поля ввода — подпись, история переписки остаётся видна.
+        if (canWrite) {
+            ChatInput(
+                draft = draft,
+                onDraftChange = {
+                    draft = it
+                    onDraftChange(it)
+                },
+                onAttach = onAttach,
+                onSend = {
+                    val text = draft.trim()
+                    if (text.isNotEmpty()) {
+                        onSend(text)
+                        draft = ""
+                    }
+                },
+            )
+        } else {
+            NoWriteBar()
+        }
     }
     if (renameOpen) {
         NameDialog(
@@ -254,6 +309,7 @@ fun ChatPane(
 /**
  * Лента сообщений: пузыри по сторонам, автопрокрутка к последнему, колонка по центру (ADR-049).
  * Лента принимает файлы, перетащенные из Finder или Проводника: каждый уходит в [onAttach].
+ * В группе (C-0051) над пузырём — имя отправителя (у первого из подряд идущих), под пузырём — сводка реакций.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -266,6 +322,8 @@ private fun ChatFeed(
     onAttach: (String) -> Unit,
     onOpenAttachment: (ChatMessage) -> Unit,
     onDownload: (String) -> Unit,
+    isGroup: Boolean = false,
+    senderTitle: (ChatMessage) -> String? = { null },
     modifier: Modifier = Modifier,
 ) {
     // Новое сообщение — лента уходит к нему вниз.
@@ -302,6 +360,10 @@ private fun ChatFeed(
                 if (index == 0 || TimeLabels.day(messages[index - 1].createdAt) != day) DaySeparator(day)
                 // Закреплено ли сообщение: в меню правого щелчка «Открепить» вместо «Закрепить».
                 val isPinned = message.id in pinnedIds || message.clientId in pinnedIds
+                // Имя отправителя группы: только у первого сообщения серии (C-0051).
+                val senderName = if (isGroup) senderNameAt(messages, index, senderTitle) else null
+                // Сводка реакций участников: в личном чате реакции показываются как раньше — не здесь.
+                val reactions = if (isGroup) reactionSummary(message.memberReactions) else null
                 ContextMenuArea(
                     items = {
                         if (message.deleted) {
@@ -321,6 +383,8 @@ private fun ChatFeed(
                         onOpenAttachment = onOpenAttachment,
                         onDownload = onDownload,
                         isPinned = isPinned,
+                        senderName = senderName,
+                        reactions = reactions,
                     )
                 }
             }
@@ -328,7 +392,10 @@ private fun ChatFeed(
     }
 }
 
-/** Пузырь сообщения: своё справа акцентом, чужое слева карточкой; вложение — над подписью. */
+/**
+ * Пузырь сообщения: своё справа акцентом, чужое слева карточкой; вложение — над подписью.
+ * [senderName] — имя отправителя группы над текстом, [reactions] — сводка реакций участников под пузырём.
+ */
 @Composable
 private fun MessageBubble(
     message: ChatMessage,
@@ -336,6 +403,8 @@ private fun MessageBubble(
     onOpenAttachment: (ChatMessage) -> Unit,
     onDownload: (String) -> Unit,
     isPinned: Boolean = false,
+    senderName: String? = null,
+    reactions: String? = null,
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
@@ -350,6 +419,8 @@ private fun MessageBubble(
     }
     // Своё сообщение — справа, чужое — слева, как в ките (хвостик у той стороны, где пузырь).
     val alignment = if (message.outgoing) Alignment.CenterEnd else Alignment.CenterStart
+    // Сторона подписи под пузырём: сводка реакций стоит под пузырём с той же стороны.
+    val side = if (message.outgoing) Alignment.End else Alignment.Start
     // Угол со стороны хвостика острее: пузырь «смотрит» на своего отправителя.
     // Острый только нижний угол у хвостика, как у пузыря кита (C-0063: раньше острыми были оба — «обрубок»).
     val shape = if (message.outgoing) {
@@ -369,29 +440,54 @@ private fun MessageBubble(
     }
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = alignment) {
         Column(
-            modifier = Modifier
-                .widthIn(max = InlySize.readableWidth * BUBBLE_WIDTH_SHARE)
-                .background(if (message.outgoing) colors.accent else colors.surfaceCard, shape)
-                .padding(start = InlySpacing.m, end = InlySpacing.m, top = InlySpacing.s, bottom = InlySpacing.xs),
-            verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+            horizontalAlignment = side,
+            verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs),
         ) {
-            if (attachment != null) {
-                AttachmentBody(
-                    attachment = attachment,
-                    message = message,
-                    attachmentPath = attachmentPath,
-                    onOpenAttachment = onOpenAttachment,
-                    onDownload = onDownload,
-                )
+            Column(
+                modifier = Modifier
+                    .widthIn(max = InlySize.readableWidth * BUBBLE_WIDTH_SHARE)
+                    .background(if (message.outgoing) colors.accent else colors.surfaceCard, shape)
+                    .padding(start = InlySpacing.m, end = InlySpacing.m, top = InlySpacing.s, bottom = InlySpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+            ) {
+                // Имя отправителя группы: мелким шрифтом цветом акцента кита (C-0051).
+                if (senderName != null) {
+                    Text(
+                        text = senderName,
+                        style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD),
+                        color = colors.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (attachment != null) {
+                    AttachmentBody(
+                        attachment = attachment,
+                        message = message,
+                        attachmentPath = attachmentPath,
+                        onOpenAttachment = onOpenAttachment,
+                        onDownload = onDownload,
+                    )
+                }
+                if (text.isNotEmpty()) {
+                    Text(
+                        text = text,
+                        style = InlyDesktop.typography.style(InlyTextStyle.BODY),
+                        color = if (message.outgoing) colors.onAccent else colors.textPrimary,
+                    )
+                }
+                MessageMeta(message = message, isPinned = isPinned, modifier = Modifier.align(Alignment.End))
             }
-            if (text.isNotEmpty()) {
+            // Сводка реакций участников под пузырём: «👍 2 ❤️ 1» (C-0051).
+            if (reactions != null) {
                 Text(
-                    text = text,
-                    style = InlyDesktop.typography.style(InlyTextStyle.BODY),
-                    color = if (message.outgoing) colors.onAccent else colors.textPrimary,
+                    text = reactions,
+                    style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = InlySpacing.xs),
                 )
             }
-            MessageMeta(message = message, isPinned = isPinned, modifier = Modifier.align(Alignment.End))
         }
     }
 }
@@ -626,6 +722,68 @@ private fun ChatInput(
 
 /** Наибольшее число строк поля ввода до прокрутки внутри него. */
 private const val MAX_INPUT_LINES = 6
+
+/**
+ * Полоса подтверждения выхода из группы (C-0051): вопрос и две кнопки — как диалог «Выйти из группы?» на телефоне,
+ * но без нового окна: полоса стоит там же, где поле ввода, и не закрывает переписку.
+ */
+@Composable
+private fun LeaveConfirmStrip(onConfirm: () -> Unit, onCancel: () -> Unit) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(colors.error.copy(alpha = InlyOpacity.bannerFill))
+            .padding(horizontal = InlySpacing.l, vertical = InlySpacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
+            Text(
+                text = DesktopStrings.leaveGroupQuestion,
+                style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE_EMPHASIZED),
+                color = colors.textPrimary,
+            )
+            Text(
+                text = DesktopStrings.leaveGroupHint,
+                style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+                color = colors.textSecondary,
+            )
+        }
+        TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = InlySize.buttonCompact)) {
+            Text(
+                text = DesktopStrings.cancel,
+                style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+                color = colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+        TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = InlySize.buttonCompact)) {
+            Text(
+                text = DesktopStrings.leave,
+                style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE_EMPHASIZED),
+                color = colors.error,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Подпись вместо поля ввода у группы, из которой меня убрали (C-0051): писать больше нельзя, история видна. */
+@Composable
+private fun NoWriteBar() {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Text(
+            text = DesktopStrings.noLongerMember,
+            style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE),
+            color = colors.textSecondary,
+            modifier = Modifier.widthIn(max = InlySize.readableWidth).fillMaxWidth()
+                .padding(start = InlySpacing.l, end = InlySpacing.l, top = InlySpacing.s, bottom = InlySpacing.l),
+        )
+    }
+}
 
 /** Системный диалог выбора файлов: каждый выбранный файл уходит в [onAttach] своим путём. */
 private fun chooseFiles(onAttach: (String) -> Unit) {

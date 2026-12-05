@@ -2,7 +2,7 @@
  * ChatSheetActions.kt
  * Inly Android · Features · Общение · Чат · Вид
  *
- * Что делает: действия окон чата одним набором: лист «Отправить», «Переслать», удаление, просмотр фото.
+ * Что делает: действия окон чата одним набором: лист «Отправить», «Переслать», удаление, жалоба, просмотр фото.
  * Зачем: окна получают один параметр вместо десяти, а превью — набор-пустышку.
  * Связи: строится из ChatViewModel; пользуются ChatSheets и ChatContent.
  */
@@ -22,6 +22,8 @@ import chat.inly.messenger.features.communication.chat.ChatViewModel
  * @property onDeleteForMe «Удалить у меня».
  * @property onDeleteForEveryone «Удалить у всех».
  * @property onDismissDelete вопрос об удалении закрыт.
+ * @property onReportReason причина жалобы выбрана: `spam` / `abuse` / `other`.
+ * @property onDismissReport выбор причины жалобы закрыт.
  * @property onCloseViewer фото или видео закрыты.
  */
 @Immutable
@@ -33,6 +35,8 @@ internal class ChatSheetActions(
     val onDeleteForMe: () -> Unit = {},
     val onDeleteForEveryone: () -> Unit = {},
     val onDismissDelete: () -> Unit = {},
+    val onReportReason: (String) -> Unit = {},
+    val onDismissReport: () -> Unit = {},
     val onCloseViewer: () -> Unit = {},
 ) {
     /** Наборы действий. */
@@ -46,6 +50,8 @@ internal class ChatSheetActions(
             onDeleteForMe = model.dialogs::onDeleteForMe,
             onDeleteForEveryone = model.dialogs::onDeleteForEveryone,
             onDismissDelete = model.dialogs::onDismissDelete,
+            onReportReason = model.menu::onReport,
+            onDismissReport = model.menu::onDismissReport,
             onCloseViewer = model.attachments::onCloseViewer,
         )
     }

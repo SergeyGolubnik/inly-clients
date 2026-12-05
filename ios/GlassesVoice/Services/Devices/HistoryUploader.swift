@@ -133,6 +133,10 @@ enum HistoryUploader {
             "read_at": seconds(message.readAt), "reaction_mine": message.reactionMine ?? NSNull(), "reaction_peer": message.reactionPeer ?? NSNull(),
             "attachment": NSNull(),
         ]
+        // Группа (C-0051): кто написал и реакции участников.
+        if let sender = message.senderMemberID { object["sender_member_id"] = sender }
+        if let name = message.senderName { object["sender_name"] = name }
+        if let reactions = message.memberReactions, !reactions.isEmpty { object["member_reactions"] = reactions }
         if let a = message.attachment {
             object["attachment"] = ["kind": a.kind.rawValue, "mime": a.mime, "size": a.size, "name": a.name ?? NSNull(),
                                     "duration_ms": a.durationMs ?? NSNull(), "width": a.width ?? NSNull(), "height": a.height ?? NSNull()]

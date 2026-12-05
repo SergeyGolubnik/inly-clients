@@ -1,0 +1,257 @@
+/*
+ * GroupSealedTest.kt
+ * Inly Android · Services · Тесты · Группы
+ *
+ * Что проверяет (C-0051, ADR-071): сообщение группы шифруется каждому участнику (`to: member` с member_id):
+ * контакту — по сеансу личного чата, не контакту — по адресу `g:<группа>:<участник>` со связками участника;
+ * получатели расшифровывают по sender_member_id, имя отправителя приходит в содержимом; конверт из чужой группы
+ * не принимается; лента сервера с group_id превращается в ключ чата `g:<id>`; каталог групп переживает
+ * перезапуск снимком и убирает группу на 404.
+ */
+
+package chat.inly.messenger.services.e2e
+
+import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.backend.BackendError
+import chat.inly.messenger.services.backend.BackendErrorCode
+import chat.inly.messenger.services.backend.BackendResult
+import chat.inly.messenger.services.backend.dto.BackendJson
+import chat.inly.messenger.services.backend.dto.EnvelopeInDto
+import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
+import chat.inly.messenger.services.backend.dto.FeedResponseDto
+import chat.inly.messenger.services.groups.GroupDirectory
+import chat.inly.messenger.services.groups.GroupDto
+import chat.inly.messenger.services.groups.GroupInviteDto
+import chat.inly.messenger.services.groups.GroupJoinDto
+import chat.inly.messenger.services.groups.GroupJoinPreviewDto
+import chat.inly.messenger.services.groups.GroupMemberDto
+import chat.inly.messenger.services.groups.GroupReportDto
+import chat.inly.messenger.services.groups.GroupRequestDto
+import chat.inly.messenger.services.groups.GroupSnapshotFile
+import chat.inly.messenger.services.groups.GroupViewDto
+import chat.inly.messenger.services.groups.GroupsBackend
+import chat.inly.messenger.services.messages.FakeMessagesBackend
+import chat.inly.messenger.services.messages.MessageFeedItem
+import chat.inly.messenger.services.messages.MessageFeedPage
+import chat.inly.messenger.services.messages.OutgoingMessage
+import chat.inly.messenger.services.storage.SecureStore
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GroupSealedTest {
+    private class Memory : SecureStore {
+        private val map = mutableMapOf<String, String>()
+
+        override fun get(key: String): String? = map[key]
+
+        override fun set(key: String, value: String?) {
+            if (value == null) map.remove(key) else map[key] = value
+        }
+    }
+
+    /** Сервер ключей: [contacts] — contact_id → учётная запись, [members] — member_id → учётная запись. */
+    private class Keys(
+        val account: String,
+        val all: MutableMap<String, KeysUploadDto>,
+        val contacts: Map<String, String> = emptyMap(),
+        val members: Map<String, String> = emptyMap(),
+    ) : E2eKeysBackend {
+        val memberAsks = mutableListOf<String>()
+
+        override suspend fun putKeys(keys: KeysUploadDto): BackendResult<Unit> {
+            all[account] = keys
+            return BackendResult.Success(Unit)
+        }
+
+        override suspend fun addPrekeys(keys: PrekeysUploadDto): BackendResult<Unit> = BackendResult.Success(Unit)
+
+        override suspend fun count(): BackendResult<PrekeyCountDto> = BackendResult.Success(PrekeyCountDto(LOTS, LOTS))
+
+        override suspend fun contactBundles(contactId: String): BackendResult<List<BundleDto>> =
+            bundle(contacts[contactId])
+
+        override suspend fun selfBundles(): BackendResult<List<BundleDto>> = BackendResult.Success(emptyList())
+
+        override suspend fun memberBundles(groupId: String, memberId: String): BackendResult<List<BundleDto>> {
+            memberAsks += "$groupId/$memberId"
+            return bundle(members[memberId])
+        }
+
+        private fun bundle(owner: String?): BackendResult<List<BundleDto>> {
+            val k = owner?.let { all[it] } ?: return BackendResult.Success(emptyList())
+            return BackendResult.Success(
+                listOf(
+                    BundleDto(
+                        1,
+                        k.registrationId,
+                        k.identityKey,
+                        k.signedPrekey,
+                        k.kyberLastResort,
+                        k.prekeys.firstOrNull(),
+                    ),
+                ),
+            )
+        }
+    }
+
+    /** Сервер групп: одна группа [GROUP] с участниками глазами [me]. */
+    private class Groups(val view: () -> GroupViewDto?) : GroupsBackend {
+        override suspend fun list(): BackendResult<List<GroupDto>> = BackendResult.Success(listOfNotNull(view()?.group))
+
+        override suspend fun get(id: String): BackendResult<GroupViewDto> =
+            view()?.let { BackendResult.Success(it) }
+                ?: BackendResult.Failure(BackendError.Http(404, BackendErrorCode.GROUP_NOT_FOUND, "nope"))
+
+        override suspend fun create(clientId: String, title: String, contactIds: List<String>) = unused<GroupDto>()
+        override suspend fun update(
+            id: String,
+            title: String?,
+            joinApproval: Boolean?,
+            muted: Boolean?,
+        ) = unused<GroupDto>()
+        override suspend fun delete(id: String) = unused<Unit>()
+        override suspend fun setPhoto(id: String, jpeg: ByteArray?) = unused<Unit>()
+        override suspend fun addMembers(id: String, contactIds: List<String>) = unused<Unit>()
+        override suspend fun removeMember(id: String, memberId: String) = unused<Unit>()
+        override suspend fun setRole(id: String, memberId: String, role: String) = unused<Unit>()
+        override suspend fun invite(id: String, revoke: Boolean) = unused<GroupInviteDto?>()
+        override suspend fun preview(code: String) = unused<GroupJoinPreviewDto>()
+        override suspend fun join(code: String) = unused<GroupJoinDto>()
+        override suspend fun requests(id: String) = unused<List<GroupRequestDto>>()
+        override suspend fun decide(id: String, requestId: String, approve: Boolean) = unused<Unit>()
+        override suspend fun report(
+            id: String,
+            messageId: String,
+            reason: String,
+            envelopes: List<EnvelopeOutDto>,
+        ) = unused<Unit>()
+        override suspend fun reports(id: String) = unused<List<GroupReportDto>>()
+        override suspend fun resolve(id: String, reportId: String, action: String) = unused<Unit>()
+
+        private fun <T> unused(): BackendResult<T> = BackendResult.Failure(BackendError.Network)
+    }
+
+    /** Снимок в памяти. */
+    private class Snapshot : GroupSnapshotFile {
+        var text: String? = null
+
+        override fun read(): String? = text
+
+        override fun write(text: String) {
+            this.text = text
+        }
+    }
+
+    /** Группа глазами участника [myId]; [contactOf] — member_id → моя строка контакта. */
+    private fun view(myId: String, contactOf: Map<String, String>) = GroupViewDto(
+        group = GroupDto(id = GROUP, title = "Семья", myRole = roleOf(myId), myMemberId = myId),
+        members = listOf(ALICE_M, BOB_M, VERA_M).map { m ->
+            GroupMemberDto(
+                memberId = m,
+                role = roleOf(m),
+                contactId = contactOf[m],
+                me = m == myId,
+                devices = listOf(1),
+            )
+        },
+    )
+
+    private fun roleOf(memberId: String) = if (memberId == ALICE_M) "owner" else "member"
+
+    /** Первая страница ленты [server] через обёртку с каталогом [dir]: единственная запись. */
+    private suspend fun opened(server: FakeMessagesBackend, engine: E2eEngine, dir: GroupDirectory, since: Long = 0) =
+        (SealedMessagesBackend(server, engine, groups = dir).feed(since, 50) as BackendResult.Success)
+            .value.items.single()
+
+    private fun item(id: String, sender: String, envelope: EnvelopeOutDto) = MessageFeedItem(
+        id = id, seq = 1, contactId = GroupChat.key(GROUP), outgoing = false, clientId = null, text = null,
+        sourceLanguage = null, targetLanguage = null, replyTo = null, forwarded = false, createdAt = 1, editedAt = null,
+        deleted = false, deliveredAt = null, readAt = null, reactionMine = null, reactionPeer = null, pinned = null,
+        attachment = null, envelope = EnvelopeInDto(envelope.type, envelope.body, 1), senderMemberId = sender,
+    )
+
+    @Test
+    fun `группа — конверт каждому участнику, контакту и не контакту, получатели расшифровывают с именем`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        // Аня: Боря — контакт c-bob, Вера — не контакт (только member_id).
+        val aliceKeys = Keys("alice", all, contacts = mapOf("c-bob" to "bob"), members = mapOf(VERA_M to "vera"))
+        val alice = E2eEngine(E2eStore(Memory()), aliceKeys) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", all, contacts = mapOf("c-alice" to "alice"))) { 1_000L }
+        val vera = E2eEngine(E2eStore(Memory()), Keys("vera", all, members = mapOf(ALICE_M to "alice"))) { 1_000L }
+        for (e in listOf(alice, bob, vera)) assertTrue(e.ready())
+
+        val aliceDir = GroupDirectory(Groups { view(ALICE_M, mapOf(BOB_M to "c-bob")) }, alice, null)
+        val aliceServer = FakeMessagesBackend()
+        val sealed = SealedMessagesBackend(aliceServer, alice, groups = aliceDir, myName = { "Аня" })
+        sealed.send(OutgoingMessage("k1", GroupChat.key(GROUP), "всем привет", null, null, false, null))
+        val envelopes = checkNotNull(aliceServer.sent.last().envelopes)
+        assertEquals(setOf(BOB_M, VERA_M), envelopes.map { it.memberId }.toSet())
+        assertTrue(envelopes.all { it.to == "member" && it.type == "prekey" })
+        assertEquals(listOf("$GROUP/$VERA_M"), aliceKeys.memberAsks) // не контакту — связки участника группы
+
+        // Боря: Аня — его контакт; Вера: Аня — только участник.
+        val bobDir = GroupDirectory(Groups { view(BOB_M, mapOf(ALICE_M to "c-alice")) }, bob, null)
+        val bobServer = FakeMessagesBackend()
+        val toBob = envelopes.first { it.memberId == BOB_M }
+        bobServer.pages += MessageFeedPage(listOf(item("m1", ALICE_M, toBob)), 1, false)
+        val atBob = opened(bobServer, bob, bobDir)
+        assertEquals("всем привет", atBob.text)
+        assertEquals("Аня", atBob.senderName)
+
+        val veraDir = GroupDirectory(Groups { view(VERA_M, emptyMap()) }, vera, null)
+        val veraServer = FakeMessagesBackend()
+        val toVera = envelopes.first { it.memberId == VERA_M }
+        veraServer.pages += MessageFeedPage(listOf(item("m1", ALICE_M, toVera)), 1, false)
+        val atVera = opened(veraServer, vera, veraDir)
+        assertEquals("всем привет", atVera.text)
+
+        // Тот же конверт, выданный за сообщение другой группы, — не наш: заглушка.
+        val otherKey = GroupChat.key("99999999-9999-9999-9999-999999999999")
+        val forged = item("m2", ALICE_M, toBob).copy(contactId = otherKey)
+        val otherDir = GroupDirectory(Groups { view(BOB_M, mapOf(ALICE_M to "c-alice")) }, bob, null)
+        bobServer.pages += MessageFeedPage(listOf(forged), 2, false)
+        val rejected = opened(bobServer, bob, otherDir, since = 1)
+        assertEquals(SealedMessagesBackend.unreadable(), rejected.text)
+    }
+
+    @Test
+    fun `лента — group_id становится ключом чата, реакции участников и отправитель`() {
+        val json = """{"messages":[{"id":"M1","seq":5,"contact_id":null,"group_id":"$GROUP",
+            "sender_member_id":"$ALICE_M","direction":"in",
+            "reactions":{"mine":null,"peer":null,"members":{"$BOB_M":"👍"}},
+            "envelope":{"type":"whisper","body":"AAAA","sender_device_no":1}}]}"""
+        val page = BackendJson.format.decodeFromString(FeedResponseDto.serializer(), json)
+        val item = page.messages.single().toItem(now = 1)
+        assertEquals(GroupChat.key(GROUP), item.contactId)
+        assertEquals(ALICE_M, item.senderMemberId)
+        assertEquals(mapOf(BOB_M to "👍"), item.memberReactions)
+        assertEquals(GROUP, GroupChat.groupId(item.contactId))
+    }
+
+    @Test
+    fun `каталог — снимок переживает перезапуск, 404 убирает группу`() = runTest {
+        var current: GroupViewDto? = view(BOB_M, mapOf(ALICE_M to "c-alice"))
+        val disk = Snapshot()
+        val dir = GroupDirectory(Groups { current }, null, disk)
+        dir.refresh()
+        assertEquals("Семья", dir.groups.value.single().group.title)
+        val restarted = GroupDirectory(Groups { null }, null, disk)
+        assertEquals(3, restarted.groups.value.single().members.size)
+        assertEquals("c-alice", restarted.groups.value.single().member(ALICE_M)?.contactId)
+        current = null
+        dir.refresh(GROUP)
+        assertTrue(dir.groups.value.isEmpty())
+        assertNull(dir.recipients(GROUP))
+    }
+
+    private companion object {
+        const val GROUP = "11111111-1111-1111-1111-111111111111"
+        const val ALICE_M = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        const val BOB_M = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+        const val VERA_M = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+        const val LOTS = 100
+    }
+}

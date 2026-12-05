@@ -292,6 +292,15 @@ enum InlySymbol {
     static let voiceCancel = "chevron.left"
     /// Файл недоступен (на сервере стёрт, у меня нет).
     static let fileGone = "exclamationmark.icloud"
+
+    // MARK: Группы (C-0051, ADR-071)
+
+    /// Группа: пункт «Новая группа» в меню «+» и строки групп.
+    static let group = "person.2.fill"
+    /// Контакт выбран в списке создания группы.
+    static let groupSelected = "checkmark.circle.fill"
+    /// Контакт не выбран в списке создания группы.
+    static let groupUnselected = "circle"
 }
 
 /// Картинка из SF Symbols по имени из `InlySymbol`: `Image(sova:)`.

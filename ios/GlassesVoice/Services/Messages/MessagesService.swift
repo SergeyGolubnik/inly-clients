@@ -42,6 +42,10 @@ final class MessagesService {
     @ObservationIgnored var onAccount: ((DeviceChannelEvent) -> Void)?
     /// Ключи шифрования собеседника (nil — моих устройств) сменились (C-0049): кэш связок — заново.
     @ObservationIgnored var onKeysChanged: ((String?) -> Void)?
+    /// Группы (C-0051): каталог групп для экранов и шифрования; nil — без групп (тесты, превью).
+    @ObservationIgnored var groups: GroupsService?
+    /// Кадр group_changed (C-0051): группа изменилась — перечитать её (ставит контейнер).
+    @ObservationIgnored var onGroupChanged: ((String) -> Void)?
     /// Учётная запись восстановлена по фразе (C-0050): ключи шифрования на сервере проверить заново.
     @ObservationIgnored var recheckKeys: (() -> Void)?
     /// Общий закреп чата пришёл лентой (id контакта, id сообщения, закреплено; ставит контейнер — в ContactsStore).
@@ -213,6 +217,8 @@ final class MessagesService {
             onAccount?(event)
         case .keysChanged(let contactID):
             onKeysChanged?(contactID)
+        case .groupChanged(let groupID):
+            onGroupChanged?(groupID)
         }
     }
 
@@ -239,6 +245,11 @@ final class MessagesService {
 
     /// Шлёт кадр «печатает…» в канал.
     func sendTyping(_ on: Bool, contactID: String) {
-        channel?.send(["type": "typing", "contact_id": contactID, "on": on])
+        // Группа (C-0051): ключ чата g:<id> — кадр с group_id, сервер разошлёт участникам.
+        if let group = GroupChat.groupID(contactID) {
+            channel?.send(["type": "typing", "group_id": group, "on": on])
+        } else {
+            channel?.send(["type": "typing", "contact_id": contactID, "on": on])
+        }
     }
 }

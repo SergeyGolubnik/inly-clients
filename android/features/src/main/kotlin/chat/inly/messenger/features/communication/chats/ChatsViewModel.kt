@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.core.util.WallClock
+import chat.inly.messenger.features.communication.groups.memberCountText
 import chat.inly.messenger.features.communication.model.ChatRow
 import chat.inly.messenger.features.communication.presentation.generalText
 import chat.inly.messenger.features.communication.presentation.initialsOf
@@ -25,11 +26,15 @@ import chat.inly.messenger.features.communication.presentation.nameOf
 import chat.inly.messenger.features.communication.presentation.subtitle
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationResult
 import chat.inly.messenger.services.communication.CommunicationService
 import chat.inly.messenger.services.communication.CommunicationState
+import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.groups.GroupResult
+import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatPrefs
 import chat.inly.messenger.services.messages.ChatServices
@@ -44,6 +49,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
@@ -59,6 +65,7 @@ import java.util.Locale
  * @property preferences метки контактов на телефоне.
  * @property avatars фото контактов.
  * @property chat сообщения и закрепы чатов: последнее сообщение, непрочитанные, порядок списка.
+ * @property groups группы (C-0051): строки в списке и «Без звука»; `null` — сборка без групп (тесты).
  * @property wallClock часы телефона: «был в сети» считается от них.
  * @property locale язык интерфейса: названия языков.
  * @property zone часовой пояс: время последнего сообщения.
@@ -69,6 +76,7 @@ public class ChatsViewModel(
     private val preferences: CommunicationPreferences,
     private val avatars: AvatarService,
     private val chat: ChatServices,
+    private val groups: GroupsService? = null,
     private val wallClock: WallClock = WallClock { System.currentTimeMillis() / MILLIS_PER_SECOND },
     private val locale: () -> Locale = Locale::getDefault,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
@@ -95,18 +103,21 @@ public class ChatsViewModel(
     /** Запрос поиска по чатам и сообщениям; пусто — поиска нет. */
     private val query = MutableStateFlow("")
 
-    /** Сообщение над списком, вопрос об удалении и запрос поиска вместе: так число потоков в `combine` не растёт. */
-    private val extras: Flow<Extras> = combine(notice, deleting, query, ::Extras)
+    /** Группы для списка (C-0051); пусто — сборка без групп или групп нет. */
+    private val groupSource: Flow<List<GroupEntry>> = groups?.groups ?: flowOf(emptyList())
+
+    /** Сообщение над списком, вопрос об удалении, поиск и группы: вместе — одно изменение вкладки. */
+    private val extras: Flow<Extras> = combine(notice, deleting, query, groupSource, ::Extras)
 
     /** Состояние вкладки. */
     public val uiState: StateFlow<ChatsUiState> =
         combine(communication.state, preferences.prefs, photos, messageSource, extras) {
-                state, prefs, photoMap, (messages, chatPrefs), (message, candidate, search) ->
+                state, prefs, photoMap, (messages, chatPrefs), own ->
             // Состояние вкладки; сообщение о закрепе важнее ошибки загрузки.
-            val base = stateOf(state, prefs.names, photoMap, messages, chatPrefs, search)
+            val base = stateOf(state, prefs.names, photoMap, messages, chatPrefs, own)
             base.copy(
-                failure = message ?: state.failure?.generalText(),
-                deleteCandidate = candidate,
+                failure = own.notice ?: state.failure?.generalText(),
+                deleteCandidate = own.deleting,
             )
         }.stateIn(
             viewModelScope,
@@ -128,12 +139,31 @@ public class ChatsViewModel(
         query.value = text
     }
 
-    /** «Без звука» / «Со звуком» у чата [id]: сервер перестаёт слать пуш; отказ — сообщение над списком. */
+    /** «Без звука» / «Со звуком» у чата [id]: у группы — в настройках группы, у контакта — на сервере контактов. */
     public fun onToggleMute(id: String) {
+        // Группа: «без звука» живёт в её настройках (C-0051).
+        val groupId = GroupChat.groupId(id)
+        if (groupId != null) {
+            muteGroup(groupId)
+            return
+        }
         // Сейчас ли чат без звука; нет контакта — менять нечего.
         val muted = communication.state.value.contacts.firstOrNull { it.id == id }?.muted ?: return
         viewModelScope.launch {
             if (communication.updateContact(id, muted = !muted) is CommunicationResult.Failed) {
+                notice.value = UiText.Res(R.string.chat_list_failed)
+            }
+        }
+    }
+
+    /** «Без звука» группы [groupId] переключается на сервере групп; отказ — сообщение над списком. */
+    private fun muteGroup(groupId: String) {
+        // Сервис групп; `null` — сборка без групп, менять нечего.
+        val service = groups ?: return
+        // Группа в списке: её «без звука» и переключается.
+        val entry = service.groups.value.firstOrNull { it.group.id.equals(groupId, ignoreCase = true) } ?: return
+        viewModelScope.launch {
+            if (service.setMuted(groupId, !entry.group.muted) is GroupResult.Failed) {
                 notice.value = UiText.Res(R.string.chat_list_failed)
             }
         }
@@ -146,6 +176,8 @@ public class ChatsViewModel(
 
     /** «Удалить» у чата [id]: открывает вопрос с именем собеседника. */
     public fun onAskDelete(id: String) {
+        // Группу из списка не удаляют: из неё выходят в «Инфо о группе» (C-0051).
+        if (GroupChat.isGroup(id)) return
         // Строка чата для имени в вопросе.
         val row = uiState.value.rows.firstOrNull { it.id == id } ?: return
         deleting.value = ChatDeleteCandidate(id, row.title)
@@ -168,10 +200,11 @@ public class ChatsViewModel(
         }
     }
 
-    /** Вкладка появилась на экране: список обновляется с сервера (новый контакт, смена фото собеседника). */
+    /** Вкладка появилась на экране: список обновляется с сервера (новый контакт, смена фото собеседника, группы). */
     public fun onAppear() {
         notice.value = null
         viewModelScope.launch { communication.refresh() }
+        viewModelScope.launch { groups?.refresh() }
     }
 
     /** Повторить загрузку списка после отказа. */
@@ -179,57 +212,48 @@ public class ChatsViewModel(
         onAppear()
     }
 
-    /** Состояние вкладки по контактам [state], меткам [labels], фото [photoMap] и запросу поиска [query]. */
+    /**
+     * Состояние вкладки по контактам [state], меткам [labels], фото [photoMap], сообщениям [messages], закрепам
+     * [chatPrefs] и тому, что пришло извне списка ([own]: поиск и группы).
+     */
     private fun stateOf(
         state: CommunicationState,
         labels: Map<String, String>,
         photoMap: Map<String, AvatarPhoto>,
         messages: MessagesState,
         chatPrefs: ChatPrefs,
-        query: String,
+        own: Extras,
     ): ChatsUiState {
-        // Часы и язык на момент сборки состояния.
-        val now = wallClock.nowEpochSeconds()
-        val language = locale()
-        // Закрепы по порядку и последняя активность чата: сообщение, звонок или создание контакта.
+        // Закрепы по порядку: закреплённые чаты идут первыми.
         val pins = chatPrefs.pinnedChats
-        val activity = { contact: Contact ->
+        // Последняя активность личного чата: сообщение, звонок или создание контакта.
+        val contactActivity = { contact: Contact ->
             maxOf(
                 messages.messages(contact.id).lastOrNull()?.createdAt ?: 0L,
                 contact.lastCallAt ?: contact.createdAt ?: 0L,
             )
         }
-        val archivedIds = chatPrefs.archivedChats
-        val all = state.contacts
+        // Строки контактов с последней активностью: заблокированные в списке не показываются.
+        val contactRows = state.contacts
             .filterNot { it.blocked }
+            .map { contact -> contactRow(contact, labels, photoMap, messages, chatPrefs) to contactActivity(contact) }
+        // Строки групп с последней активностью: сообщение группы или её создание.
+        val groupRows = own.groups.map { entry ->
+            groupRow(entry, messages, chatPrefs) to groupActivity(entry, messages)
+        }
+        // Строки контактов и групп в общем порядке: закрепы, затем последняя активность.
+        val all = (contactRows + groupRows)
             .sortedWith(
-                compareBy<Contact> { contact -> pins.indexOf(contact.id).let { if (it < 0) Int.MAX_VALUE else it } }
-                    .thenByDescending(activity),
+                compareBy<Pair<ChatRow, Long>> { (row, _) ->
+                    pins.indexOf(row.id).let { if (it < 0) Int.MAX_VALUE else it }
+                }.thenByDescending { (_, activity) -> activity },
             )
-            .map { contact ->
-                // Метка пользователя, если он записал контакт, и последнее сообщение чата.
-                val label = labels[contact.id]
-                val last = messages.messages(contact.id).lastOrNull()
-                ChatRow(
-                    id = contact.id,
-                    title = nameOf(label),
-                    // Неотправленный текст важнее последнего сообщения (C-0046).
-                    subtitle = draftPreview(chatPrefs.drafts[contact.id])
-                        ?: last?.previewText()
-                        ?: contact.subtitle(now),
-                    initials = initialsOf(label),
-                    photo = photoMap[contact.id],
-                    time = last?.previewTime(now, language, zone()),
-                    unread = messages.unread(contact.id),
-                    isPinned = contact.id in pins,
-                    isMuted = contact.muted,
-                    isArchived = contact.id in archivedIds,
-                )
-            }
-        // Имена чатов по id: фильтр списка и блок «Сообщения» (включая архив и удалённые контакты).
-        val names = state.contacts.associate { contact -> contact.id to nameOf(labels[contact.id]) }
+            .map { (row, _) -> row }
+        // Имена чатов по id: фильтр списка и блок «Сообщения» (включая архив, удалённые контакты и группы).
+        val names = state.contacts.associate { contact -> contact.id to nameOf(labels[contact.id]) } +
+            own.groups.associate { entry -> GroupChat.key(entry.group.id) to UiText.Raw(entry.group.title) }
         // Запрос поиска без пробелов по краям.
-        val needle = query.trim()
+        val needle = own.search.trim()
         // Строки: при поиске — только совпадения по имени (архивные вместе с остальными), иначе без архива.
         val rows = if (needle.isEmpty()) all.filterNot { it.isArchived } else all.filter { matches(it.title, needle) }
         // Архив при поиске не показывается: найденные чаты уже в общем списке.
@@ -238,11 +262,72 @@ public class ChatsViewModel(
             rows = rows.toImmutableList(),
             archived = archived.toImmutableList(),
             isLoaded = state.isLoaded,
-            searchText = query,
+            searchText = own.search,
             messageResults = messageResultsOf(messages, names, needle),
-            showsSearch = state.contacts.size > SEARCH_THRESHOLD || messages.chats.isNotEmpty(),
+            showsSearch = state.contacts.size > SEARCH_THRESHOLD ||
+                messages.chats.isNotEmpty() ||
+                own.groups.isNotEmpty(),
         )
     }
+
+    /** Строка личного чата [contact]: имя, подпись, фото, время последнего сообщения и непрочитанные. */
+    private fun contactRow(
+        contact: Contact,
+        labels: Map<String, String>,
+        photoMap: Map<String, AvatarPhoto>,
+        messages: MessagesState,
+        chatPrefs: ChatPrefs,
+    ): ChatRow {
+        // Метка пользователя, если он записал контакт, и последнее сообщение чата.
+        val label = labels[contact.id]
+        val last = messages.messages(contact.id).lastOrNull()
+        return ChatRow(
+            id = contact.id,
+            title = nameOf(label),
+            // Неотправленный текст важнее последнего сообщения (C-0046).
+            subtitle = draftPreview(chatPrefs.drafts[contact.id])
+                ?: last?.previewText()
+                ?: contact.subtitle(wallClock.nowEpochSeconds()),
+            initials = initialsOf(label),
+            photo = photoMap[contact.id],
+            time = last?.previewTime(wallClock.nowEpochSeconds(), locale(), zone()),
+            unread = messages.unread(contact.id),
+            isPinned = contact.id in chatPrefs.pinnedChats,
+            isMuted = contact.muted,
+            isArchived = contact.id in chatPrefs.archivedChats,
+        )
+    }
+
+    /** Строка группы [entry]: название, подпись, время, непрочитанные, закреп и «без звука» (C-0051). */
+    private fun groupRow(entry: GroupEntry, messages: MessagesState, chatPrefs: ChatPrefs): ChatRow {
+        // Ключ чата группы: под ним лежат её сообщения.
+        val key = GroupChat.key(entry.group.id)
+        // Часы и язык на момент сборки строки.
+        val now = wallClock.nowEpochSeconds()
+        val language = locale()
+        // Последнее сообщение группы.
+        val last = messages.messages(key).lastOrNull()
+        return ChatRow(
+            id = key,
+            title = UiText.Raw(entry.group.title),
+            // Неотправленный текст важнее последнего сообщения; без переписки — число участников.
+            subtitle = draftPreview(chatPrefs.drafts[key])
+                ?: last?.previewText()
+                ?: memberCountText(entry.group.memberCount),
+            initials = initialsOf(entry.group.title),
+            time = last?.previewTime(now, language, zone()),
+            unread = messages.unread(key),
+            isPinned = key in chatPrefs.pinnedChats,
+            isMuted = entry.group.muted,
+            isArchived = key in chatPrefs.archivedChats,
+        )
+    }
+
+    /** Последняя активность группы [entry]: сообщение группы или её создание. */
+    private fun groupActivity(entry: GroupEntry, messages: MessagesState): Long = maxOf(
+        messages.messages(GroupChat.key(entry.group.id)).lastOrNull()?.createdAt ?: 0L,
+        entry.group.createdAt,
+    )
 
     /** Найденные сообщения всех чатов по запросу [needle]; имена — [names] по id контакта. */
     private fun messageResultsOf(
@@ -276,15 +361,17 @@ public class ChatsViewModel(
     }
 
     /**
-     * Сообщение над списком, вопрос об удалении и запрос поиска: вместе они — одно изменение вкладки.
+     * Сообщение над списком, вопрос об удалении, запрос поиска и группы: вместе они — одно изменение вкладки.
      *
      * @property notice сообщение пользователю над списком; `null` — нет.
      * @property deleting чат, о котором открыт вопрос об удалении; `null` — вопроса нет.
      * @property search запрос поиска по чатам и сообщениям; пусто — поиска нет.
+     * @property groups группы для списка; пусто — групп нет или сборка без них.
      */
     private data class Extras(
         val notice: UiText?,
         val deleting: ChatDeleteCandidate?,
         val search: String,
+        val groups: List<GroupEntry>,
     )
 }

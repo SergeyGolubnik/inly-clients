@@ -29,6 +29,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     private let engine: E2eEngine
     /// Защищённое хранилище для ключей вложений.
     private let secure: SecureStoring
+    /// Группы (C-0051): получатели и адрес отправителя; nil — сборка без групп.
+    var groups: GroupsService?
+    /// Моё имя для содержимого сообщений группы (`n`); nil — не задано.
+    var myName: () -> String? = { nil }
 
     /// Запоминает оборачиваемый сервер, движок и хранилище ключей.
     init(inner: MessagesBackendProviding, engine: E2eEngine, secure: SecureStoring) {
@@ -43,6 +47,16 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
         let key = message.attachmentID.flatMap(attachmentKey)
         guard !message.text.isEmpty || key != nil else { return try await inner.send(message) }
+        if let groupID = GroupChat.groupID(message.contactID) {
+            let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName())
+            let sent = try await sealedGroup(groupID, content) { envelopes in
+                var copy = message
+                copy.envelopes = envelopes
+                return try await self.inner.send(copy)
+            }
+            if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([message.clientID, sent.id], bytes) }
+            return sent
+        }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key)
         let sent = try await sealed(contactID: message.contactID, content) { envelopes in
             var copy = message
@@ -55,6 +69,12 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Правит сообщение: новый текст — конвертами, без ключей собеседника — открыто.
     func edit(id: String, text: String, contactID: String) async throws {
+        if let groupID = GroupChat.groupID(contactID) {
+            let content = E2eContent(text: text, group: groupID, name: myName())
+            try await sealedGroup(groupID, content) { envelopes in try await self.inner.editSealed(id: id, envelopes: envelopes) }
+            if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([id], bytes) }
+            return
+        }
         let content = E2eContent(text: text)
         try await sealed(contactID: contactID, content) { envelopes in
             if let envelopes { try await self.inner.editSealed(id: id, envelopes: envelopes) } else {
@@ -75,7 +95,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         _ = await engine.ready()
         let page = try await inner.feed(since: since, limit: limit)
         var failed: [String] = []
-        let items = page.items.map { opened($0, failed: &failed) }
+        var items: [MessageFeedItem] = []
+        for item in page.items { items.append(await opened(item, failed: &failed)) }
         for id in failed { await askRetry(id) }
         // Последняя порция ленты — ответить на просьбы переотправить (C-0064).
         if !page.more { await answerRetries() }
@@ -96,13 +117,19 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         for retry in retries {
             let plain = engine.sentContent(retry.messageID, retry.clientID)
             var envelope: E2eEnvelopeOut?
-            if let plain {
-                envelope = await engine.reseal(contactID: retry.contactID, toSelf: retry.to == "self",
-                                               deviceNo: retry.deviceNo, plain)
+            // Адрес: участник группы — по member_id, собеседник — contact_id, своё — self.
+            var name: String? = retry.contactID
+            if let group = retry.groupID, retry.to == "member" {
+                name = nil
+                if let member = retry.memberID { name = await groups?.senderAddress(group, member) }
+            }
+            if let plain, let name {
+                envelope = await engine.reseal(contactID: name, toSelf: retry.to == "self", deviceNo: retry.deviceNo, plain,
+                                               memberID: retry.to == "member" ? retry.memberID : nil)
             }
             do {
                 try await inner.reseal(id: retry.messageID, envelopes: envelope.map { [$0] } ?? [],
-                                       skip: envelope == nil ? [(retry.to, retry.deviceNo)] : [])
+                                       skip: envelope == nil ? [(retry.to, retry.deviceNo, retry.memberID)] : [])
                 AppLog.shared.note(.talk, "e2e: просьба переотправить — \(envelope != nil ? "переотправлено" : "нечем")")
             } catch {
                 AppLog.shared.note(.talk, "e2e: просьба переотправить — сервер не принял")
@@ -126,21 +153,53 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         return try await send(await engine.seal(contactID: contactID, bytes))
     }
 
+    /// Группа (C-0051): шифрует всем участникам и моим другим устройствам; devices_mismatch — состав группы и связки
+    /// заново, один повтор. Открыто группы не пишут: не вышло — ошибка сети.
+    @discardableResult
+    private func sealedGroup<T>(_ groupID: String, _ content: E2eContent,
+                                _ send: ([E2eEnvelopeOut]) async throws -> T) async throws -> T {
+        let bytes = try JSONEncoder().encode(content)
+        for attempt in 0..<2 {
+            guard let groups, let recipients = await groups.recipients(groupID),
+                  let envelopes = await engine.sealGroup(groupID: groupID, recipients, bytes) else { throw MessageFailure.network("group seal") }
+            do {
+                return try await send(envelopes)
+            } catch MessageFailure.server(let code, _) where code == "devices_mismatch" && attempt == 0 {
+                try? await groups.refresh(groupID)
+                for r in recipients { engine.forgetDevices(r.address(groupID)) }
+                engine.forgetDevices(E2eEngine.selfName)
+            }
+        }
+        throw MessageFailure.network("group seal")
+    }
+
+    /// Адрес отправителя записи: в группе — по member_id (контакт — сеанс личного чата), своё и личное — как есть.
+    private func senderAddress(_ item: MessageFeedItem) async -> String? {
+        guard let groupID = GroupChat.groupID(item.contactID), !item.outgoing else { return item.contactID }
+        guard let member = item.senderMemberID else { return nil }
+        return await groups?.senderAddress(groupID, member)
+    }
+
     /// Запись ленты с конвертом → с текстом; не вышло — заглушка, id — в `failed` (просьба переотправить). Вложение
     /// заглушки не скачивается: без ключа это шифротекст, а после «сохранил» сервер стёр бы файл (ERR-0082).
-    private func opened(_ item: MessageFeedItem, failed: inout [String]) -> MessageFeedItem {
+    private func opened(_ item: MessageFeedItem, failed: inout [String]) async -> MessageFeedItem {
         guard let envelope = item.envelope else { return item }
         var out = item
         out.envelope = nil
         guard !item.deleted else { return out }
-        guard let plain = engine.open(contactID: item.contactID, outgoing: item.outgoing, envelope),
-              let content = try? JSONDecoder().decode(E2eContent.self, from: plain) else {
+        let groupID = GroupChat.groupID(item.contactID)
+        let address = await senderAddress(item)
+        // Конверт из чужой группы — не наш (сверка `g`).
+        guard let plain = engine.open(contactID: address, outgoing: item.outgoing, envelope),
+              let content = try? JSONDecoder().decode(E2eContent.self, from: plain),
+              groupID == nil || content.group == nil || content.group == groupID else {
             out.text = Self.unreadable
             out.attachment?.available = false
             failed.append(item.id)
             return out
         }
         out.text = content.text
+        out.senderName = content.name
         if let key = content.attachment, key.id == item.attachment?.id {
             storeKey(key)
             out.attachment?.mime = key.mime
@@ -154,7 +213,9 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Создаёт вложение: файл уйдёт шифротекстом, ключ — в конверте сообщения.
     func createAttachment(_ upload: AttachmentUpload) async throws -> AttachmentSlot {
-        guard await engine.canSeal(contactID: upload.contactID) else { return try await inner.createAttachment(upload) }
+        // Группа (C-0051) — всегда шифрованное; личный чат — если у собеседника есть ключи.
+        let seal = GroupChat.isGroup(upload.contactID) ? await engine.ready() : await engine.canSeal(contactID: upload.contactID)
+        guard seal else { return try await inner.createAttachment(upload) }
         let plain = upload.attachment
         let parts = max(1, (plain.size + Self.chunk - 1) / Self.chunk)
         var hidden = plain

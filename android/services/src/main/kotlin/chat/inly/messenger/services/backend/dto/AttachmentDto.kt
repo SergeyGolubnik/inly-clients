@@ -18,7 +18,8 @@ import kotlinx.serialization.Serializable
 /**
  * Тело создания загрузки.
  *
- * @property contactId контакт, которому файл.
+ * @property contactId контакт, которому файл; в группе — `null`.
+ * @property groupId группа (C-0051), ключ чата `g:<id>`; вложение группы — только шифрованное.
  * @property kind вид: `image | video | file | voice`.
  * @property mime тип содержимого.
  * @property size размер файла, байт.
@@ -29,7 +30,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 internal data class AttachmentCreateDto(
-    @SerialName("contact_id") val contactId: String,
+    @SerialName("contact_id") val contactId: String? = null,
     val kind: String,
     val mime: String,
     val size: Long,
@@ -38,6 +39,7 @@ internal data class AttachmentCreateDto(
     val width: Int? = null,
     val height: Int? = null,
     val encrypted: Boolean? = null,
+    @SerialName("group_id") val groupId: String? = null,
 )
 
 /**

@@ -1,0 +1,213 @@
+//
+//  GroupSealedTests.swift
+//  Inly · Тесты · Группы
+//
+//  Что делает: сообщение группы шифруется каждому участнику (`to: member` с member_id): контакту — по сеансу личного
+//  чата, не контакту — по адресу `g:<группа>:<участник>` со связками участника; получатели расшифровывают по
+//  sender_member_id, имя — из содержимого; конверт из чужой группы не принимается; лента с group_id — ключ `g:<id>`;
+//  отправка уходит с group_id; каталог переживает перезапуск снимком и убирает группу на group_not_found.
+//  Зачем: C-0051, ADR-071 — шифрование групп проверяется без сети; поведение — как GroupSealedTest.kt на Android.
+//  Связи: E2eEngine, GroupRecipient, SealedMessagesBackend, GroupsService, MessageFeedItem; фейки ниже и E2eEngineTests.
+//
+
+import XCTest
+@testable import GlassesVoice
+
+/// Группы: шифрование, лента, каталог.
+@MainActor
+final class GroupSealedTests: XCTestCase {
+    /// Группа теста.
+    private let group = "11111111-1111-1111-1111-111111111111"
+    /// Аня — владелец.
+    private let aliceM = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    /// Боря — контакт Ани.
+    private let bobM = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    /// Вера — не контакт Ани.
+    private let veraM = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+
+    /// Устройство учётной записи с номером 1: связки контактов и участников — по таблицам на общем сервере ключей.
+    final class Member: E2eKeysBackend {
+        /// Сервер ключей.
+        let server: E2eEngineTests.KeyServer
+        /// Учётная запись.
+        let account: String
+        /// contact_id → учётная запись.
+        var contacts: [String: String] = [:]
+        /// member_id → учётная запись.
+        var members: [String: String] = [:]
+        /// Запросы связок участников «группа/участник».
+        var memberAsks: [String] = []
+        /// Хранилище.
+        let memory = E2eEngineTests.Memory()
+        /// Движок.
+        lazy var engine = E2eEngine(store: E2eStore(secure: memory), backend: self, now: { Date(timeIntervalSince1970: 1_000_000) })
+
+        /// Запоминает сервер и учётную запись.
+        init(_ server: E2eEngineTests.KeyServer, _ account: String) {
+            self.server = server
+            self.account = account
+        }
+
+        /// Загрузка ключей устройства 1.
+        func putKeys(_ keys: E2eKeysUpload) async throws {
+            server.keys["\(account):1"] = keys
+            server.prekeys["\(account):1", default: []] += keys.prekeys
+            server.kyber["\(account):1", default: []] += keys.kyberPrekeys
+        }
+
+        /// Пополнение — не нужно тесту.
+        func addPrekeys(prekeys: [E2ePrekey], kyber: [E2eSignedKey]) async throws {}
+
+        /// Остаток одноразовых.
+        func count() async throws -> (prekeys: Int, kyber: Int) {
+            (server.prekeys["\(account):1"]?.count ?? 0, server.kyber["\(account):1"]?.count ?? 0)
+        }
+
+        /// Связки контакта по таблице.
+        func contactBundles(contactID: String) async throws -> [E2eBundle] {
+            contacts[contactID].map { server.take($0) } ?? []
+        }
+
+        /// Своих других устройств нет.
+        func selfBundles() async throws -> [E2eBundle] { [] }
+
+        /// Связки участника группы по таблице; запрос запоминается.
+        func memberBundles(groupID: String, memberID: String) async throws -> [E2eBundle] {
+            memberAsks.append("\(groupID)/\(memberID)")
+            return members[memberID].map { server.take($0) } ?? []
+        }
+    }
+
+    /// Сервер групп: одна группа глазами `view`; nil — меня в ней нет.
+    final class Groups: GroupsBackend {
+        /// Что вернуть на GET группы.
+        var view: GroupEntry?
+
+        /// Группа или group_not_found.
+        func get(_ id: String) async throws -> GroupEntry {
+            guard let view, view.group.id == id else { throw GroupFailure.notFound }
+            return view
+        }
+
+        /// id групп.
+        func list() async throws -> [String] { view.map { [$0.group.id] } ?? [] }
+
+        /// Прочие маршруты — пустой ответ.
+        func call(_ method: String, _ path: String, _ body: [String: Any]?) async throws -> [String: Any] { [:] }
+    }
+
+    /// Группа глазами участника `me`; `contactOf` — member_id → моя строка контакта.
+    private func view(_ me: String, _ contactOf: [String: String]) -> GroupEntry {
+        GroupEntry(
+            group: ChatGroup(id: group, title: "Семья", photoVersion: nil, myRole: me == aliceM ? .owner : .member, myMemberID: me,
+                             joinApproval: true, muted: false, memberCount: 3, createdAt: Date(timeIntervalSince1970: 1)),
+            members: [aliceM, bobM, veraM].map {
+                GroupMember(memberID: $0, role: $0 == aliceM ? .owner : .member, contactID: contactOf[$0], me: $0 == me,
+                            avatarVersion: nil, devices: [1])
+            })
+    }
+
+    /// Запись ленты группы с конвертом `envelope` от участника `sender`.
+    private func item(_ id: String, sender: String, _ envelope: E2eEnvelopeOut, group: String? = nil) throws -> MessageFeedItem {
+        try XCTUnwrap(MessageFeedItem(json: ["id": id, "seq": 1, "group_id": group ?? self.group, "sender_member_id": sender,
+                                             "direction": "in", "created_at": 1,
+                                             "envelope": ["type": envelope.type, "body": envelope.body, "sender_device_no": 1]]))
+    }
+
+    /// Расшифровка одной записи через обёртку с каталогом `groups`.
+    private func opened(_ item: MessageFeedItem, _ engine: E2eEngine, _ groups: GroupsService) async throws -> MessageFeedItem {
+        let server = FakeMessagesBackend()
+        server.pages = [MessageFeedPage(items: [item], next: 1, more: false)]
+        let sealed = SealedMessagesBackend(inner: server, engine: engine, secure: E2eEngineTests.Memory())
+        sealed.groups = groups
+        return try await sealed.feed(since: 0, limit: 50).items[0]
+    }
+
+    /// Отправка группе: конверт каждому участнику; Боря и Вера читают, чужая группа — заглушка.
+    func testGroupMessageSealedPerMemberAndOpenedWithName() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        alice.members = [veraM: "vera"]
+        let bob = Member(server, "bob")
+        bob.contacts = ["c-alice": "alice"]
+        let vera = Member(server, "vera")
+        for m in [alice, bob, vera] { _ = await m.engine.ready() }
+
+        let aliceGroups = Groups()
+        aliceGroups.view = view(aliceM, [bobM: "c-bob"])
+        let directory = GroupsService(backend: aliceGroups, engine: alice.engine, fileURL: nil)
+        let aliceServer = FakeMessagesBackend()
+        let sealed = SealedMessagesBackend(inner: aliceServer, engine: alice.engine, secure: E2eEngineTests.Memory())
+        sealed.groups = directory
+        sealed.myName = { "Аня" }
+        _ = try await sealed.send(OutgoingMessage(clientID: "k1", contactID: GroupChat.key(group), text: "всем привет"))
+        let out = try XCTUnwrap(aliceServer.sent.last)
+        XCTAssertEqual(out.body["group_id"] as? String, group)
+        XCTAssertNil(out.body["contact_id"])
+        let envelopes = try XCTUnwrap(out.envelopes)
+        XCTAssertEqual(Set(envelopes.compactMap(\.memberID)), [bobM, veraM])
+        XCTAssertTrue(envelopes.allSatisfy { $0.to == "member" && $0.type == "prekey" })
+        XCTAssertEqual(alice.memberAsks, ["\(group)/\(veraM)"], "не контакту — связки участника группы")
+        let toBob = try XCTUnwrap(envelopes.first { $0.memberID == bobM })
+        let toVera = try XCTUnwrap(envelopes.first { $0.memberID == veraM })
+
+        let bobGroups = Groups()
+        bobGroups.view = view(bobM, [aliceM: "c-alice"])
+        let atBob = try await opened(try item("m1", sender: aliceM, toBob), bob.engine,
+                                     GroupsService(backend: bobGroups, engine: bob.engine, fileURL: nil))
+        XCTAssertEqual(atBob.text, "всем привет")
+        XCTAssertEqual(atBob.senderName, "Аня")
+        XCTAssertEqual(atBob.contactID, GroupChat.key(group))
+
+        let veraGroups = Groups()
+        veraGroups.view = view(veraM, [:])
+        let atVera = try await opened(try item("m1", sender: aliceM, toVera), vera.engine,
+                                      GroupsService(backend: veraGroups, engine: vera.engine, fileURL: nil))
+        XCTAssertEqual(atVera.text, "всем привет")
+
+        // Тот же конверт, выданный за сообщение другой группы, — не наш.
+        let other = "99999999-9999-9999-9999-999999999999"
+        let forgedGroups = Groups()
+        var forgedView = view(bobM, [aliceM: "c-alice"])
+        forgedView.group = ChatGroup(id: other, title: "Чужая", photoVersion: nil, myRole: .member, myMemberID: bobM,
+                                     joinApproval: true, muted: false, memberCount: 3, createdAt: Date())
+        forgedGroups.view = forgedView
+        let rejected = try await opened(try item("m2", sender: aliceM, toBob, group: other), bob.engine,
+                                        GroupsService(backend: forgedGroups, engine: bob.engine, fileURL: nil))
+        XCTAssertEqual(rejected.text, SealedMessagesBackend.unreadable)
+    }
+
+    /// Запись ленты группы: ключ чата, отправитель, реакции участников — и в сообщении после слияния.
+    func testFeedItemGroupFields() throws {
+        let item = try XCTUnwrap(MessageFeedItem(json: ["id": "M1", "seq": 5, "contact_id": NSNull(), "group_id": group,
+                                                        "sender_member_id": aliceM, "direction": "in",
+                                                        "reactions": ["mine": NSNull(), "peer": NSNull(), "members": [bobM: "👍"]]]))
+        XCTAssertEqual(item.contactID, GroupChat.key(group))
+        XCTAssertEqual(item.senderMemberID, aliceM)
+        XCTAssertEqual(item.memberReactions, [bobM: "👍"])
+        var message = ChatMessage(item: item, contactID: try XCTUnwrap(item.contactID))
+        message.apply(item)
+        XCTAssertEqual(message.memberReactions, [bobM: "👍"])
+        XCTAssertEqual(GroupChat.groupID(message.contactID), group)
+    }
+
+    /// Каталог: снимок на диске после перезапуска; group_not_found — группа уходит из списка.
+    func testDirectorySnapshotSurvivesRestartAndDropsOnNotFound() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("groups-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let backend = Groups()
+        backend.view = view(bobM, [aliceM: "c-alice"])
+        let directory = GroupsService(backend: backend, engine: nil, fileURL: file)
+        try await directory.refresh()
+        XCTAssertEqual(directory.groups.first?.group.title, "Семья")
+        let restarted = GroupsService(backend: Groups(), engine: nil, fileURL: file)
+        XCTAssertEqual(restarted.groups.first?.members.count, 3)
+        XCTAssertEqual(restarted.groups.first?.member(aliceM)?.contactID, "c-alice")
+        backend.view = nil
+        try? await directory.refresh(group)
+        XCTAssertTrue(directory.groups.isEmpty)
+        let none = await directory.recipients(group)
+        XCTAssertNil(none)
+    }
+}

@@ -30,7 +30,9 @@ struct OutgoingMessage: Equatable {
     /// JSON-тело запроса.
     var body: [String: Any] {
         // Обязательные поля.
-        var object: [String: Any] = ["client_id": clientID, "contact_id": contactID, "forwarded": forwarded]
+        var object: [String: Any] = ["client_id": clientID, "forwarded": forwarded]
+        // Группа (C-0051): ключ чата `g:<id>` уходит как group_id, contact_id нет.
+        if let group = GroupChat.groupID(contactID) { object["group_id"] = group } else { object["contact_id"] = contactID }
         if let envelopes {
             object["envelopes"] = envelopes.map(\.json)
         } else if !text.isEmpty {

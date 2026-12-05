@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination
@@ -28,6 +29,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import chat.inly.messenger.app.entry.GroupLinkInbox
 import chat.inly.messenger.app.navigation.AppNavHost
 import chat.inly.messenger.app.navigation.AppRoute
 import chat.inly.messenger.app.navigation.AppTab
@@ -64,7 +66,8 @@ internal fun MainTabScaffold(
         openContact: (String) -> Unit,
         callByLink: () -> Unit,
         openMessage: (contactId: String, messageId: String) -> Unit,
-    ) -> Unit = { _, _, _, _ -> },
+        openNewGroup: () -> Unit,
+    ) -> Unit = { _, _, _, _, _ -> },
     settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
     guide: @Composable (onDone: () -> Unit) -> Unit = {},
     sheets: ContactSheets = ContactSheets(),
@@ -135,7 +138,7 @@ internal fun MainTabScaffold(
 
 /**
  * Просьбы корня к навигации: место пуша ([requestedLink]) — вкладка; ссылка приглашения ([requestedInviteCode]) — экран
- * «Добавить в контакты?»; присланное другим приложением
+ * «Добавить в контакты?»; ссылка группы (GroupLinkInbox) — вступление в группу; присланное другим приложением
  * ([requestsShare]) — выбор получателя; чат по касанию уведомления сообщения ([requestedChat]) — вкладка «Чаты» и
  * чат поверх неё. Каждый переход один раз, затем просьба гаснет.
  */
@@ -162,6 +165,13 @@ private fun NavigationRequests(
         val code = requestedInviteCode ?: return@LaunchedEffect // код, который открыли
         navController.navigate(AppRoute.IncomingLink(code)) { launchSingleTop = true }
         onInviteCodeHandled()
+    }
+    // Код ссылки группы `https://inly.chat/g/<код>`: экран вступления в группу.
+    val groupCode by GroupLinkInbox.code.collectAsState()
+    LaunchedEffect(groupCode) {
+        val code = groupCode ?: return@LaunchedEffect // код ссылки группы, которую открыли
+        navController.navigate(AppRoute.GroupJoin(code)) { launchSingleTop = true }
+        GroupLinkInbox.clear()
     }
     LaunchedEffect(requestedChat) {
         val contactId = requestedChat ?: return@LaunchedEffect // чат, который просят открыть
@@ -197,6 +207,9 @@ private val SHEET_ROUTES = listOf(
     AppRoute.LinkedDevices::class,
     AppRoute.Transfer::class,
     AppRoute.IncomingLink::class,
+    AppRoute.GroupCreate::class,
+    AppRoute.GroupInfo::class,
+    AppRoute.GroupJoin::class,
 )
 
 /** Экраны, которые открываются из Настроек: подсвечена вкладка Настроек. */
@@ -217,6 +230,9 @@ private val CHATS_ROUTES = listOf(
     AppRoute.Share::class,
     AppRoute.CallSetup::class,
     AppRoute.IncomingLink::class,
+    AppRoute.GroupCreate::class,
+    AppRoute.GroupInfo::class,
+    AppRoute.GroupJoin::class,
 )
 
 /** Номер вкладки панели для текущего экрана [destination]: экраны из Настроек и «Чатов» подсвечивают свою вкладку. */

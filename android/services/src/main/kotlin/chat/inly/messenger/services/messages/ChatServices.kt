@@ -13,6 +13,7 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.services.call.CallJournal
 import chat.inly.messenger.services.call.NoCallJournal
+import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.messages.voice.VoicePlayer
 import chat.inly.messenger.services.messages.voice.VoiceRecorder
 
@@ -25,6 +26,7 @@ import chat.inly.messenger.services.messages.voice.VoiceRecorder
  * @property recorder запись голосовых.
  * @property player проигрывание голосовых.
  * @property calls журнал звонков с контактами: лента чата показывает их вперемешку с сообщениями.
+ * @property groups группы (C-0051); `null` — сборка без групп (тесты).
  */
 public class ChatServices(
     public val messages: MessagesService,
@@ -34,4 +36,5 @@ public class ChatServices(
     public val player: VoicePlayer,
     public val calls: CallJournal = NoCallJournal,
     internal val recheckKeys: suspend () -> Unit = {},
+    public val groups: GroupsService? = null,
 )

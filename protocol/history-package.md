@@ -24,7 +24,11 @@
 - Неизвестный `type` пропускается (тело — по `size`, если есть).
 
 `HistoryMessage`: `id, client_id|null, outgoing, text|null, reply_to|null, forwarded, created_at, edited_at|null, deleted,
-delivered_at|null, read_at|null, reaction_mine|null, reaction_peer|null, attachment|null`; `attachment`: `kind, mime, size,
+delivered_at|null, read_at|null, reaction_mine|null, reaction_peer|null, attachment|null`; у чата группы (`contact_id` —
+ключ `g:<group_id>`, C-0051) ещё `sender_member_id|null` (участник-отправитель), `sender_name|null` (имя, которое он сам
+написал, `n`) и `member_reactions|null` (`{member_id: эмодзи}`); без них в группе пропало бы, кто написал. Сами группы
+(состав, роли) не переносятся — новый телефон той же учётной записи берёт их с сервера (`GET /v1/groups`).
+`attachment`: `kind, mime, size,
 name|null, duration_ms|null, width|null, height|null`. Время — unix-секунды. Неотправленные (ошибка, в очереди) не переносятся.
 
 ## Снимок фото из книги (C-0043, ADR-057)

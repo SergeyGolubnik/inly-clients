@@ -907,6 +907,56 @@
     "POST /v1/account/transfer/{id}/commit"
    ],
    "description_ru": "QR старше 10 минут — новый телефон показывает новый QR"
+  },
+  {
+   "code": "groups_off",
+   "http": 503,
+   "where": [
+    "/v1/groups*"
+   ],
+   "description_ru": "Группы выключены на сервере (GROUPS_ENABLED)"
+  },
+  {
+   "code": "group_not_found",
+   "http": 404,
+   "where": [
+    "/v1/groups/{id}*"
+   ],
+   "description_ru": "Группы нет или я не участник (удалили, вышел, группа удалена)"
+  },
+  {
+   "code": "group_forbidden",
+   "http": 403,
+   "where": [
+    "/v1/groups/{id}*"
+   ],
+   "description_ru": "Не хватает роли: действие только для admin/owner (protocol/groups.md § Права)"
+  },
+  {
+   "code": "group_full",
+   "http": 409,
+   "where": [
+    "POST /v1/groups",
+    "POST /v1/groups/{id}/members",
+    "POST /v1/groups/join/{code}"
+   ],
+   "description_ru": "В группе уже 50 участников"
+  },
+  {
+   "code": "owner_must_transfer",
+   "http": 409,
+   "where": [
+    "DELETE /v1/groups/{id}/members/{member_id}"
+   ],
+   "description_ru": "Владелец выходит только после передачи владения"
+  },
+  {
+   "code": "group_invite_invalid",
+   "http": 404,
+   "where": [
+    "GET|POST /v1/groups/join/{code}"
+   ],
+   "description_ru": "Ссылка группы неверна или отозвана"
   }
  ]
 }

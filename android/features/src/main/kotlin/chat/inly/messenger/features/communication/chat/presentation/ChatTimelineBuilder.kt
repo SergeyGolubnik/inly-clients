@@ -4,7 +4,8 @@
  *
  * Что делает: собирает ленту чата: сообщения по времени, разделитель перед каждым новым днём («Сегодня», «Вчера»,
  * «12 окт.»), «Новые сообщения» перед первым непрочитанным на момент открытия чата; хвостик пузыря — только у первого
- * сообщения подряд с одной стороны (16.10 iOS). Поиск: сообщения, где запрос есть в тексте.
+ * сообщения подряд с одной стороны (16.10 iOS); в группе имя отправителя — только у первого сообщения подряд от него.
+ * Поиск: сообщения, где запрос есть в тексте.
  * Зачем: лента «как в WhatsApp» (владелец 12.10); чистая функция без состояния проверяется тестом.
  * Связи: ChatEntry, ChatMessageRow, ChatRowBuilder, ChatFormat; пользуется ChatViewModel; аналог на iOS —
  * ChatTimelineBuilder.swift.
@@ -97,22 +98,31 @@ internal object ChatTimelineBuilder {
     fun withTails(entries: List<ChatEntry>): List<ChatEntry> {
         // Сторона предыдущего пузыря (`true` — своё); `null` — перед ним разделитель или начало ленты.
         var previousMine: Boolean? = null
+        // Отправитель предыдущего сообщения группы: имя показывается только у первого подряд.
+        var previousSender: String? = null
         return entries.map { entry ->
             when (entry) {
                 is ChatEntry.Message -> {
                     // Первое сообщение подряд с этой стороны.
                     val tail = previousMine != entry.row.isMine
+                    // Имя отправителя группы — только у первого сообщения подряд от того же участника.
+                    val name = entry.row.senderName.takeUnless {
+                        entry.row.senderMemberId != null && entry.row.senderMemberId == previousSender
+                    }
                     previousMine = entry.row.isMine
-                    ChatEntry.Message(entry.row.copy(showsTail = tail))
+                    previousSender = entry.row.senderMemberId
+                    ChatEntry.Message(entry.row.copy(showsTail = tail, senderName = name))
                 }
                 is ChatEntry.Call -> {
                     // Звонок — такой же пузырь со своей стороны: хвостик у первого подряд.
                     val tail = previousMine != entry.isMine
                     previousMine = entry.isMine
+                    previousSender = null
                     entry.copy(showsTail = tail)
                 }
                 else -> {
                     previousMine = null
+                    previousSender = null
                     entry
                 }
             }

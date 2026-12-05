@@ -3,8 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: сообщение ленты, готовое для пузыря и меню долгого касания: текст, время и «изменено», галочки с
- * подписью для TalkBack, «Переслано», цитата ответа, реакции, подпись ошибки; что можно сделать (ответить,
- * копировать, изменить, удалить у всех, повторить, закрепить, переслать).
+ * подписью для TalkBack, «Переслано», имя отправителя группы, цитата ответа, реакции, подпись ошибки; что можно
+ * сделать (ответить, копировать, изменить, удалить у всех, повторить, закрепить, переслать, пожаловаться).
  * Зачем: форматирование и правила «что можно» — не в экране (ADR-0009 iOS), поэтому проверяются тестом; подсветка и
  * закреп лежат в данных строки, чтобы ленивая лента их перерисовала (15.10 iOS).
  * Связи: строит ChatRowBuilder; рисует ChatTimeline; аналог на iOS — ChatMessageRow.swift.
@@ -15,6 +15,8 @@ package chat.inly.messenger.features.communication.chat.model
 import androidx.compose.runtime.Immutable
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.designsystem.components.communication.InlyMessageStatus
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Строка сообщения.
@@ -49,6 +51,10 @@ import chat.inly.messenger.designsystem.components.communication.InlyMessageStat
  * @property canReadAloud можно прочитать ответ вслух системным голосом (чат с Inly).
  * @property isReadingAloud ответ сейчас читается вслух.
  * @property rendersMarkdown текст — markdown ответа Inly: жирный, списки, нажимаемые ссылки.
+ * @property senderName имя отправителя группы над текстом; `null` — не показывать (своё, подряд идущее, личный чат).
+ * @property senderMemberId `member_id` отправителя группы: по нему лента склеивает сообщения подряд идущих.
+ * @property reactions сводка реакций группы: эмодзи, число и моя; пусто — реакций нет или чат личный.
+ * @property canReport можно пожаловаться на чужое сообщение группы.
  */
 @Immutable
 public data class ChatMessageRow(
@@ -82,4 +88,8 @@ public data class ChatMessageRow(
     val canReadAloud: Boolean = false,
     val isReadingAloud: Boolean = false,
     val rendersMarkdown: Boolean = false,
+    val senderName: UiText? = null,
+    val senderMemberId: String? = null,
+    val reactions: ImmutableList<ChatReactionChip> = persistentListOf(),
+    val canReport: Boolean = false,
 )

@@ -40,6 +40,8 @@ enum DeviceChannelEvent: Equatable {
     case contactsChanged
     /// Ключи шифрования собеседника (nil — моих устройств) сменились или кончаются (C-0049).
     case keysChanged(contactID: String?)
+    /// Группа изменилась (C-0051): состав, роли, название, ссылка, заявки или жалобы — перечитать её.
+    case groupChanged(groupID: String)
 
     /// Разбор JSON; nil — неизвестный или служебный кадр (`pong`).
     static func parse(_ object: [String: Any]) -> DeviceChannelEvent? {
@@ -55,6 +57,10 @@ enum DeviceChannelEvent: Equatable {
             return .hello(seq: seq, presence: presence)
         case "sync": return .sync(seq: seq)
         case "typing":
+            // Группа (C-0051): ключ чата g:<id>; кто именно — member_id (экран возьмёт его позже).
+            if let group = (object["group_id"] as? String)?.lowercased() {
+                return .typing(contactID: GroupChat.key(group), on: object["on"] as? Bool ?? false)
+            }
             guard let id = (object["contact_id"] as? String)?.lowercased() else { return nil }
             return .typing(contactID: id, on: object["on"] as? Bool ?? false)
         case "presence":
@@ -84,6 +90,9 @@ enum DeviceChannelEvent: Equatable {
             return .photosRequest(fromDeviceID: id)
         case "contacts_changed":
             return .contactsChanged
+        case "group_changed":
+            guard let id = (object["group_id"] as? String)?.lowercased() else { return nil }
+            return .groupChanged(groupID: id)
         case "keys_changed", "prekeys_low":
             return .keysChanged(contactID: (object["contact_id"] as? String)?.lowercased())
         case "call_answered_elsewhere":

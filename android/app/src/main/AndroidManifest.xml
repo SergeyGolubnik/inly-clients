@@ -93,10 +93,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="inly" />
             </intent-filter>
-            <!-- Ссылки приглашения `https://inly.chat/c/<код>` (App Links, блок D): открывают «Добавить в контакты?».
+            <!-- Ссылки приглашения `https://inly.chat/c/<код>` (App Links, блок D): открывают «Добавить в контакты?»;
+                 ссылки группы `https://inly.chat/g/<код>` (C-0051): открывают вступление в группу.
                  autoVerify проверяет `/.well-known/assetlinks.json` на сервере; пока владелец не отдал отпечаток
                  подписи приложения, Android спросит, чем открыть ссылку (план паритета, этап L). Запасная схема
-                 `inly://c/<код>` уже покрыта фильтром выше. -->
+                 `inly://c/<код>` и `inly://g/<код>` уже покрыты фильтром выше. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -104,6 +105,7 @@
                 <data android:scheme="https" />
                 <data android:host="inly.chat" />
                 <data android:pathPrefix="/c/" />
+                <data android:pathPrefix="/g/" />
             </intent-filter>
             <!-- Действия Inly в карточке контакта телефона (C-0018): data-строка RawContact аккаунта Inly. -->
             <intent-filter>

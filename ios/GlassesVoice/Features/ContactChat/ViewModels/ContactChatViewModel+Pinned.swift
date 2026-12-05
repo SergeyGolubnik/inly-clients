@@ -36,8 +36,9 @@ extension ContactChatViewModel {
     /// Сообщение закреплено.
     func isPinned(_ messageID: String) -> Bool { service.store.pinnedMessages[contactID]?.contains(messageID) == true }
 
-    /// Закрепить сообщение (прежние закрепы остаются) или открепить его же.
+    /// Закрепить сообщение (прежние закрепы остаются) или открепить его же; в группе — только владелец и админы.
     func togglePin(_ row: ChatMessageRow) {
+        guard row.canPin else { return }
         // Новое состояние закрепа.
         let pinned = !isPinned(row.id)
         service.store.setPinnedMessage(row.id, pinned: pinned, for: contactID)

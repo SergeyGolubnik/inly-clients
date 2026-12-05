@@ -73,4 +73,14 @@ final class InviteLinkParserTests: XCTestCase {
         XCTAssertNil(PhoneContactsStore.contactID(from: try XCTUnwrap(URL(string: "https://inly.chat/c/7K2M9QXA"))),
                      "приглашение не путается с визиткой")
     }
+
+    /// Ссылка группы `/g/<код>` (C-0051, H-0078): Universal Link и запасная схема дают код группы, `/c/` — нет.
+    func testGroupLinkGivesTheGroupCode() {
+        XCTAssertEqual(InviteLinkParser.groupCode(from: URL(string: "https://inly.chat/g/7K2M9QXA")!), "7K2M9QXA")
+        XCTAssertEqual(InviteLinkParser.groupCode(from: URL(string: "inly://g/7k2m9qxa")!), "7K2M9QXA")
+        XCTAssertNil(InviteLinkParser.groupCode(from: URL(string: "https://inly.chat/c/7K2M9QXA")!), "приглашение — не группа")
+        XCTAssertNil(InviteLinkParser.groupCode(from: URL(string: "inly://c/7K2M9QXA")!), "приглашение — не группа")
+        XCTAssertNil(InviteLinkParser.groupCode(from: URL(string: "https://example.com/g/7K2M9QXA")!), "чужой хост")
+        XCTAssertNil(InviteLinkParser.code(from: URL(string: "https://inly.chat/g/7K2M9QXA")!), "группа — не приглашение")
+    }
 }

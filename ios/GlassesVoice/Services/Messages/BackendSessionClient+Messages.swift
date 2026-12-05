@@ -69,9 +69,13 @@ extension BackendSessionClient {
     }
 
     /// Ответ на просьбу: новые конверты; `skip` — кому переотправить нечем.
-    func resealMessage(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws {
+    func resealMessage(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32, memberID: String?)]) async throws {
         let body: [String: Any] = ["envelopes": envelopes.map(\.json),
-                                   "skip": skip.map { ["to": $0.to, "device_no": Int($0.deviceNo)] }]
+                                   "skip": skip.map { s -> [String: Any] in
+                                       var o: [String: Any] = ["to": s.to, "device_no": Int(s.deviceNo)]
+                                       if let member = s.memberID { o["member_id"] = member }
+                                       return o
+                                   }]
         _ = try await messagesRequest("POST", "\(BackendEndpoint.messages)/\(id)/reseal", body: body)
     }
 

@@ -2,8 +2,9 @@
  * ChatBubbleItem.kt
  * Inly Android · Features · Общение · Чат · Вид
  *
- * Что делает: рисует одно сообщение ленты: пузырь кита с цитатой, вложением, статусом и реакцией; долгое касание
- * открывает меню с реакциями и действиями по правам сообщения.
+ * Что делает: рисует одно сообщение ленты: имя отправителя группы, пузырь кита с цитатой, вложением, статусом и
+ * реакцией, сводку реакций участников группы; долгое касание открывает меню с реакциями и действиями по правам
+ * сообщения.
  * Зачем: строка сообщения знает только свои данные и набор действий; лента и ViewModel ей не нужны.
  * Связи: ChatMessageRow, ChatMessageActions, ThumbnailDecoder; кит — InlyMessageBubble, InlyMessageMenu.
  */
@@ -11,13 +12,18 @@
 package chat.inly.messenger.features.communication.chat.views
 
 import android.text.format.Formatter
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -31,11 +37,17 @@ import chat.inly.messenger.designsystem.components.communication.InlyAttachmentS
 import chat.inly.messenger.designsystem.components.communication.InlyMessageBubble
 import chat.inly.messenger.designsystem.components.communication.InlyMessageMenu
 import chat.inly.messenger.designsystem.components.controls.InlyMenuItem
+import chat.inly.messenger.designsystem.components.labels.InlyChip
+import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.designsystem.tokens.InlyTone
 import chat.inly.messenger.features.communication.chat.model.ChatAttachmentUi
 import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
+import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
 import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
 import chat.inly.messenger.models.messages.MessagesTuning
@@ -66,29 +78,34 @@ internal fun ChatBubbleItem(
     // Меню открыто.
     var menuOpen by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        InlyMessageBubble(
-            text = row.text.resolve(),
-            meta = row.meta.resolve(),
-            isMine = row.isMine,
-            showsTail = row.showsTail,
-            status = row.status,
-            statusLabel = row.statusLabel?.resolve(),
-            header = row.header?.resolve(),
-            quoteTitle = row.quoteTitle?.resolve(),
-            quoteText = row.quoteText?.resolve(),
-            onQuoteClick = if (row.replyToId != null) ({ actions.onQuote(row) }) else null,
-            reaction = row.reaction,
-            footnote = row.footnote?.resolve(),
-            footnoteIsError = row.footnoteIsError,
-            onFootnoteClick = if (row.canRetry) ({ actions.onRetry(row) }) else null,
-            highlighted = row.highlighted,
-            attachment = row.attachment?.let { rememberAttachmentModel(row, it, playback, fileOf) },
-            onAttachmentClick = { actions.onAttachment(row) },
-            onVoicePlay = { actions.onAttachment(row) },
-            onVoiceSpeed = actions.onVoiceSpeed,
-            markdown = row.rendersMarkdown,
-            onLongClick = { menuOpen = true },
-        )
+        // Своё — у правого края, чужое — у левого: туда же ложатся имя отправителя и сводка реакций.
+        Column(horizontalAlignment = if (row.isMine) Alignment.End else Alignment.Start) {
+            row.senderName?.let { name -> SenderName(name.resolve()) }
+            InlyMessageBubble(
+                text = row.text.resolve(),
+                meta = row.meta.resolve(),
+                isMine = row.isMine,
+                showsTail = row.showsTail,
+                status = row.status,
+                statusLabel = row.statusLabel?.resolve(),
+                header = row.header?.resolve(),
+                quoteTitle = row.quoteTitle?.resolve(),
+                quoteText = row.quoteText?.resolve(),
+                onQuoteClick = if (row.replyToId != null) ({ actions.onQuote(row) }) else null,
+                reaction = row.reaction,
+                footnote = row.footnote?.resolve(),
+                footnoteIsError = row.footnoteIsError,
+                onFootnoteClick = if (row.canRetry) ({ actions.onRetry(row) }) else null,
+                highlighted = row.highlighted,
+                attachment = row.attachment?.let { rememberAttachmentModel(row, it, playback, fileOf) },
+                onAttachmentClick = { actions.onAttachment(row) },
+                onVoicePlay = { actions.onAttachment(row) },
+                onVoiceSpeed = actions.onVoiceSpeed,
+                markdown = row.rendersMarkdown,
+                onLongClick = { menuOpen = true },
+            )
+            if (row.reactions.isNotEmpty()) ReactionChips(row.reactions)
+        }
         InlyMessageMenu(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
@@ -105,6 +122,31 @@ internal fun ChatBubbleItem(
 
 /** Быстрые реакции меню. */
 private val REACTIONS = MessagesTuning.REACTIONS.toImmutableList()
+
+/** Имя отправителя группы над пузырём: мелким шрифтом кита, как подпись. */
+@Composable
+private fun SenderName(name: String) {
+    InlyText(
+        text = name,
+        modifier = Modifier.padding(horizontal = InlySpacing.m, vertical = InlySpacing.xxs),
+        style = InlyTheme.typography.caption,
+        color = InlyTheme.colors.textSecondary,
+        maxLines = 1,
+    )
+}
+
+/** Сводка реакций группы под пузырём: «эмодзи число»; моя реакция — цветом акцента. */
+@Composable
+private fun ReactionChips(reactions: List<ChatReactionChip>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
+        reactions.forEach { chip ->
+            InlyChip(
+                title = "${chip.emoji} ${chip.count}",
+                tone = if (chip.mine) InlyTone.ACCENT else InlyTone.OTHER,
+            )
+        }
+    }
+}
 
 /** Модель вложения для кита: подпись, состояние, картинка и проигрывание голосового. */
 @Composable
@@ -210,6 +252,7 @@ private fun rowMenu(
         if (row.isReadingAloud) R.string.chat_menu_stopReading else R.string.chat_menu_readAloud,
     )
     val delete = stringResource(R.string.chat_menu_delete)
+    val report = stringResource(R.string.chat_menu_report)
     // Пункты по правам: лямбда сначала закрывает меню.
     val items = mutableListOf<InlyMenuItem>()
     val add = { allowed: Boolean, title: String, action: () -> Unit ->
@@ -228,6 +271,7 @@ private fun rowMenu(
     add(!row.isDeleted && row.canForward, forward) { actions.onForward(row) }
     add(!row.isDeleted && row.canPin, pin) { actions.onTogglePin(row) }
     add(row.canRetry, retry) { actions.onRetry(row) }
+    add(row.canReport, report) { actions.onReport(row) }
     add(true, delete) { actions.onDelete(row) }
     return items.toImmutableList()
 }

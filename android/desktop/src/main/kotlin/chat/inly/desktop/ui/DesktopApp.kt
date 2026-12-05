@@ -39,6 +39,7 @@ import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTextStyle
 import chat.inly.messenger.models.call.CallPhase
+import chat.inly.messenger.models.groups.GroupChat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -67,6 +68,8 @@ fun DesktopApp(
     // Закрепы сообщений по чатам (C-0056).
     val pinnedMessages by state.pinnedMessages.collectAsState()
     val selected by state.selected.collectAsState()
+    // Группа выбранного чата (C-0051): `null` — личный чат, чат не выбран или меня в группе больше нет.
+    val selectedGroup by state.selectedGroup.collectAsState()
     val invite by state.invite.collectAsState()
     val codeRejected by state.codeRejected.collectAsState()
     val offline by state.offline.collectAsState()
@@ -90,11 +93,21 @@ fun DesktopApp(
     var code by remember { mutableStateOf("") }
     // Диалог имени сразу после ввода кода: у нового контакта имени ещё нет (C-0042).
     var nameOpen by remember { mutableStateOf(false) }
-    // Имя выбранного контакта: из строки списка (метка или «Контакт Inly»).
-    val title = rows.firstOrNull { row -> row.id == selected }?.title
+    // Строка выбранного чата: из неё имя (метка, «Контакт Inly» или название группы) и признак группы.
+    val selectedRow = rows.firstOrNull { row -> row.id == selected }
+    // Имя выбранного чата: название группы или имя контакта.
+    val title = selectedRow?.title
+    // Чат группы: строки нет (меня убрали) — признак берётся по ключу чата `g:<id>`.
+    val isGroup = selectedRow?.isGroup ?: GroupChat.isGroup(selected)
+    // Подпись под названием группы: «N участников», а если меня убрали — «Ты больше не участник».
+    val subtitle = if (isGroup) {
+        selectedGroup?.let { entry -> DesktopStrings.members(entry.group.memberCount) } ?: DesktopStrings.noLongerMember
+    } else {
+        null
+    }
     // Фото выбираемого контакта: `null` — фото нет, аватарка в шапке показывает буквы (C-0042).
     val photos by state.photos.collectAsState()
-    val photo = selected?.let { id -> photos[id] }
+    val photo = selected?.takeUnless { isGroup }?.let { id -> photos[id] }
     // Записанное имя выбранного контакта: `null` — имени нет, поле диалога начинается с пустого.
     val label = selected?.let { id -> state.labelOf(id) }
     // Не привязан к телефону (C-0040): только QR, остальное окно скрыто.
@@ -157,6 +170,11 @@ fun DesktopApp(
                     label = label,
                     onRename = { name -> selected?.let { id -> state.setLabel(id, name) } },
                     photo = photo,
+                    isGroup = isGroup,
+                    subtitle = subtitle,
+                    canWrite = !isGroup || selectedGroup != null,
+                    senderTitle = state::senderTitle,
+                    onLeave = state::leaveGroup,
                     pinnedIds = selected?.let { id -> pinnedMessages[id] }.orEmpty(),
                     onPin = state::pin,
                     onUnpinAll = state::unpinAll,

@@ -47,13 +47,17 @@ struct CommunicationScreen: View {
         .onChange(of: viewModel.pendingLinkCode) { _, code in
             if code != nil { viewModel.takePendingLink() }
         }
+        .onChange(of: viewModel.pendingGroupCode) { _, code in
+            if code != nil { viewModel.takePendingGroupLink() }
+        }
         // Ссылка, пришедшая при открытом онбординге, — после его закрытия (ERR-0018).
         .onChange(of: container.onboarding.present) { _, shown in
-            if !shown, viewModel.pendingLinkCode != nil {
+            if !shown, viewModel.pendingLinkCode != nil || viewModel.pendingGroupCode != nil {
                 Task { @MainActor in
                     // Полноэкранный онбординг должен уйти с экрана, иначе лист не покажется.
                     try? await Task.sleep(for: .milliseconds(600))
                     viewModel.takePendingLink()
+                    viewModel.takePendingGroupLink()
                 }
             }
         }
@@ -85,9 +89,16 @@ struct CommunicationScreen: View {
             InlyHeroTitle(L10n.Chat.listTitle)
             Spacer(minLength: InlySpacing.s)
             if viewModel.isAvailable, !viewModel.showsEmptyState, viewModel.loadFailureText == nil {
-                CommunicationNewChatMenu(onAddContact: viewModel.addContact, onCallByLink: viewModel.callByLink)
+                CommunicationNewChatMenu(onNewGroup: newGroupAction, onAddContact: viewModel.addContact,
+                                         onCallByLink: viewModel.callByLink)
             }
         }
+    }
+
+    /// «Новая группа» в меню «+»; nil — группы выключены на сервере (C-0051).
+    private var newGroupAction: (() -> Void)? {
+        guard viewModel.groups != nil else { return nil }
+        return { viewModel.newGroup() }
     }
 
     /// «Вам не смогут дозвониться» — тихая проверка связи нашла то, что исправит только пользователь (владелец 19.10).
@@ -154,6 +165,19 @@ struct CommunicationScreen: View {
             InviteSheet(viewModel: InviteViewModel(container: container))
         case .incomingLink(let code):
             IncomingLinkSheet(viewModel: IncomingLinkViewModel(container: container, code: code))
+        case .groupCreate:
+            // Группы выключились, пока лист открывали, — пустой лист с «Закрыть» (ERR-0018: второй лист не показать).
+            if let model = GroupCreateViewModel(container: container, onCreated: viewModel.groupCreated) {
+                GroupCreateSheet(viewModel: model)
+            } else {
+                InlyErrorCard(message: L10n.Groups.errorUnavailable) { EmptyView() }
+            }
+        case .groupJoin(let code):
+            if let model = GroupJoinViewModel(container: container, code: code, onOpened: viewModel.groupCreated) {
+                GroupJoinSheet(viewModel: model)
+            } else {
+                InlyErrorCard(message: L10n.Groups.errorUnavailable) { EmptyView() }
+            }
         }
     }
 }

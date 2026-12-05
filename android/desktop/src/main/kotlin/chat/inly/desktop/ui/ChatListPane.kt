@@ -80,6 +80,7 @@ private val ListPaneWidth = 300.dp
  * @property photo фото собеседника; `null` — фото нет, аватарка показывает буквы.
  * @property draft неотправленный текст; непустой показывается вместо [preview] с пометкой «Черновик:».
  * @property time время последнего сообщения: «21:14», «вчера», «пн», дата (TimeLabels.short); пусто — нет.
+ * @property isGroup строка — чат группы (C-0051), а не личный: `id` — ключ `g:<id>`, фото нет.
  */
 @Immutable
 data class ChatListRow(
@@ -90,6 +91,7 @@ data class ChatListRow(
     val photo: AvatarPhoto? = null,
     val draft: String = "",
     val time: String = "",
+    val isGroup: Boolean = false,
 )
 
 /**

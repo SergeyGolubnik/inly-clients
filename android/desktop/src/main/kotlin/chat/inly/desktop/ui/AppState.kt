@@ -2,10 +2,11 @@
  * AppState.kt
  * Inly · Десктоп · Состояние окна
  *
- * Что делает: держит состояние окна десктопа поверх сервисов DesktopGraph: контакты, сообщения, выбранный чат,
- * ссылку приглашения, отказ кода, «Нет сети» и сообщение об ошибке; отправляет текст и файлы, скачивает и открывает
+ * Что делает: держит состояние окна десктопа поверх сервисов DesktopGraph: контакты и группы, сообщения, выбранный
+ * чат, ссылку приглашения, отказ кода, «Нет сети» и сообщение об ошибке; отправляет текст и файлы, скачивает и открывает
  * вложения, хранит настройки (имя, фото, тема, адрес сервера) и стирает данные; звонит выбранному контакту, отвечает
- * на входящий, управляет звонком (микрофон, камера) и закрывает экран конца (C-0027 Ф4).
+ * на входящий, управляет звонком (микрофон, камера) и закрывает экран конца (C-0027 Ф4); группы (C-0051) — строки
+ * списка, имя отправителя и выход из группы.
  * Зачем: панели и содержимое настроек остаются без состояния (их рисует и тест кадров), а сеть и корутины живут
  * в одном месте — как ViewModel на Android, но без Android API.
  * Связи: создаёт Main; читают DesktopApp и SettingsDialog; сервисы — DesktopGraph (communication, chat.messages,
@@ -17,6 +18,7 @@ import chat.inly.messenger.services.desktop.DesktopInstall
 import chat.inly.messenger.models.call.CallTarget
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.call.CallControl
@@ -28,6 +30,7 @@ import chat.inly.messenger.services.communication.CommunicationResult
 import chat.inly.messenger.services.desktop.DesktopGraph
 import chat.inly.messenger.services.desktop.DesktopLink
 import chat.inly.messenger.services.devices.HistoryTransferState
+import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.desktop.DesktopUpdate
 import chat.inly.messenger.services.desktop.DesktopVersion
 import chat.inly.messenger.services.desktop.DesktopPaths
@@ -44,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -106,6 +110,9 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Сообщения: лента и «печатает…» из сервиса сообщений. */
     val messages: StateFlow<MessagesState> = graph.chat.messages.state
 
+    /** Группы этой учётной записи (C-0051): поток ядра; в сборке без групп — пустой список. */
+    val groups: StateFlow<List<GroupEntry>> = graph.chat.groups?.groups ?: MutableStateFlow(emptyList<GroupEntry>())
+
     /** Имена контактов на этом устройстве: метки и имена из телефонной книги (ADR-043). */
     private val names: StateFlow<Map<String, String>> = graph.communicationPrefs.prefs
         .map { prefs -> prefs.names }
@@ -113,6 +120,13 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
 
     /** Выбранный контакт. */
     val selected = MutableStateFlow<String?>(null)
+
+    /** Группа выбранного чата (C-0051); `null` — личный чат, чат не выбран или меня в группе больше нет. */
+    val selectedGroup: StateFlow<GroupEntry?> = combine(selected, groups) { id, entries ->
+        // id группы по ключу чата: у личного чата его нет.
+        val groupId = GroupChat.groupId(id)
+        groupId?.let { wanted -> entries.firstOrNull { entry -> entry.group.id.equals(wanted, ignoreCase = true) } }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Ссылка приглашения для диалога «Пригласить». */
     val invite = MutableStateFlow<String?>(null)
@@ -180,22 +194,39 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Сохранить черновик [text] чата [contactId]; пустой удаляет. */
     fun setDraft(contactId: String, text: String) = graph.chat.preferences.setDraft(contactId, text)
 
-    /** Строки левой панели: без заблокированных, свежие переписки сверху; фото — из [photos] (C-0042). */
-    val rows: StateFlow<List<ChatListRow>> = combine(contacts, names, messages, photos, drafts) { list, labels, state, pictures, texts ->
-        list.filterNot { contact -> contact.blocked }
-            .sortedByDescending { contact -> activityOf(contact, state) }
-            .map { contact ->
+    /** Строки контактов: без заблокированных; пара «строка — свежесть» нужна общей сортировке с группами. */
+    private val contactRows: Flow<List<Pair<ChatListRow, Long>>> =
+        combine(contacts, names, messages, photos, drafts) { list, labels, state, pictures, texts ->
+            list.filterNot { contact -> contact.blocked }.map { contact ->
+                // Свежесть чата: последнее сообщение, звонок или появление контакта (как на Android).
+                val activity = activityOf(contact, state)
+                // Последнее сообщение ленты: превью и время строки.
                 val last = state.messages(contact.id).lastOrNull()
                 ChatListRow(
                     id = contact.id,
                     title = labels[contact.id] ?: DesktopStrings.unnamedContact,
-                    preview = previewOf(last),
+                    preview = chatPreview(last),
                     unread = state.unread(contact.id),
                     photo = pictures[contact.id],
                     draft = texts[contact.id].orEmpty(),
                     time = last?.let { message -> TimeLabels.short(message.createdAt) }.orEmpty(),
-                )
+                ) to activity
             }
+        }
+
+    /** Строки групп: название, превью, непрочитанные и черновик по ключу чата `g:<id>` (C-0051). */
+    private val groupRows: Flow<List<Pair<ChatListRow, Long>>> =
+        combine(groups, messages, drafts) { entries, state, texts ->
+            entries.map { entry ->
+                // Ключ чата группы: по нему берутся черновик и свежесть строки.
+                val key = GroupChat.key(entry.group.id)
+                groupRow(entry, state, texts[key].orEmpty()) to groupActivity(entry, state)
+            }
+        }
+
+    /** Строки левой панели: контакты и группы вместе, свежие переписки сверху; фото — из [photos] (C-0042). */
+    val rows: StateFlow<List<ChatListRow>> = combine(contactRows, groupRows) { people, chats ->
+        (people + chats).sortedByDescending { row -> row.second }.map { row -> row.first }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Звонок: фаза, собеседник, звук и видео; экран звонка рисуется по этой фазе. */
@@ -225,6 +256,12 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Метка контакта, данная здесь или на телефоне; `null` — без имени. */
     fun labelOf(contactId: String): String? = names.value[contactId]
 
+    /**
+     * Имя отправителя сообщения группы (C-0051): метка моего контакта, имя из содержимого или «Участник».
+     * `null` — личный чат или своё сообщение: подписи над пузырём нет.
+     */
+    fun senderTitle(message: ChatMessage): String? = senderTitleOf(message, selectedGroup.value, ::labelOf)
+
     /** «Загрузить историю с телефона» в настройках: телефон соберёт пакет заново. */
     fun requestHistory() {
         graph.requestHistory()
@@ -250,6 +287,8 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
             while (true) {
                 if (graph.checkLink() == DesktopLink.LINKED) {
                     graph.communication.refresh()
+                    // Группы этой учётной записи: строки чатов и состав участников (C-0051).
+                    graph.chat.groups?.refresh()
                     sendOffline.value = graph.communication.state.value.failure == CommunicationFailure.NETWORK
                     // Отвязали (с телефона или здесь) — снова QR.
                     graph.link.first { it != DesktopLink.LINKED }
@@ -307,7 +346,17 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Позвонить выбранному контакту: [video] — видеозвонок, иначе голосовой (C-0027 Ф4). */
     fun startCall(video: Boolean) {
         val contactId = selected.value ?: return
+        // В группе звонков нет: звонок возможен только в личном чате (C-0051).
+        if (GroupChat.isGroup(contactId)) return
         scope.launch { graph.callLauncher.place(CallPlacement(CallTarget.Contact(contactId), video)) }
+    }
+
+    /** Выйти из выбранной группы (C-0051): чат закрывается, группа уходит из списка после ответа сервера. */
+    fun leaveGroup() {
+        // id группы по ключу чата: у личного чата выходить некуда.
+        val groupId = GroupChat.groupId(selected.value) ?: return
+        selected.value = null
+        scope.launch { graph.chat.groups?.leave(groupId) }
     }
 
     /** «Позвонить по ссылке» (C-0027 Ф5): звонок ждёт гостя в браузере, ссылка — в `callState.linkUrl`. */
@@ -535,19 +584,6 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         contact.lastCallAt ?: contact.createdAt ?: 0L,
     )
 
-    /** Вторая строка списка: первая строка текста, вид вложения или «Сообщение удалено». */
-    private fun previewOf(message: ChatMessage?): String {
-        if (message == null) return ""
-        // Своё сообщение начинается с «Вы: », как в списке чатов Android.
-        val prefix = if (message.outgoing) DesktopStrings.you else ""
-        val body = when {
-            message.deleted -> DesktopStrings.deletedMessage
-            !message.displayText.isNullOrBlank() -> message.displayText.orEmpty().lineSequence().firstOrNull().orEmpty()
-            message.attachment != null -> DesktopStrings.attachment
-            else -> ""
-        }
-        return prefix + body
-    }
 }
 
 /** Файл вложения [local] в папке вложений этого компьютера (её создаёт DesktopGraph). */

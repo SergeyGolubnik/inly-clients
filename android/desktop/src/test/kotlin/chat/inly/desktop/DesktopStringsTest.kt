@@ -145,6 +145,28 @@ class DesktopStringsTest {
         assertEquals("Нет подключения к интернету.", ru.getValue("getOffline"))
     }
 
+    /** Группа (C-0051): «N участников» — три формы в русском, «1 / много» в английском и немецком. */
+    @Test
+    fun memberCountUsesLanguageForms() {
+        withLanguage("ru", region = null) {
+            assertEquals("1 участник", DesktopStrings.members(1))
+            assertEquals("2 участника", DesktopStrings.members(2))
+            assertEquals("4 участника", DesktopStrings.members(4))
+            assertEquals("5 участников", DesktopStrings.members(5))
+            assertEquals("11 участников", DesktopStrings.members(11))
+            assertEquals("21 участник", DesktopStrings.members(21))
+            assertEquals("22 участника", DesktopStrings.members(22))
+        }
+        withLanguage("en", region = null) {
+            assertEquals("1 member", DesktopStrings.members(1))
+            assertEquals("4 members", DesktopStrings.members(4))
+        }
+        withLanguage("de", region = null) {
+            assertEquals("1 Mitglied", DesktopStrings.members(1))
+            assertEquals("4 Mitglieder", DesktopStrings.members(4))
+        }
+    }
+
     @Test
     fun englishIsSentenceCase() {
         for ((key, value) in texts("en")) {

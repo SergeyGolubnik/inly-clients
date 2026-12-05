@@ -36,6 +36,8 @@ struct ContactRowModel: Identifiable, Equatable {
     var muted = false
     /// Чат в архиве (Ф9c).
     var archived = false
+    /// Чат группы (C-0051): строки групп — без звонка, без «Удалить чат».
+    var isGroup = false
 
     /// Чат закреплён.
     var pinned: Bool { pinnedAt != nil }
@@ -95,6 +97,31 @@ struct ContactRowModel: Identifiable, Equatable {
         guard let text = message.displayText ?? message.attachment?.kindTitle else { return nil }
         let snippet = ChatMessageRow.snippet(text)
         return message.outgoing ? L10n.Chat.previewYou(snippet) : snippet
+    }
+
+    /// Строка чата группы (C-0051): ключ `g:<id>`, название и инициалы из названия, подпись — «печатает…»,
+    /// «Черновик: …», превью последнего сообщения, иначе «N участников»; звонить и удалять чат у группы нельзя.
+    init(group: ChatGroup, lastMessage: ChatMessage? = nil, unread: Int = 0, typing: Bool = false, draft: String? = nil,
+         pinnedAt: Date? = nil, archived: Bool = false) {
+        id = GroupChat.key(group.id)
+        title = group.title
+        initials = InlyAvatar.initials(of: group.title)
+        canCall = false
+        lastActivity = lastMessage?.createdAt
+        self.unread = unread
+        self.pinnedAt = pinnedAt
+        self.archived = archived
+        muted = group.muted
+        isGroup = true
+        if typing {
+            subtitle = L10n.Chat.headerTyping
+        } else if let draft, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            subtitle = L10n.Chat.previewDraft(ChatMessageRow.snippet(draft))
+        } else if let lastMessage, let preview = Self.lastMessageText(lastMessage) {
+            subtitle = preview
+        } else {
+            subtitle = L10n.Groups.memberCount(group.memberCount)
+        }
     }
 }
 

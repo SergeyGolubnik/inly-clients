@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.services.backend.AuthorizedGateway
+import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.map
@@ -34,6 +35,10 @@ internal interface E2eKeysBackend {
 
     /** `GET /v1/keys/self` — связки моих других устройств. */
     suspend fun selfBundles(): BackendResult<List<BundleDto>>
+
+    /** `GET /v1/keys/groups/{id}/members/{member_id}` — связки участника группы (C-0051). */
+    suspend fun memberBundles(groupId: String, memberId: String): BackendResult<List<BundleDto>> =
+        BackendResult.Failure(BackendError.Http(status = 501, code = null, message = "unsupported"))
 }
 
 /** HTTP-реализация через шлюз с токеном устройства. */
@@ -59,6 +64,10 @@ internal class HttpE2eKeysBackend(private val gateway: AuthorizedGateway) : E2eK
 
     override suspend fun selfBundles(): BackendResult<List<BundleDto>> =
         gateway.call(GET, "$KEYS/self", null, BundleListDto.serializer()).map { it.bundles }
+
+    override suspend fun memberBundles(groupId: String, memberId: String): BackendResult<List<BundleDto>> =
+        gateway.call(GET, "$KEYS/groups/$groupId/members/$memberId", null, BundleListDto.serializer())
+            .map { it.bundles }
 
     /** Значения запросов. */
     private companion object {

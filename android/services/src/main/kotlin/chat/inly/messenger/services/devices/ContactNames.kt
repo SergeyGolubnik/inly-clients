@@ -19,4 +19,11 @@ package chat.inly.messenger.services.devices
 public class ContactNames(
     public val read: () -> Map<String, String> = { emptyMap() },
     public val apply: (Map<String, String>) -> Unit = {},
-)
+) {
+    /** Правило применения. */
+    public companion object {
+        /** Имена из [incoming] для контактов без своей метки в [own] (пустая метка — нет метки). */
+        public fun missing(own: Map<String, String>, incoming: Map<String, String>): Map<String, String> =
+            incoming.filterKeys { own[it].isNullOrBlank() }.filterValues { it.isNotBlank() }
+    }
+}

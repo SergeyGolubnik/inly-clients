@@ -26,6 +26,8 @@ enum ChatMessageAction: Equatable {
     case retry
     /// Переслать.
     case forward
+    /// Пожаловаться на чужое сообщение группы (C-0051).
+    case report
     /// Реакция эмодзи.
     case react(String)
     /// Касание цитаты — к сообщению, на которое ответили (15.10).

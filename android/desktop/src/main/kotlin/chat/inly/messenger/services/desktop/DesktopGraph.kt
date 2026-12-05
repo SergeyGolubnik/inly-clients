@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.ServicesConfig
 import chat.inly.messenger.services.backend.BackendClient
@@ -60,6 +61,9 @@ import chat.inly.messenger.services.messages.FileAttachmentFiles
 import chat.inly.messenger.services.messages.HttpAttachmentsBackend
 import chat.inly.messenger.services.messages.HttpMessagePrivacy
 import chat.inly.messenger.services.e2e.E2eWiring
+import chat.inly.messenger.services.groups.FileGroupSnapshot
+import chat.inly.messenger.services.groups.GroupDirectory
+import chat.inly.messenger.services.groups.HttpGroupsBackend
 import chat.inly.messenger.services.messages.HttpMessagesBackend
 import chat.inly.messenger.services.messages.MessagePrivacyService
 import chat.inly.messenger.services.messages.MessagesEnvironment
@@ -169,6 +173,15 @@ public class DesktopGraph(
 
     private val chatPrefs: ChatPreferences = StoredChatPreferences(settingsStore, config.scope, config.dispatchers.io)
 
+    /** Группы (C-0051): каталог групп и участников, снимок — в папке данных; тот же, что у телефона (MessagesGraph). */
+    private val groups: GroupDirectory by lazy {
+        GroupDirectory(
+            backend = HttpGroupsBackend(httpBackend.gateway),
+            engine = e2e.engine,
+            snapshot = FileGroupSnapshot(File(dataDir, "groups.json")),
+        )
+    }
+
     public val chat: ChatServices by lazy {
         ChatServices(
             messages = messages(),
@@ -177,6 +190,7 @@ public class DesktopGraph(
             recorder = NoVoiceRecorder,
             player = NoVoicePlayer,
             calls = callJournal,
+            groups = groups,
         )
     }
 
@@ -254,17 +268,23 @@ public class DesktopGraph(
         return BackendMessagesService.of(
             parts = MessagesParts(
                 store = store,
-                backend = e2e.sealed(HttpMessagesBackend(httpBackend.gateway, config.wallClock)),
+                backend = e2e.sealed(
+                    HttpMessagesBackend(httpBackend.gateway, config.wallClock),
+                    groups = groups,
+                    myName = { communicationPrefs.prefs.value.trimmedName },
+                ),
                 attachments = e2e.sealed(HttpAttachmentsBackend(httpBackend.gateway)),
                 prefs = chatPrefs,
                 env = MessagesEnvironment(
                     myLanguage = ::interfaceLanguage,
-                    knowsContact = { id -> communication.state.value.contacts.any { it.id == id } },
+                    // Чат группы — не контакт: список контактов из-за него не перечитывается (C-0051).
+                    knowsContact = { id -> GroupChat.isGroup(id) || communication.state.value.contacts.any { it.id == id } },
                     onUnknownSender = { config.scope.launch { communication.refresh() } },
                     onProfile = { _, _ -> config.scope.launch { communication.refresh() } },
                     isUnmetered = { true },
                     isAvailable = { true },
                     onKeysChanged = e2e::keysChanged,
+                    onGroupChanged = { id -> config.scope.launch { groups.refresh(id) } },
                     // Пушей у десктопа нет: входящий звонок приходит кадром канала (C-0027, ServerCall).
                     onCall = { event ->
                         config.scope.launch {

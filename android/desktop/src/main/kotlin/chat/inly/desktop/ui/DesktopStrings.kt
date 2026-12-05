@@ -142,6 +142,30 @@ object DesktopStrings {
     /** Сообщение удалено у всех: в списке вместо текста. */
     val deletedMessage: String get() = pick("Сообщение удалено", "This message was deleted", "Diese Nachricht wurde gelöscht")
 
+    /** Группа (C-0051): имя отправителя, которого мы не знаем. */
+    val memberUnknown: String get() = pick("Участник", "Member", "Mitglied")
+
+    /** Кнопка в шапке группы: выйти из неё (дословно `groups_action_leave`). */
+    val leaveGroup: String get() = pick("Выйти из группы", "Leave group", "Gruppe verlassen")
+
+    /** Вопрос подтверждения выхода из группы (дословно `groups_confirm_leaveTitle`). */
+    val leaveGroupQuestion: String get() = pick("Выйти из группы?", "Leave group?", "Gruppe verlassen?")
+
+    /** Пояснение под вопросом: что будет после выхода (близко к `groups_confirm_leaveMessage`). */
+    val leaveGroupHint: String
+        get() = pick(
+            "Ты перестанешь получать сообщения этой группы.",
+            "You will stop receiving messages from this group.",
+            "Du erhältst keine Nachrichten dieser Gruppe mehr.",
+        )
+
+    /** Кнопка подтверждения выхода из группы. */
+    val leave: String get() = pick("Выйти", "Leave", "Verlassen")
+
+    /** Группа, из которой меня убрали: подпись под названием и вместо поля ввода (`groups_chat_left`). */
+    val noLongerMember: String
+        get() = pick("Ты больше не участник", "You are no longer a member", "Du bist kein Mitglied mehr")
+
     /** Плашка закрепа: одно закреплённое (C-0056). */
     val pinnedTitle: String get() = pick("Закреплённое сообщение", "Pinned message", "Angeheftete Nachricht")
 
@@ -367,4 +391,38 @@ object DesktopStrings {
 
     /** Пункт меню трея и меню окна: выйти из приложения. */
     val quit: String get() = pick("Выйти", "Quit", "Beenden")
+
+    /** Подпись под названием группы (C-0051): «1 участник», «2 участника», «5 участников» — формы языка. */
+    fun members(count: Int): String = when (language) {
+        "ru" -> "$count ${russianMembers(count)}"
+        "de" -> if (count == ONE_MEMBER) "$count Mitglied" else "$count Mitglieder"
+        else -> if (count == ONE_MEMBER) "$count member" else "$count members"
+    }
+
+    /** Форма слова «участник» для числа [count]: 1 участник, 2 участника, 5 участников, 11 участников. */
+    private fun russianMembers(count: Int): String {
+        // Остаток от сотни: 11–14 — исключение из правила единиц, всегда «участников».
+        val tail = count % HUNDRED
+        if (tail in TEENS) return "участников"
+        return when (count % TEN) {
+            ONE_MEMBER -> "участник"
+            in FEW -> "участника"
+            else -> "участников"
+        }
+    }
 }
+
+/** Единственный участник: единственное число во всех языках. */
+private const val ONE_MEMBER = 1
+
+/** Десяток числа: остаток от него решает форму слова «участник». */
+private const val TEN = 10
+
+/** Сотня числа: остаток от неё отделяет 11–14 от остальных. */
+private const val HUNDRED = 100
+
+/** Числа 2–4 в остатке от десятка: форма «участника». */
+private val FEW = 2..4
+
+/** Числа 11–14 в остатке от сотни: всегда «участников». */
+private val TEENS = 11..14

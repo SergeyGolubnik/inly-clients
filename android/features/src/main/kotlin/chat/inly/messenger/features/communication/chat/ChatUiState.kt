@@ -3,8 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: состояние экрана чата: шапка (имя, фото, «печатает…»/«в сети»/«Говорит на…»), лента, закреп, поиск,
- * композер (текст, ответ/изменение, голосовое), почему писать нельзя, уведомление, окна (удалить, переслать,
- * отправить вложение, просмотр), просьба к экрану и прокрутка.
+ * композер (текст, ответ/изменение, голосовое), почему писать нельзя, уведомление, окна (удалить, пожаловаться,
+ * переслать, отправить вложение, просмотр), просьба к экрану и прокрутка.
  * Зачем: экран и превью читают одно значение; вложенные типы лежат внутри, потому что нужны только этому состоянию.
  * Связи: строит ChatStateBuilder; читает ChatScreen; аналог на iOS — вычисляемые свойства ContactChatViewModel.
  */
@@ -39,12 +39,14 @@ import kotlinx.collections.immutable.persistentListOf
  * @property messagesEnabled сообщения включены на сервере.
  * @property notice уведомление над композером.
  * @property deleteTarget вопрос «Удалить сообщение?».
+ * @property reportTarget выбор причины жалобы на сообщение группы.
  * @property forward лист «Переслать».
  * @property pending вложение, ждущее подписи и отправки.
  * @property viewer открытое на весь экран фото или видео.
  * @property request просьба к экрану: выбор файла, разрешение, копирование.
  * @property scrollRequest id строки, к которой прокрутить ленту.
  * @property playback проигрывание голосового.
+ * @property hidesComposer композера нет: меня удалили из группы, история только для чтения.
  */
 @Immutable
 public data class ChatUiState(
@@ -61,12 +63,14 @@ public data class ChatUiState(
     val messagesEnabled: Boolean = true,
     val notice: ChatNotice? = null,
     val deleteTarget: DeleteTarget? = null,
+    val reportTarget: ReportTarget? = null,
     val forward: Forward? = null,
     val pending: Pending? = null,
     val viewer: Viewer? = null,
     val request: ChatRequest? = null,
     val scrollRequest: String? = null,
     val playback: VoicePlayback = VoicePlayback(),
+    val hidesComposer: Boolean = false,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -136,6 +140,14 @@ public data class ChatUiState(
      */
     @Immutable
     public data class DeleteTarget(val messageId: String, val canForEveryone: Boolean)
+
+    /**
+     * Выбор причины жалобы на сообщение группы (ADR-024, ADR-071 п.6).
+     *
+     * @property messageId сообщение, на которое жалуются.
+     */
+    @Immutable
+    public data class ReportTarget(val messageId: String)
 
     /**
      * Лист «Переслать».

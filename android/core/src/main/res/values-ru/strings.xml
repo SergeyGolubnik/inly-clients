@@ -513,4 +513,137 @@
     <string name="transfer_keyInUse">Новый телефон уже вошёл в другую учётную запись.</string>
     <string name="transfer_phoneOnly">Переносить можно только с телефона.</string>
     <string name="transfer_scanAgain">Сканировать снова</string>
+    <!-- ═══ groups — Группы (C-0051, ADR-071) ═══ -->
+    <!-- «Новая группа» — ChatsScreen, GroupCreateScreen -->
+    <string name="groups_create_title">Новая группа</string>
+    <!-- «Кого добавить» — GroupCreateScreen -->
+    <string name="groups_create_choose">Кого добавить</string>
+    <!-- «Пока нет контактов, которых можно добавить.» — GroupCreateScreen -->
+    <string name="groups_create_empty">Пока нет контактов, которых можно добавить.</string>
+    <!-- «Название группы» — GroupCreateScreen -->
+    <string name="groups_create_name">Название группы</string>
+    <!-- «От 1 до 64 символов» — GroupCreateScreen -->
+    <string name="groups_create_nameHint">От 1 до 64 символов</string>
+    <!-- «Создать» — GroupCreateScreen -->
+    <string name="groups_action_create">Создать</string>
+    <!-- «Назад» — GroupCreateScreen, GroupInfoScreen -->
+    <string name="groups_action_back">Назад</string>
+    <!-- «Инфо о группе» — GroupInfoScreen -->
+    <string name="groups_info_title">Инфо о группе</string>
+    <!-- «Участники» — GroupInfoScreen -->
+    <string name="groups_info_members">Участники</string>
+    <!-- «Без звука» — GroupInfoScreen -->
+    <string name="groups_info_mute">Без звука</string>
+    <!-- «Переименовать» — GroupInfoScreen -->
+    <string name="groups_action_rename">Переименовать</string>
+    <!-- «Добавить участников» — GroupInfoScreen -->
+    <string name="groups_action_addMembers">Добавить участников</string>
+    <!-- «Ссылка на группу» — GroupInfoScreen -->
+    <string name="groups_action_invite">Ссылка на группу</string>
+    <!-- «Отозвать ссылку» — GroupInfoScreen -->
+    <string name="groups_action_revokeInvite">Отозвать ссылку</string>
+    <!-- «Вступление с одобрением» — GroupInfoScreen -->
+    <string name="groups_info_joinApproval">Вступление с одобрением</string>
+    <!-- «Заявки» — GroupInfoScreen -->
+    <string name="groups_info_requests">Заявки</string>
+    <!-- «Принять» — GroupInfoScreen -->
+    <string name="groups_request_approve">Принять</string>
+    <!-- «Отклонить» — GroupInfoScreen -->
+    <string name="groups_request_decline">Отклонить</string>
+    <!-- «Новый участник» — GroupInfoScreen -->
+    <string name="groups_request_unknown">Новый участник</string>
+    <!-- «Жалобы» — GroupInfoScreen -->
+    <string name="groups_info_reports">Жалобы</string>
+    <!-- «Не удалось расшифровать» — GroupInfoScreen -->
+    <string name="groups_report_unreadable">Не удалось расшифровать</string>
+    <!-- «Удалить сообщение» — GroupInfoScreen -->
+    <string name="groups_report_delete">Удалить сообщение</string>
+    <!-- «Удалить участника» — GroupInfoScreen -->
+    <string name="groups_report_remove">Удалить участника</string>
+    <!-- «Отклонить» — GroupInfoScreen -->
+    <string name="groups_report_dismiss">Отклонить</string>
+    <!-- Причина жалобы: спам -->
+    <string name="groups_reason_spam">Спам</string>
+    <!-- Причина жалобы: оскорбления -->
+    <string name="groups_reason_abuse">Оскорбления</string>
+    <!-- Причина жалобы: другое -->
+    <string name="groups_reason_other">Другое</string>
+    <!-- «Вы» — GroupInfoScreen -->
+    <string name="groups_member_me">Вы</string>
+    <!-- «Участник» — GroupInfoScreen -->
+    <string name="groups_member_unknown">Участник</string>
+    <!-- «Владелец» — GroupInfoScreen -->
+    <string name="groups_role_owner">Владелец</string>
+    <!-- «Админ» — GroupInfoScreen -->
+    <string name="groups_role_admin">Админ</string>
+    <!-- «Сделать админом» — GroupInfoScreen -->
+    <string name="groups_role_makeAdmin">Сделать админом</string>
+    <!-- «Снять админа» — GroupInfoScreen -->
+    <string name="groups_role_dismissAdmin">Снять админа</string>
+    <!-- «Передать владение» — GroupInfoScreen -->
+    <string name="groups_role_transfer">Передать владение</string>
+    <!-- «Удалить» у участника — GroupInfoScreen -->
+    <string name="groups_member_remove">Удалить</string>
+    <!-- «Выйти из группы» — GroupInfoScreen -->
+    <string name="groups_action_leave">Выйти из группы</string>
+    <!-- «Удалить группу» — GroupInfoScreen -->
+    <string name="groups_action_delete">Удалить группу</string>
+    <!-- «Выйти из группы?» — GroupInfoScreen -->
+    <string name="groups_confirm_leaveTitle">Выйти из группы?</string>
+    <!-- «Вы перестанете получать сообщения этой группы. История останется на телефоне.» — GroupInfoScreen -->
+    <string name="groups_confirm_leaveMessage">Вы перестанете получать сообщения этой группы. История останется на телефоне.</string>
+    <!-- «Удалить группу?» — GroupInfoScreen -->
+    <string name="groups_confirm_deleteTitle">Удалить группу?</string>
+    <!-- «Группа и её переписка исчезнут у всех участников.» — GroupInfoScreen -->
+    <string name="groups_confirm_deleteMessage">Группа и её переписка исчезнут у всех участников.</string>
+    <!-- «Передать владение?» — GroupInfoScreen -->
+    <string name="groups_confirm_transferTitle">Передать владение?</string>
+    <!-- «Вы перестанете быть владельцем группы; роли и состав будет менять новый владелец.» — GroupInfoScreen -->
+    <string name="groups_confirm_transferMessage">Вы перестанете быть владельцем группы; роли и состав будет менять новый владелец.</string>
+    <!-- «Удалить участника?» — GroupInfoScreen -->
+    <string name="groups_confirm_removeTitle">Удалить участника?</string>
+    <!-- «Участник больше не будет видеть сообщения группы.» — GroupInfoScreen -->
+    <string name="groups_confirm_removeMessage">Участник больше не будет видеть сообщения группы.</string>
+    <!-- «Название группы» — окно переименования -->
+    <string name="groups_rename_title">Название группы</string>
+    <!-- «От 1 до 64 символов» — окно переименования -->
+    <string name="groups_rename_footnote">От 1 до 64 символов</string>
+    <!-- «Добавить участников» — окно выбора контактов -->
+    <string name="groups_addMembers_title">Добавить участников</string>
+    <!-- «Все ваши контакты уже в группе.» — окно выбора контактов -->
+    <string name="groups_addMembers_empty">Все ваши контакты уже в группе.</string>
+    <!-- «Вступить в группу» — GroupJoinScreen -->
+    <string name="groups_join_title">Вступить в группу</string>
+    <!-- «Открыть чат» — GroupJoinScreen -->
+    <string name="groups_join_open">Открыть чат</string>
+    <!-- «Вступить» — GroupJoinScreen -->
+    <string name="groups_join_join">Вступить</string>
+    <!-- «Заявка отправлена, админ скоро ответит» — GroupJoinScreen -->
+    <string name="groups_join_pending">Заявка отправлена, админ скоро ответит</string>
+    <!-- «Загрузка…» — GroupJoinScreen -->
+    <string name="groups_join_loading">Загрузка…</string>
+    <!-- «Не больше 50 участников» — GroupCreateScreen, GroupInfoScreen -->
+    <string name="groups_error_full">Не больше 50 участников</string>
+    <!-- «Вы больше не участник этой группы» — GroupInfoScreen, GroupJoinScreen -->
+    <string name="groups_error_notFound">Вы больше не участник этой группы</string>
+    <!-- «В этой группе у вас нет прав» — GroupInfoScreen -->
+    <string name="groups_error_forbidden">В этой группе у вас нет прав</string>
+    <!-- «Сначала передайте владение» — GroupInfoScreen -->
+    <string name="groups_error_ownerMustTransfer">Сначала передайте владение</string>
+    <!-- «Ссылка недействительна» — GroupJoinScreen -->
+    <string name="groups_error_inviteInvalid">Ссылка недействительна</string>
+    <!-- «Группы сейчас недоступны» — GroupCreateScreen, GroupInfoScreen, GroupJoinScreen -->
+    <string name="groups_error_unavailable">Группы сейчас недоступны</string>
+    <!-- «Что-то пошло не так. Попробуйте ещё раз» — GroupCreateScreen, GroupInfoScreen, GroupJoinScreen -->
+    <string name="groups_error_other">Что-то пошло не так. Попробуйте ещё раз</string>
+    <!-- «Новая группа» в меню «+» — ChatsScreen -->
+    <string name="groups_chat_new">Новая группа</string>
+    <!-- «Пожаловаться» в меню сообщения группы — ChatBubbleItem -->
+    <string name="chat_menu_report">Пожаловаться</string>
+    <!-- «Вы больше не участник» в шапке чата группы — ChatStateBuilder -->
+    <string name="groups_chat_left">Вы больше не участник</string>
+    <!-- Заголовок листа «Пожаловаться» — ChatReportSheet -->
+    <string name="groups_report_title">Пожаловаться</string>
+    <!-- «Жалоба отправлена админам группы» — ChatMessageMenu -->
+    <string name="groups_report_sent">Жалоба отправлена админам группы</string>
 </resources>

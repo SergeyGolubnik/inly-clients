@@ -4,11 +4,11 @@
 //
 //  Что делает: экран контакта = чат «как в WhatsApp» — шапка (аватар, имя; «печатает…», «в сети», «был(а) …»),
 //  лента сообщений и звонков с разделителями дней и «Новые сообщения», композер с черновиком, ответом и изменением,
-//  «Позвонить» (лист набора), «Инфо». Действия с сообщениями —
-//  `ContactChatViewModel+Messages`.
+//  «Позвонить» (лист набора), «Инфо». Тот же экран — чат группы (ключ `g:<id>`, C-0051): название и «N участников»,
+//  без звонков и фото, «Инфо о группе», имена отправителей. Действия с сообщениями — `ContactChatViewModel+Messages`.
 //  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с контактом.
-//  Связи: CommunicationService (контакт, недавние, метки), MessagesService (история, отправка), ChatTimelineBuilder,
-//  CallSetupTarget, ContactDetailSheet, ContactChatScreen; ContactChatViewModelTests.
+//  Связи: CommunicationService (контакт, недавние, метки), MessagesService (история, отправка), GroupsService (группа,
+//  жалоба), ChatTimelineBuilder, CallSetupTarget, ContactDetailSheet, GroupInfoSheet, ContactChatScreen; ContactChatViewModelTests.
 //
 
 import Foundation
@@ -23,10 +23,18 @@ import UIKit
 final class ContactChatViewModel {
     /// Id контакта.
     let contactID: String
+    /// id группы, если это чат группы (`g:<id>`); nil — личный чат (C-0051).
+    let groupID: String?
+    /// Группы (nil — сборка без групп, тесты и превью).
+    let groups: GroupsService?
     /// Лист набора.
     var callSetup: CallSetupTarget?
-    /// Лист «Инфо».
+    /// Лист «Инфо» (личный чат).
     var showsInfo = false
+    /// Лист «Инфо о группе» (чат группы).
+    var showsGroupInfo = false
+    /// Сообщение, на которое жалуемся (лист причин; C-0051).
+    var reportTarget: ChatMessageRow?
     /// Фото профиля (ставит `init(container:)`; nil — тесты без фото).
     @ObservationIgnored var avatars: AvatarStore?
     /// Когда проверять, не вернула ли клавиатура отправленный текст в поле (мс от отправки; ERR-0228).
@@ -94,11 +102,13 @@ final class ContactChatViewModel {
     @ObservationIgnored var cameraAccess: () async -> Bool = CameraAccess.request
 
     /// Модель по id контакта; без побочных эффектов (обновление — `onAppear`).
-    init(contactID: String, service: CommunicationService, messages: MessagesService? = nil,
+    init(contactID: String, service: CommunicationService, messages: MessagesService? = nil, groups: GroupsService? = nil,
          messagesAvailable: @escaping () -> Bool = { true }, maxChars: @escaping () -> Int = { MessagesTuning.fallbackMaxChars },
          videoAvailable: @escaping () -> Bool = { false },
          copyToPasteboard: @escaping (String) -> Void = { UIPasteboard.general.string = $0 }) {
         self.contactID = contactID
+        self.groupID = GroupChat.groupID(contactID)
+        self.groups = groups
         self.service = service
         self.messages = messages
         self.messagesAvailable = messagesAvailable
@@ -110,6 +120,7 @@ final class ContactChatViewModel {
     /// Модель над контейнером приложения.
     convenience init(container: AppContainer, contactID: String, messageID: String? = nil) {
         self.init(contactID: contactID, service: container.communication, messages: container.messages,
+                  groups: container.messages.groups,
                   messagesAvailable: { [features = container.features] in features.messagesAvailable },
                   maxChars: { [features = container.features] in features.messageMaxChars },
                   videoAvailable: { [features = container.features] in VideoSupport.isCompiled && features.videoCallsAvailable })
@@ -123,23 +134,43 @@ final class ContactChatViewModel {
 
     // MARK: - Шапка
 
+    /// Чат группы (`g:<id>`).
+    var isGroup: Bool { groupID != nil }
+
+    /// Группа из каталога; nil — личный чат или меня в группе больше нет.
+    var groupEntry: GroupEntry? { groupID.flatMap { groups?.find($0) } }
+
+    /// Я владелец или админ группы (удаление чужого, закреп).
+    var canManageGroup: Bool { groupEntry?.group.myRole.canManage == true }
+
     /// Контакт (после удаления — `nil`: экран закрывается).
     var contact: ContactRecord? { service.contact(id: contactID) }
 
-    /// Контакт ещё есть.
-    var exists: Bool { contact != nil }
+    /// Чат ещё есть: группа — пока открыт экран (история остаётся), контакт — пока не удалён.
+    var exists: Bool { isGroup || contact != nil }
 
-    /// Имя.
-    var name: String { service.store.label(for: contactID) ?? L10n.Communication.contactUnnamed }
+    /// Имя: в группе — её название, иначе метка контакта.
+    var name: String {
+        if let title = groupEntry?.group.title, !title.isEmpty { return title }
+        return service.store.label(for: contactID) ?? L10n.Communication.contactUnnamed
+    }
 
-    /// Инициалы.
-    var initials: String { service.store.label(for: contactID).map(InlyAvatar.initials(of:)) ?? "" }
+    /// Инициалы: в группе — из названия, иначе из метки контакта.
+    var initials: String {
+        if isGroup { return InlyAvatar.initials(of: name) }
+        return service.store.label(for: contactID).map(InlyAvatar.initials(of:)) ?? ""
+    }
 
-    /// Фото собеседника в шапке; nil — инициалы.
-    var avatar: UIImage? { avatars?.image(for: contactID, version: contact?.avatarVersion) }
+    /// Фото собеседника в шапке; nil — инициалы (в группе фото нет).
+    var avatar: UIImage? {
+        guard !isGroup else { return nil }
+        return avatars?.image(for: contactID, version: contact?.avatarVersion)
+    }
 
-    /// Подпись под именем: блок / удаление, «печатает…», «в сети», «был(а) …».
+    /// Подпись под именем: в группе — «печатает…», «N участников» или «Вы больше не участник»;
+    /// в личном чате — блок / удаление, «печатает…», «в сети», «был(а) …».
     var subtitle: String? {
+        if isGroup { return groupSubtitle }
         guard let contact else { return nil }
         if contact.deleted { return L10n.Communication.contactDeleted }
         if contact.blocked { return L10n.Communication.contactBlocked }
@@ -151,38 +182,68 @@ final class ContactChatViewModel {
         return nil
     }
 
-    /// Можно позвонить.
-    var canCall: Bool { contact.map { !$0.blocked && !$0.deleted } ?? false }
+    /// Подпись шапки группы.
+    private var groupSubtitle: String {
+        guard let group = groupEntry?.group else { return L10n.Groups.chatLeft }
+        if messages?.isTyping(contactID) == true { return L10n.Chat.headerTyping }
+        return L10n.Groups.memberCount(group.memberCount)
+    }
+
+    /// Можно позвонить (в группе звонков нет).
+    var canCall: Bool { !isGroup && contact.map { !$0.blocked && !$0.deleted } ?? false }
 
     // MARK: - Сообщения
 
     /// Сообщения доступны в этой сборке и на сервере.
     var messagesEnabled: Bool { messages != nil && messagesAvailable() }
 
-    /// Можно писать: сообщения включены, контакт не заблокирован и не удалил данные.
-    var canWrite: Bool { messagesEnabled && canCall }
+    /// Можно писать: сообщения включены, контакт не заблокирован и не удалил данные; в группе — я всё ещё участник.
+    var canWrite: Bool {
+        if isGroup { return messagesEnabled && groupEntry != nil }
+        return messagesEnabled && canCall
+    }
 
     /// Подпись, почему писать нельзя (под лентой вместо композера); nil — можно или сообщений нет вовсе.
     var writeBlockedText: String? {
-        guard messagesEnabled, let contact else { return nil }
+        guard messagesEnabled else { return nil }
+        if isGroup { return groupEntry == nil ? L10n.Groups.chatLeft : nil }
+        guard let contact else { return nil }
         if contact.deleted { return L10n.Chat.composerPeerDeleted }
         if contact.blocked { return L10n.Chat.composerBlocked }
         return nil
     }
 
+    /// Звонки чата: в группе их нет; в личном — недавние с этим контактом.
+    private var calls: [RecentCall] { isGroup ? [] : service.recent.filter { $0.contactID == contactID } }
+
+    /// Имя отправителя сообщения группы: метка моего контакта, его имя из содержимого (`n`) или «Участник»;
+    /// nil — личный чат или меня в группе больше нет.
+    func senderTitle(_ message: ChatMessage) -> String? {
+        guard let entry = groupEntry else { return nil }
+        if let contactID = entry.member(message.senderMemberID)?.contactID, let label = service.store.label(for: contactID) {
+            return label
+        }
+        let written = message.senderName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let written, !written.isEmpty else { return L10n.Groups.memberUnknown }
+        return written
+    }
+
     /// Лента: сообщения и звонки с контактом по времени, с разделителями; при поиске — только найденные сообщения;
-    /// у строк сообщений — подсветка и закреп.
+    /// у строк сообщений — подсветка и закреп; в группе — имя отправителя над входящими.
     var entries: [ChatTimelineEntry] {
         // Все сообщения чата.
         let all = messages?.store.messages(for: contactID) ?? []
+        // Отправитель группы (nil — личный чат: имён над пузырями нет).
+        let sender: ((ChatMessage) -> String?)? = isGroup ? { message in self.senderTitle(message) } : nil
         // Лента без отметок.
         let plain: [ChatTimelineEntry]
         if isSearching, !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             plain = ChatTimelineBuilder.entries(messages: ChatTimelineBuilder.matching(all, query: searchText), calls: [], peerName: name,
-                                                firstUnreadID: nil)
+                                                firstUnreadID: nil, isGroup: isGroup, canManage: canManageGroup,
+                                                senderTitle: sender)
         } else {
-            plain = ChatTimelineBuilder.entries(messages: all, calls: service.recent.filter { $0.contactID == contactID }, peerName: name,
-                                                firstUnreadID: firstUnreadID)
+            plain = ChatTimelineBuilder.entries(messages: all, calls: calls, peerName: name, firstUnreadID: firstUnreadID,
+                                                isGroup: isGroup, canManage: canManageGroup, senderTitle: sender)
         }
         // Отметки строк: подсвеченное и закреплённое.
         let highlighted = highlightedMessageID
@@ -252,6 +313,8 @@ final class ContactChatViewModel {
 
     /// Появление: «Новые сообщения», черновик, открытый чат (входящие — прочитаны), свежие контакты и лента.
     func onAppear() async {
+        // Группа: свежие название, состав и мои права (кадр group_changed мог прийти в списке).
+        if let groupID { try? await groups?.refresh(groupID) }
         if let messages {
             firstUnreadID = messages.store.messages(for: contactID).first(where: \.isUnread)?.id
             if composerText.isEmpty { composerText = messages.store.draft(for: contactID) }
@@ -291,9 +354,9 @@ final class ContactChatViewModel {
         callSetup = .contact(id: contactID, name: name, video: true)
     }
 
-    /// «Инфо».
+    /// «Инфо»: лист контакта или (в группе) «Инфо о группе».
     func openInfo() {
-        showsInfo = true
+        if isGroup { showsGroupInfo = true } else { showsInfo = true }
     }
 
     /// Текст композера изменился: черновик (не при изменении сообщения) и «печатает…».

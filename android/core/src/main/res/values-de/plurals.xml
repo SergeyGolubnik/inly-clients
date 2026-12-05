@@ -10,4 +10,8 @@
         <item quantity="one">Falscher Code. Noch %1$d Versuch</item>
         <item quantity="other">Falscher Code. Noch %1$d Versuche</item>
     </plurals>
+    <plurals name="groups_memberCount">
+        <item quantity="one">%1$d Mitglied</item>
+        <item quantity="other">%1$d Mitglieder</item>
+    </plurals>
 </resources>

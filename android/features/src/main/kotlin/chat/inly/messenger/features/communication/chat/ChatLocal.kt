@@ -3,7 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: то, что экран чата помнит сам: текст в поле, ответ и изменение, где показан оригинал, уведомление, окна,
- * поиск, подсветка, прокрутка, первое непрочитанное, готовое вложение, просмотр, просьба к экрану, «замок» записи.
+ * поиск, подсветка, прокрутка, первое непрочитанное, готовое вложение, просмотр, просьба к экрану, «замок» записи,
+ * причина жалобы на сообщение группы.
  * Зачем: состояние экрана собирается из сервисов и этих локальных значений; контроллеры меняют их в одном месте.
  * Связи: хранит ChatContext; читает ChatStateBuilder; аналог на iOS — stored-поля ContactChatViewModel.
  */
@@ -22,6 +23,7 @@ import chat.inly.messenger.models.messages.ChatAttachment
  * @property editingId изменяемое сообщение.
  * @property notice уведомление над композером.
  * @property deleteTarget вопрос «Удалить?».
+ * @property reportTarget сообщение, на которое выбирают причину жалобы.
  * @property forwardTarget сообщение, для которого открыт лист «Переслать».
  * @property searchText запрос поиска; `null` — поиск закрыт.
  * @property scrollRequest строка, к которой прокрутить ленту.
@@ -42,6 +44,7 @@ internal data class ChatLocal(
     val editingId: String? = null,
     val notice: ChatNotice? = null,
     val deleteTarget: ChatUiState.DeleteTarget? = null,
+    val reportTarget: ChatUiState.ReportTarget? = null,
     val forwardTarget: String? = null,
     val searchText: String? = null,
     val scrollRequest: String? = null,

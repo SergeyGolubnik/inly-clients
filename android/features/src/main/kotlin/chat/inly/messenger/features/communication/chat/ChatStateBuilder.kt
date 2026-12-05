@@ -2,9 +2,9 @@
  * ChatStateBuilder.kt
  * Inly Android · Features · Общение · Чат
  *
- * Что делает: строит состояние чата из входов: шапка (подпись «печатает…», «в сети», «был(а) …» или «Говорит на …»),
- * лента (или найденное при поиске), закреп, композер (ответ или изменение, голосовое), «почему писать нельзя»,
- * окна и просьбы экрана.
+ * Что делает: строит состояние чата из входов: шапка (подпись «печатает…», «в сети», «был(а) …» или «Говорит на …»;
+ * в группе — название и число участников), лента (или найденное при поиске), закреп, композер (ответ или изменение,
+ * голосовое), «почему писать нельзя», окна и просьбы экрана.
  * Зачем: все правила показа — в одной чистой функции, проверяемой тестом (ADR-0009 iOS); ViewModel только собирает
  * потоки и вызывает её.
  * Связи: ChatInputs, ChatTimelineBuilder, ChatFormat; пользуется ChatViewModel; аналог на iOS — вычисляемые свойства
@@ -22,10 +22,13 @@ import chat.inly.messenger.features.communication.chat.presentation.RowContext
 import chat.inly.messenger.features.communication.chat.presentation.TimelineMarks
 import chat.inly.messenger.features.communication.chat.presentation.snippet
 import chat.inly.messenger.features.communication.chat.presentation.title
+import chat.inly.messenger.features.communication.groups.memberCountText
 import chat.inly.messenger.features.communication.presentation.initialsOf
 import chat.inly.messenger.features.communication.presentation.nameOf
 import chat.inly.messenger.models.communication.Contact
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.PeerPresence
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -39,40 +42,85 @@ import java.time.LocalDate
  * @property env окружение: часы, язык, пояс, пределы.
  */
 internal class ChatStateBuilder(private val contactId: String, private val env: ChatEnvironment) {
+    /** id группы по ключу чата `g:<id>`; `null` — личный чат. */
+    private val groupId: String? = GroupChat.groupId(contactId)
+
     /** Состояние чата по входам [inputs]. */
     fun build(inputs: ChatInputs): ChatUiState {
-        // Контакт и имя; сообщения чата и сегодняшний день.
+        // Контакт и его метка; сообщения чата.
         val contact = inputs.contacts.contacts.firstOrNull { it.id == contactId }
         val label = inputs.labels.label(contactId)
         val messages = inputs.messages.messages(contactId)
-        val canCall = contact != null && !contact.blocked && !contact.deleted
+        // Группа из каталога: `null` — личный чат или меня в группе больше нет.
+        val group = inputs.group
+        // Названия, инициалы и фото шапки: в группе — её название, звонков и присутствия нет.
+        val peerName = if (group != null) UiText.Raw(group.group.title) else nameOf(label)
+        val canCall = groupId == null && contact != null && !contact.blocked && !contact.deleted
         val messagesEnabled = env.messagesEnabled()
-        val canWrite = messagesEnabled && canCall
+        val canWrite = messagesEnabled && if (groupId == null) canCall else group != null
         return ChatUiState(
-            isFound = !inputs.contacts.isLoaded || contact != null,
-            header = ChatUiState.Header(nameOf(label), initialsOf(label), inputs.photo, subtitle(contact, inputs)),
-            entries = entries(messages, inputs, nameOf(label)),
+            isFound = groupId != null || !inputs.contacts.isLoaded || contact != null,
+            header = ChatUiState.Header(
+                peerName,
+                if (group != null) initialsOf(group.group.title) else initialsOf(label),
+                inputs.photo.takeIf { groupId == null },
+                subtitle(contact, inputs, group),
+            ),
+            entries = entries(messages, inputs, rowContext(inputs, peerName)),
             emptyText = emptyText(inputs.local.searchText, messagesEnabled),
             pinned = pinned(messages, inputs),
             searchText = inputs.local.searchText,
-            composer = composer(messages, inputs, canWrite, nameOf(label)),
+            composer = composer(messages, inputs, canWrite, peerName),
             canWrite = canWrite,
-            writeBlocked = writeBlocked(contact, messagesEnabled),
+            writeBlocked = if (groupId == null) writeBlocked(contact, messagesEnabled) else null,
             canCall = canCall,
             messagesEnabled = messagesEnabled,
             notice = inputs.local.notice,
             deleteTarget = inputs.local.deleteTarget,
+            reportTarget = inputs.local.reportTarget,
             forward = forward(inputs),
             pending = inputs.local.pending,
             viewer = inputs.local.viewer,
             request = inputs.local.request,
             scrollRequest = inputs.local.scrollRequest,
             playback = inputs.playback,
+            // Меня удалили из группы: писать некуда, история остаётся.
+            hidesComposer = groupId != null && group == null,
         )
     }
 
+    /** Окружение строк ленты: язык, пояс, предел файла и, в группе, отправители и права моей роли. */
+    private fun rowContext(inputs: ChatInputs, peerName: UiText): RowContext {
+        // Группа чата: её участники решают, чьё имя показать над сообщением.
+        val group = inputs.group
+        return RowContext(
+            peerName = peerName,
+            locale = env.locale(),
+            zone = env.zone(),
+            maxFileBytes = env.maxFileBytes(),
+            senderName = { message -> group?.let { entry -> senderNameOf(message, inputs, entry) } },
+            myMemberId = group?.group?.myMemberId,
+            canManage = group?.group?.myRole?.canManage == true,
+        )
+    }
+
+    /** Имя отправителя сообщения группы: метка моего контакта, его собственное имя из содержимого или «Участник». */
+    private fun senderNameOf(message: ChatMessage, inputs: ChatInputs, group: GroupEntry): UiText {
+        // Моя строка контакта: участник группы может быть моим контактом (protocol/groups.md).
+        val contactId = group.member(message.senderMemberId)?.contactId
+        // Имя, которое отправитель сам написал в содержимое (`n`).
+        val written = message.senderName
+        return when {
+            contactId != null -> nameOf(inputs.labels.label(contactId))
+            written.isNullOrBlank() -> UiText.Res(R.string.groups_member_unknown)
+            else -> UiText.Raw(written)
+        }
+    }
+
     /** Подпись под именем: блок или удалён, «печатает…», «в сети», «был(а) …»; иначе нечего показать. */
-    private fun subtitle(contact: Contact?, inputs: ChatInputs): UiText? {
+    private fun subtitle(contact: Contact?, inputs: ChatInputs, group: GroupEntry?): UiText? {
+        // Группа: «печатает…» или число участников; меня удалили — так и пишем.
+        if (groupId != null) return groupSubtitle(inputs, group)
         if (contact == null) return null
         // Присутствие собеседника.
         val presence = inputs.messages.presence[contactId]
@@ -84,6 +132,13 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             presence?.lastSeenAt != null -> UiText.Res(R.string.chat_header_lastSeen, lastSeen(presence))
             else -> null
         }
+    }
+
+    /** Подпись шапки группы: «Вы больше не участник», «печатает…» или «N участников». */
+    private fun groupSubtitle(inputs: ChatInputs, group: GroupEntry?): UiText = when {
+        group == null -> UiText.Res(R.string.groups_chat_left)
+        contactId in inputs.messages.typing -> UiText.Res(R.string.chat_header_typing)
+        else -> memberCountText(group.group.memberCount)
     }
 
     /** «Был(а) в сети»: сегодня — время, иначе дата. */
@@ -102,7 +157,11 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
     }
 
     /** Лента: все сообщения или найденные по запросу. */
-    private fun entries(messages: List<ChatMessage>, inputs: ChatInputs, peerName: UiText): ImmutableList<ChatEntry> {
+    private fun entries(
+        messages: List<ChatMessage>,
+        inputs: ChatInputs,
+        context: RowContext,
+    ): ImmutableList<ChatEntry> {
         // Поиск с непустым запросом показывает только найденное.
         val query = inputs.local.searchText.orEmpty()
         val searching = inputs.local.searchText != null && query.isNotBlank()
@@ -111,7 +170,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         val pinnedIds = inputs.chatPrefs.pinnedMessages[contactId].orEmpty().toSet()
         return ChatTimelineBuilder.entries(
             messages = shown,
-            context = RowContext(peerName, env.locale(), env.zone(), env.maxFileBytes()),
+            context = context,
             marks = TimelineMarks(
                 firstUnreadId = if (searching) null else inputs.local.firstUnreadId,
                 pinnedIds = pinnedIds,

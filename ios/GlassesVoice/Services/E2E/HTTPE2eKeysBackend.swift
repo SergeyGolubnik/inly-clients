@@ -55,4 +55,10 @@ final class HTTPE2eKeysBackend: E2eKeysBackend {
     func selfBundles() async throws -> [E2eBundle] {
         ((try await request("GET", "v1/keys/self"))["bundles"] as? [Any] ?? []).compactMap(E2eBundle.init(json:))
     }
+
+    /// Связки участника группы (C-0051).
+    func memberBundles(groupID: String, memberID: String) async throws -> [E2eBundle] {
+        ((try await request("GET", "v1/keys/groups/\(groupID)/members/\(memberID)"))["bundles"] as? [Any] ?? [])
+            .compactMap(E2eBundle.init(json:))
+    }
 }

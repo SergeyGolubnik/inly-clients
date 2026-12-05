@@ -25,6 +25,12 @@ import chat.inly.messenger.features.communication.contact.BlockedScreen
 import chat.inly.messenger.features.communication.contact.BlockedViewModel
 import chat.inly.messenger.features.communication.contact.ContactScreen
 import chat.inly.messenger.features.communication.contact.ContactViewModel
+import chat.inly.messenger.features.communication.groups.GroupCreateScreen
+import chat.inly.messenger.features.communication.groups.GroupCreateViewModel
+import chat.inly.messenger.features.communication.groups.GroupInfoScreen
+import chat.inly.messenger.features.communication.groups.GroupInfoViewModel
+import chat.inly.messenger.features.communication.groups.GroupJoinScreen
+import chat.inly.messenger.features.communication.groups.GroupJoinViewModel
 import chat.inly.messenger.features.communication.invite.InviteScreen
 import chat.inly.messenger.features.communication.invite.InviteViewModel
 import chat.inly.messenger.features.communication.link.IncomingLinkScreen
@@ -97,5 +103,26 @@ internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = 
     },
     incomingLink = { onClose ->
         IncomingLinkScreen(viewModel = viewModel<IncomingLinkViewModel>(factory = factory), onClose = onClose)
+    },
+).withGroupSheets(factory)
+
+/** Экраны групп (C-0051) поверх остальных: создание, «Инфо о группе», вступление по ссылке. */
+private fun ContactSheets.withGroupSheets(factory: ViewModelProvider.Factory): ContactSheets = copy(
+    groupCreate = { onClose, onOpenChat ->
+        GroupCreateScreen(
+            viewModel = viewModel<GroupCreateViewModel>(factory = factory),
+            onClose = onClose,
+            onOpenChat = onOpenChat,
+        )
+    },
+    groupInfo = { onBack ->
+        GroupInfoScreen(viewModel = viewModel<GroupInfoViewModel>(factory = factory), onBack = onBack)
+    },
+    groupJoin = { onClose, onOpenChat ->
+        GroupJoinScreen(
+            viewModel = viewModel<GroupJoinViewModel>(factory = factory),
+            onClose = onClose,
+            onOpenChat = onOpenChat,
+        )
     },
 )

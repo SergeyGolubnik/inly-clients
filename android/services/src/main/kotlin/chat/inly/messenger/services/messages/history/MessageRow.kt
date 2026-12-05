@@ -16,6 +16,9 @@ import androidx.room.Entity
 import androidx.room.Index
 import chat.inly.messenger.services.messages.StoredAttachment
 import chat.inly.messenger.services.messages.StoredMessage
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 /**
  * Строка сообщения в базе.
@@ -87,6 +90,9 @@ internal data class MessageRow(
     @ColumnInfo(name = "att_translated_file") val attTranslatedFile: String?,
     @ColumnInfo(name = "att_server_id") val attServerId: String?,
     @ColumnInfo(name = "att_available") val attAvailable: Boolean,
+    @ColumnInfo(name = "sender_member_id") val senderMemberId: String? = null,
+    @ColumnInfo(name = "sender_name") val senderName: String? = null,
+    @ColumnInfo(name = "member_reactions") val memberReactions: String? = null,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -112,6 +118,9 @@ internal data class MessageRow(
         failureCode = failureCode,
         seq = seq,
         attachment = attachment(),
+        senderMemberId = senderMemberId,
+        senderName = senderName,
+        memberReactions = memberReactions?.let(::decodeReactions).orEmpty(),
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -172,7 +181,18 @@ internal data class MessageRow(
                 attTranslatedFile = attachment?.translatedFile,
                 attServerId = attachment?.serverId,
                 attAvailable = attachment?.available ?: false,
+                senderMemberId = message.senderMemberId,
+                senderName = message.senderName,
+                memberReactions = message.memberReactions.takeIf { it.isNotEmpty() }?.let(::encodeReactions),
             )
         }
     }
 }
+
+/** Реакции участников группы в колонке `member_reactions` — JSON-объект `member_id → эмодзи`. */
+private val REACTIONS = MapSerializer(String.serializer(), String.serializer())
+
+private fun encodeReactions(map: Map<String, String>): String = Json.encodeToString(REACTIONS, map)
+
+private fun decodeReactions(text: String): Map<String, String>? =
+    runCatching { Json.decodeFromString(REACTIONS, text) }.getOrNull()

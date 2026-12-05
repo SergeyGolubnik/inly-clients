@@ -233,6 +233,7 @@ internal class MessagesSyncer(
             is DeviceChannelEvent.Profile -> core.parts.env.onProfile(event.contactId, event.avatarVersion)
             is DeviceChannelEvent.Call -> core.parts.env.onCall(event)
             is DeviceChannelEvent.KeysChanged -> core.parts.env.onKeysChanged(event.contactId)
+            is DeviceChannelEvent.GroupChanged -> core.parts.env.onGroupChanged(event.groupId)
             is DeviceChannelEvent.DeviceLinked,
             is DeviceChannelEvent.DeviceUnlinked,
             is DeviceChannelEvent.CallAnsweredElsewhere,

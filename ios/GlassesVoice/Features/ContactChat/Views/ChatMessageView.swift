@@ -3,7 +3,7 @@
 //  Inly · Экран контакта · Подвью
 //
 //  Что делает: сообщение ленты — пузырь кита и меню долгого нажатия «как в WhatsApp»: реакции, ответить, переслать,
-//  копировать, изменить, отправить ещё раз, удалить; касание «не отправлено» — повтор отправки.
+//  копировать, изменить, отправить ещё раз, пожаловаться (группа), удалить; касание «не отправлено» — повтор отправки.
 //  Свайп вправо — «Ответить», влево — «Переслать»; касание цитаты — к исходному; «Закрепить» в меню (приёмка 15.10).
 //  Зачем: 2.0-B, Ф9 (владелец 12.10); пункты меню зависят от `ChatMessageRow` (что можно), действие уходит одним
 //  замыканием.
@@ -26,6 +26,7 @@ struct ChatMessageView: View {
     var body: some View {
         InlyMessageBubble(text: row.text, meta: row.meta, statusSymbol: row.statusSymbol,
                           statusHighlighted: row.statusHighlighted, statusLabel: row.statusLabel, header: row.header,
+                          sender: row.senderName,
                           quoteTitle: row.quoteTitle, quoteText: row.quoteText, reaction: row.reaction, footnote: row.footnote,
                           footnoteIsError: row.footnoteIsError, isMine: row.isMine, isMuted: row.isDeleted,
                           rightToLeft: row.rightToLeft, highlighted: row.highlighted, showsTail: row.showsTail,
@@ -84,13 +85,14 @@ struct ChatMessageView: View {
             }
         }
         if row.canReply { Button { onAction(.reply) } label: { Label(L10n.Chat.menuReply, sova: InlySymbol.reply) } }
-        if row.canReply {
+        if row.canPin {
             Button { onAction(.pin) } label: { Label(row.isPinned ? L10n.Chat.listUnpin : L10n.Chat.listPin, sova: InlySymbol.pinMessage) }
         }
         if row.canReact { Button { onAction(.forward) } label: { Label(L10n.Chat.menuForward, sova: InlySymbol.forward) } }
         if row.copyText != nil { Button { onAction(.copy) } label: { Label(L10n.Chat.menuCopy, sova: InlySymbol.copy) } }
         if row.canEdit { Button { onAction(.edit) } label: { Label(L10n.Chat.menuEdit, sova: InlySymbol.edit) } }
         if row.canRetry { Button { onAction(.retry) } label: { Label(L10n.Chat.menuRetry, sova: InlySymbol.refresh) } }
+        if row.canReport { Button { onAction(.report) } label: { Label(L10n.Chat.menuReport, sova: InlySymbol.errorTriangle) } }
         Button(role: .destructive) { onAction(.delete) } label: { Label(L10n.Chat.menuDelete, sova: InlySymbol.delete) }
     }
 }

@@ -168,4 +168,33 @@ final class CommunicationViewModelTests: XCTestCase {
     private func row(_ id: String) -> ContactRowModel {
         (model.contactRows + model.archivedRows).first { $0.id == id }!
     }
+
+    /// C-0051: группа из `GroupsService` — строкой с ключом `g:<id>`: название, «N участников», без звонка и без
+    /// «Удалить чат» (у группы только «Выйти» в «Инфо о группе»).
+    func testGroupRows() async {
+        let server = FakeGroupsServer()
+        server.entry = GroupEntry(
+            group: ChatGroup(id: FakeGroupsServer.groupID, title: "Семья", photoVersion: nil, myRole: .owner,
+                             myMemberID: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", joinApproval: true, muted: false,
+                             memberCount: 3, createdAt: Date(timeIntervalSince1970: 1)),
+            members: [])
+        model = CommunicationViewModel(service: service, calls: engine, features: features, navigation: navigation,
+                                       groups: GroupsService(backend: server, engine: nil, fileURL: nil))
+        await model.onAppear()
+        let key = GroupChat.key(FakeGroupsServer.groupID)
+        XCTAssertEqual(model.contactRows.map(\.id), [key], "a group is a chat row with the g:<id> key")
+        XCTAssertFalse(model.showsEmptyState, "a group alone is not an empty state")
+        let group = row(key)
+        XCTAssertTrue(group.isGroup)
+        XCTAssertEqual(group.title, "Семья")
+        XCTAssertEqual(group.initials, "С")
+        XCTAssertFalse(group.canCall, "groups have no calls yet")
+        XCTAssertEqual(group.subtitle, L10n.Groups.memberCount(3))
+        model.toggleArchive(group)
+        XCTAssertEqual(model.archivedRows.map(\.id), [key], "the group archives like a contact")
+        XCTAssertEqual(model.contactRows.map(\.id), [])
+        let actions = model.chatActions.trailing(for: group).map(\.title)
+        XCTAssertFalse(actions.contains(L10n.Chat.listDelete), "a group chat has no «Delete chat»")
+        XCTAssertTrue(actions.contains(L10n.Chat.listMute))
+    }
 }

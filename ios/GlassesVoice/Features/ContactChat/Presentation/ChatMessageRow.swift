@@ -3,8 +3,8 @@
 //  Inly · Экран контакта · Отображение
 //
 //  Что делает: сообщение ленты, готовое для `InlyMessageBubble` и меню долгого нажатия: текст, время и «изменено»,
-//  галочки с подписью VoiceOver, «Переслано», цитата ответа, реакции, подпись ошибки; что можно сделать (ответить,
-//  копировать, изменить, удалить у всех, повторить).
+//  галочки с подписью VoiceOver, «Переслано», имя отправителя группы, цитата ответа, реакции (в группе — сводка
+//  участников), подпись ошибки; что можно сделать (ответить, копировать, изменить, удалить у всех, пожаловаться, повторить).
 //  Зачем: 2.0-B, Ф9 — форматирование и правила «что можно» — не во вью (ADR-0009), проверяются тестом.
 //  Связи: ChatMessage, MessageFailure+Display, ChatTimelineBuilder, ContactChatScreen, ChatMessageView.
 //
@@ -29,6 +29,10 @@ struct ChatMessageRow: Identifiable, Equatable {
     var statusLabel: String?
     /// «Переслано».
     let header: String?
+    /// Группа: `member_id` отправителя; nil — личный чат.
+    let senderMemberID: String?
+    /// Группа: имя отправителя над текстом; nil — личный чат, своё сообщение или второй подряд от того же участника.
+    var senderName: String?
     /// Цитата: кому отвечали.
     let quoteTitle: String?
     /// Цитата: начало текста.
@@ -57,8 +61,12 @@ struct ChatMessageRow: Identifiable, Equatable {
     var canReply: Bool
     /// Можно изменить (своё отправленное).
     var canEdit: Bool
-    /// Можно удалить у всех (своё отправленное).
+    /// Можно удалить у всех (своё отправленное; в группе — чужое при правах админа).
     var canDeleteForEveryone: Bool
+    /// Можно закрепить (в группе — только владелец и админы).
+    let canPin: Bool
+    /// Можно пожаловаться (чужое сообщение группы; ADR-024).
+    let canReport: Bool
     /// Можно повторить отправку.
     var canRetry: Bool
     /// Можно поставить реакцию и переслать.
@@ -70,8 +78,10 @@ struct ChatMessageRow: Identifiable, Equatable {
     /// Вид вложения.
     let attachmentKind: ChatAttachment.Kind?
 
-    /// Строка по сообщению: `peerName` — имя собеседника для цитаты, `replied` — сообщение, на которое ответили.
-    init(message: ChatMessage, peerName: String, replied: ChatMessage?) {
+    /// Строка по сообщению: `peerName` — имя собеседника для цитаты, `replied` — сообщение, на которое ответили;
+    /// в группе — `isGroup`, права моей роли `canManage`, `senderTitle` — имя отправителя по сообщению (nil вне группы).
+    init(message: ChatMessage, peerName: String, replied: ChatMessage?, isGroup: Bool = false, canManage: Bool = false,
+         senderTitle: ((ChatMessage) -> String?)? = nil) {
         id = message.id
         isMine = message.outgoing
         isDeleted = message.deleted
@@ -82,9 +92,12 @@ struct ChatMessageRow: Identifiable, Equatable {
         let time = message.createdAt.formatted(date: .omitted, time: .shortened)
         meta = message.editedAt != nil && !message.deleted ? L10n.Chat.messageMetaEdited(time) : time
         header = message.forwarded && !message.deleted ? L10n.Chat.messageForwarded : nil
-        // Цитата ответа.
+        // Отправитель группы: имя только у чужого (своё — у правого края, без подписи).
+        senderMemberID = message.senderMemberID
+        senderName = message.outgoing ? nil : senderTitle?(message)
+        // Цитата ответа: в группе — имя отправителя оригинала.
         if let replied, !message.deleted {
-            quoteTitle = replied.outgoing ? L10n.Chat.you : peerName
+            quoteTitle = replied.outgoing ? L10n.Chat.you : (senderTitle?(replied) ?? peerName)
             quoteText = replied.deleted ? L10n.Chat.messageDeleted : (replied.displayText.map(Self.snippet) ?? replied.attachment?.kindTitle)
             replyToID = replied.id
         } else {
@@ -92,8 +105,9 @@ struct ChatMessageRow: Identifiable, Equatable {
             quoteText = nil
             replyToID = nil
         }
-        reaction = [message.reactionPeer, message.reactionMine].compactMap { $0 }.joined()
-            .nilIfEmpty
+        // Реакции: в группе — сводка участников, в личном чате — моя и собеседника.
+        reaction = isGroup ? Self.memberSummary(message.memberReactions)
+            : [message.reactionPeer, message.reactionMine].compactMap { $0 }.joined().nilIfEmpty
         // Направление письма — по самому тексту (правило Unicode P2): языка сообщения сервер не отдаёт (ADR-025).
         rightToLeft = ScriptDirection.isRightToLeft(shown ?? "")
         copyText = message.deleted ? nil : shown
@@ -116,8 +130,20 @@ struct ChatMessageRow: Identifiable, Equatable {
         canReply = sent
         canReact = sent
         canEdit = message.outgoing && sent && (message.text != nil || message.attachment == nil)
-        canDeleteForEveryone = message.outgoing && sent
         canRetry = message.outgoing && message.delivery == .failed && MessageFailure.from(status: 0, code: message.failureCode).isRetryable
+        canDeleteForEveryone = sent && (message.outgoing || (isGroup && canManage))
+        canPin = !isGroup || canManage
+        canReport = !message.outgoing && sent && isGroup
+    }
+
+    /// Сводка реакций группы: «👍 2 ❤️ 1» — эмодзи по убыванию числа, при равенстве — по эмодзи.
+    static func memberSummary(_ reactions: [String: String]?) -> String? {
+        guard let reactions, !reactions.isEmpty else { return nil }
+        // Сколько участников поставили каждый эмодзи.
+        let counts = Dictionary(grouping: reactions.values, by: { $0 }).mapValues { $0.count }
+        let parts = counts.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+            .map { "\($0.key) \($0.value)" }
+        return parts.joined(separator: " ")
     }
 
     /// Начало текста для цитаты и превью: одна строка, не длиннее `MessagesTuning.quoteLength`.

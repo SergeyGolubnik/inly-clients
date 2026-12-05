@@ -96,6 +96,27 @@ class HttpTransferServiceTest {
         )
     }
 
+    /** Пакета нет (F23 С3): учётная запись на новом телефоне, переписки нет — итог всё равно успешный. */
+    @Test
+    fun receiveWithoutPackageStillSignsIn() = runTest {
+        // Сервер отдаёт пакет старого телефона, но список переноса пуст — пакет не скачался.
+        server.emptyTransfer = true
+        val oldPhone = phone(id = PHONE_ID, token = "old-token", chats = mapOf("c1" to listOf(message("m1", "привет"))))
+        val newPhone = phone(id = "fresh-id", token = "fresh-token")
+        var sendResult: BackendResult<Unit>? = null
+        val received = newPhone.service.receive(
+            onQr = { qr -> launch { sendResult = oldPhone.service.send(qr) {} } },
+            onStage = {},
+        )
+        assertEquals(BackendResult.Success(Unit), sendResult)
+        assertEquals(BackendResult.Success(TransferReceived(historyImported = false)), received)
+        // Учётная запись перешла: id и токен сохранены, переписки нет.
+        assertEquals(PHONE_ID, newPhone.store.values[StorageKeys.Secure.DEVICE_ID])
+        assertEquals("claimed-token", newPhone.store.values[StorageKeys.Secure.DEVICE_TOKEN])
+        assertTrue(newPhone.session.imported.isEmpty())
+        assertTrue(newPhone.session.state.value.chats.isEmpty())
+    }
+
     /** Не QR переноса — Malformed, на сервер ничего не ушло. */
     @Test
     fun foreignQrRefused() = runTest {
@@ -198,6 +219,7 @@ class HttpTransferServiceTest {
         var claim: JsonObject? = null
         var cancelled = false
         var deleted = false
+        var emptyTransfer = false
         private var committed = false
         private var box: String = "{}"
         private val parts = mutableListOf<String>()
@@ -244,10 +266,14 @@ class HttpTransferServiceTest {
                     parts += request.body.orEmpty()
                     ok("""{"received":1,"complete":false}""")
                 }
-                path == "v1/devices/history?kind=transfer" -> ok(
-                    """{"transfers":[{"id":"pkg","size":1,"parts":${parts.size},"box":$box,""" +
-                        """"created_at":0,"kind":"transfer"}]}""",
-                )
+                path == "v1/devices/history?kind=transfer" -> if (emptyTransfer) {
+                    ok("""{"transfers":[]}""")
+                } else {
+                    ok(
+                        """{"transfers":[{"id":"pkg","size":1,"parts":${parts.size},"box":$box,""" +
+                            """"created_at":0,"kind":"transfer"}]}""",
+                    )
+                }
                 path.startsWith("v1/devices/history/pkg/parts/") -> ok(parts[path.substringAfterLast('/').toInt()])
                 path == "v1/devices/history/pkg" -> {
                     deleted = true

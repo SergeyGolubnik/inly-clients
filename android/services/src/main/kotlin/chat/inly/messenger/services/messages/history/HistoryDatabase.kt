@@ -10,11 +10,19 @@
 
 package chat.inly.messenger.services.messages.history
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
 /** База истории чатов на телефоне. */
-@Database(entities = [MessageRow::class, MetaRow::class], version = 1, exportSchema = true)
+// Версия 2 (C-0051): поля сообщений групп — sender_member_id, sender_name, member_reactions
+// (новые колонки, без потерь).
+@Database(
+    entities = [MessageRow::class, MetaRow::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 internal abstract class HistoryDatabase : RoomDatabase() {
     /** Запросы к истории. */
     abstract fun historyDao(): HistoryDao

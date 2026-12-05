@@ -18,6 +18,10 @@ enum CommunicationSheet: Identifiable, Equatable {
     case invite
     /// Ссылка `/c/<код>`, открытая снаружи.
     case incomingLink(code: String)
+    /// «Новая группа» (C-0051).
+    case groupCreate
+    /// Вступление в группу по коду ссылки `/g/<код>` (C-0051; открытие чата — H-0079).
+    case groupJoin(code: String)
 
     /// Идентичность листа.
     var id: String {
@@ -25,6 +29,8 @@ enum CommunicationSheet: Identifiable, Equatable {
         case .callSetup(let target): return "setup-\(target.id)"
         case .invite: return "invite"
         case .incomingLink(let code): return "link-\(code)"
+        case .groupCreate: return "groupCreate"
+        case .groupJoin(let code): return "groupJoin-\(code)"
         }
     }
 }

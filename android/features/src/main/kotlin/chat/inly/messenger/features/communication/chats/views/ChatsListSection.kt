@@ -28,6 +28,7 @@ import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.communication.model.ChatRow
 import chat.inly.messenger.features.communication.preview.CommunicationPreviewData
+import chat.inly.messenger.models.groups.GroupChat
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
@@ -90,12 +91,14 @@ private fun menuItems(row: ChatRow, actions: ChatMenuActions, close: () -> Unit)
             close()
         }
     }
+    // Группа: «Удалить чат» не показывается — из группы выходят в «Инфо о группе» (C-0051).
+    val canDelete = !GroupChat.isGroup(row.id)
     return listOfNotNull(
         // Закреп — только в основном списке: из архива не закрепляют.
         actions.togglePin?.let { toggle -> InlyMenuItem(title = pin, onClick = run(toggle)) },
         InlyMenuItem(title = mute, onClick = run(actions.toggleMute)),
         InlyMenuItem(title = archive, onClick = run(actions.toggleArchive)),
-        InlyMenuItem(title = delete, onClick = run(actions.delete)),
+        if (canDelete) InlyMenuItem(title = delete, onClick = run(actions.delete)) else null,
     ).toImmutableList()
 }
 

@@ -84,13 +84,14 @@ internal fun AppRoot(factory: ViewModelProvider.Factory, modifier: Modifier = Mo
         onCallHandled = viewModel<CallOpenViewModel>(factory = factory)::onHandled,
         onboarding = onboardingSlot(factory),
         pushConsent = { PushConsentScreen(viewModel = viewModel<PushConsentViewModel>(factory = factory)) },
-        chats = { openInvite, openContact, callByLink, openMessage ->
+        chats = { openInvite, openContact, callByLink, openMessage, openNewGroup ->
             ChatsScreen(
                 viewModel = viewModel<ChatsViewModel>(factory = factory),
                 onAddContact = openInvite,
                 onOpenContact = openContact,
                 onCallByLink = callByLink,
                 onOpenMessage = openMessage,
+                onNewGroup = openNewGroup,
             )
         },
         settings = settingsSlot(factory),
@@ -231,7 +232,8 @@ internal fun AppRootContent(
         openContact: (String) -> Unit,
         callByLink: () -> Unit,
         openMessage: (contactId: String, messageId: String) -> Unit,
-    ) -> Unit = { _, _, _, _ -> },
+        openNewGroup: () -> Unit,
+    ) -> Unit = { _, _, _, _, _ -> },
     settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
     guide: @Composable (onDone: () -> Unit) -> Unit = {},
     sheets: ContactSheets = ContactSheets(),

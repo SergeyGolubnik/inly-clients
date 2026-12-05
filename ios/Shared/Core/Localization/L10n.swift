@@ -284,6 +284,75 @@ enum L10n {
         "incoming.contact.title",
         "incoming.contact.titleNoName",
         "incoming.contact.add",
+        "groups.create.title",
+        "groups.create.choose",
+        "groups.create.empty",
+        "groups.create.name",
+        "groups.create.nameHint",
+        "groups.action.create",
+        "groups.action.back",
+        "groups.action.next",
+        "groups.join.title",
+        "groups.join.open",
+        "groups.join.join",
+        "groups.join.pending",
+        "groups.join.loading",
+        "groups.error.full",
+        "groups.error.network",
+        "groups.error.inviteInvalid",
+        "groups.error.unavailable",
+        "groups.error.other",
+        "groups.info.title",
+        "groups.info.members",
+        "groups.info.mute",
+        "groups.action.rename",
+        "groups.action.addMembers",
+        "groups.action.invite",
+        "groups.action.shareInvite",
+        "groups.action.revokeInvite",
+        "groups.action.save",
+        "groups.action.leave",
+        "groups.action.delete",
+        "groups.info.joinApproval",
+        "groups.info.requests",
+        "groups.info.reports",
+        "groups.request.approve",
+        "groups.request.decline",
+        "groups.request.unknown",
+        "groups.report.unreadable",
+        "groups.report.delete",
+        "groups.report.remove",
+        "groups.report.dismiss",
+        "groups.report.title",
+        "groups.report.sent",
+        "groups.reason.spam",
+        "groups.reason.abuse",
+        "groups.reason.other",
+        "groups.member.me",
+        "groups.member.unknown",
+        "groups.member.actions",
+        "groups.member.remove",
+        "groups.role.owner",
+        "groups.role.admin",
+        "groups.role.makeAdmin",
+        "groups.role.dismissAdmin",
+        "groups.role.transfer",
+        "groups.rename.title",
+        "groups.rename.footnote",
+        "groups.addMembers.title",
+        "groups.addMembers.empty",
+        "groups.confirm.leaveTitle",
+        "groups.confirm.leaveMessage",
+        "groups.confirm.deleteTitle",
+        "groups.confirm.deleteMessage",
+        "groups.confirm.transferTitle",
+        "groups.confirm.transferMessage",
+        "groups.confirm.removeTitle",
+        "groups.confirm.removeMessage",
+        "groups.error.ownerMustTransfer",
+        "groups.error.notFound",
+        "groups.error.forbidden",
+        "groups.chat.left",
         "web.call.title",
         "web.call.titleNoName",
         "web.call.plain",
@@ -381,6 +450,7 @@ enum L10n {
         "chat.menu.edit",
         "chat.menu.retry",
         "chat.menu.delete",
+        "chat.menu.report",
         "chat.menu.more",
         "chat.delete.title",
         "chat.delete.forMe",
@@ -584,7 +654,7 @@ enum L10n {
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
-    static let pluralKeys: [String] = []
+    static let pluralKeys: [String] = ["groups.memberCount"]
 
     /// Аудио: маршруты, устройства, ошибки звука.
     enum Audio {
@@ -946,6 +1016,8 @@ enum L10n {
         static var menuReact: String { Localizer.string("chat.menu.react") }
         /// Чат: меню — ответить (en: «Reply»)
         static var menuReply: String { Localizer.string("chat.menu.reply") }
+        /// Чат: меню — пожаловаться на сообщение группы (en: «Report»)
+        static var menuReport: String { Localizer.string("chat.menu.report") }
         /// Чат: меню — отправить ещё раз (en: «Send again»)
         static var menuRetry: String { Localizer.string("chat.menu.retry") }
         /// Чат: пузырь удалённого у всех сообщения (en: «This message was deleted»)
@@ -1170,6 +1242,150 @@ enum L10n {
         static var chatPeerLine1: String { Localizer.string("demo.chat.peerLine1") }
         /// «Отлично, до встречи!» — ChatPreviewData (входящее собеседника, переведено на мой язык) (en: «Perfect, see you later!»)
         static var chatPeerLine2: String { Localizer.string("demo.chat.peerLine2") }
+    }
+
+    /// Группы: строки в списке чатов, «Новая группа», вступление по ссылке (C-0051, ADR-071).
+    enum Groups {
+        /// Действие «Добавить участников» (en: «Add members»)
+        static var actionAddMembers: String { Localizer.string("groups.action.addMembers") }
+        /// Кнопка шага 2 — вернуться к выбору контактов (en: «Back»)
+        static var actionBack: String { Localizer.string("groups.action.back") }
+        /// Кнопка шага 2 — создать группу (en: «Create»)
+        static var actionCreate: String { Localizer.string("groups.action.create") }
+        /// Действие «Удалить группу» и подтверждение удаления (en: «Delete group»)
+        static var actionDelete: String { Localizer.string("groups.action.delete") }
+        /// Действие «Ссылка на группу» — создать ссылку (en: «Group link»)
+        static var actionInvite: String { Localizer.string("groups.action.invite") }
+        /// Действие «Выйти из группы» и подтверждение выхода (en: «Leave group»)
+        static var actionLeave: String { Localizer.string("groups.action.leave") }
+        /// Кнопка шага 1 — перейти к названию (en: «Next»)
+        static var actionNext: String { Localizer.string("groups.action.next") }
+        /// Действие «Переименовать» — название группы (en: «Rename»)
+        static var actionRename: String { Localizer.string("groups.action.rename") }
+        /// Действие «Отозвать ссылку» (en: «Revoke link»)
+        static var actionRevokeInvite: String { Localizer.string("groups.action.revokeInvite") }
+        /// Кнопка «Сохранить» в окне названия (en: «Save»)
+        static var actionSave: String { Localizer.string("groups.action.save") }
+        /// Действие «Поделиться ссылкой» — системный лист (en: «Share link»)
+        static var actionShareInvite: String { Localizer.string("groups.action.shareInvite") }
+        /// Лист добавления участников: все мои контакты уже в группе (en: «All your contacts are already in the group.»)
+        static var addMembersEmpty: String { Localizer.string("groups.addMembers.empty") }
+        /// Лист добавления участников: заголовок (en: «Add members»)
+        static var addMembersTitle: String { Localizer.string("groups.addMembers.title") }
+        /// Чат группы: меня удалили или я вышел — подпись в шапке (en: «You are no longer a member»)
+        static var chatLeft: String { Localizer.string("groups.chat.left") }
+        /// Пояснение к удалению группы (en: «The group and its chats disappear for every member.»)
+        static var confirmDeleteMessage: String { Localizer.string("groups.confirm.deleteMessage") }
+        /// Вопрос «Удалить группу?» (en: «Delete the group?»)
+        static var confirmDeleteTitle: String { Localizer.string("groups.confirm.deleteTitle") }
+        /// Пояснение к выходу из группы (en: «You'll stop getting messages from this group. The history stays on your phone.»)
+        static var confirmLeaveMessage: String { Localizer.string("groups.confirm.leaveMessage") }
+        /// Вопрос «Выйти из группы?» (en: «Leave the group?»)
+        static var confirmLeaveTitle: String { Localizer.string("groups.confirm.leaveTitle") }
+        /// Пояснение к удалению участника (en: «The member won't see the group's messages anymore.»)
+        static var confirmRemoveMessage: String { Localizer.string("groups.confirm.removeMessage") }
+        /// Вопрос «Удалить участника?» (en: «Remove the member?»)
+        static var confirmRemoveTitle: String { Localizer.string("groups.confirm.removeTitle") }
+        /// Пояснение к передаче владения (en: «You'll stop being the owner; the new owner manages roles and members.»)
+        static var confirmTransferMessage: String { Localizer.string("groups.confirm.transferMessage") }
+        /// Вопрос «Передать владение?» (en: «Transfer ownership?»)
+        static var confirmTransferTitle: String { Localizer.string("groups.confirm.transferTitle") }
+        /// Лист создания, шаг 1: «Кого добавить» — подпись над выбором контактов (en: «Choose who to add»)
+        static var createChoose: String { Localizer.string("groups.create.choose") }
+        /// Лист создания, шаг 1: нет контактов, которых можно добавить (en: «You have no contacts to add yet.»)
+        static var createEmpty: String { Localizer.string("groups.create.empty") }
+        /// Лист создания, шаг 2: подпись поля «Название группы» (en: «Group name»)
+        static var createName: String { Localizer.string("groups.create.name") }
+        /// Лист создания, шаг 2: подсказка под полем названия (en: «1–64 characters»)
+        static var createNameHint: String { Localizer.string("groups.create.nameHint") }
+        /// «Новая группа» — пункт меню «+» в «Чатах» и заголовок листа создания (en: «New group»)
+        static var createTitle: String { Localizer.string("groups.create.title") }
+        /// Отказ: не хватает роли (en: «You don't have rights in this group»)
+        static var errorForbidden: String { Localizer.string("groups.error.forbidden") }
+        /// Отказ: в группе уже 50 участников (en: «No more than 50 members»)
+        static var errorFull: String { Localizer.string("groups.error.full") }
+        /// Отказ: ссылка неверна или отозвана (en: «This link is not valid»)
+        static var errorInviteInvalid: String { Localizer.string("groups.error.inviteInvalid") }
+        /// Отказ: нет связи с сервером (en: «No connection to the server.»)
+        static var errorNetwork: String { Localizer.string("groups.error.network") }
+        /// Отказ: я больше не участник группы (en: «You're no longer a member of this group»)
+        static var errorNotFound: String { Localizer.string("groups.error.notFound") }
+        /// Иной отказ сервера групп (en: «Something went wrong. Try again»)
+        static var errorOther: String { Localizer.string("groups.error.other") }
+        /// Отказ: выход владельца без передачи владения (en: «Transfer ownership first»)
+        static var errorOwnerMustTransfer: String { Localizer.string("groups.error.ownerMustTransfer") }
+        /// Отказ: группы выключены на сервере (en: «Groups are unavailable right now»)
+        static var errorUnavailable: String { Localizer.string("groups.error.unavailable") }
+        /// Переключатель «Вступление с одобрением» (en: «Join with approval»)
+        static var infoJoinApproval: String { Localizer.string("groups.info.joinApproval") }
+        /// Раздел «Участники» (en: «Members»)
+        static var infoMembers: String { Localizer.string("groups.info.members") }
+        /// Переключатель «Без звука» — уведомления по группе (en: «Mute»)
+        static var infoMute: String { Localizer.string("groups.info.mute") }
+        /// Раздел «Жалобы» (en: «Reports»)
+        static var infoReports: String { Localizer.string("groups.info.reports") }
+        /// Раздел «Заявки» (en: «Join requests»)
+        static var infoRequests: String { Localizer.string("groups.info.requests") }
+        /// Лист «Инфо о группе»: заголовок (en: «Group info»)
+        static var infoTitle: String { Localizer.string("groups.info.title") }
+        /// Кнопка «Вступить» — войти в группу по ссылке (en: «Join»)
+        static var joinJoin: String { Localizer.string("groups.join.join") }
+        /// Лист вступления: проверяем ссылку (en: «Loading…»)
+        static var joinLoading: String { Localizer.string("groups.join.loading") }
+        /// Кнопка «Открыть чат» — я уже в группе (en: «Open chat»)
+        static var joinOpen: String { Localizer.string("groups.join.open") }
+        /// Заявка отправлена и ждёт одобрения админа (en: «Request sent — an admin will answer soon»)
+        static var joinPending: String { Localizer.string("groups.join.pending") }
+        /// Заголовок листа вступления по ссылке `/g/<код>` (en: «Join group»)
+        static var joinTitle: String { Localizer.string("groups.join.title") }
+        /// Подпись меню действий участника (для VoiceOver) (en: «Member actions»)
+        static var memberActions: String { Localizer.string("groups.member.actions") }
+        /// Участник — это я (en: «You»)
+        static var memberMe: String { Localizer.string("groups.member.me") }
+        /// Пункт меню «Удалить» участника (en: «Remove»)
+        static var memberRemove: String { Localizer.string("groups.member.remove") }
+        /// Участник, которого нет в моих контактах (en: «Member»)
+        static var memberUnknown: String { Localizer.string("groups.member.unknown") }
+        /// Множественное число (Localizable.stringsdict).
+        static func memberCount(_ count: Int) -> String { Localizer.plural("groups.memberCount", count) }
+        /// Причина жалобы: оскорбление (en: «Abuse»)
+        static var reasonAbuse: String { Localizer.string("groups.reason.abuse") }
+        /// Причина жалобы: другое (en: «Other»)
+        static var reasonOther: String { Localizer.string("groups.reason.other") }
+        /// Причина жалобы: спам (en: «Spam»)
+        static var reasonSpam: String { Localizer.string("groups.reason.spam") }
+        /// Окно названия группы: пояснение (en: «1–64 characters»)
+        static var renameFootnote: String { Localizer.string("groups.rename.footnote") }
+        /// Окно названия группы: заголовок (en: «Group name»)
+        static var renameTitle: String { Localizer.string("groups.rename.title") }
+        /// Жалоба: удалить сообщение (en: «Delete message»)
+        static var reportDelete: String { Localizer.string("groups.report.delete") }
+        /// Жалоба: отклонить (en: «Dismiss»)
+        static var reportDismiss: String { Localizer.string("groups.report.dismiss") }
+        /// Жалоба: удалить участника (en: «Remove member»)
+        static var reportRemove: String { Localizer.string("groups.report.remove") }
+        /// Жалоба отправлена владельцу и админам группы (en: «Report sent to the group admins»)
+        static var reportSent: String { Localizer.string("groups.report.sent") }
+        /// Заголовок листа «Пожаловаться» на сообщение группы (en: «Report»)
+        static var reportTitle: String { Localizer.string("groups.report.title") }
+        /// Жалоба: копию текста расшифровать не удалось (en: «Couldn't decrypt»)
+        static var reportUnreadable: String { Localizer.string("groups.report.unreadable") }
+        /// Кнопка заявки «Принять» (en: «Approve»)
+        static var requestApprove: String { Localizer.string("groups.request.approve") }
+        /// Кнопка заявки «Отклонить» (en: «Decline»)
+        static var requestDecline: String { Localizer.string("groups.request.decline") }
+        /// Заявка без моего контакта (en: «New member»)
+        static var requestUnknown: String { Localizer.string("groups.request.unknown") }
+        /// Роль «Админ» (en: «Admin»)
+        static var roleAdmin: String { Localizer.string("groups.role.admin") }
+        /// Пункт меню «Снять админа» (en: «Dismiss admin»)
+        static var roleDismissAdmin: String { Localizer.string("groups.role.dismissAdmin") }
+        /// Пункт меню «Сделать админом» (en: «Make admin»)
+        static var roleMakeAdmin: String { Localizer.string("groups.role.makeAdmin") }
+        /// Роль «Владелец» (en: «Owner»)
+        static var roleOwner: String { Localizer.string("groups.role.owner") }
+        /// Пункт меню «Передать владение» и кнопка подтверждения (en: «Transfer ownership»)
+        static var roleTransfer: String { Localizer.string("groups.role.transfer") }
     }
 
     /// Ссылка «Общения», открытая на iPhone с Inly: ответ на звонок, «Добавить в контакты?» (2.0).

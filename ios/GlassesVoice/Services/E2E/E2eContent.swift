@@ -18,11 +18,27 @@ struct E2eContent: Codable, Equatable {
     var text: String?
     /// Ключ вложения; nil — вложения нет.
     var attachment: E2eAttachmentKey?
+    /// Группа (C-0051): id группы — сверка, что конверт из этой группы.
+    var group: String?
+    /// Группа: имя отправителя (для тех, у кого он не в контактах).
+    var name: String?
 
-    /// Собирает содержимое из текста и ключа вложения.
-    init(text: String? = nil, attachment: E2eAttachmentKey? = nil) {
+    /// Имена полей протокола (`g`, `n` — groups.md).
+    enum CodingKeys: String, CodingKey {
+        /// Версия, текст и ключ вложения — под своими именами.
+        case v, text, attachment
+        /// id группы — `g`.
+        case group = "g"
+        /// Имя отправителя — `n`.
+        case name = "n"
+    }
+
+    /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
+    init(text: String? = nil, attachment: E2eAttachmentKey? = nil, group: String? = nil, name: String? = nil) {
         self.text = text
         self.attachment = attachment
+        self.group = group
+        self.name = name
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -31,5 +47,7 @@ struct E2eContent: Codable, Equatable {
         v = try box.decodeIfPresent(Int.self, forKey: .v) ?? 1
         text = try box.decodeIfPresent(String.self, forKey: .text)
         attachment = try box.decodeIfPresent(E2eAttachmentKey.self, forKey: .attachment)
+        group = try box.decodeIfPresent(String.self, forKey: .group)
+        name = try box.decodeIfPresent(String.self, forKey: .name)
     }
 }

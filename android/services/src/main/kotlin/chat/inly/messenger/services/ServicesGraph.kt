@@ -311,8 +311,7 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
         ContactNames(
             read = { communicationPrefs.prefs.value.names },
             apply = { names ->
-                val own = communicationPrefs.prefs.value.labels
-                names.filterKeys { own[it].isNullOrBlank() }.forEach { (id, name) ->
+                ContactNames.missing(communicationPrefs.prefs.value.labels, names).forEach { (id, name) ->
                     communicationPrefs.setLabel(id, name)
                 }
             },

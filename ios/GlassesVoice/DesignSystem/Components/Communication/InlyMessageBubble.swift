@@ -26,6 +26,8 @@ struct InlyMessageBubble: View {
     var statusLabel: String?
     /// Метка над текстом («Переслано»); `nil` — без неё.
     var header: String?
+    /// Имя отправителя над текстом (группа); `nil` — без него.
+    var sender: String?
     /// Цитата ответа: кому отвечали; `nil` — сообщение не ответ.
     var quoteTitle: String?
     /// Цитата ответа: начало текста.
@@ -96,6 +98,13 @@ struct InlyMessageBubble: View {
                 Label(header, sova: InlySymbol.forward)
                     .inlyFont(.caption)
                     .foregroundStyle(InlyColor.textSecondary)
+            }
+            if let sender {
+                Text(sender)
+                    .inlyFont(.caption)
+                    .foregroundStyle(InlyColor.accent)
+                    .lineLimit(1)
+                    .padding(.horizontal, captionInset)
             }
             if let quoteTitle {
                 if let onQuoteTap {
@@ -190,7 +199,7 @@ struct InlyMessageBubble: View {
 #Preview("Пузырь сообщения") {
     ScrollView {
         VStack(spacing: InlySpacing.s) {
-            InlyMessageBubble(text: String("Hi, how are you?"), meta: String("21:40"))
+            InlyMessageBubble(text: String("Hi, how are you?"), meta: String("21:40"), sender: String("Bob"))
             InlyMessageBubble(text: String("All good, thanks!"), meta: String("21:41"), statusSymbol: InlySymbol.messageRead,
                               statusHighlighted: true, quoteTitle: String("Anna"), quoteText: String("Hola, ¿qué tal?"),
                               reaction: String("👍"), isMine: true)

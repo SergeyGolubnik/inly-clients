@@ -31,8 +31,8 @@ android {
         // Идентификатор как у iOS; после публикации его не поменять (ADR-A06).
         applicationId = "chat.inly.messenger"
         // Первая версия в магазине — сразу 1.1 (ADR-A12), затем 2.1 — метка iOS (паритет, блок L); versionCode растёт на 1 перед каждой загрузкой в Play.
-        versionCode = 29
-        versionName = "2.1"
+        versionCode = 30
+        versionName = "2.2"
         // Только для проверок на эмуляторе: `-Psova.abi=arm64-v8a` оставляет в APK один ABI — libwebrtc с четырьмя ABI
         // весит 108 МБ и не лезет на память эмулятора (блок G). Магазинные сборки без свойства — все ABI, Play режет сам.
         providers.gradleProperty("sova.abi").orNull?.let { abi -> ndk { abiFilters += abi } }

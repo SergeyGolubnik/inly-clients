@@ -12,6 +12,7 @@
 package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.e2e.E2eStore.Companion.b64
@@ -83,7 +84,10 @@ internal class SealedAttachmentsBackend(
 ) : AttachmentsBackend by inner {
 
     override suspend fun create(upload: AttachmentUpload): BackendResult<AttachmentSlot> {
-        if (!engine.canSeal(upload.contactId)) return inner.create(upload)
+        // Группа (C-0051) — всегда шифрованное (связки участников берёт отправка);
+        // личный чат — если у собеседника есть ключи.
+        val seal = if (GroupChat.isGroup(upload.contactId)) engine.ready() else engine.canSeal(upload.contactId)
+        if (!seal) return inner.create(upload)
         val plain = upload.attachment
         val parts = ((plain.size + CHUNK - 1) / CHUNK).coerceAtLeast(1)
         val sealed = plain.copy(mime = OCTET, name = null, size = plain.size + parts * TAG_BYTES)

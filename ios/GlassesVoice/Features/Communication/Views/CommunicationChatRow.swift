@@ -26,7 +26,8 @@ struct CommunicationChatRow: View {
     var body: some View {
         InlySwipeRow(id: row.id, openID: $openSwipeID, leading: actions.leading(for: row), trailing: actions.trailing(for: row)) {
             InlyContactRow(title: row.title, subtitle: row.subtitle, initials: row.initials, avatar: row.avatar,
-                           tone: row.canCall ? .accent : .warning, unread: row.unread, pinned: row.pinned, muted: row.muted,
+                           // Группа звонить не умеет, но предупреждающий тон — только у заблокированных и удалённых (C-0051).
+                           tone: row.canCall || row.isGroup ? .accent : .warning, unread: row.unread, pinned: row.pinned, muted: row.muted,
                            statusLabel: row.statusLabel) { onSelect(row.id) }
                 .padding(.horizontal, InlySpacing.listRowHorizontal)
                 .padding(.vertical, InlySpacing.xxs)

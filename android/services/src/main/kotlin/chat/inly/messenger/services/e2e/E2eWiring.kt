@@ -11,6 +11,7 @@ package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.services.backend.AuthorizedGateway
+import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.messages.AttachmentsBackend
 import chat.inly.messenger.services.messages.MessagesBackend
 import chat.inly.messenger.services.storage.SecureStore
@@ -30,7 +31,11 @@ internal class E2eWiring(
     private val scope: CoroutineScope,
 ) {
     /** Сервер сообщений [inner] с шифрованием. */
-    fun sealed(inner: MessagesBackend): MessagesBackend = SealedMessagesBackend(inner, engine, keys)
+    fun sealed(
+        inner: MessagesBackend,
+        groups: GroupDirectory? = null,
+        myName: () -> String? = { null },
+    ): MessagesBackend = SealedMessagesBackend(inner, engine, keys, groups, myName)
 
     /** Сервер вложений [inner] с шифрованием файлов. */
     fun sealed(inner: AttachmentsBackend): AttachmentsBackend = SealedAttachmentsBackend(inner, engine, keys)

@@ -21,6 +21,10 @@ import chat.inly.messenger.features.communication.contact.BlockedUiState
 import chat.inly.messenger.features.communication.contact.BlockedViewModel
 import chat.inly.messenger.features.communication.contact.ContactUiState
 import chat.inly.messenger.features.communication.contact.ContactViewModel
+import chat.inly.messenger.features.communication.groups.GroupCreateViewModel
+import chat.inly.messenger.features.communication.groups.GroupInfoUiState
+import chat.inly.messenger.features.communication.groups.GroupInfoViewModel
+import chat.inly.messenger.features.communication.groups.GroupJoinViewModel
 import chat.inly.messenger.features.communication.invite.InviteListUiState
 import chat.inly.messenger.features.communication.invite.InviteUiState
 import chat.inly.messenger.features.communication.invite.InviteViewModel
@@ -38,6 +42,9 @@ import chat.inly.messenger.models.communication.InviteTicket
 import chat.inly.messenger.models.communication.LinkInfo
 import chat.inly.messenger.models.communication.LinkKind
 import chat.inly.messenger.models.communication.RedeemResult
+import chat.inly.messenger.models.groups.Group
+import chat.inly.messenger.models.groups.GroupMember
+import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.services.call.CallLauncher
 import chat.inly.messenger.services.call.CallPlacement
 import chat.inly.messenger.services.communication.AvatarService
@@ -46,6 +53,8 @@ import chat.inly.messenger.services.communication.CommunicationPrefs
 import chat.inly.messenger.services.communication.CommunicationResult
 import chat.inly.messenger.services.communication.CommunicationService
 import chat.inly.messenger.services.communication.CommunicationState
+import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.push.PushPermission
 import chat.inly.messenger.services.push.PushService
 import chat.inly.messenger.services.push.PushState
@@ -79,6 +88,12 @@ internal object CommunicationPreviewData {
 
     /** Сутки, секунды. */
     private const val DAY = 86_400L
+
+    /** Группа превью: «Family», я владелец. */
+    private const val GROUP_ID = "5c1a7b2e"
+
+    /** Номер устройства превью: ключи участника группы лежат на одном телефоне. */
+    private const val DEVICE_NO = 1
 
     /** Вкладка «Чаты» с тремя контактами. */
     val chats: ChatsUiState = ChatsUiState(
@@ -188,6 +203,67 @@ internal object CommunicationPreviewData {
     /** ViewModel «Заблокированных» на заглушках. */
     fun blockedViewModel(): BlockedViewModel = BlockedViewModel(service, preferences)
 
+    /** «Инфо о группе»: группа «Family», я владелец, заявка и жалоба. */
+    val groupInfo: GroupInfoUiState = GroupInfoUiState(
+        title = "Family",
+        memberCount = 3,
+        isOwner = true,
+        canManage = true,
+        joinApproval = true,
+        members = persistentListOf(
+            GroupInfoUiState.Member(
+                memberId = "m1",
+                title = NAME_ANNA,
+                subtitle = UiText.Res(R.string.groups_role_owner),
+                initials = "A",
+                isMe = true,
+                canRemove = false,
+                canMakeAdmin = false,
+                canDismissAdmin = false,
+                canTakeOwnership = false,
+            ),
+            GroupInfoUiState.Member(
+                memberId = "m2",
+                title = NAME_MAMA,
+                subtitle = UiText.Res(R.string.groups_role_admin),
+                initials = "M",
+                isMe = false,
+                canRemove = true,
+                canMakeAdmin = false,
+                canDismissAdmin = true,
+                canTakeOwnership = true,
+            ),
+            GroupInfoUiState.Member(
+                memberId = "m3",
+                title = UiText.Res(R.string.groups_member_unknown),
+                subtitle = null,
+                initials = "",
+                isMe = false,
+                canRemove = true,
+                canMakeAdmin = true,
+                canDismissAdmin = false,
+                canTakeOwnership = true,
+            ),
+        ),
+        requests = persistentListOf(GroupInfoUiState.Request("r1", NAME_MAMA, "M")),
+        reports = persistentListOf(
+            GroupInfoUiState.Report(
+                id = "p1",
+                text = UiText.Res(R.string.groups_report_unreadable),
+                reason = UiText.Res(R.string.groups_reason_spam),
+            ),
+        ),
+    )
+
+    /** ViewModel создания группы на заглушках. */
+    fun groupCreateViewModel(): GroupCreateViewModel = GroupCreateViewModel(groups, service, preferences)
+
+    /** ViewModel «Инфо о группе» на заглушках: группа «Family». */
+    fun groupInfoViewModel(): GroupInfoViewModel = GroupInfoViewModel(GROUP_ID, groups, service, preferences)
+
+    /** ViewModel вступления по ссылке на заглушках. */
+    fun groupJoinViewModel(): GroupJoinViewModel = GroupJoinViewModel("7K2M9QXA", groups)
+
     /** ViewModel экрана ссылки на заглушках. */
     fun linkViewModel(): IncomingLinkViewModel =
         IncomingLinkViewModel("7K2M9QXA", service, preferences, push, CallPreviewData.calls, callLauncher)
@@ -275,6 +351,50 @@ internal object CommunicationPreviewData {
 
         override suspend fun clearLocal() = Unit
     }
+
+    /** Группа превью: «Family», три участника, я владелец. */
+    private val groupEntry: GroupEntry = GroupEntry(
+        group = Group(
+            id = GROUP_ID,
+            title = "Family",
+            photoVersion = null,
+            myRole = GroupRole.OWNER,
+            myMemberId = "m1",
+            joinApproval = true,
+            muted = false,
+            memberCount = 3,
+            createdAt = NOW,
+        ),
+        members = listOf(
+            GroupMember(
+                memberId = "m1",
+                role = GroupRole.OWNER,
+                contactId = "c1",
+                me = true,
+                avatarVersion = null,
+                devices = listOf(DEVICE_NO),
+            ),
+            GroupMember(
+                memberId = "m2",
+                role = GroupRole.ADMIN,
+                contactId = "c2",
+                me = false,
+                avatarVersion = null,
+                devices = listOf(DEVICE_NO),
+            ),
+            GroupMember(
+                memberId = "m3",
+                role = GroupRole.MEMBER,
+                contactId = null,
+                me = false,
+                avatarVersion = null,
+                devices = listOf(DEVICE_NO),
+            ),
+        ),
+    )
+
+    /** Группы без сети для превью: группа «Family», действия отвечают успехом. */
+    private val groups: GroupsService = PreviewGroups(groupEntry)
 
     /** Пуши без системы: уведомления разрешены. */
     val push: PushService = object : PushService {

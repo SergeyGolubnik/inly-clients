@@ -27,7 +27,7 @@ OpenAPI для REST, JSON Schema для WebSocket, отдельно — коды
 ## Карта файлов
 | Файл | Что |
 |---|---|
-| `openapi.yaml` | REST, OpenAPI 3.1: 69 операции (с 2 описаниями WebSocket-путей); модели в `components.schemas` (SignedConfig, ConfigPayload, Message, Attachment, Contact, Invite, LinkInfo, Profile, Call, IceServers, Error …), ошибки с реальными `code` у каждого маршрута |
+| `openapi.yaml` | REST, OpenAPI 3.1: 97 операций (с 2 описаниями WebSocket-путей); модели в `components.schemas` (SignedConfig, ConfigPayload, Message, Attachment, Contact, Invite, LinkInfo, Profile, Call, Group, GroupMember, GroupEnvelope, IceServers, Error …), ошибки с реальными `code` у каждого маршрута |
 | `ws/device.json` | JSON Schema 2020-12 кадров канала устройства `/v1/ws` (`inly-device-v1`): `$defs/ServerToClient`, `$defs/ClientToServer`, коды закрытия |
 | `ws/call.json` | то же для сокета звонка `/v1/calls/{id}/ws` (`inly-call-v1`), плюс таблица бинарных кадров |
 | `errors.json` | все `code`: `{code, http, where[], description_ru}`, deprecated — перевод/биллинг/гость/гео/модерация |
@@ -36,6 +36,7 @@ OpenAPI для REST, JSON Schema для WebSocket, отдельно — коды
 | `recovery.md` | резервная фраза (C-0050, ADR-069): BIP39, вывод ключей, тестовые векторы, восстановление |
 | `history-package.md` | пакет истории телефон → десктоп (C-0042): шифр, кадры, порядок |
 | `history-transfer.md` | переписка на новом телефоне (C-0065, ADR-070): перенос по QR, копия `.inlybak` в папке облака пользователя |
+| `groups.md` | группы (C-0051, ADR-071): роли, маршруты, сообщения группы, жалобы |
 | `fixtures/` | примеры запросов и ответов (из тестов Android), `fixtures/README.md` |
 | `config-keys/` | открытые ключи подписи `/v1/config` (`<key_id>.pub.pem`); закрытые — только на сервере |
 | `CHANGELOG.md` | история протокола |

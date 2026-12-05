@@ -2,8 +2,8 @@
  * ChatScreen.kt
  * Inly Android · Features · Общение · Чат
  *
- * Что делает: экран чата с контактом: шапка, закреп, лента сообщений, поле ввода; окна «Отправить», «Переслать»,
- * удаление и просмотр фото.
+ * Что делает: экран чата с контактом (и чат группы): шапка, закреп, лента сообщений, поле ввода; окна «Отправить»,
+ * «Переслать», удаление, жалоба и просмотр фото.
  * Зачем: переписка с собеседником на языках без языкового барьера; сообщения хранятся только на телефоне.
  * Связи: ChatViewModel, пакет views; кит — Sova*; открывается по AppRoute.Chat из «Чатов», пуша и карточки контакта.
  * Аналог на iOS — ContactChatView.
@@ -39,6 +39,7 @@ import chat.inly.messenger.features.communication.chat.views.ChatForwardSheet
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderActions
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderView
 import chat.inly.messenger.features.communication.chat.views.ChatMessageActions
+import chat.inly.messenger.features.communication.chat.views.ChatReportSheet
 import chat.inly.messenger.features.communication.chat.views.ChatRequestEffect
 import chat.inly.messenger.features.communication.chat.views.ChatRequestResults
 import chat.inly.messenger.features.communication.chat.views.ChatSendSheet
@@ -140,7 +141,8 @@ internal fun ChatContent(
             onScrollHandled = onScrollHandled,
             modifier = Modifier.weight(1f),
         )
-        ChatComposerView(state = state, actions = composer)
+        // Композера нет: меня удалили из группы, история только для чтения.
+        if (!state.hidesComposer) ChatComposerView(state = state, actions = composer)
     }
     ChatOverlays(state = state, sheets = sheets, results = results)
 }
@@ -151,6 +153,7 @@ private fun ChatOverlays(state: ChatUiState, sheets: ChatSheetActions, results: 
     state.pending?.let { ChatSendSheet(pending = it, actions = sheets) }
     state.forward?.let { ChatForwardSheet(forward = it, actions = sheets) }
     state.deleteTarget?.let { ChatDeleteSheet(target = it, actions = sheets) }
+    if (state.reportTarget != null) ChatReportSheet(actions = sheets)
     state.viewer?.let { ChatViewerHost(viewer = it, fileOf = results.fileOf, onClose = sheets.onCloseViewer) }
     ChatRequestEffect(request = state.request, results = results)
 }

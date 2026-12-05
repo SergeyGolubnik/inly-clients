@@ -15,4 +15,10 @@
         <item quantity="many">Неверный код. Осталось %1$d попыток</item>
         <item quantity="other">Неверный код. Осталось %1$d попытки</item>
     </plurals>
+    <plurals name="groups_memberCount">
+        <item quantity="one">%1$d участник</item>
+        <item quantity="few">%1$d участника</item>
+        <item quantity="many">%1$d участников</item>
+        <item quantity="other">%1$d участника</item>
+    </plurals>
 </resources>

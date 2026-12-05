@@ -3,7 +3,7 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: собирает сервисы, с которыми говорит чат: контакты, метки, фото профилей и сервисы чатов (сообщения,
- * локальные данные чатов, подготовка вложений, запись и проигрывание голосовых).
+ * локальные данные чатов, подготовка вложений, запись и проигрывание голосовых), группы.
  * Зачем: конструктор ViewModel не растёт до десяти параметров (предел detekt); тесты подставляют фейки по одному.
  * Связи: создаёт InlyViewModelFactory; читают ChatViewModel и контроллеры; ChatServices — из ServicesGraph.chat.
  */
@@ -13,6 +13,7 @@ package chat.inly.messenger.features.communication.chat
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationService
+import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatServices
@@ -48,4 +49,7 @@ public class ChatDependencies(
 
     /** Проигрывание голосовых. */
     internal val player: VoicePlayer get() = chat.player
+
+    /** Группы (C-0051): чат `g:<id>` берёт из них название, участников и права; `null` — сборка без групп. */
+    internal val groups: GroupsService? get() = chat.groups
 }

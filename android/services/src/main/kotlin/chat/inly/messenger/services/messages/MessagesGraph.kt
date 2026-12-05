@@ -14,6 +14,7 @@ package chat.inly.messenger.services.messages
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.room.Room
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.ServicesConfig
 import chat.inly.messenger.services.ServicesGraph
@@ -21,6 +22,9 @@ import chat.inly.messenger.services.ServicesMode
 import chat.inly.messenger.services.backend.BackendEndpoint
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.e2e.E2eWiring
+import chat.inly.messenger.services.groups.FileGroupSnapshot
+import chat.inly.messenger.services.groups.GroupDirectory
+import chat.inly.messenger.services.groups.HttpGroupsBackend
 import chat.inly.messenger.services.messages.history.HistoryDatabase
 import chat.inly.messenger.services.messages.history.RoomHistoryStorage
 import chat.inly.messenger.services.messages.voice.AndroidVoicePlayer
@@ -42,6 +46,15 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
     /** Сквозное шифрование (C-0049, ADR-059): ключи в защищённом хранилище, шифрует отправку и ленту. */
     private val e2e: E2eWiring by lazy {
         E2eWiring.of(graph.secureStore, graph.httpBackend.gateway, config.wallClock::nowEpochSeconds, config.scope)
+    }
+
+    /** Группы (C-0051): каталог групп и участников, снимок — в папке приложения. */
+    internal val groups: GroupDirectory by lazy {
+        GroupDirectory(
+            backend = HttpGroupsBackend(graph.httpBackend.gateway),
+            engine = e2e.engine,
+            snapshot = FileGroupSnapshot(File(graph.appContext.filesDir, GROUPS_FILE)),
+        )
     }
 
     /** Последовательная область: канал устройства. */
@@ -70,6 +83,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             player = AndroidVoicePlayer(graph.appContext, config.scope + config.dispatchers.main),
             calls = graph.callJournal,
             recheckKeys = { e2e.engine.recheck() },
+            groups = groups,
         )
     }
 
@@ -96,7 +110,11 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
         return BackendMessagesService.of(
             parts = MessagesParts(
                 store = store,
-                backend = e2e.sealed(HttpMessagesBackend(graph.httpBackend.gateway, config.wallClock)),
+                backend = e2e.sealed(
+                    HttpMessagesBackend(graph.httpBackend.gateway, config.wallClock),
+                    groups = groups,
+                    myName = { graph.communicationPrefs.prefs.value.trimmedName },
+                ),
                 attachments = e2e.sealed(HttpAttachmentsBackend(graph.httpBackend.gateway)),
                 prefs = preferences,
                 env = environment(),
@@ -117,13 +135,15 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
     /** Окружение сервиса: свой язык, контакты, сеть и флаги сервера. */
     private fun environment(): MessagesEnvironment = MessagesEnvironment(
         myLanguage = graph::interfaceLanguage,
-        knowsContact = { id -> graph.communication.state.value.contacts.any { it.id == id } },
+        // Чат группы — не контакт: список контактов из-за него не перечитывается (C-0051).
+        knowsContact = { id -> GroupChat.isGroup(id) || graph.communication.state.value.contacts.any { it.id == id } },
         onUnknownSender = { config.scope.launch { graph.communication.refresh() } },
         onProfile = { _, _ -> config.scope.launch { graph.communication.refresh() } },
         isUnmetered = ::unmetered,
         isAvailable = { true },
         onAccount = graph::onAccountEvent,
         onKeysChanged = e2e::keysChanged,
+        onGroupChanged = { id -> config.scope.launch { groups.refresh(id) } },
     )
 
     /** Билет канала: адрес сервера и токен устройства; `null` — токен получить не удалось. */
@@ -149,6 +169,9 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
 
         /** Файл истории чатов (папка приложения, вне резервных копий). */
         const val HISTORY_FILE = "messages/history.json"
+
+        /** Снимок групп (C-0051). */
+        const val GROUPS_FILE = "groups.json"
 
         /** База истории чатов: имя файла Room в папке баз приложения. */
         const val HISTORY_DATABASE = "messages-history.db"

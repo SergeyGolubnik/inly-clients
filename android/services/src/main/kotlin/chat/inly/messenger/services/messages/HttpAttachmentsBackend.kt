@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendEndpoint
 import chat.inly.messenger.services.backend.BackendError
@@ -37,7 +38,9 @@ internal class HttpAttachmentsBackend(private val gateway: AuthorizedGateway) : 
         val body = BackendJson.format.encodeToString(
             AttachmentCreateDto.serializer(),
             AttachmentCreateDto(
-                contactId = upload.contactId,
+                // Группа (C-0051): ключ чата `g:<id>` уходит как group_id.
+                contactId = upload.contactId.takeUnless { GroupChat.isGroup(it) },
+                groupId = GroupChat.groupId(upload.contactId),
                 kind = file.kind.wire,
                 mime = file.mime,
                 size = file.size,

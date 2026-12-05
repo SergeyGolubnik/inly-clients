@@ -31,6 +31,8 @@ tags:
   description: Контакты и блоки
 - name: messages
   description: Сообщения
+- name: groups
+  description: Группы (C-0051, ADR-071; protocol/groups.md)
 - name: attachments
   description: Вложения
 - name: push
@@ -1690,10 +1692,10 @@ paths:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [too_many_messages]}}}]}
         '503':
-          description: calls_off | messages_off
+          description: calls_off | messages_off | groups_off (сообщение группы при выключенных группах)
           content:
             application/json:
-              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off, groups_off]}}}]}
       x-api-md-diff: 'API.md: нет поля attachment_id и ошибки 400 bad_attachment; text необязателен при attachment_id'
     get:
       operationId: getFeed
@@ -2177,10 +2179,10 @@ paths:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [attachments_quota]}}}]}
         '503':
-          description: calls_off | messages_off | attachments_off
+          description: calls_off | messages_off | attachments_off | groups_off (вложение группы при выключенных группах)
           content:
             application/json:
-              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off, attachments_off]}}}]}
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off, attachments_off, groups_off]}}}]}
         '507':
           description: storage_full
           content:
@@ -2759,6 +2761,1040 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, video_off]}}}]}
+  /v1/groups:
+    get:
+      operationId: listGroups
+      tags: [groups]
+      summary: Мои группы (C-0051, ADR-071; protocol/groups.md)
+      description: 'Только группы, где я сейчас участник, по времени создания. Флаг features.groups выключен — 503 groups_off.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupList'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    post:
+      operationId: createGroup
+      tags: [groups]
+      summary: Создать группу (C-0051)
+      description: 'Я — владелец; member_contact_ids — мои контакты, которые сразу станут участниками. Повтор client_id — 200 и та же
+        группа (идемпотентность). Больше 50 участников — 409 group_full.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreateRequest'
+      responses:
+        '201':
+          description: Группа создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupResponse'
+        '200':
+          description: Повтор client_id — та же группа
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '409':
+          description: group_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}:
+    get:
+      operationId: getGroup
+      tags: [groups]
+      summary: Группа и её участники
+      description: 'Не участник (или группы нет) — 404 group_not_found. Участникам — кадр group_changed при любом изменении состава и настроек.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupView'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    patch:
+      operationId: patchGroup
+      tags: [groups]
+      summary: 'Название, одобрение вступления, «без звука» (C-0051)'
+      description: 'title и join_approval — owner/admin; muted — свой «без звука» (любой участник). Нет прав — 403 group_forbidden.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupPatchRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    delete:
+      operationId: deleteGroup
+      tags: [groups]
+      summary: Удалить группу (owner)
+      description: 'Стирает группу целиком (сообщения, жалобы, фото); участникам — кадр group_changed, GET вернёт 404.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Удалено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupDeleted'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/photo:
+    get:
+      operationId: getGroupPhoto
+      tags: [groups]
+      summary: Фото группы (JPEG)
+      description: Видно участникам; фото нет — 404 not_found.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: JPEG
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+          headers:
+            ETag:
+              description: '"v<photo_version>"'
+              schema:
+                type: string
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    put:
+      operationId: setGroupPhoto
+      tags: [groups]
+      summary: Поставить фото группы (owner/admin)
+      description: 'JPEG в base64, как фото профиля (avatar конфига). Не JPEG — 400 bad_image; больше предела — 413 image_too_large.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarUpload'
+      responses:
+        '200':
+          description: Новая версия фото
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPhoto'
+        '400':
+          description: bad_request | bad_image
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, bad_image]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '413':
+          description: image_too_large
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [image_too_large]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    delete:
+      operationId: deleteGroupPhoto
+      tags: [groups]
+      summary: Удалить фото группы (owner/admin)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 'Всегда {photo_version: null}'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPhoto'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/members:
+    post:
+      operationId: addGroupMembers
+      tags: [groups]
+      summary: Добавить своих контактов (owner/admin)
+      description: 'Уже в группе — пропускаются; больше 50 участников — 409 group_full. Ответ — member_id добавленных.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupMembersAddRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembersAdded'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '409':
+          description: group_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/members/{member_id}:
+    patch:
+      operationId: setGroupMemberRole
+      tags: [groups]
+      summary: 'Роль участника — admin / member / owner (передача владения; только owner)'
+      description: 'Передача владения: прежний владелец становится admin. Свою роль владелец меняет передачей — 400 bad_request.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      - name: member_id
+        in: path
+        required: true
+        description: member_id участника в этой группе
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupMemberRoleRequest'
+      responses:
+        '200':
+          description: Новая роль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMemberRole'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: not_found | group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found, group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    delete:
+      operationId: removeGroupMember
+      tags: [groups]
+      summary: Удалить участника (свой member_id — выйти)
+      description: 'admin удаляет только member; владелец выходит только после передачи владения — 409 owner_must_transfer. Последний
+        участник — группа стирается (group_deleted: true).'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      - name: member_id
+        in: path
+        required: true
+        description: member_id участника (свой — выход)
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMemberRemoved'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: not_found | group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found, group_not_found]}}}]}
+        '409':
+          description: owner_must_transfer
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [owner_must_transfer]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/members/{member_id}/avatar:
+    get:
+      operationId: getGroupMemberAvatar
+      tags: [groups]
+      summary: Фото участника группы (JPEG)
+      description: 'Участнику той же группы; нет фото, участник вышел или блок — 404 not_found.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      - name: member_id
+        in: path
+        required: true
+        description: member_id участника
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: JPEG
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+          headers:
+            ETag:
+              description: '"v<avatar_version>"'
+              schema:
+                type: string
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/invite:
+    post:
+      operationId: createGroupInvite
+      tags: [groups]
+      summary: Ссылка группы (owner/admin) — одна активная
+      description: 'Повтор выдаёт новый код, прежний гаснет; url — <PUBLIC_ORIGIN>/g/<code>.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Код ссылки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupInvite'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    delete:
+      operationId: revokeGroupInvite
+      tags: [groups]
+      summary: Отозвать ссылку группы (owner/admin)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Ссылка отозвана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupInviteRevoked'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/join/{code}:
+    get:
+      operationId: previewGroupInvite
+      tags: [groups]
+      summary: Превью группы по ссылке
+      description: 'Неверный или отозванный код — 404 group_invite_invalid; лимит по IP — 429 rate_limited.'
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Код из ссылки /g/<code>
+        schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupJoinPreview'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: group_invite_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_invite_invalid]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    post:
+      operationId: joinGroup
+      tags: [groups]
+      summary: Вступить по ссылке или подать заявку
+      description: '200 — вступил (или уже был участником); 202 — заявка на одобрение (join_approval); полная группа — 409 group_full.'
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Код из ссылки /g/<code>
+        schema: {type: string}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Вступил (или уже участник)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupResponse'
+        '202':
+          description: Заявка подана — ждёт одобрения
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupJoinPending'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: group_invite_invalid
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_invite_invalid]}}}]}
+        '409':
+          description: group_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full]}}}]}
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [rate_limited]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/requests:
+    get:
+      operationId: listGroupRequests
+      tags: [groups]
+      summary: Заявки на вступление (owner/admin)
+      description: 'Имени нет — сервер имён не хранит: только фото и время.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupRequestList'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/requests/{rid}:
+    post:
+      operationId: decideGroupRequest
+      tags: [groups]
+      summary: Одобрить или отклонить заявку (owner/admin)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      - name: rid
+        in: path
+        required: true
+        description: Id заявки
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupRequestDecision'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupRequestDecided'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: not_found | group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found, group_not_found]}}}]}
+        '409':
+          description: group_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/reports:
+    get:
+      operationId: listGroupReports
+      tags: [groups]
+      summary: Открытые жалобы группы с конвертом для этого устройства (owner/admin)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupReportList'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+    post:
+      operationId: createGroupReport
+      tags: [groups]
+      summary: Пожаловаться на сообщение группы (ADR-024, ADR-071)
+      description: 'Копия содержимого — конверты каждому устройству owner и admin (to: member); сервер видит только метаданные, анализа нет.
+        Набор не совпал — 409 devices_mismatch.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupReportRequest'
+      responses:
+        '201':
+          description: Жалоба принята
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupReportCreated'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: not_found | group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found, group_not_found]}}}]}
+        '409':
+          description: devices_mismatch
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [devices_mismatch]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/reports/{rid}:
+    post:
+      operationId: resolveGroupReport
+      tags: [groups]
+      summary: 'Разобрать жалобу — delete | remove | dismiss (owner/admin)'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      - name: rid
+        in: path
+        required: true
+        description: Id жалобы
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupReportDecision'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupReportResolved'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: not_found | group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found, group_not_found]}}}]}
+        '409':
+          description: owner_must_transfer | group_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [owner_must_transfer, group_full]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/messages/{msg}/receipts:
+    get:
+      operationId: groupMessageReceipts
+      tags: [groups]
+      summary: Кто доставил и прочитал сообщение группы (только отправителю)
+      description: 'delivered_at и read_at — null, пока участник не доставил/прочитал; read_at учитывает его отчёты о прочтении.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      - name: msg
+        in: path
+        required: true
+        description: Id сообщения группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupReceiptList'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: not_found | group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found, group_not_found]}}}]}
+        '503':
+          description: groups_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/keys/groups/{id}/members/{member_id}:
+    get:
+      operationId: getGroupMemberBundles
+      tags: [keys, groups]
+      summary: Связки PreKeyBundle всех устройств участника группы (C-0051)
+      description: 'Оба — активные участники группы; иначе 404 not_found. Как /v1/keys/contacts/{id}, тот же предел запросов; выключено E2E — 503 e2e_off.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      - name: member_id
+        in: path
+        required: true
+        description: member_id участника
+        schema: {type: string, format: uuid}
+      - name: device_no
+        in: query
+        description: Только эти устройства (через запятую) — после devices_mismatch
+        schema: {type: string, pattern: '^[0-9]+(,[0-9]+)*$'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BundleList'}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '429':
+          description: too_many_key_requests
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [too_many_key_requests]}}}]}
+        '503':
+          description: e2e_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [e2e_off]}}}]}
   /v1/ws:
     get:
       operationId: deviceChannel
@@ -2942,6 +3978,9 @@ components:
             e2e:
               type: boolean
               description: E2E_ENABLED — сквозное шифрование (e2e.md); нет поля — false
+            groups:
+              type: boolean
+              description: GROUPS_ENABLED — группы (C-0051, protocol/groups.md), только вместе с e2e; нет поля — false
             e2e_only:
               type: boolean
               description: E2E_ONLY — порог перехода (e2e.md), открытое отклоняется (e2e_required / peer_outdated); нет поля — false
@@ -3374,6 +4413,10 @@ components:
         peer:
           type: [string, 'null']
           description: Реакция собеседника
+        members:
+          type: object
+          description: 'Реакции участников группы (C-0051): member_id → эмодзи; у личного чата поля нет'
+          additionalProperties: {type: string}
     Attachment:
       type: object
       description: Вложение в ленте
@@ -3421,7 +4464,15 @@ components:
           description: Номер последнего изменения строки (общий счётчик сервера) — курсор ленты
         contact_id:
           type: [string, 'null']
-          description: Моя строка контакта собеседника; null — я удалил контакт
+          description: Моя строка контакта собеседника; null — я удалил контакт или это сообщение группы
+          format: uuid
+        group_id:
+          type: string
+          description: 'Группа сообщения (C-0051); у личного чата поля нет'
+          format: uuid
+        sender_member_id:
+          type: [string, 'null']
+          description: 'member_id автора в группе (C-0051); null — автор не найден в строках участников; у личного чата поля нет'
           format: uuid
         direction:
           type: string
@@ -3508,8 +4559,10 @@ components:
             properties:
               message_id: {type: string, format: uuid}
               client_id: {type: string}
-              contact_id: {type: string, format: uuid, description: Чат сообщения (контакт отправителя)}
-              to: {type: string, enum: [peer, self], description: 'peer — устройство собеседника, self — моё другое'}
+              contact_id: {type: [string, 'null'], format: uuid, description: 'Чат сообщения (контакт отправителя); null — сообщение группы'}
+              group_id: {type: string, format: uuid, description: 'Группа сообщения (C-0051); у личного чата поля нет'}
+              to: {type: string, enum: [peer, self, member], description: 'peer — устройство собеседника, self — моё другое, member — участник группы'}
+              member_id: {type: string, format: uuid, description: 'member_id адресата — только у сообщения группы с to: member'}
               device_no: {type: integer, minimum: 1}
     MessageRetryQueued:
       type: object
@@ -3601,7 +4654,7 @@ components:
         bundles: {type: array, items: {$ref: '#/components/schemas/Bundle'}}
     MessageSendRequest:
       type: object
-      required: [client_id, contact_id]
+      required: [client_id]
       properties:
         client_id:
           type: string
@@ -3609,7 +4662,11 @@ components:
           pattern: ^[A-Za-z0-9_-]{1,64}$
         contact_id:
           type: string
-          description: Моя строка контакта
+          description: 'Моя строка контакта; нет — сообщение группы (тогда group_id, C-0051)'
+          format: uuid
+        group_id:
+          type: string
+          description: 'Группа (C-0051): без contact_id и text; конверты — GroupEnvelope на каждое устройство участников и моё другое'
           format: uuid
         text:
           type: string
@@ -3635,10 +4692,14 @@ components:
           type: boolean
         envelopes:
           type: array
-          description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся'
+          description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся.
+            Сообщение группы — GroupEnvelope на каждое устройство каждого участника, кроме своего текущего (C-0051), до 320'
           minItems: 1
-          maxItems: 10
-          items: {$ref: '#/components/schemas/Envelope'}
+          maxItems: 320
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/Envelope'
+            - $ref: '#/components/schemas/GroupEnvelope'
     MessageSent:
       type: object
       required: [id, client_id, seq, created_at]
@@ -3783,10 +4844,14 @@ components:
           description: Новый текст (≤ max_chars)
         envelopes:
           type: array
-          description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся'
+          description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся.
+            Правка сообщения группы — GroupEnvelope всем, кто видит сообщение (C-0051)'
           minItems: 1
-          maxItems: 10
-          items: {$ref: '#/components/schemas/Envelope'}
+          maxItems: 320
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/Envelope'
+            - $ref: '#/components/schemas/GroupEnvelope'
         translated_text:
           type: [string, 'null']
           deprecated: true
@@ -3877,14 +4942,20 @@ components:
           $ref: '#/components/schemas/MessageSettings'
     AttachmentCreateRequest:
       type: object
-      required: [contact_id, kind, mime, size]
+      description: 'Личный чат — contact_id, kind, mime, size; группа (C-0051) — group_id, kind, size, encrypted: true (без mime и name)'
+      required: [kind, size]
       properties:
         encrypted:
           type: boolean
-          description: 'Шифротекст (e2e.md, при features.e2e): сервер ставит mime application/octet-stream и не проверяет сигнатуру; size — размер шифротекста'
+          description: 'Шифротекст (e2e.md, при features.e2e): сервер ставит mime application/octet-stream и не проверяет сигнатуру; size — размер шифротекста.
+            Вложение группы — только так (groups.md)'
         contact_id:
           type: string
-          description: Моя строка контакта получателя
+          description: Моя строка контакта получателя; нет — вложение группы (group_id)
+          format: uuid
+        group_id:
+          type: string
+          description: 'Группа (C-0051): вложение видит любой участник, видящий сообщение'
           format: uuid
         kind:
           type: string
@@ -4221,3 +5292,271 @@ components:
           type: boolean
           description: 'Всегда false: реле медиа нет, голос и видео — один WebRTC PeerConnection (ADR-015, C-0012); поле остаётся для старых клиентов'
           const: false
+    Group:
+      type: object
+      description: Группа в ответе API (C-0051, ADR-071; protocol/groups.md) — глазами участника
+      required: [id, title, photo_version, my_role, my_member_id, join_approval, muted, member_count, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string, maxLength: 64, description: 'Название без управляющих символов, ≤ 64 символа'}
+        photo_version: {type: [integer, 'null'], description: Версия фото; null — фото нет}
+        my_role: {type: string, enum: [owner, admin, member]}
+        my_member_id: {type: string, format: uuid, description: Мой member_id — адрес libsignal в этой группе}
+        join_approval: {type: boolean, description: Вступление по ссылке — с одобрением owner/admin}
+        muted: {type: boolean, description: Мой «без звука» — без пушей}
+        member_count: {type: integer}
+        created_at: {type: integer, format: int64, description: Unix-секунды}
+        updated_at: {type: integer, format: int64, description: Unix-секунды}
+      additionalProperties: false
+    GroupMember:
+      type: object
+      description: 'Участник группы: учётная запись не раскрывается; contact_id — если он мой контакт, devices — номера устройств с ключами'
+      required: [member_id, role, contact_id, me, avatar_version, joined_at, devices]
+      properties:
+        member_id: {type: string, format: uuid}
+        role: {type: string, enum: [owner, admin, member]}
+        contact_id: {type: [string, 'null'], format: uuid, description: Моя строка контакта; null — не мой контакт или это я}
+        me: {type: boolean, description: Это я}
+        avatar_version: {type: [integer, 'null']}
+        joined_at: {type: integer, format: int64, description: Unix-секунды}
+        devices:
+          type: array
+          description: Номера устройств с ключами — адреса конвертов
+          items: {type: integer, minimum: 1}
+      additionalProperties: false
+    GroupList:
+      type: object
+      required: [groups]
+      properties:
+        groups: {type: array, items: {$ref: '#/components/schemas/Group'}}
+      additionalProperties: false
+    GroupResponse:
+      type: object
+      required: [group]
+      properties:
+        group: {$ref: '#/components/schemas/Group'}
+      additionalProperties: false
+    GroupView:
+      type: object
+      required: [group, members]
+      properties:
+        group: {$ref: '#/components/schemas/Group'}
+        members: {type: array, items: {$ref: '#/components/schemas/GroupMember'}}
+      additionalProperties: false
+    GroupCreateRequest:
+      type: object
+      required: [client_id, title]
+      properties:
+        client_id:
+          type: string
+          description: Ключ идемпотентности отправителя; повтор → 200 и та же группа
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        title: {type: string, maxLength: 64, description: Название ≤ 64 символа}
+        member_contact_ids:
+          type: array
+          description: Мои строки контактов, которые сразу станут участниками
+          maxItems: 50
+          items: {type: string, format: uuid}
+      additionalProperties: false
+    GroupPatchRequest:
+      type: object
+      description: 'title и join_approval — owner/admin; muted — свой, любой участник'
+      properties:
+        title: {type: string, maxLength: 64}
+        join_approval: {type: boolean}
+        muted: {type: boolean}
+      additionalProperties: false
+    GroupDeleted:
+      type: object
+      required: [deleted]
+      properties:
+        deleted: {type: boolean}
+      additionalProperties: false
+    GroupPhoto:
+      type: object
+      required: [photo_version]
+      properties:
+        photo_version: {type: [integer, 'null'], description: Новая версия; null — фото удалено}
+      additionalProperties: false
+    GroupMembersAddRequest:
+      type: object
+      required: [contact_ids]
+      properties:
+        contact_ids:
+          type: array
+          description: Мои строки контактов
+          maxItems: 50
+          items: {type: string, format: uuid}
+      additionalProperties: false
+    GroupMembersAdded:
+      type: object
+      required: [added]
+      properties:
+        added: {type: array, description: member_id добавленных (уже состоявшие пропущены), items: {type: string, format: uuid}}
+      additionalProperties: false
+    GroupMemberRemoved:
+      type: object
+      required: [removed]
+      properties:
+        removed: {type: boolean}
+        group_deleted: {type: boolean, description: 'Последний участник: группа стёрта'}
+      additionalProperties: false
+    GroupMemberRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role: {type: string, enum: [owner, admin, member], description: 'owner — передача владения, прежний владелец станет admin'}
+      additionalProperties: false
+    GroupMemberRole:
+      type: object
+      required: [member_id, role]
+      properties:
+        member_id: {type: string, format: uuid}
+        role: {type: string, enum: [owner, admin, member]}
+      additionalProperties: false
+    GroupInvite:
+      type: object
+      required: [code, url]
+      properties:
+        code: {type: string, description: '8 символов; в QR — inly-group:<code>'}
+        url: {type: string, description: '<PUBLIC_ORIGIN>/g/<code>'}
+      additionalProperties: false
+    GroupInviteRevoked:
+      type: object
+      required: [revoked]
+      properties:
+        revoked: {type: boolean}
+      additionalProperties: false
+    GroupJoinPreview:
+      type: object
+      description: Превью группы по ссылке — до вступления
+      required: [group_id, title, photo_version, member_count, join_approval, member]
+      properties:
+        group_id: {type: string, format: uuid}
+        title: {type: string}
+        photo_version: {type: [integer, 'null']}
+        member_count: {type: integer}
+        join_approval: {type: boolean}
+        member: {type: boolean, description: Я уже участник}
+      additionalProperties: false
+    GroupJoinPending:
+      type: object
+      description: Заявка подана — ждёт одобрения owner/admin
+      required: [pending, group_id]
+      properties:
+        pending: {type: boolean}
+        group_id: {type: string, format: uuid}
+      additionalProperties: false
+    GroupJoinRequest:
+      type: object
+      description: Заявка на вступление — без имени (сервер имён не хранит)
+      required: [id, contact_id, avatar_version, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        contact_id: {type: [string, 'null'], format: uuid, description: Моя строка контакта заявителя; null — не мой контакт}
+        avatar_version: {type: [integer, 'null']}
+        created_at: {type: integer, format: int64, description: Unix-секунды}
+      additionalProperties: false
+    GroupRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests: {type: array, items: {$ref: '#/components/schemas/GroupJoinRequest'}}
+      additionalProperties: false
+    GroupRequestDecision:
+      type: object
+      required: [approve]
+      properties:
+        approve: {type: boolean}
+      additionalProperties: false
+    GroupRequestDecided:
+      type: object
+      required: [approved, member_id]
+      properties:
+        approved: {type: boolean}
+        member_id: {type: [string, 'null'], format: uuid, description: member_id одобренного; null — отказ}
+      additionalProperties: false
+    GroupReportRequest:
+      type: object
+      description: 'Жалоба (ADR-024, ADR-071): конверты копии содержимого — каждому устройству owner и admin'
+      required: [message_id, reason, envelopes]
+      properties:
+        message_id: {type: string, format: uuid, description: Сообщение этой группы}
+        reason: {type: string, enum: [spam, abuse, other]}
+        envelopes:
+          type: array
+          description: 'Копия для owner и admin (to: member) — набор устройств проверяется, как при отправке'
+          minItems: 1
+          maxItems: 320
+          items: {$ref: '#/components/schemas/GroupEnvelope'}
+      additionalProperties: false
+    GroupReport:
+      type: object
+      description: Открытая жалоба — глазами owner/admin
+      required: [id, message_id, sender_member_id, reporter_member_id, reason, created_at, envelope]
+      properties:
+        id: {type: string, format: uuid}
+        message_id: {type: string, format: uuid}
+        sender_member_id: {type: [string, 'null'], format: uuid, description: Автор сообщения; null — строка участника не найдена}
+        reporter_member_id: {type: string, format: uuid}
+        reason: {type: string, enum: [spam, abuse, other]}
+        created_at: {type: integer, format: int64, description: Unix-секунды}
+        envelope:
+          description: 'Конверт копии для этого устройства; null — копии для него нет'
+          anyOf:
+          - $ref: '#/components/schemas/IncomingEnvelope'
+          - type: 'null'
+      additionalProperties: false
+    GroupReportList:
+      type: object
+      required: [reports]
+      properties:
+        reports: {type: array, items: {$ref: '#/components/schemas/GroupReport'}}
+      additionalProperties: false
+    GroupReportCreated:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+      additionalProperties: false
+    GroupReportDecision:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [delete, remove, dismiss]
+          description: 'delete — сообщение удалить у всех; remove — удалить и автора из группы; dismiss — отклонить'
+      additionalProperties: false
+    GroupReportResolved:
+      type: object
+      required: [id, action]
+      properties:
+        id: {type: string, format: uuid}
+        action: {type: string, enum: [delete, remove, dismiss]}
+      additionalProperties: false
+    GroupReceipt:
+      type: object
+      required: [member_id, delivered_at, read_at]
+      properties:
+        member_id: {type: string, format: uuid}
+        delivered_at: {type: [integer, 'null'], format: int64, description: Unix-секунды}
+        read_at: {type: [integer, 'null'], format: int64, description: 'null — не прочитал или выключил отчёты о прочтении'}
+      additionalProperties: false
+    GroupReceiptList:
+      type: object
+      required: [receipts]
+      properties:
+        receipts: {type: array, items: {$ref: '#/components/schemas/GroupReceipt'}}
+      additionalProperties: false
+    GroupEnvelope:
+      type: object
+      description: 'Конверт сообщения группы (groups.md § Адрес libsignal): участнику — member_id, на моё другое устройство — self'
+      required: [to, device_no, type, body]
+      properties:
+        to: {type: string, enum: [member, self], description: 'member — устройство участника, self — моё другое устройство'}
+        member_id: {type: string, format: uuid, description: Обязателен при to=member}
+        device_no: {type: integer, minimum: 1}
+        type: {type: string, enum: [prekey, whisper], description: 'PreKeySignalMessage | SignalMessage'}
+        body: {type: string, contentEncoding: base64, maxLength: 16384}
+      additionalProperties: false

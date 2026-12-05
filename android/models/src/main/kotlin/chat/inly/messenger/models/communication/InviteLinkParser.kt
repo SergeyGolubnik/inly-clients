@@ -3,7 +3,8 @@
  * Inly Android · Models · Общение
  *
  * Что делает: узнаёт код приглашения в ссылке `https://inly.chat/c/<код>`, в запасной схеме `inly://c/<код>`
- * и в ручном вводе «XXXX-XXXX»; код приводится как на сервере (`backend/lib/invite-code.mjs`: base32 Крокфорда,
+ * и в ручном вводе «XXXX-XXXX»; код ссылки группы — в `https://inly.chat/g/<код>` и `inly://g/<код>`; код приводится
+ * как на сервере (`backend/lib/invite-code.mjs`: base32 Крокфорда,
  * 8 символов, O → 0, I и L → 1, регистр и дефис не важны).
  * Зачем: одна ссылка — страница в браузере и вход в приложение; звонок это или приглашение, приложение узнаёт у
  * сервера. QR, ссылка и ручной ввод проходят через один разбор.
@@ -20,6 +21,9 @@ public object InviteLinkParser {
 
     /** Первый сегмент пути (или хост запасной схемы): `/c/<код>`. */
     public const val PATH_PREFIX: String = "c"
+
+    /** Первый сегмент пути ссылки группы (или хост запасной схемы): `/g/<код>`. */
+    public const val GROUP_PATH_PREFIX: String = "g"
 
     /** Длина кода без дефиса. */
     public const val CODE_LENGTH: Int = 8
@@ -42,6 +46,23 @@ public object InviteLinkParser {
             lowerScheme == APP_SCHEME && lowerHost == PATH_PREFIX -> pathSegments.singleOrNull()?.let(::normalize)
             lowerScheme == "https" && lowerHost in hosts && pathSegments.size == 2 &&
                 pathSegments[0].equals(PATH_PREFIX, ignoreCase = true) -> normalize(pathSegments[1])
+            else -> null
+        }
+    }
+
+    /**
+     * Код ссылки группы по частям адреса: [scheme], [host] и сегменты пути [pathSegments] без пустых; `null` — это не
+     * ссылка группы. Для `inly://g/<код>` хост — `g`, код — первый сегмент; для `https` — `/g/<код>` ровно.
+     */
+    public fun groupCodeFromUri(scheme: String?, host: String?, pathSegments: List<String>): String? {
+        // Схема и хост в нижнем регистре.
+        val lowerScheme = scheme?.lowercase()
+        val lowerHost = host?.lowercase()
+        return when {
+            lowerScheme == APP_SCHEME && lowerHost == GROUP_PATH_PREFIX ->
+                pathSegments.singleOrNull()?.let(::normalize)
+            lowerScheme == "https" && lowerHost in hosts && pathSegments.size == 2 &&
+                pathSegments[0].equals(GROUP_PATH_PREFIX, ignoreCase = true) -> normalize(pathSegments[1])
             else -> null
         }
     }

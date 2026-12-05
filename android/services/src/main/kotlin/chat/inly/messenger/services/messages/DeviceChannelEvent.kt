@@ -143,4 +143,7 @@ internal sealed interface DeviceChannelEvent {
      * @property contactId моя строка контакта; `null` — мои устройства.
      */
     data class KeysChanged(val contactId: String?) : DeviceChannelEvent
+
+    /** Группа [groupId] изменилась (C-0051): состав, роли, название, ссылка, заявки или жалобы. */
+    data class GroupChanged(val groupId: String) : DeviceChannelEvent
 }

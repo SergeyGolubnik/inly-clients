@@ -63,7 +63,7 @@ final class BackendMessagesService: MessagesBackendProviding {
     }
 
     /// Ответ на просьбу.
-    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32)]) async throws {
+    func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32, memberID: String?)]) async throws {
         try await backend().resealMessage(id: id, envelopes: envelopes, skip: skip)
     }
 

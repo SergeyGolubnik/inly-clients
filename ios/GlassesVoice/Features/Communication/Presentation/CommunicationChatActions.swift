@@ -28,12 +28,15 @@ struct CommunicationChatActions {
                                 symbol: row.pinned ? InlySymbol.unpin : InlySymbol.pin, role: .accent) { pin(row) }]
     }
 
-    /// Действия свайпа влево: без звука, архив, удалить.
+    /// Действия свайпа влево: без звука, архив, удалить (у группы «Удалить чат» нет — только «Выйти» в «Инфо», C-0051).
     func trailing(for row: ContactRowModel) -> [InlySwipeAction] {
-        [InlySwipeAction(title: row.muted ? L10n.Chat.listUnmute : L10n.Chat.listMute,
-                         symbol: row.muted ? InlySymbol.unmute : InlySymbol.mute) { mute(row) },
-         InlySwipeAction(title: row.archived ? L10n.Chat.listUnarchive : L10n.Chat.listArchive,
-                         symbol: row.archived ? InlySymbol.unarchive : InlySymbol.archive) { archive(row) },
-         InlySwipeAction(title: L10n.Chat.listDelete, symbol: InlySymbol.delete, role: .destructive) { delete(row) }]
+        var items = [InlySwipeAction(title: row.muted ? L10n.Chat.listUnmute : L10n.Chat.listMute,
+                                     symbol: row.muted ? InlySymbol.unmute : InlySymbol.mute) { mute(row) },
+                     InlySwipeAction(title: row.archived ? L10n.Chat.listUnarchive : L10n.Chat.listArchive,
+                                     symbol: row.archived ? InlySymbol.unarchive : InlySymbol.archive) { archive(row) }]
+        if !row.isGroup {
+            items.append(InlySwipeAction(title: L10n.Chat.listDelete, symbol: InlySymbol.delete, role: .destructive) { delete(row) })
+        }
+        return items
     }
 }

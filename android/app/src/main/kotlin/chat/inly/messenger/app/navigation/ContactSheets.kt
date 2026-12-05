@@ -31,6 +31,9 @@ import chat.inly.messenger.features.communication.chat.ChatShare
  * @property linkedDevices «Связанные устройства» из Настроек ([onBack] закрывает).
  * @property transfer «Перенести на новый телефон» из Настроек ([onBack] закрывает).
  * @property incomingLink экран ссылки приглашения (код берёт ViewModel из аргументов маршрута).
+ * @property groupCreate создание группы (C-0051): [onOpenChat] открывает чат новой группы по ключу чата.
+ * @property groupInfo «Инфо о группе» (C-0051): id группы берёт ViewModel из аргументов маршрута.
+ * @property groupJoin вступление по ссылке группы (C-0051): [onOpenChat] открывает чат группы, в которую вступили.
  */
 @Immutable
 internal data class ContactSheets(
@@ -52,4 +55,7 @@ internal data class ContactSheets(
     val linkedDevices: @Composable (onBack: () -> Unit) -> Unit = {},
     val transfer: @Composable (onBack: () -> Unit) -> Unit = {},
     val incomingLink: @Composable (onClose: () -> Unit) -> Unit = {},
+    val groupCreate: @Composable (onClose: () -> Unit, onOpenChat: (String) -> Unit) -> Unit = { _, _ -> },
+    val groupInfo: @Composable (onBack: () -> Unit) -> Unit = {},
+    val groupJoin: @Composable (onClose: () -> Unit, onOpenChat: (String) -> Unit) -> Unit = { _, _ -> },
 )

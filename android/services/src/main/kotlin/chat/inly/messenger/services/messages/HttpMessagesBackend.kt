@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.util.WallClock
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendEndpoint
 import chat.inly.messenger.services.backend.BackendResult
@@ -60,7 +61,9 @@ internal class HttpMessagesBackend(
             SendRequestDto.serializer(),
             SendRequestDto(
                 clientId = message.clientId,
-                contactId = message.contactId,
+                // Группа (C-0051): ключ чата `g:<id>` уходит как group_id, contact_id нет.
+                contactId = message.contactId.takeUnless { GroupChat.isGroup(it) },
+                groupId = GroupChat.groupId(message.contactId),
                 text = if (message.envelopes != null) null else message.text,
                 lang = message.language,
                 replyTo = message.replyTo,

@@ -20,6 +20,9 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.util.Base64
 
 /** Пакет истории. */
 class HistoryTransferTest {
@@ -110,5 +113,157 @@ class HistoryTransferTest {
         val labels = mutableMapOf<String, String>()
         file.inputStream().use { HistoryPackage.read(it, null, labels = labels) }
         assertEquals(mapOf("abc" to "Мама"), labels)
+    }
+
+    /** Правило имён (ERR-0091, F23 С7): своя метка не затирается, пустая — заменяется, пустое входящее — мимо. */
+    @Test
+    fun missingKeepsOwnLabels() {
+        val own = mapOf("c1" to "Своя метка", "c2" to "")
+        val incoming = mapOf("c1" to "Мама", "c2" to "Папа", "c3" to "")
+        assertEquals(mapOf("c2" to "Папа"), ContactNames.missing(own, incoming))
+    }
+
+    /** Векторы Android ↔ iOS (F23 С1): пакет читается одинаково. */
+    @Test
+    fun crossPlatformVectors() {
+        // Генерация: пишем свой файл вектора и дальше не читаем — чужие могут быть ещё не созданы.
+        if (System.getenv("INLY_WRITE_VECTORS") == "1") {
+            val plain = folder.newFile("package-android")
+            F23Vectors.writePackage(plain)
+            F23Vectors.write("package-android.b64", plain.readBytes())
+            return
+        }
+        for (name in listOf("package-android.b64", "package-ios.b64")) {
+            val refs = mutableListOf<FileRef>()
+            val labels = mutableMapOf<String, String>()
+            val chats = ByteArrayInputStream(F23Vectors.bytes(name)).use {
+                HistoryPackage.read(it, null, refs = refs, labels = labels)
+            }
+            val list = chats.getValue("c1")
+            assertEquals(name, listOf("m1", "m2", "m3"), list.map { it.id })
+            assertEquals(name, true, list[0].outgoing)
+            assertEquals(name, "привет", list[0].text)
+            assertEquals(name, 100L, list[0].createdAt)
+            assertEquals(name, false, list[1].outgoing)
+            assertEquals(name, "ответ", list[1].text)
+            assertEquals(name, "m1", list[1].replyTo)
+            assertEquals(name, 150L, list[1].editedAt)
+            assertEquals(name, "👍", list[1].reactionMine)
+            assertEquals(name, true, list[2].outgoing)
+            val attachment = list[2].attachment ?: error("$name: у m3 нет вложения")
+            assertEquals(name, AttachmentKind.IMAGE, attachment.kind)
+            assertEquals(name, "image/jpeg", attachment.mime)
+            assertEquals(name, 4L, attachment.size)
+            assertNull(name, attachment.localFile)
+            assertEquals(name, listOf(F23Vectors.REF), refs)
+            assertEquals(name, F23Vectors.LABELS, labels)
+            val group = chats.getValue(F23Vectors.GROUP_CHAT).single()
+            assertEquals(name, "всем", group.text)
+            assertEquals(name, "u2", group.senderMemberId)
+            assertEquals(name, "Боря", group.senderName)
+            assertEquals(name, mapOf("u1" to "❤️", "u2" to "👍"), group.memberReactions)
+        }
+    }
+}
+
+/**
+ * Общие данные векторов между платформами (F23 С1): одни и те же на Android и iOS,
+ * см. `protocol/vectors/history/README.md`. Тест пишет свои файлы только при `INLY_WRITE_VECTORS=1`;
+ * без переменной читает оба набора и сверяет.
+ */
+internal object F23Vectors {
+    /** Время пакета и копии, unix-с. */
+    const val CREATED_AT = 1_764_800_000L
+
+    /** Энтропия фразы E — 16 байт `0x11`. */
+    val PHRASE_ENTROPY = ByteArray(16) { 0x11 }
+
+    /** Ключ копии MBK — 32 байта `0x22`. */
+    val MBK = ByteArray(32) { 0x22 }
+
+    /** Чужая энтропия фразы — 16 байт `0x12`. */
+    val FOREIGN_ENTROPY = ByteArray(16) { 0x12 }
+
+    /** id телефона копии. */
+    const val DEVICE_ID = "vec-device"
+
+    /** Ссылка на вложение копии в облаке (кадр `file_ref`). */
+    val REF = FileRef(contactId = "c1", messageId = "m3", objectName = "abc", key = "k", size = 4)
+
+    /** Чат группы вектора (C-0051): ключ `g:<id>`. */
+    const val GROUP_CHAT = "g:g1"
+
+    /** Имена контактов (кадр `labels`). */
+    val LABELS = mapOf("c1" to "Мама")
+
+    /** Чаты вектора: m1 своё «привет», m2 чужой ответ с реакцией, m3 своё фото без файла. */
+    fun chats(): Map<String, List<ChatMessage>> = mapOf(
+        "c1" to listOf(
+            ChatMessage(
+                id = "m1",
+                clientId = null,
+                contactId = "c1",
+                outgoing = true,
+                text = "привет",
+                createdAt = 100,
+            ),
+            ChatMessage(
+                id = "m2",
+                clientId = null,
+                contactId = "c1",
+                outgoing = false,
+                text = "ответ",
+                replyTo = "m1",
+                createdAt = 110,
+                editedAt = 150,
+                reactionMine = "👍",
+            ),
+            ChatMessage(
+                id = "m3",
+                clientId = null,
+                contactId = "c1",
+                outgoing = true,
+                createdAt = 120,
+                attachment = ChatAttachment(kind = AttachmentKind.IMAGE, mime = "image/jpeg", size = 4),
+            ),
+        ),
+        GROUP_CHAT to listOf(
+            ChatMessage(
+                id = "m4",
+                clientId = null,
+                contactId = GROUP_CHAT,
+                outgoing = false,
+                text = "всем",
+                createdAt = 130,
+                senderMemberId = "u2",
+                senderName = "Боря",
+                memberReactions = mapOf("u1" to "❤️", "u2" to "👍"),
+            ),
+        ),
+    )
+
+    /** Записать открытый текст пакета вектора в [file] — он же открытый текст копии. */
+    fun writePackage(file: File) {
+        HistoryPackage.write(file, chats(), null, now = CREATED_AT, refs = listOf(REF), labels = LABELS)
+    }
+
+    /** Папка `protocol/vectors/history`: от папки модуля вверх до корня репозитория. */
+    fun directory(): File {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            if (File(dir, "protocol/history-package.md").isFile) return File(dir, "protocol/vectors/history")
+            dir = dir.parentFile
+        }
+        error("не найден корень репозитория с protocol/vectors/history")
+    }
+
+    /** Байты файла вектора [name]. */
+    fun bytes(name: String): ByteArray =
+        Base64.getDecoder().decode(File(directory(), name).readText().trim())
+
+    /** Записать файл вектора [name] — base64 одной строкой. */
+    fun write(name: String, bytes: ByteArray) {
+        val dir = directory().apply { mkdirs() }
+        File(dir, name).writeText(Base64.getEncoder().encodeToString(bytes) + "\n")
     }
 }

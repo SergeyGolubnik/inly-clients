@@ -13,15 +13,19 @@ import Foundation
 
 /// Сборка ленты чата.
 enum ChatTimelineBuilder {
-    /// Лента: `messages` и `calls` контакта, `peerName` — для цитат, `firstUnreadID` — первое непрочитанное при открытии.
+    /// Лента: `messages` и `calls` контакта, `peerName` — для цитат, `firstUnreadID` — первое непрочитанное при открытии;
+    /// в группе — `isGroup`, права моей роли `canManage` и `senderTitle` (имя отправителя по сообщению).
     static func entries(messages: [ChatMessage], calls: [RecentCall], peerName: String,
-                        firstUnreadID: String?, now: Date = Date(), calendar: Calendar = .current) -> [ChatTimelineEntry] {
+                        firstUnreadID: String?, now: Date = Date(), calendar: Calendar = .current,
+                        isGroup: Bool = false, canManage: Bool = false,
+                        senderTitle: ((ChatMessage) -> String?)? = nil) -> [ChatTimelineEntry] {
         // Сообщения по id — для цитат.
         let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // События ленты с временем.
         var events: [(date: Date, entry: ChatTimelineEntry)] = messages.map { message in
             let replied = message.replyTo.flatMap { byID[$0] }
-            let row = ChatMessageRow(message: message, peerName: peerName, replied: replied)
+            let row = ChatMessageRow(message: message, peerName: peerName, replied: replied, isGroup: isGroup,
+                                     canManage: canManage, senderTitle: senderTitle)
             return (message.createdAt, .message(row))
         }
         for call in calls {
@@ -45,22 +49,28 @@ enum ChatTimelineBuilder {
     }
 
     /// Хвостик — только у первого пузыря подряд с одной стороны, как в WhatsApp (владелец 16.10); разделитель дня и
-    /// «Новые сообщения» начинают группу заново.
+    /// «Новые сообщения» начинают группу заново. Имя отправителя группы — только у первого сообщения подряд от него.
     static func withTails(_ entries: [ChatTimelineEntry]) -> [ChatTimelineEntry] {
         // Сторона предыдущего пузыря (`true` — своё); nil — перед ним разделитель или начало ленты.
         var previousMine: Bool?
+        // Отправитель предыдущего сообщения группы: имя показывается только у первого подряд.
+        var previousSender: String?
         return entries.map { entry in
             switch entry {
             case .message(var row):
                 row.showsTail = previousMine != row.isMine
+                if let sender = row.senderMemberID, sender == previousSender { row.senderName = nil }
                 previousMine = row.isMine
+                previousSender = row.senderMemberID
                 return .message(row)
             case .call(var item):
                 item.showsTail = previousMine != item.isMine
                 previousMine = item.isMine
+                previousSender = nil
                 return .call(item)
             case .day, .newMessages:
                 previousMine = nil
+                previousSender = nil
                 return entry
             }
         }

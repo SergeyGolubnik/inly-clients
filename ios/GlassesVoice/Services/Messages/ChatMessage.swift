@@ -59,6 +59,12 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var seq: Int?
     /// Вложение (Ф9b): фото, видео, документ или голосовое; текст тогда — подпись.
     var attachment: ChatAttachment?
+    /// Группа (C-0051): участник-отправитель (`member_id`); личный чат — nil.
+    var senderMemberID: String?
+    /// Группа: имя, которое отправитель сам написал в содержимое (`n`, groups.md).
+    var senderName: String?
+    /// Группа: реакции участников `member_id → эмодзи`; nil — нет.
+    var memberReactions: [String: String]?
 
     /// Текст для показа; nil — сообщение удалено у всех.
     var displayText: String? {

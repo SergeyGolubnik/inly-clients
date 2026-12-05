@@ -68,7 +68,7 @@ class HttpMessagesBackendTest {
         val result = backend().send(
             OutgoingMessage(
                 example.clientId,
-                example.contactId,
+                checkNotNull(example.contactId),
                 example.text.orEmpty(),
                 example.lang,
                 null,

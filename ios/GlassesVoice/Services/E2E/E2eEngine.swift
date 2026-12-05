@@ -104,6 +104,30 @@ final class E2eEngine {
         }
     }
 
+    /// Шифрует `plaintext` для группы (C-0051, ADR-071): конверт на каждое устройство каждого участника (`to: member`)
+    /// и каждое моё другое. Адрес участника — `GroupRecipient.address`. nil — сервер не отдал связки (повторить позже);
+    /// у участника без ключей конвертов нет.
+    func sealGroup(groupID: String, _ recipients: [GroupRecipient], _ plaintext: Data) async -> [E2eEnvelopeOut]? {
+        guard await ready() else { return nil }
+        var out: [E2eEnvelopeOut] = []
+        do {
+            for recipient in recipients {
+                let name = recipient.address(groupID)
+                guard let nos = await devicesOf(name) else { return nil }
+                for no in nos.sorted() {
+                    var envelope = try envelope("member", name, no, plaintext)
+                    envelope.memberID = recipient.memberID
+                    out.append(envelope)
+                }
+            }
+            for no in (await devicesOf(Self.selfName) ?? []).sorted() { out.append(try envelope("self", Self.selfName, no, plaintext)) }
+        } catch {
+            AppLog.shared.note(.talk, "e2e: группа не зашифрована (\(type(of: error)))")
+            return nil
+        }
+        return out
+    }
+
     /// Расшифровывает конверт; nil — не удалось. Повтор того же конверта отдаёт запомненное.
     func open(contactID: String?, outgoing: Bool, _ envelope: E2eEnvelopeIn) -> Data? {
         let digest = Self.digest(envelope.body)
@@ -131,13 +155,17 @@ final class E2eEngine {
     /// Самовосстановление (ADR-068): с устройством `deviceNo` (`toSelf` — моё другое, иначе собеседника) — новый сеанс
     /// из свежей связки поверх старого (прежнее состояние libsignal держит в архиве), конверт с `plaintext`.
     /// nil — связки нет или шифрование не вышло.
-    func reseal(contactID: String, toSelf: Bool, deviceNo: UInt32, _ plaintext: Data) async -> E2eEnvelopeOut? {
+    func reseal(contactID: String, toSelf: Bool, deviceNo: UInt32, _ plaintext: Data,
+                memberID: String? = nil) async -> E2eEnvelopeOut? {
         guard await ready() else { return nil }
         let name = toSelf ? Self.selfName : contactID
         devices[name] = nil
         guard let ready = await devicesOf(name, renew: deviceNo), ready.contains(deviceNo) else { return nil }
         do {
-            return try envelope(toSelf ? "self" : "peer", name, deviceNo, plaintext)
+            // Группа (C-0051): `contactID` — адрес участника, конверт `to: member` с его member_id.
+            var out = try envelope(toSelf ? "self" : memberID != nil ? "member" : "peer", name, deviceNo, plaintext)
+            if !toSelf { out.memberID = memberID }
+            return out
         } catch {
             AppLog.shared.note(.talk, "e2e: переотправка не зашифрована (\(type(of: error)))")
             return nil
@@ -178,7 +206,13 @@ final class E2eEngine {
         if let cached = devices[name] { return cached }
         let bundles: [E2eBundle]
         do {
-            bundles = name == Self.selfName ? try await backend.selfBundles() : try await backend.contactBundles(contactID: name)
+            if name == Self.selfName {
+                bundles = try await backend.selfBundles()
+            } else if let member = GroupRecipient.parse(name) {
+                bundles = try await backend.memberBundles(groupID: member.groupID, memberID: member.memberID)
+            } else {
+                bundles = try await backend.contactBundles(contactID: name)
+            }
         } catch { return nil }
         let known = store.sessionDevices(name)
         for bundle in bundles {

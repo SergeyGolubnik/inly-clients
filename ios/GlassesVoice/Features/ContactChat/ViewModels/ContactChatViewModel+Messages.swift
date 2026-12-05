@@ -122,6 +122,24 @@ extension ContactChatViewModel {
         forwardTarget = row
     }
 
+    /// «Пожаловаться»: лист причин (чужое сообщение группы; ADR-024).
+    func askReport(_ row: ChatMessageRow) {
+        guard row.canReport else { return }
+        reportTarget = row
+    }
+
+    /// Причина выбрана: жалоба уходит владельцу и админам группы копией содержимого; итог — в `notice`.
+    func report(_ row: ChatMessageRow?, reason: String) async {
+        reportTarget = nil
+        guard let row = row, let groupID, let groups else { return }
+        do {
+            try await groups.report(groupID, messageID: row.id, text: row.copyText, reason: reason)
+            notice = L10n.Groups.reportSent
+        } catch {
+            notice = GroupFailure.text(error)
+        }
+    }
+
     /// Кому можно переслать: контакты, которым можно писать (кроме этого).
     var forwardCandidates: [ContactRowModel] {
         service.contacts.filter { !$0.blocked && !$0.deleted && $0.id != contactID }
@@ -159,6 +177,7 @@ extension ContactChatViewModel {
         case .delete: askDelete(row)
         case .retry: await retry(row)
         case .forward: forward(row)
+        case .report: askReport(row)
         case .react(let emoji): await react(row, emoji: emoji)
         case .openQuote: if let id = row.replyToID { showMessage(id) }
         case .pin: togglePin(row)

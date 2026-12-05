@@ -57,6 +57,9 @@ internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
         readAt = item.readAt ?: readAt,
         reactionMine = item.reactionMine,
         reactionPeer = item.reactionPeer,
+        senderMemberId = item.senderMemberId ?: senderMemberId,
+        senderName = item.senderName ?: senderName,
+        memberReactions = item.memberReactions,
     )
 }
 

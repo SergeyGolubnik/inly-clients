@@ -109,6 +109,28 @@ internal class E2eEngine(
     }
 
     /**
+     * Шифрует [plaintext] для группы [groupId] (C-0051, ADR-071): конверт на каждое устройство каждого участника из
+     * [recipients] (`to: member`) и каждое моё другое. Адрес участника — [GroupRecipient.address].
+     * `null` — сервер не отдал связки (повторить позже); у участника без ключей конвертов просто нет.
+     */
+    suspend fun sealGroup(
+        groupId: String,
+        recipients: List<GroupRecipient>,
+        plaintext: ByteArray,
+    ): List<EnvelopeOutDto>? =
+        lock.withLock {
+            if (!readyLocked()) return@withLock null
+            val out = mutableListOf<EnvelopeOutDto>()
+            for (r in recipients) {
+                val name = r.address(groupId)
+                val nos = devicesOf(name) ?: return@withLock null
+                for (no in nos) out += envelope(MEMBER, name, no, plaintext).copy(memberId = r.memberId)
+            }
+            for (no in devicesOf(SELF).orEmpty()) out += envelope(TO_SELF, SELF, no, plaintext)
+            out
+        }
+
+    /**
      * Расшифровывает конверт [envelope] сообщения чата [contactId] ([outgoing] — моё с другого устройства).
      * `null` — не удалось (нет сеанса, чужой ключ, испорчен). Повтор того же конверта отдаёт запомненное.
      */
@@ -118,6 +140,8 @@ internal class E2eEngine(
     suspend fun open(contactId: String?, outgoing: Boolean, envelope: EnvelopeInDto): ByteArray? = lock.withLock {
         val digest = digest(envelope.body)
         store.plain(digest)?.let { return@withLock unb64(it) }
+        // Группа: адрес отправителя — [GroupRecipient.address] (contact_id или g:<группа>:<участник>),
+        // его даёт вызывающий.
         val name = if (outgoing) SELF else contactId ?: return@withLock null
         val cipher = SessionCipher(
             store,
@@ -153,7 +177,13 @@ internal class E2eEngine(
      * `null` — связки нет.
      */
     @Suppress("TooGenericExceptionCaught") // шифрование новым сеансом: любой отказ libsignal — «переотправить нечем»
-    suspend fun reseal(contactId: String, toSelf: Boolean, deviceNo: Int, plaintext: ByteArray): EnvelopeOutDto? =
+    suspend fun reseal(
+        contactId: String,
+        toSelf: Boolean,
+        deviceNo: Int,
+        plaintext: ByteArray,
+        memberId: String? = null,
+    ): EnvelopeOutDto? =
         lock.withLock {
             if (!readyLocked()) return@withLock null
             val name = if (toSelf) SELF else contactId
@@ -162,7 +192,12 @@ internal class E2eEngine(
             val ready = devicesOf(name, renew = deviceNo) ?: return@withLock null
             if (deviceNo !in ready) return@withLock null
             try {
-                envelope(if (toSelf) TO_SELF else PEER, name, deviceNo, plaintext)
+                // Группа (C-0051): [contactId] — адрес участника, конверт `to: member` с его member_id.
+                when {
+                    toSelf -> envelope(TO_SELF, name, deviceNo, plaintext)
+                    memberId != null -> envelope(MEMBER, name, deviceNo, plaintext).copy(memberId = memberId)
+                    else -> envelope(PEER, name, deviceNo, plaintext)
+                }
             } catch (error: Exception) {
                 AppLog.note("e2e: переотправка не зашифрована (${error.javaClass.simpleName})")
                 null
@@ -213,7 +248,12 @@ internal class E2eEngine(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun devicesOf(name: String, renew: Int? = null): Set<Int>? {
         devices[name]?.let { return it }
-        val reply = if (name == SELF) backend.selfBundles() else backend.contactBundles(name)
+        val member = GroupRecipient.parse(name)
+        val reply = when {
+            name == SELF -> backend.selfBundles()
+            member != null -> backend.memberBundles(member.first, member.second)
+            else -> backend.contactBundles(name)
+        }
         val bundles = (reply as? BackendResult.Success)?.value ?: return null
         val known = store.sessionDevices(name)
         for (bundle in bundles) {
@@ -355,6 +395,7 @@ internal class E2eEngine(
         /** Имя адреса моих других устройств. */
         const val SELF = "self"
         private const val PEER = "peer"
+        private const val MEMBER = "member"
         private const val TO_SELF = "self"
         private const val TYPE_PREKEY = "prekey"
         private const val TYPE_WHISPER = "whisper"
@@ -398,3 +439,26 @@ private fun BundleDto.toPreKeyBundle(): PreKeyBundle = PreKeyBundle(
     KEMPublicKey(unb64(kyberPrekey.publicKey)),
     unb64(kyberPrekey.signature),
 )
+
+/**
+ * Получатель в группе: участник [memberId]; [contactId] — если он мой контакт (тогда общий сеанс с личным чатом).
+ */
+internal data class GroupRecipient(val memberId: String, val contactId: String?) {
+    /**
+     * Имя адреса libsignal на этом устройстве: контакт — `contact_id` (сеанс личного чата), иначе
+     * `g:<группа>:<участник>` (имя локальное: по нему движок берёт связки `/v1/keys/groups/{id}/members/{member_id}`).
+     */
+    fun address(groupId: String): String = contactId ?: "$GROUP_PREFIX$groupId:$memberId"
+
+    /** Разбор имени адреса. */
+    companion object {
+        private const val GROUP_PREFIX = "g:"
+
+        /** Имя адреса группы → (группа, участник); иное — `null`. */
+        fun parse(name: String): Pair<String, String>? {
+            if (!name.startsWith(GROUP_PREFIX)) return null
+            val parts = name.removePrefix(GROUP_PREFIX).split(':')
+            return if (parts.size == 2) parts[0] to parts[1] else null
+        }
+    }
+}

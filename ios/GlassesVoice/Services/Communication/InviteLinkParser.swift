@@ -3,7 +3,8 @@
 //  Inly · Сервисы / Общение
 //
 //  Что делает: узнаёт код ссылки «Общения» в Universal Link `https://inly.chat/c/<код>`, в запасной схеме
-//  `inly://c/<код>` и в ручном вводе «XXXX-XXXX»; код приводится как на
+//  `inly://c/<код>` и в ручном вводе «XXXX-XXXX»; код ссылки группы — в `https://inly.chat/g/<код>` и
+//  `inly://g/<код>` (C-0051); код приводится как на
 //  сервере (`backend/lib/invite-code.mjs`: base32 Крокфорда, 8 символов, O → 0, I/L → 1).
 //  Зачем: одна ссылка = страница в браузере и вход в приложение (план §3 «Ссылки»); звонок это или приглашение,
 //  приложение узнаёт у сервера (`GET /v1/links/:code`) — по виду ссылки их не различить.
@@ -19,24 +20,32 @@ enum InviteLinkParser {
     static let hosts: Set<String> = ["inly.chat", "www.inly.chat"]
     /// Путь ссылки: `/c/<код>`.
     static let pathPrefix = "c"
+    /// Путь ссылки группы: `/g/<код>` (C-0051).
+    static let groupPathPrefix = "g"
     /// Алфавит кода (base32 Крокфорда без I, L, O, U).
     static let alphabet = Set("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
     /// Длина кода.
     static let codeLength = 8
 
     /// Код из ссылки (https на наших хостах или `inly://c/<код>`); чужая ссылка — `nil`.
-    static func code(from url: URL) -> String? {
+    static func code(from url: URL) -> String? { segment(from: url, name: pathPrefix) }
+
+    /// Код из ссылки группы (`https://inly.chat/g/<код>` или `inly://g/<код>`, C-0051); чужая ссылка — `nil`.
+    static func groupCode(from url: URL) -> String? { segment(from: url, name: groupPathPrefix) }
+
+    /// Код из ссылки с сегментом пути (`c` — приглашение «Общения», `g` — группа).
+    private static func segment(from url: URL, name: String) -> String? {
         // Схема ссылки.
         let scheme = url.scheme?.lowercased()
         if scheme == PushLink.urlScheme {
-            // `inly://c/<код>`: хост — «c», код — первый компонент пути.
-            guard url.host()?.lowercased() == pathPrefix else { return nil }
+            // `inly://<сегмент>/<код>`: хост — сегмент, код — первый компонент пути.
+            guard url.host()?.lowercased() == name else { return nil }
             return url.pathComponents.dropFirst().first.flatMap(normalize)
         }
         guard scheme == "https", let host = url.host()?.lowercased(), hosts.contains(host) else { return nil }
         // Компоненты пути без «/».
         let parts = url.pathComponents.filter { $0 != "/" }
-        guard parts.count == 2, parts[0].lowercased() == pathPrefix else { return nil }
+        guard parts.count == 2, parts[0].lowercased() == name else { return nil }
         return normalize(parts[1])
     }
 

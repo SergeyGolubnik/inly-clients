@@ -11,4 +11,8 @@
         <item quantity="one">Wrong passcode. %1$d attempt left</item>
         <item quantity="other">Wrong passcode. %1$d attempts left</item>
     </plurals>
+    <plurals name="groups_memberCount">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
 </resources>

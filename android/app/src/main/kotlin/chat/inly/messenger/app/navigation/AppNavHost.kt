@@ -21,6 +21,7 @@ import androidx.navigation.toRoute
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.communication.chat.ChatShare
+import chat.inly.messenger.models.groups.GroupChat
 
 /**
  * Граф навигации: вкладки [chats] и [settings], инструкция [guide] и экраны «Общения»; из Настроек — «Заблокированные»,
@@ -35,7 +36,8 @@ internal fun AppNavHost(
         openContact: (String) -> Unit,
         callByLink: () -> Unit,
         openMessage: (contactId: String, messageId: String) -> Unit,
-    ) -> Unit = { _, _, _, _ -> },
+        openNewGroup: () -> Unit,
+    ) -> Unit = { _, _, _, _, _ -> },
     settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
     guide: @Composable (onDone: () -> Unit) -> Unit = {},
     sheets: ContactSheets = ContactSheets(),
@@ -50,6 +52,8 @@ internal fun AppNavHost(
                     // Чат сразу на найденном сообщении (C-0045).
                     navController.navigate(AppRoute.Chat(contactId, messageId = messageId)) { launchSingleTop = true }
                 },
+                // Создание группы (C-0051).
+                { navController.navigate(AppRoute.GroupCreate) { launchSingleTop = true } },
             )
         }
         composable<AppRoute.Settings> {
@@ -105,7 +109,12 @@ private fun NavGraphBuilder.communicationRoutes(
         val route = entry.toRoute<AppRoute.Chat>()
         sheets.chat(
             { navController.popBackStack() },
-            { id -> navController.navigate(AppRoute.Contact(id)) { launchSingleTop = true } },
+            { id ->
+                // Шапка чата группы открывает «Инфо о группе», личного чата — карточку контакта.
+                val target = GroupChat.groupId(id)?.let { groupId -> AppRoute.GroupInfo(groupId) }
+                    ?: AppRoute.Contact(id)
+                navController.navigate(target) { launchSingleTop = true }
+            },
             { id -> navController.navigate(AppRoute.CallSetup(id)) { launchSingleTop = true } },
             ChatShare(route.shareText, route.shareUris, route.shareMimes),
             // Сообщение из поиска по всем чатам (C-0045); `null` — обычный вход.
@@ -132,6 +141,34 @@ private fun NavGraphBuilder.communicationRoutes(
     }
     composable<AppRoute.IncomingLink> {
         sheets.incomingLink { navController.popBackStack() }
+    }
+    groupRoutes(navController, sheets)
+}
+
+/** Экраны групп (C-0051): создание, «Инфо о группе» и вступление по ссылке. */
+private fun NavGraphBuilder.groupRoutes(navController: NavHostController, sheets: ContactSheets) {
+    composable<AppRoute.GroupCreate> {
+        sheets.groupCreate(
+            { navController.popBackStack() },
+            { chatKey ->
+                // Чат созданной группы (C-0051): ключ чата группы — `g:<id>`.
+                navController.popBackStack()
+                navController.navigate(AppRoute.Chat(chatKey)) { launchSingleTop = true }
+            },
+        )
+    }
+    composable<AppRoute.GroupInfo> {
+        sheets.groupInfo { navController.popBackStack() }
+    }
+    composable<AppRoute.GroupJoin> {
+        sheets.groupJoin(
+            { navController.popBackStack() },
+            { chatKey ->
+                // Чат группы, в которую вступили по ссылке (C-0051).
+                navController.popBackStack()
+                navController.navigate(AppRoute.Chat(chatKey)) { launchSingleTop = true }
+            },
+        )
     }
 }
 

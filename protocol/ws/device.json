@@ -74,6 +74,9 @@
           "$ref": "#/$defs/ServerSync"
         },
         {
+          "$ref": "#/$defs/ServerGroupChanged"
+        },
+        {
           "$ref": "#/$defs/ServerTyping"
         },
         {
@@ -226,14 +229,24 @@
     },
     "ServerTyping": {
       "type": "object",
-      "description": "Контакт печатает / перестал (не хранится; скрыто при блоке в любую сторону)",
+      "description": "Контакт печатает / перестал (не хранится; скрыто при блоке в любую сторону). Сообщение группы (C-0051): вместо contact_id — group_id и member_id",
       "properties": {
         "type": {
           "const": "typing"
         },
         "contact_id": {
           "type": "string",
-          "description": "Моя строка контакта того, кто печатает",
+          "description": "Моя строка контакта того, кто печатает; в группе поля нет",
+          "format": "uuid"
+        },
+        "group_id": {
+          "type": "string",
+          "description": "Группа, где печатают (C-0051); в личном чате поля нет",
+          "format": "uuid"
+        },
+        "member_id": {
+          "type": "string",
+          "description": "member_id того, кто печатает, — только в группе",
           "format": "uuid"
         },
         "on": {
@@ -242,7 +255,6 @@
       },
       "required": [
         "type",
-        "contact_id",
         "on"
       ],
       "additionalProperties": true
@@ -328,14 +340,19 @@
     },
     "ClientTyping": {
       "type": "object",
-      "description": "Я печатаю / перестал. Сервер пересылает собеседнику с ЕГО id контакта; чужой/несуществующий contact_id или блок — молча пропуск",
+      "description": "Я печатаю / перестал. В личном чате — contact_id: сервер пересылает собеседнику с ЕГО id контакта; чужой/несуществующий contact_id или блок — молча пропуск. В группе (C-0051) — group_id: кадр уходит всем участникам с моим member_id",
       "properties": {
         "type": {
           "const": "typing"
         },
         "contact_id": {
           "type": "string",
-          "description": "Моя строка контакта",
+          "description": "Моя строка контакта (личный чат); в группе поля нет",
+          "format": "uuid"
+        },
+        "group_id": {
+          "type": "string",
+          "description": "Группа (C-0051): тогда contact_id не шлётся",
           "format": "uuid"
         },
         "on": {
@@ -344,8 +361,7 @@
         }
       },
       "required": [
-        "type",
-        "contact_id"
+        "type"
       ],
       "additionalProperties": true
     },
@@ -795,6 +811,25 @@
         "type",
         "prekeys",
         "kyber_prekeys"
+      ],
+      "additionalProperties": true
+    },
+    "ServerGroupChanged": {
+      "type": "object",
+      "description": "Группа изменилась (C-0051, ADR-071): состав, роли, название, фото, ссылка, заявки, жалобы — перечитать GET /v1/groups/{group_id}. Удалили меня или группу — GET вернёт 404 group_not_found: помечить группу «Вы больше не участник», историю не стирать.",
+      "properties": {
+        "type": {
+          "const": "group_changed"
+        },
+        "group_id": {
+          "type": "string",
+          "description": "Id группы",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "group_id"
       ],
       "additionalProperties": true
     }

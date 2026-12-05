@@ -2,8 +2,8 @@
  * ChatRowBuilder.kt
  * Inly Android · Features · Общение · Чат
  *
- * Что делает: превращает сообщение в строку ленты: текст, время и «изменено», галочки, «Переслано», цитата ответа,
- * реакции, подпись ошибки, вложение и правила «что можно».
+ * Что делает: превращает сообщение в строку ленты: текст, время и «изменено», галочки, «Переслано», имя отправителя
+ * группы, цитата ответа, реакции, подпись ошибки, вложение и правила «что можно».
  * Зачем: форматирование и правила — не в экране (ADR-0009 iOS), проверяются тестом; те же правила, что у iOS
  * (`ChatMessageRow.init`).
  * Связи: ChatMessage (:models), ChatMessageRow, ChatFormat, ChatFailureDisplay; пользуется ChatTimelineBuilder.
@@ -15,10 +15,14 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.designsystem.components.communication.InlyMessageStatus
 import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
+import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.messages.MessageFailure
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 /** Начало текста для цитаты и превью: одна строка, не длиннее [MessagesTuning.QUOTE_LENGTH]. */
 internal fun snippet(text: String): String {
@@ -32,7 +36,7 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
     // Текст сообщения; цитата; правила.
     val shown = text
     val quote = quoteOf(replied, context)
-    val rules = rules()
+    val rules = rules(context)
     return ChatMessageRow(
         id = id,
         isMine = outgoing,
@@ -44,7 +48,7 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         quoteTitle = quote.title,
         quoteText = quote.text,
         replyToId = quote.replyToId,
-        reaction = listOfNotNull(reactionPeer, reactionMine).joinToString("").ifEmpty { null },
+        reaction = pairReaction(context),
         footnote = footnote(MessageFailure.fromCode(failureCode), context.maxFileBytes),
         footnoteIsError = outgoing && delivery == MessageDelivery.FAILED,
         isDeleted = deleted,
@@ -57,7 +61,22 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         canReact = rules.canReact,
         highlighted = view.highlighted,
         isPinned = view.isPinned,
+        canPin = !context.isGroup || context.canManage,
+        canReport = rules.canReport,
+        senderName = if (outgoing) null else context.senderName(this),
+        senderMemberId = senderMemberId,
+        reactions = chips(context),
     )
+}
+
+/** Сводка реакций группы: по эмодзи — сколько участников и моя ли; в личном чате пусто. */
+private fun ChatMessage.chips(context: RowContext): ImmutableList<ChatReactionChip> {
+    // Мой member_id: без него это личный чат.
+    val me = context.myMemberId ?: return persistentListOf()
+    return memberReactions.entries
+        .groupBy({ entry -> entry.value }, { entry -> entry.key })
+        .map { (emoji, members) -> ChatReactionChip(emoji, members.size, mine = me in members) }
+        .toImmutableList()
 }
 
 /** Время сообщения и «изменено». */
@@ -77,16 +96,17 @@ private fun ChatMessage.quoteOf(replied: ChatMessage?, context: RowContext): Row
     )
 }
 
-/** Правила «что можно» по сообщению. */
-private fun ChatMessage.rules(): RowRules {
+/** Правила «что можно» по сообщению; в группе права админа открывают чужое сообщение для удаления и жалобы. */
+private fun ChatMessage.rules(context: RowContext): RowRules {
     // Принято сервером и не удалено.
     val sent = delivery == MessageDelivery.SENT && !deleted
     return RowRules(
         canReply = sent,
         canEdit = outgoing && sent && (text != null || attachment == null),
-        canDeleteForEveryone = outgoing && sent,
+        canDeleteForEveryone = sent && (outgoing || context.isGroup && context.canManage),
         canRetry = outgoing && delivery == MessageDelivery.FAILED && MessageFailure.fromCode(failureCode).isRetryable,
         canReact = sent,
+        canReport = !outgoing && sent && context.isGroup,
     )
 }
 
@@ -123,4 +143,10 @@ private fun ChatMessage.statusLabel(): UiText = UiText.Res(
 private fun ChatMessage.footnote(failure: MessageFailure, maxFileBytes: Long): UiText? = when {
     outgoing && delivery == MessageDelivery.FAILED -> failure.sendText(maxFileBytes)
     else -> null
+}
+
+/** Реакции пары (моя и собеседника) одной строкой; в группе — `null`: там сводка участников. */
+private fun ChatMessage.pairReaction(context: RowContext): String? {
+    if (context.isGroup) return null
+    return listOfNotNull(reactionPeer, reactionMine).joinToString("").ifEmpty { null }
 }

@@ -96,4 +96,24 @@ internal sealed interface AppRoute {
     /** Инструкция (онбординг заново) из Настроек: «Как пользоваться приложением», как лист на iOS. */
     @Serializable
     data object Guide : AppRoute
+
+    /** Создание группы (C-0051, ADR-071): шаг контактов и шаг названия. */
+    @Serializable
+    data object GroupCreate : AppRoute
+
+    /**
+     * «Инфо о группе» (C-0051): участники, роли, ссылка, заявки и жалобы.
+     *
+     * @property id id группы; ViewModel читает его из аргументов маршрута.
+     */
+    @Serializable
+    data class GroupInfo(val id: String) : AppRoute
+
+    /**
+     * Вступление по ссылке группы `https://inly.chat/g/<код>` (C-0051).
+     *
+     * @property code код ссылки группы; ViewModel читает его из аргументов маршрута.
+     */
+    @Serializable
+    data class GroupJoin(val code: String) : AppRoute
 }

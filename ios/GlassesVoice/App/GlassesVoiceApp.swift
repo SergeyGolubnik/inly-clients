@@ -47,6 +47,11 @@ struct GlassesVoiceApp: App {
                         container.navigation.openChat(contactID: contactID)
                         return
                     }
+                    // Ссылка группы `inly://g/<код>` (C-0051): лист вступления.
+                    if let code = InviteLinkParser.groupCode(from: url) {
+                        container.navigation.openGroupLink(code: code)
+                        return
+                    }
                     // Ссылка «Общения» `inly://c/<код>` (запасная к Universal Link).
                     if let code = InviteLinkParser.code(from: url) {
                         container.navigation.openLink(code: code)
@@ -54,8 +59,11 @@ struct GlassesVoiceApp: App {
                     }
                 }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    // Universal Link `https://inly.chat/c/<код>` (и старый хост): звонок или приглашение «Общения».
-                    if let url = activity.webpageURL, let code = InviteLinkParser.code(from: url) {
+                    // Universal Link группы `https://inly.chat/g/<код>` (C-0051): лист вступления.
+                    if let url = activity.webpageURL, let code = InviteLinkParser.groupCode(from: url) {
+                        container.navigation.openGroupLink(code: code)
+                    } else if let url = activity.webpageURL, let code = InviteLinkParser.code(from: url) {
+                        // Universal Link `https://inly.chat/c/<код>` (и старый хост): звонок или приглашение «Общения».
                         container.navigation.openLink(code: code)
                     } else if let url = activity.webpageURL, let contactID = PhoneContactsStore.contactID(from: url) {
                         // Визитка `https://inly.chat/u/<id>` из «Контактов» телефона (C-0018): чат контакта.

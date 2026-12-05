@@ -3,7 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: экран чата с контактом «как в WhatsApp»: шапка («печатает…», «в сети», «Говорит на …»), лента с днями и
- * «Новые сообщения», закреп, поиск, композер с ответом, изменением и голосовым, вложения, меню сообщения.
+ * «Новые сообщения», закреп, поиск, композер с ответом, изменением и голосовым, вложения, меню сообщения. Тем же
+ * экраном открывается чат группы (ключ `g:<id>`): шапка группы и её участники приходят из каталога групп.
  * Состояние собирает ChatStateBuilder из сервисов и локальных значений; действия делят контроллеры.
  * Зачем: владелец 12.10 — сначала контакт, в нём всё. Открытый чат помечает входящие прочитанными, черновик
  * переживает выход.
@@ -17,7 +18,9 @@ package chat.inly.messenger.features.communication.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chat.inly.messenger.models.communication.AvatarPhoto
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
@@ -52,6 +56,9 @@ public class ChatViewModel(
 
     /** Основа контроллеров. */
     private val ctx = ChatContext(contactId, deps, env, viewModelScope, local)
+
+    /** id группы по ключу чата `g:<id>`; `null` — личный чат. */
+    private val groupId: String? = GroupChat.groupId(contactId)
 
     /** Поле ввода, ответ и изменение. */
     public val composer: ChatComposer = ChatComposer(ctx)
@@ -81,6 +88,11 @@ public class ChatViewModel(
         .mapLatest { contact -> contact?.let { deps.avatars.contactPhoto(it) } }
         .onStart { emit(null) }
 
+    /** Группа чата: меня в ней больше нет — `null` (каталог убрал её после `group_changed`). */
+    private val group: Flow<GroupEntry?> = deps.groups?.let { groups ->
+        groups.groups.map { entries -> entries.firstOrNull { it.group.id == groupId } }
+    } ?: flowOf(null)
+
     /** Всё, из чего строится состояние, кроме записи, проигрывания и фото. */
     private val sources: Flow<ChatInputs> = combine(
         deps.communication.state,
@@ -90,7 +102,7 @@ public class ChatViewModel(
         local,
     ) { contacts, labels, messages, prefs, state ->
         ChatInputs(contacts, labels, messages, prefs, state, VoiceRecordingState(), VoicePlayback())
-    }
+    }.combine(group) { inputs, entry -> inputs.copy(group = entry) }
 
     /** Состояние чата. */
     public val uiState: StateFlow<ChatUiState> = combine(
@@ -122,6 +134,8 @@ public class ChatViewModel(
         viewModelScope.launch {
             deps.communication.refresh()
             deps.messages.sync()
+            // Группа: состав, название и «меня удалили» — свежие с сервера.
+            groupId?.let { id -> deps.groups?.refresh(id) }
         }
     }
 

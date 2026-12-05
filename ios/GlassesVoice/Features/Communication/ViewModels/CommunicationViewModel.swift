@@ -55,24 +55,27 @@ final class CommunicationViewModel {
     @ObservationIgnored var deferPushConsent: () -> Bool = { false }
     /// Сообщения (2.0-B): последнее сообщение и непрочитанные в строке чата; nil — без сообщений (тесты 2.0).
     private let messages: MessagesService?
+    /// Группы (C-0051); nil — группы выключены (строки групп и «Новая группа» не показываются).
+    let groups: GroupsService?
 
     /// Сколько недавних показывать на вкладке.
     static let recentLimit = 5
 
     /// Модель над сервисами; без побочных эффектов (загрузка — `onAppear`).
     init(service: CommunicationService, calls: CallEngine, features: ServerFeatures, navigation: AppNavigation,
-         messages: MessagesService? = nil) {
+         messages: MessagesService? = nil, groups: GroupsService? = nil) {
         self.service = service
         self.calls = calls
         self.features = features
         self.navigation = navigation
         self.messages = messages
+        self.groups = groups
     }
 
     /// Модель над контейнером приложения.
     convenience init(container: AppContainer) {
         self.init(service: container.communication, calls: container.calls, features: container.features,
-                  navigation: container.navigation, messages: container.messages)
+                  navigation: container.navigation, messages: container.messages, groups: container.messages.groups)
         avatars = container.avatars
         notificationsDenied = { [push = container.push] in push.permission == .denied }
         callKitToken = { [push = container.push] in push.voipToken() }
@@ -101,8 +104,10 @@ final class CommunicationViewModel {
     /// Звонки включены на сервере.
     var isAvailable: Bool { features.callsAvailable }
 
-    /// Ни контактов, ни недавних — пустое состояние с двумя кнопками (после первой загрузки).
-    var showsEmptyState: Bool { service.hasLoaded && service.contacts.isEmpty }
+    /// Ни контактов, ни групп — пустое состояние с двумя кнопками (после первой загрузки).
+    var showsEmptyState: Bool {
+        service.hasLoaded && service.contacts.isEmpty && (groups?.groups.isEmpty ?? true)
+    }
 
     /// Идёт первая загрузка.
     var isLoading: Bool { service.isLoading && !service.hasLoaded }
@@ -140,9 +145,9 @@ final class CommunicationViewModel {
         return MessageSearchResult.search(chats: messages.store.archive.chats, query: searchText) { titles[$0] }
     }
 
-    /// Строки всех чатов без порядка, фильтра и архива.
+    /// Строки всех чатов без порядка, фильтра и архива: контакты и группы (C-0051).
     private var allRows: [ContactRowModel] {
-        service.contacts.map { contact in
+        let contactRows = service.contacts.map { contact in
             ContactRowModel(contact: contact, label: service.store.label(for: contact.id),
                             lastCall: service.recent.first { $0.contactID == contact.id },
                             lastMessage: messages?.store.lastMessage(for: contact.id),
@@ -153,6 +158,18 @@ final class CommunicationViewModel {
                             archived: service.store.archived.contains(contact.id))
             .withAvatar(avatars?.image(for: contact.id, version: contact.avatarVersion))
         }
+        // Группы: сообщения лежат под ключом `g:<id>`, закреп и архив — там же, где у контакта.
+        let groupRows = (groups?.groups ?? []).map { entry in
+            let key = GroupChat.key(entry.group.id)
+            return ContactRowModel(group: entry.group,
+                                   lastMessage: messages?.store.lastMessage(for: key),
+                                   unread: messages?.store.unreadCount(for: key) ?? 0,
+                                   typing: messages?.isTyping(key) ?? false,
+                                   draft: messages?.store.draft(for: key),
+                                   pinnedAt: service.store.pinned[key],
+                                   archived: service.store.archived.contains(key))
+        }
+        return contactRows + groupRows
     }
 
     /// Порядок списка: закреплённые сверху (свежий закреп выше), остальные — по свежести события.
@@ -182,6 +199,9 @@ final class CommunicationViewModel {
     /// Код ссылки, открытой снаружи (вью следит за ним и зовёт `takePendingLink`).
     var pendingLinkCode: String? { navigation.pendingLinkCode }
 
+    /// Код ссылки группы, открытой снаружи (вью следит за ним и зовёт `takePendingGroupLink`; C-0051).
+    var pendingGroupCode: String? { navigation.pendingGroupCode }
+
     /// Чат из пуша «Новое сообщение» (вью следит за ним и зовёт `takePendingChat`).
     var pendingChatID: String? { navigation.pendingChatID }
     /// Звонок из «Контактов» телефона (вью следит за ним и зовёт `takePendingCall`).
@@ -192,14 +212,17 @@ final class CommunicationViewModel {
     /// Появление вкладки: ссылка или чат, открытые до появления, и загрузка списка.
     func onAppear() async {
         takePendingLink()
+        takePendingGroupLink()
         takePendingChat()
         await service.refresh()
+        try? await groups?.refresh()
     }
 
     /// Обновить список (потянуть вниз, «Повторить») и ленту сообщений.
     func refresh() async {
         await service.refresh()
         await messages?.sync()
+        try? await groups?.refresh()
     }
 
     /// «Позвонить по ссылке».
@@ -215,6 +238,23 @@ final class CommunicationViewModel {
     /// Касание контакта — экран контакта (push).
     func open(contactID: String) {
         path = [ContactRoute(contactID: contactID)]
+    }
+
+    /// «Новая группа»: лист создания (C-0051); группы выключены — ничего.
+    func newGroup() {
+        guard groups != nil else { return }
+        sheet = .groupCreate
+    }
+
+    /// Вступление в группу по коду ссылки `/g/<код>`: лист превью (C-0051; чат откроет H-0079).
+    func openGroupJoin(code: String) {
+        sheet = .groupJoin(code: code)
+    }
+
+    /// Группа создана: лист закрывается, открывается чат группы (ключ `g:<id>`).
+    func groupCreated(_ groupID: String) {
+        sheet = nil
+        open(contactID: GroupChat.key(groupID))
     }
 
     /// Касание найденного сообщения — чат с переходом к нему (C-0045).
@@ -258,6 +298,13 @@ final class CommunicationViewModel {
     private func presentPendingLink() {
         guard let code = navigation.takePendingLinkCode() else { return }
         sheet = .incomingLink(code: code)
+    }
+
+    /// Ссылка группы, открытая снаружи: лист вступления по коду `/g/<код>` (C-0051).
+    func takePendingGroupLink() {
+        // Пока открыт онбординг, второй лист iOS не покажет — код ждёт его закрытия (ERR-0018).
+        guard !onboardingShown(), let code = navigation.takePendingGroupCode() else { return }
+        openGroupJoin(code: code)
     }
 
     /// Звонок начался — закрыть листы (набор мог открыться из карточки контакта); экран звонка закрыт — обновить список:

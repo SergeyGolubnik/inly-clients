@@ -77,6 +77,12 @@ enum HistoryReader {
         message.reactionMine = object["reaction_mine"] as? String
         message.reactionPeer = object["reaction_peer"] as? String
         message.attachment = (object["attachment"] as? [String: Any]).flatMap(attachment)
+        // Группа (C-0051): кто написал и реакции участников.
+        message.senderMemberID = (object["sender_member_id"] as? String)?.lowercased()
+        message.senderName = object["sender_name"] as? String
+        if let reactions = object["member_reactions"] as? [String: String], !reactions.isEmpty {
+            message.memberReactions = Dictionary(reactions.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
+        }
         return message
     }
 

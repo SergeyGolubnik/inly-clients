@@ -36,6 +36,9 @@ import chat.inly.messenger.services.backend.dto.EnvelopeInDto
  * @property reactionPeer реакция собеседника.
  * @property pinned общий закреп чата; `null` — сервер без закрепа.
  * @property attachment вложение с данными сервера; `null` — без вложения.
+ * @property senderMemberId группа (C-0051): `member_id` отправителя.
+ * @property memberReactions группа: реакции участников.
+ * @property senderName группа: имя отправителя из содержимого (`n`).
  */
 internal data class MessageFeedItem(
     val id: String,
@@ -58,4 +61,7 @@ internal data class MessageFeedItem(
     val pinned: Boolean?,
     val attachment: ChatAttachment?,
     val envelope: EnvelopeInDto? = null,
+    val senderMemberId: String? = null,
+    val memberReactions: Map<String, String> = emptyMap(),
+    val senderName: String? = null,
 )

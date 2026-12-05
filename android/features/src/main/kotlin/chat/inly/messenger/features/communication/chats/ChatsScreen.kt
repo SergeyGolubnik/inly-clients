@@ -56,8 +56,8 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Вкладка «Чаты». [onAddContact] открывает «Добавить контакт», [onOpenContact] — карточку контакта, [onOpenMessage] —
- * чат на найденном сообщении; пункт «Позвонить по ссылке» создаёт ссылку-звонок (разрешение на микрофон просится в
- * этот момент).
+ * чат на найденном сообщении, [onNewGroup] — создание группы (C-0051); пункт «Позвонить по ссылке» создаёт
+ * ссылку-звонок (разрешение на микрофон просится в этот момент).
  */
 @Composable
 public fun ChatsScreen(
@@ -66,6 +66,7 @@ public fun ChatsScreen(
     onOpenContact: (String) -> Unit,
     onCallByLink: () -> Unit,
     onOpenMessage: (contactId: String, messageId: String) -> Unit,
+    onNewGroup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Состояние вкладки; сбор останавливается, когда экран не виден.
@@ -81,6 +82,7 @@ public fun ChatsScreen(
         onCallByLink = onCallByLink,
         onOpenContact = onOpenContact,
         onOpenMessage = onOpenMessage,
+        onNewGroup = onNewGroup,
         onSearchText = viewModel::onSearchText,
         onTogglePin = viewModel::onTogglePin,
         onRetry = viewModel::onRetry,
@@ -114,12 +116,13 @@ internal fun ChatsContent(
     modifier: Modifier = Modifier,
     onSearchText: (String) -> Unit = {},
     onOpenMessage: (contactId: String, messageId: String) -> Unit = { _, _ -> },
+    onNewGroup: () -> Unit = {},
     onToggleMute: (String) -> Unit = {},
     onToggleArchive: (String) -> Unit = {},
     onDelete: (String) -> Unit = {},
 ) {
     InlyScreenScaffold(modifier = modifier) {
-        ChatsHeader(onAddContact = onAddContact, onCallByLink = onCallByLink)
+        ChatsHeader(onAddContact = onAddContact, onCallByLink = onCallByLink, onNewGroup = onNewGroup)
         if (state.showsSearch) {
             InlySearchField(
                 text = state.searchText,
@@ -162,13 +165,14 @@ internal fun ChatsContent(
     }
 }
 
-/** Шапка вкладки: заголовок и «+» с меню «Добавить контакт» / «Позвонить по ссылке». */
+/** Шапка вкладки: заголовок и «+» с меню «Добавить контакт» / «Новая группа» / «Позвонить по ссылке». */
 @Composable
-private fun ChatsHeader(onAddContact: () -> Unit, onCallByLink: () -> Unit) {
+private fun ChatsHeader(onAddContact: () -> Unit, onCallByLink: () -> Unit, onNewGroup: () -> Unit) {
     // Меню «+» открыто.
     var menuOpen by remember { mutableStateOf(false) }
     // Подписи пунктов меню на текущем языке.
     val addContact = stringResource(R.string.communication_action_addContact)
+    val newGroup = stringResource(R.string.groups_chat_new)
     val callByLink = stringResource(R.string.communication_action_callByLink)
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = InlySpacing.m),
@@ -187,6 +191,7 @@ private fun ChatsHeader(onAddContact: () -> Unit, onCallByLink: () -> Unit) {
                 onDismiss = { menuOpen = false },
                 items = persistentListOf(
                     InlyMenuItem(title = addContact, onClick = onAddContact),
+                    InlyMenuItem(title = newGroup, onClick = onNewGroup),
                     InlyMenuItem(title = callByLink, onClick = onCallByLink),
                 ),
             )
@@ -218,6 +223,7 @@ private fun ChatsScreenPreview() {
             onOpenContact = {},
             onCallByLink = {},
             onOpenMessage = { _, _ -> },
+            onNewGroup = {},
         )
     }
 }

@@ -1,0 +1,261 @@
+//
+//  GroupsService.swift
+//  Inly · Группы
+//
+//  Что делает: мои группы с участниками (диск → память → сервер) и действия экранов (C-0051): создание, название,
+//  «без звука», фото, состав, роли, выход, ссылка и заявки, жалобы. Шифрованию отдаёт получателей группы и адрес
+//  отправителя (protocol/groups.md, ADR-071). Сообщения группы идут обычным MessagesService с ключом чата `g:<id>`.
+//  Зачем: отправка и расшифровка в группе знают, кому шифровать и чей конверт, без запроса на каждое сообщение;
+//  список групп виден сразу после запуска, без сети.
+//  Связи: GroupsBackend, E2eEngine (копия жалобы); пользуется SealedMessagesBackend; аналог на Android — GroupDirectory.kt.
+//
+
+import Foundation
+import Observation
+
+/// Группы.
+@MainActor
+@Observable
+final class GroupsService {
+    /// Мои группы (по времени создания).
+    private(set) var groups: [GroupEntry] = []
+
+    /// Сервер групп.
+    @ObservationIgnored private let backend: GroupsBackend
+    /// Шифрование копии жалобы; nil — без жалоб.
+    @ObservationIgnored private let engine: E2eEngine?
+    /// Снимок на диске; nil — только память (тесты, превью).
+    @ObservationIgnored private let fileURL: URL?
+    /// id для `client_id`.
+    @ObservationIgnored private let newID: () -> String
+
+    /// Запоминает сервер, движок и файл снимка; снимок читается сразу.
+    init(backend: GroupsBackend, engine: E2eEngine?, fileURL: URL?, newID: @escaping () -> String = { UUID().uuidString.lowercased() }) {
+        self.backend = backend
+        self.engine = engine
+        self.fileURL = fileURL
+        self.newID = newID
+        groups = Self.load(fileURL)
+    }
+
+    /// Снимок в папке приложения.
+    static func defaultFileURL() -> URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("groups.json")
+    }
+
+    // MARK: - Для шифрования
+
+    /// Группа из памяти; нет — с сервера.
+    func entry(_ groupID: String) async -> GroupEntry? {
+        if let known = find(groupID) { return known }
+        _ = try? await refresh(groupID)
+        return find(groupID)
+    }
+
+    /// Получатели сообщения группы: все участники, кроме меня; nil — группы нет.
+    func recipients(_ groupID: String) async -> [GroupRecipient]? {
+        await entry(groupID)?.members.filter { !$0.me }.map { GroupRecipient(memberID: $0.memberID, contactID: $0.contactID) }
+    }
+
+    /// Адрес libsignal отправителя; участника не знаем — перечитать группу (новый участник).
+    func senderAddress(_ groupID: String, _ memberID: String) async -> String? {
+        var known = find(groupID)?.member(memberID)
+        if known == nil {
+            _ = try? await refresh(groupID)
+            known = find(groupID)?.member(memberID)
+        }
+        return known.map { GroupRecipient(memberID: $0.memberID, contactID: $0.contactID).address(groupID) }
+    }
+
+    /// Группа в памяти.
+    func find(_ groupID: String) -> GroupEntry? { groups.first { $0.group.id == groupID } }
+
+    // MARK: - Список
+
+    /// Перечитать все группы с сервера.
+    func refresh() async throws {
+        let ids = try await backend.list()
+        var entries: [GroupEntry] = []
+        for id in ids { if let entry = try? await backend.get(id) { entries.append(entry) } }
+        publish(entries)
+    }
+
+    /// Перечитать одну группу (кадр group_changed); меня в ней нет — убрать из списка (история остаётся).
+    func refresh(_ groupID: String) async throws {
+        do {
+            let fresh = try await backend.get(groupID)
+            publish(groups.filter { $0.group.id != groupID } + [fresh])
+        } catch GroupFailure.notFound {
+            publish(groups.filter { $0.group.id != groupID })
+            throw GroupFailure.notFound
+        }
+    }
+
+    // MARK: - Действия
+
+    /// Создать группу с моими контактами. → id группы.
+    func create(title: String, contactIDs: [String]) async throws -> String {
+        let o = try await backend.call("POST", "v1/groups", ["client_id": newID(), "title": title, "member_contact_ids": contactIDs])
+        guard let id = ChatGroup(json: o["group"])?.id else { throw GroupFailure.other }
+        try? await refresh(id)
+        return id
+    }
+
+    /// Новое название.
+    func rename(_ groupID: String, title: String) async throws { try await patch(groupID, ["title": title]) }
+
+    /// Вступление по ссылке — с одобрением или нет.
+    func setJoinApproval(_ groupID: String, _ approval: Bool) async throws { try await patch(groupID, ["join_approval": approval]) }
+
+    /// «Без звука» для меня.
+    func setMuted(_ groupID: String, _ muted: Bool) async throws { try await patch(groupID, ["muted": muted]) }
+
+    /// Фото группы (JPEG); nil — убрать.
+    func setPhoto(_ groupID: String, jpeg: Data?) async throws {
+        if let jpeg {
+            _ = try await backend.call("PUT", "v1/groups/\(groupID)/photo", ["image": jpeg.base64EncodedString()])
+        } else {
+            _ = try await backend.call("DELETE", "v1/groups/\(groupID)/photo", nil)
+        }
+        try? await refresh(groupID)
+    }
+
+    /// Добавить моих контактов.
+    func addMembers(_ groupID: String, contactIDs: [String]) async throws {
+        _ = try await backend.call("POST", "v1/groups/\(groupID)/members", ["contact_ids": contactIDs])
+        try? await refresh(groupID)
+    }
+
+    /// Удалить участника.
+    func removeMember(_ groupID: String, memberID: String) async throws {
+        _ = try await backend.call("DELETE", "v1/groups/\(groupID)/members/\(memberID)", nil)
+        try? await refresh(groupID)
+    }
+
+    /// Выйти из группы.
+    func leave(_ groupID: String) async throws {
+        guard let me = find(groupID)?.group.myMemberID else { throw GroupFailure.notFound }
+        _ = try await backend.call("DELETE", "v1/groups/\(groupID)/members/\(me)", nil)
+        publish(groups.filter { $0.group.id != groupID })
+    }
+
+    /// Роль участника; `.owner` — передать владение.
+    func setRole(_ groupID: String, memberID: String, _ role: GroupRole) async throws {
+        _ = try await backend.call("PATCH", "v1/groups/\(groupID)/members/\(memberID)", ["role": role.rawValue])
+        try? await refresh(groupID)
+    }
+
+    /// Удалить группу (владелец).
+    func delete(_ groupID: String) async throws {
+        _ = try await backend.call("DELETE", "v1/groups/\(groupID)", nil)
+        publish(groups.filter { $0.group.id != groupID })
+    }
+
+    /// Новая ссылка `https://inly.chat/g/<код>` (прежняя гаснет).
+    func createInvite(_ groupID: String) async throws -> String {
+        let o = try await backend.call("POST", "v1/groups/\(groupID)/invite", [:])
+        guard let url = o["url"] as? String else { throw GroupFailure.other }
+        return url
+    }
+
+    /// Отозвать ссылку.
+    func revokeInvite(_ groupID: String) async throws {
+        _ = try await backend.call("DELETE", "v1/groups/\(groupID)/invite", nil)
+    }
+
+    /// Превью ссылки по коду.
+    func invitePreview(code: String) async throws -> GroupInvitePreview {
+        let o = try await backend.call("GET", "v1/groups/join/\(code)", nil)
+        return GroupInvitePreview(groupID: (o["group_id"] as? String ?? "").lowercased(), title: o["title"] as? String ?? "",
+                                  memberCount: (o["member_count"] as? NSNumber)?.intValue ?? 0,
+                                  joinApproval: o["join_approval"] as? Bool ?? true, member: o["member"] as? Bool ?? false)
+    }
+
+    /// Вступить по коду ссылки.
+    func join(code: String) async throws -> GroupJoin {
+        let o = try await backend.call("POST", "v1/groups/join/\(code)", [:])
+        if let id = ChatGroup(json: o["group"])?.id {
+            try? await refresh(id)
+            return .joined(groupID: id)
+        }
+        return .pending(groupID: (o["group_id"] as? String ?? "").lowercased())
+    }
+
+    /// Заявки (admin/owner).
+    func requests(_ groupID: String) async throws -> [GroupJoinRequest] {
+        let o = try await backend.call("GET", "v1/groups/\(groupID)/requests", nil)
+        return (o["requests"] as? [[String: Any]] ?? []).compactMap { r in
+            guard let id = r["id"] as? String else { return nil }
+            return GroupJoinRequest(id: id.lowercased(), contactID: (r["contact_id"] as? String)?.lowercased(),
+                                    createdAt: Date(timeIntervalSince1970: (r["created_at"] as? NSNumber)?.doubleValue ?? 0))
+        }
+    }
+
+    /// Одобрить или отклонить заявку.
+    func decide(_ groupID: String, requestID: String, approve: Bool) async throws {
+        _ = try await backend.call("POST", "v1/groups/\(groupID)/requests/\(requestID)", ["approve": approve])
+        try? await refresh(groupID)
+    }
+
+    /// Пожаловаться на сообщение: копию текста шифрую сам для владельца и админов (ADR-024, ADR-071 п.6).
+    func report(_ groupID: String, messageID: String, text: String?, reason: String) async throws {
+        guard let engine, let entry = await entry(groupID) else { throw GroupFailure.notFound }
+        let admins = entry.members.filter { !$0.me && $0.role.canManage }
+            .map { GroupRecipient(memberID: $0.memberID, contactID: $0.contactID) }
+        let plain = try JSONEncoder().encode(E2eContent(text: text, group: groupID))
+        // Копия — только владельцу и админам; свои другие устройства её не получают (сервер их не ждёт).
+        guard let envelopes = await engine.sealGroup(groupID: groupID, admins, plain)?.filter({ $0.memberID != nil }) else {
+            throw GroupFailure.network
+        }
+        _ = try await backend.call("POST", "v1/groups/\(groupID)/reports",
+                                   ["message_id": messageID, "reason": reason, "envelopes": envelopes.map(\.json)])
+    }
+
+    /// Открытые жалобы (admin/owner) с расшифрованной копией.
+    func reports(_ groupID: String) async throws -> [GroupReport] {
+        let o = try await backend.call("GET", "v1/groups/\(groupID)/reports", nil)
+        var out: [GroupReport] = []
+        for case let r as [String: Any] in o["reports"] as? [Any] ?? [] {
+            guard let id = r["id"] as? String, let message = r["message_id"] as? String,
+                  let reporter = (r["reporter_member_id"] as? String)?.lowercased() else { continue }
+            var text: String?
+            if let envelope = E2eEnvelopeIn(json: r["envelope"]), let address = await senderAddress(groupID, reporter),
+               let plain = engine?.open(contactID: address, outgoing: false, envelope) {
+                text = (try? JSONDecoder().decode(E2eContent.self, from: plain))?.text
+            }
+            out.append(GroupReport(id: id.lowercased(), messageID: message.lowercased(),
+                                   senderMemberID: (r["sender_member_id"] as? String)?.lowercased(), reporterMemberID: reporter,
+                                   reason: r["reason"] as? String ?? "other", text: text))
+        }
+        return out
+    }
+
+    /// Разобрать жалобу: `delete` | `remove` | `dismiss`.
+    func resolve(_ groupID: String, reportID: String, action: String) async throws {
+        _ = try await backend.call("POST", "v1/groups/\(groupID)/reports/\(reportID)", ["action": action])
+        try? await refresh(groupID)
+    }
+
+    // MARK: - Внутреннее
+
+    /// PATCH группы и перечитать её.
+    private func patch(_ groupID: String, _ body: [String: Any]) async throws {
+        _ = try await backend.call("PATCH", "v1/groups/\(groupID)", body)
+        try? await refresh(groupID)
+    }
+
+    /// Новый список — в память и на диск.
+    private func publish(_ entries: [GroupEntry]) {
+        groups = entries.sorted { $0.group.createdAt < $1.group.createdAt }
+        guard let fileURL, let data = try? JSONEncoder().encode(groups) else { return }
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Снимок с диска; нет или битый — пусто.
+    private static func load(_ fileURL: URL?) -> [GroupEntry] {
+        guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return [] }
+        return (try? JSONDecoder().decode([GroupEntry].self, from: data)) ?? []
+    }
+}

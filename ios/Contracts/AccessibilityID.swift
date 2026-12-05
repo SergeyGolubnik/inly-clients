@@ -23,6 +23,12 @@ enum AccessibilityID {
     static let communicationNewChat = "communication.newChat"
     /// «Общение»: кнопка «Добавить контакт».
     static let communicationAddContact = "communication.addContact"
+    /// «Общение»: пункт «Новая группа» в меню «+» (C-0051).
+    static let communicationNewGroup = "communication.newGroup"
+    /// Лист «Новая группа»: главная кнопка шага («Далее» / «Создать»).
+    static let groupCreatePrimary = "groupCreate.primary"
+    /// Лист вступления в группу по ссылке: главная кнопка («Вступить» / «Открыть чат»).
+    static let groupJoinPrimary = "groupJoin.primary"
     /// «Остановить» ответ Inly.
     static let inlyChatStop = "sovaChat.stop"
     /// «Позвонить» / «Открыть черновик» над полем ввода чата Inly.

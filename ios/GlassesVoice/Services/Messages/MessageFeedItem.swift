@@ -49,6 +49,12 @@ struct MessageFeedItem: Equatable {
     var attachment: MessageFeedAttachment?
     /// Конверт для этого устройства (C-0049, protocol/e2e.md); расшифровывает SealedMessagesBackend.
     var envelope: E2eEnvelopeIn?
+    /// Группа (C-0051): `member_id` отправителя; личный чат — nil.
+    let senderMemberID: String?
+    /// Группа: реакции участников `member_id → эмодзи`.
+    let memberReactions: [String: String]
+    /// Группа: имя отправителя из содержимого (`n`) — ставит расшифровка.
+    var senderName: String?
 
     /// Разбор записи; nil — нет id или курсора.
     init?(json: Any?) {
@@ -56,7 +62,9 @@ struct MessageFeedItem: Equatable {
               let seq = (object["seq"] as? NSNumber)?.intValue else { return nil }
         self.id = id.lowercased()
         self.seq = seq
-        contactID = (object["contact_id"] as? String)?.lowercased()
+        // Группа (C-0051): ключ чата — `g:<group_id>`, история и слияние те же.
+        contactID = (object["group_id"] as? String).map(GroupChat.key) ?? (object["contact_id"] as? String)?.lowercased()
+        senderMemberID = (object["sender_member_id"] as? String)?.lowercased()
         outgoing = object["direction"] as? String == "out"
         clientID = object["client_id"] as? String
         text = object["text"] as? String
@@ -71,6 +79,7 @@ struct MessageFeedItem: Equatable {
         let reactions = object["reactions"] as? [String: Any] ?? [:]
         reactionMine = reactions["mine"] as? String
         reactionPeer = reactions["peer"] as? String
+        memberReactions = reactions["members"] as? [String: String] ?? [:]
         pinned = object["pinned"] as? Bool
         attachment = MessageFeedAttachment(json: object["attachment"])
         envelope = E2eEnvelopeIn(json: object["envelope"])

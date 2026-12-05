@@ -589,6 +589,146 @@
 /* Кнопка «Добавить в контакты» */
 "incoming.contact.add" = "Add to contacts";
 
+/* ═══ groups — Группы: строки в списке чатов, «Новая группа», вступление по ссылке (C-0051, ADR-071) ═══ */
+/* «Новая группа» — пункт меню «+» в «Чатах» и заголовок листа создания */
+"groups.create.title" = "New group";
+/* Лист создания, шаг 1: «Кого добавить» — подпись над выбором контактов */
+"groups.create.choose" = "Choose who to add";
+/* Лист создания, шаг 1: нет контактов, которых можно добавить */
+"groups.create.empty" = "You have no contacts to add yet.";
+/* Лист создания, шаг 2: подпись поля «Название группы» */
+"groups.create.name" = "Group name";
+/* Лист создания, шаг 2: подсказка под полем названия */
+"groups.create.nameHint" = "1–64 characters";
+/* Кнопка шага 2 — создать группу */
+"groups.action.create" = "Create";
+/* Кнопка шага 2 — вернуться к выбору контактов */
+"groups.action.back" = "Back";
+/* Кнопка шага 1 — перейти к названию */
+"groups.action.next" = "Next";
+/* Заголовок листа вступления по ссылке `/g/<код>` */
+"groups.join.title" = "Join group";
+/* Кнопка «Открыть чат» — я уже в группе */
+"groups.join.open" = "Open chat";
+/* Кнопка «Вступить» — войти в группу по ссылке */
+"groups.join.join" = "Join";
+/* Заявка отправлена и ждёт одобрения админа */
+"groups.join.pending" = "Request sent — an admin will answer soon";
+/* Лист вступления: проверяем ссылку */
+"groups.join.loading" = "Loading…";
+/* Отказ: в группе уже 50 участников */
+"groups.error.full" = "No more than 50 members";
+/* Отказ: нет связи с сервером */
+"groups.error.network" = "No connection to the server.";
+/* Отказ: ссылка неверна или отозвана */
+"groups.error.inviteInvalid" = "This link is not valid";
+/* Отказ: группы выключены на сервере */
+"groups.error.unavailable" = "Groups are unavailable right now";
+/* Иной отказ сервера групп */
+"groups.error.other" = "Something went wrong. Try again";
+/* Лист «Инфо о группе»: заголовок */
+"groups.info.title" = "Group info";
+/* Раздел «Участники» */
+"groups.info.members" = "Members";
+/* Переключатель «Без звука» — уведомления по группе */
+"groups.info.mute" = "Mute";
+/* Действие «Переименовать» — название группы */
+"groups.action.rename" = "Rename";
+/* Действие «Добавить участников» */
+"groups.action.addMembers" = "Add members";
+/* Действие «Ссылка на группу» — создать ссылку */
+"groups.action.invite" = "Group link";
+/* Действие «Поделиться ссылкой» — системный лист */
+"groups.action.shareInvite" = "Share link";
+/* Действие «Отозвать ссылку» */
+"groups.action.revokeInvite" = "Revoke link";
+/* Кнопка «Сохранить» в окне названия */
+"groups.action.save" = "Save";
+/* Действие «Выйти из группы» и подтверждение выхода */
+"groups.action.leave" = "Leave group";
+/* Действие «Удалить группу» и подтверждение удаления */
+"groups.action.delete" = "Delete group";
+/* Переключатель «Вступление с одобрением» */
+"groups.info.joinApproval" = "Join with approval";
+/* Раздел «Заявки» */
+"groups.info.requests" = "Join requests";
+/* Раздел «Жалобы» */
+"groups.info.reports" = "Reports";
+/* Кнопка заявки «Принять» */
+"groups.request.approve" = "Approve";
+/* Кнопка заявки «Отклонить» */
+"groups.request.decline" = "Decline";
+/* Заявка без моего контакта */
+"groups.request.unknown" = "New member";
+/* Жалоба: копию текста расшифровать не удалось */
+"groups.report.unreadable" = "Couldn't decrypt";
+/* Жалоба: удалить сообщение */
+"groups.report.delete" = "Delete message";
+/* Жалоба: удалить участника */
+"groups.report.remove" = "Remove member";
+/* Жалоба: отклонить */
+"groups.report.dismiss" = "Dismiss";
+/* Заголовок листа «Пожаловаться» на сообщение группы */
+"groups.report.title" = "Report";
+/* Жалоба отправлена владельцу и админам группы */
+"groups.report.sent" = "Report sent to the group admins";
+/* Причина жалобы: спам */
+"groups.reason.spam" = "Spam";
+/* Причина жалобы: оскорбление */
+"groups.reason.abuse" = "Abuse";
+/* Причина жалобы: другое */
+"groups.reason.other" = "Other";
+/* Участник — это я */
+"groups.member.me" = "You";
+/* Участник, которого нет в моих контактах */
+"groups.member.unknown" = "Member";
+/* Подпись меню действий участника (для VoiceOver) */
+"groups.member.actions" = "Member actions";
+/* Пункт меню «Удалить» участника */
+"groups.member.remove" = "Remove";
+/* Роль «Владелец» */
+"groups.role.owner" = "Owner";
+/* Роль «Админ» */
+"groups.role.admin" = "Admin";
+/* Пункт меню «Сделать админом» */
+"groups.role.makeAdmin" = "Make admin";
+/* Пункт меню «Снять админа» */
+"groups.role.dismissAdmin" = "Dismiss admin";
+/* Пункт меню «Передать владение» и кнопка подтверждения */
+"groups.role.transfer" = "Transfer ownership";
+/* Окно названия группы: заголовок */
+"groups.rename.title" = "Group name";
+/* Окно названия группы: пояснение */
+"groups.rename.footnote" = "1–64 characters";
+/* Лист добавления участников: заголовок */
+"groups.addMembers.title" = "Add members";
+/* Лист добавления участников: все мои контакты уже в группе */
+"groups.addMembers.empty" = "All your contacts are already in the group.";
+/* Вопрос «Выйти из группы?» */
+"groups.confirm.leaveTitle" = "Leave the group?";
+/* Пояснение к выходу из группы */
+"groups.confirm.leaveMessage" = "You'll stop getting messages from this group. The history stays on your phone.";
+/* Вопрос «Удалить группу?» */
+"groups.confirm.deleteTitle" = "Delete the group?";
+/* Пояснение к удалению группы */
+"groups.confirm.deleteMessage" = "The group and its chats disappear for every member.";
+/* Вопрос «Передать владение?» */
+"groups.confirm.transferTitle" = "Transfer ownership?";
+/* Пояснение к передаче владения */
+"groups.confirm.transferMessage" = "You'll stop being the owner; the new owner manages roles and members.";
+/* Вопрос «Удалить участника?» */
+"groups.confirm.removeTitle" = "Remove the member?";
+/* Пояснение к удалению участника */
+"groups.confirm.removeMessage" = "The member won't see the group's messages anymore.";
+/* Отказ: выход владельца без передачи владения */
+"groups.error.ownerMustTransfer" = "Transfer ownership first";
+/* Отказ: я больше не участник группы */
+"groups.error.notFound" = "You're no longer a member of this group";
+/* Отказ: не хватает роли */
+"groups.error.forbidden" = "You don't have rights in this group";
+/* Чат группы: меня удалили или я вышел — подпись в шапке */
+"groups.chat.left" = "You are no longer a member";
+
 /* ═══ web — Страница собеседника /c/<код> на сайте («Общение», фаза 3; в L10n.swift не попадает — Scripts/l10n-web-export.py) ═══ */
 /* Страница звонка: заголовок с именем звонящего; аргумент — имя из приглашения */
 "web.call.title" = "%@ is calling you via Inly";
@@ -798,6 +938,8 @@
 "chat.menu.retry" = "Send again";
 /* Чат: меню — удалить */
 "chat.menu.delete" = "Delete";
+/* Чат: меню — пожаловаться на сообщение группы */
+"chat.menu.report" = "Report";
 /* Чат: VoiceOver меню «Ещё» в шапке */
 "chat.menu.more" = "More";
 /* Чат: вопрос удаления сообщения */

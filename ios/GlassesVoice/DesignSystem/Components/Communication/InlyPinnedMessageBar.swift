@@ -109,4 +109,13 @@ struct InlyPinBars: View {
     }
     .inlyPreviewCanvas()
 }
+
+#Preview("Полоски закрепа") {
+    HStack(spacing: InlySpacing.m) {
+        InlyPinBars(count: 1, position: 0)
+        InlyPinBars(count: 5, position: 2)
+    }
+    .padding()
+    .inlyPreviewCanvas()
+}
 #endif

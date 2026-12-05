@@ -21,13 +21,21 @@ struct E2eRetryRequest: Equatable, Sendable {
     let to: String
     /// Номер устройства, которое не расшифровало.
     let deviceNo: UInt32
+    /// Группа (C-0051): сообщение группы — её id (contactID тогда пустой), `to: member` — участник `memberID`.
+    var groupID: String?
+    /// Участник группы, который не расшифровал.
+    var memberID: String?
 
     /// Разбор записи `GET /v1/messages/retries`; nil — неполная.
     init?(json: Any?) {
-        guard let o = json as? [String: Any], let id = o["message_id"] as? String, let contact = o["contact_id"] as? String,
+        guard let o = json as? [String: Any], let id = o["message_id"] as? String,
               let to = o["to"] as? String, let no = (o["device_no"] as? NSNumber)?.uint32Value else { return nil }
-        self.init(messageID: id.lowercased(), clientID: o["client_id"] as? String ?? "", contactID: contact.lowercased(),
+        let group = (o["group_id"] as? String)?.lowercased()
+        guard let contact = (o["contact_id"] as? String)?.lowercased() ?? (group != nil ? "" : nil) else { return nil }
+        self.init(messageID: id.lowercased(), clientID: o["client_id"] as? String ?? "", contactID: contact,
                   to: to, deviceNo: no)
+        groupID = group
+        memberID = (o["member_id"] as? String)?.lowercased()
     }
 
     /// Запись по полям.

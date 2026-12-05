@@ -219,6 +219,24 @@ public enum class BackendErrorCode(public val raw: String) {
 
     /** QR старше 10 минут — новый телефон покажет новый. */
     TRANSFER_EXPIRED("transfer_expired"),
+
+    /** Группы выключены на сервере (C-0051). */
+    GROUPS_OFF("groups_off"),
+
+    /** Группы нет или я больше не участник. */
+    GROUP_NOT_FOUND("group_not_found"),
+
+    /** Не хватает роли в группе. */
+    GROUP_FORBIDDEN("group_forbidden"),
+
+    /** В группе уже 50 участников. */
+    GROUP_FULL("group_full"),
+
+    /** Владелец выходит только после передачи владения. */
+    OWNER_MUST_TRANSFER("owner_must_transfer"),
+
+    /** Ссылка группы неверна или отозвана. */
+    GROUP_INVITE_INVALID("group_invite_invalid"),
     ;
 
     /** Разбор кода из ответа сервера. */

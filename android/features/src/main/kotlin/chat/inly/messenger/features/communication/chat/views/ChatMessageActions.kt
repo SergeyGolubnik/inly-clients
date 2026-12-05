@@ -3,7 +3,7 @@
  * Inly Android · Features · Общение · Чат · Вид
  *
  * Что делает: собирает действия над сообщением в один набор лямбд: ответить, изменить, скопировать, переслать, удалить,
- * закрепить, повторить, реакция, вложение, голосовое, цитата.
+ * закрепить, повторить, пожаловаться, реакция, вложение, голосовое, цитата.
  * Зачем: пузырь и меню получают один параметр вместо пятнадцати, а превью — набор-пустышку.
  * Связи: строится из ChatViewModel; пользуются ChatBubbleItem и ChatTimeline.
  */
@@ -30,6 +30,7 @@ import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
  * @property onVoiceSpeed следующая скорость голосового.
  * @property onShare «Поделиться» ответом Inly.
  * @property onReadAloud «Прочитать вслух» ответ Inly.
+ * @property onReport «Пожаловаться» на чужое сообщение группы.
  */
 @Immutable
 internal class ChatMessageActions(
@@ -46,6 +47,7 @@ internal class ChatMessageActions(
     val onVoiceSpeed: () -> Unit = {},
     val onShare: (ChatMessageRow) -> Unit = {},
     val onReadAloud: (ChatMessageRow) -> Unit = {},
+    val onReport: (ChatMessageRow) -> Unit = {},
 ) {
     /** Наборы действий. */
     companion object {
@@ -62,6 +64,7 @@ internal class ChatMessageActions(
             onAttachment = model.attachments::onAttachmentClick,
             onQuote = { row -> row.replyToId?.let(model.search::onShowMessage) },
             onVoiceSpeed = model.voice::onSpeed,
+            onReport = model.menu::onAskReport,
         )
     }
 }

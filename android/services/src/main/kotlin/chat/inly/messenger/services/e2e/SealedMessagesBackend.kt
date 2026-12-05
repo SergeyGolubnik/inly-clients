@@ -12,10 +12,12 @@
 package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.RetryTargetDto
+import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.messages.MessageFeedItem
 import chat.inly.messenger.services.messages.MessageFeedPage
 import chat.inly.messenger.services.messages.MessagesBackend
@@ -35,6 +37,8 @@ internal class SealedMessagesBackend(
     private val inner: MessagesBackend,
     private val engine: E2eEngine,
     private val keys: AttachmentKeys? = null,
+    private val groups: GroupDirectory? = null,
+    private val myName: () -> String? = { null },
 ) : MessagesBackend by inner {
 
     override suspend fun feed(since: Long, limit: Int): BackendResult<MessageFeedPage> {
@@ -55,6 +59,14 @@ internal class SealedMessagesBackend(
         // Ключ шифрованного вложения (SealedAttachmentsBackend) — внутри конверта.
         val attachment = message.attachmentId?.let { keys?.get(it) }
         if (text == null && attachment == null) return inner.send(message)
+        GroupChat.groupId(message.contactId)?.let { groupId ->
+            val content = E2eContent(text = text, attachment = attachment, g = groupId, n = myName())
+            val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
+            if (result is BackendResult.Success) {
+                engine.keepSent(listOf(message.clientId, result.value.id), encoded(content))
+            }
+            return result
+        }
         val content = E2eContent(text = text, attachment = attachment)
         val result = withEnvelopes(message.contactId, content) { envelopes ->
             if (envelopes == null) inner.send(message) else inner.send(message.copy(envelopes = envelopes))
@@ -66,6 +78,12 @@ internal class SealedMessagesBackend(
     }
 
     override suspend fun edit(id: String, text: String, contactId: String): BackendResult<Unit> {
+        GroupChat.groupId(contactId)?.let { groupId ->
+            val content = E2eContent(text = text, g = groupId, n = myName())
+            val result = withGroupEnvelopes(groupId, content) { inner.editSealed(id, it) }
+            if (result is BackendResult.Success) engine.keepSent(listOf(id), encoded(content))
+            return result
+        }
         val content = E2eContent(text = text)
         val result = withEnvelopes(contactId, content) { envelopes ->
             if (envelopes == null) inner.edit(id, text, contactId) else inner.editSealed(id, envelopes)
@@ -86,9 +104,10 @@ internal class SealedMessagesBackend(
     private suspend fun answerRetries() {
         val retries = (inner.retries() as? BackendResult.Success)?.value.orEmpty()
         for (retry in retries) {
-            val target = RetryTargetDto(retry.to, retry.deviceNo)
+            val target = RetryTargetDto(retry.to, retry.deviceNo, retry.memberId)
             val plain = engine.sentContent(retry.messageId, retry.clientId)
-            val envelope = plain?.let { engine.reseal(retry.contactId, retry.to == TO_SELF, retry.deviceNo, it) }
+            val name = retryAddress(retry) ?: TO_SELF
+            val envelope = plain?.let { engine.reseal(name, retry.to == TO_SELF, retry.deviceNo, it, retry.memberId) }
             val reply = if (envelope != null) {
                 inner.reseal(retry.messageId, listOf(envelope), emptyList())
             } else {
@@ -101,6 +120,44 @@ internal class SealedMessagesBackend(
             }
             AppLog.note("e2e: просьба переотправить — $outcome")
         }
+    }
+
+    /** Адрес отправителя записи: в группе — по member_id (контакт — сеанс личного чата), своё и личное — как есть. */
+    private suspend fun senderAddress(item: MessageFeedItem, groupId: String?): String? = when {
+        groupId == null || item.outgoing -> item.contactId
+        else -> item.senderMemberId?.let { groups?.senderAddress(groupId, it) }
+    }
+
+    /** Адрес того, кто просит переотправить: участник группы — по member_id, собеседник — contact_id. */
+    private suspend fun retryAddress(retry: chat.inly.messenger.services.backend.dto.RetryRequestDto): String? {
+        val groupId = retry.groupId?.lowercase() ?: return retry.contactId
+        val memberId = retry.memberId?.lowercase() ?: return null
+        return groups?.senderAddress(groupId, memberId)
+    }
+
+    /**
+     * Группа (C-0051): шифрует [content] всем участникам и моим другим устройствам и отправляет [send];
+     * devices_mismatch — состав группы и связки заново, один повтор. Открыто группы не пишут: не вышло — ошибка сети.
+     */
+    private suspend fun <T> withGroupEnvelopes(
+        groupId: String,
+        content: E2eContent,
+        send: suspend (List<chat.inly.messenger.services.backend.dto.EnvelopeOutDto>) -> BackendResult<T>,
+    ): BackendResult<T> {
+        val directory = groups ?: return BackendResult.Failure(BackendError.Network)
+        val bytes = encoded(content)
+        repeat(2) { attempt ->
+            val recipients = directory.recipients(groupId) ?: return BackendResult.Failure(BackendError.Network)
+            val envelopes = engine.sealGroup(groupId, recipients, bytes)
+                ?: return BackendResult.Failure(BackendError.Network)
+            val result = send(envelopes)
+            val code = (result as? BackendResult.Failure)?.error.let { it as? BackendError.Http }?.code
+            if (code != BackendErrorCode.DEVICES_MISMATCH || attempt == 1) return result
+            directory.refresh(groupId)
+            for (r in recipients) engine.forgetDevices(r.address(groupId))
+            engine.forgetDevices(E2eEngine.SELF)
+        }
+        error("unreachable")
     }
 
     private fun encoded(content: E2eContent): ByteArray =
@@ -133,10 +190,11 @@ internal class SealedMessagesBackend(
     private suspend fun opened(item: MessageFeedItem, failed: MutableList<String>): MessageFeedItem {
         val envelope = item.envelope ?: return item
         if (item.deleted) return item.copy(envelope = null)
-        val plain = engine.open(item.contactId, item.outgoing, envelope)
+        val groupId = GroupChat.groupId(item.contactId)
+        val plain = engine.open(senderAddress(item, groupId), item.outgoing, envelope)
         val content = plain?.let {
             runCatching { JSON.decodeFromString(E2eContent.serializer(), it.decodeToString()) }.getOrNull()
-        }
+        }?.takeIf { groupId == null || it.g == null || it.g == groupId } // конверт из чужой группы — не наш
         if (content == null) {
             if (plain != null) AppLog.note("e2e: содержимое не разобрано (${plain.size} байт)")
             failed += item.id
@@ -151,7 +209,7 @@ internal class SealedMessagesBackend(
         key?.let { keys?.put(it) }
         val attachment = key?.let { k -> item.attachment?.copy(mime = k.mime, name = k.name, size = k.size) }
             ?: item.attachment
-        return item.copy(text = content.text, attachment = attachment, envelope = null)
+        return item.copy(text = content.text, attachment = attachment, envelope = null, senderName = content.n)
     }
 
     /** Значения обёртки. */
@@ -184,6 +242,14 @@ internal class SealedMessagesBackend(
  * @property v версия формата.
  * @property text текст или подпись.
  * @property attachment ключ, тип, имя и размер шифрованного вложения.
+ * @property g группа (C-0051): id группы — сверка, что конверт из этой группы.
+ * @property n группа: имя отправителя (для тех, у кого он не в контактах).
  */
 @Serializable
-internal data class E2eContent(val v: Int = 1, val text: String? = null, val attachment: AttachmentKey? = null)
+internal data class E2eContent(
+    val v: Int = 1,
+    val text: String? = null,
+    val attachment: AttachmentKey? = null,
+    val g: String? = null,
+    val n: String? = null,
+)

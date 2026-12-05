@@ -10,6 +10,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.groups.GroupChat
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -60,8 +61,21 @@ internal object DeviceChannelParser {
             "photos_ready" -> historyOf(frame)?.let { DeviceChannelEvent.PhotosReady(it.id, it.size, it.parts, it.box) }
             "contacts_changed" -> DeviceChannelEvent.ContactsChanged
             "keys_changed", "prekeys_low" -> DeviceChannelEvent.KeysChanged(frame.string("contact_id")?.lowercase())
-            else -> contactFieldEvent(frame)
+            else -> groupEvent(frame) ?: contactFieldEvent(frame)
         }
+
+    /**
+     * Кадры групп (C-0051): group_changed и «печатает…» в группе (ключ чата — g:<id>; кто именно — member_id,
+     * экран возьмёт его позже). Кадр не про группу — `null`.
+     */
+    private fun groupEvent(frame: JsonObject): DeviceChannelEvent? {
+        val groupId = frame.string("group_id")?.lowercase() ?: return null
+        return when (frame.string("type")) {
+            "group_changed" -> DeviceChannelEvent.GroupChanged(groupId)
+            "typing" -> DeviceChannelEvent.Typing(GroupChat.key(groupId), frame.bool("on") ?: false)
+            else -> null
+        }
+    }
 
     /** Кадры про один контакт: «печатает…», «в сети», смена фото; без `contact_id` и неизвестные — мимо. */
     private fun contactFieldEvent(frame: JsonObject): DeviceChannelEvent? {

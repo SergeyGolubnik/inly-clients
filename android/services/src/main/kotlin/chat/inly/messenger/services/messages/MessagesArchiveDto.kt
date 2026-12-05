@@ -107,6 +107,9 @@ internal data class StoredAttachment(
  * @property failureCode код отказа.
  * @property seq курсор ленты.
  * @property attachment вложение.
+ * @property senderMemberId группа (C-0051): отправитель.
+ * @property senderName группа: имя отправителя из содержимого.
+ * @property memberReactions группа: реакции участников.
  */
 @Serializable
 internal data class StoredMessage(
@@ -132,6 +135,9 @@ internal data class StoredMessage(
     val failureCode: String? = null,
     val seq: Long? = null,
     val attachment: StoredAttachment? = null,
+    val senderMemberId: String? = null,
+    val senderName: String? = null,
+    val memberReactions: Map<String, String> = emptyMap(),
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -158,6 +164,9 @@ internal data class StoredMessage(
         failureCode = failureCode ?: if (delivery == DELIVERY_SENT) null else MessageFailure.NETWORK.code,
         seq = seq,
         attachment = attachment?.toModel(),
+        senderMemberId = senderMemberId,
+        senderName = senderName,
+        memberReactions = memberReactions,
     )
 
     /** Запись сообщения из модели. */
@@ -193,6 +202,9 @@ internal data class StoredMessage(
             failureCode = model.failureCode,
             seq = model.seq,
             attachment = model.attachment?.let(StoredAttachment::of),
+            senderMemberId = model.senderMemberId,
+            senderName = model.senderName,
+            memberReactions = model.memberReactions,
         )
     }
 }

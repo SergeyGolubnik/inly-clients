@@ -29,6 +29,9 @@ import chat.inly.messenger.features.communication.chat.ChatViewModel
 import chat.inly.messenger.features.communication.chats.ChatsViewModel
 import chat.inly.messenger.features.communication.contact.BlockedViewModel
 import chat.inly.messenger.features.communication.contact.ContactViewModel
+import chat.inly.messenger.features.communication.groups.GroupCreateViewModel
+import chat.inly.messenger.features.communication.groups.GroupInfoViewModel
+import chat.inly.messenger.features.communication.groups.GroupJoinViewModel
 import chat.inly.messenger.features.communication.invite.InviteViewModel
 import chat.inly.messenger.features.communication.link.IncomingLinkViewModel
 import chat.inly.messenger.features.communication.profile.ProfileViewModel
@@ -45,6 +48,7 @@ import chat.inly.messenger.features.settings.SettingsViewModel
 import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
 import chat.inly.messenger.features.transfer.TransferReceiveViewModel
 import chat.inly.messenger.features.transfer.TransferSendViewModel
+import chat.inly.messenger.services.groups.GroupsService
 
 /** Фабрика ViewModel приложения. */
 internal object InlyViewModelFactory {
@@ -72,6 +76,7 @@ internal object InlyViewModelFactory {
         initializer { TransferReceiveViewModel(container.services.transfer) }
         initializer { TransferSendViewModel(container.services.transfer, container.services.dataEraser) }
         communicationViewModels(container)
+        groupViewModels(container)
         settingsCommunicationViewModels(container)
         callSetupViewModel(container)
         initializer { callViewModel(container) }
@@ -102,6 +107,7 @@ internal object InlyViewModelFactory {
                 preferences = container.services.communicationPrefs,
                 avatars = container.services.avatars,
                 chat = container.services.chat,
+                groups = container.services.chat.groups,
             )
         }
         initializer {
@@ -152,6 +158,36 @@ internal object InlyViewModelFactory {
             )
         }
     }
+
+    /** ViewModel групп (C-0051): создание, «Инфо о группе» и вступление по ссылке. */
+    private fun InitializerViewModelFactoryBuilder.groupViewModels(container: AppContainer) {
+        initializer {
+            GroupCreateViewModel(
+                groups = container.groupsService(),
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+            )
+        }
+        initializer {
+            // Группа из аргументов маршрута (запись навигации кладёт их в SavedStateHandle).
+            val id = createSavedStateHandle().get<String>(ARG_ID).orEmpty()
+            GroupInfoViewModel(
+                groupId = id,
+                groups = container.groupsService(),
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+            )
+        }
+        initializer {
+            // Код ссылки группы из аргументов маршрута.
+            val code = createSavedStateHandle().get<String>(ARG_CODE).orEmpty()
+            GroupJoinViewModel(code = code, groups = container.groupsService())
+        }
+    }
+
+    /** Группы приложения: в сборке без групп экран группы не открывается (C-0051). */
+    private fun AppContainer.groupsService(): GroupsService =
+        services.chat.groups ?: error("Groups are not available in this build")
 
     /** ViewModel чата (блок H): контакт — из аргументов маршрута; «звук занят» читается в момент нужды. */
     private fun CreationExtras.chatViewModel(container: AppContainer): ChatViewModel {

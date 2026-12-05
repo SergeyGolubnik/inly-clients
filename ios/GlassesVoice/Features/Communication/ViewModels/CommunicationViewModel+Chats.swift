@@ -31,10 +31,14 @@ extension CommunicationViewModel {
         AppLog.shared.note(.talk, row.pinned ? "общение: чат откреплён" : "общение: чат закреплён")
     }
 
-    /// Без звука или снова со звуком (на сервере); сбой — уведомление.
+    /// Без звука или снова со звуком (на сервере); сбой — уведомление. Группа — `setMuted` своего маршрута (C-0051).
     func toggleMute(_ row: ContactRowModel) async {
         do {
-            try await service.setMuted(!row.muted, for: row.id)
+            if row.isGroup, let groupID = GroupChat.groupID(row.id) {
+                try await groups?.setMuted(groupID, !row.muted)
+            } else {
+                try await service.setMuted(!row.muted, for: row.id)
+            }
         } catch {
             chatNotice = L10n.Chat.listFailed
         }

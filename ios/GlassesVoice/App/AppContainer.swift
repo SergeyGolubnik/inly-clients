@@ -178,7 +178,7 @@ final class AppContainer {
             },
             apply: { [weak communication] names in
                 guard let store = communication?.store else { return }
-                for (id, name) in names where store.labels[id]?.isEmpty ?? true { store.setLabel(name, for: id) }
+                for (id, name) in ContactNames.missing(own: store.labels, incoming: names) { store.setLabel(name, for: id) }
             })
         let backupService = BackupService(keys: backupKeys, deviceID: { DeviceIdentity.shared.deviceId },
                                           store: { [weak messages] in messages?.store }, names: contactNames)
@@ -301,12 +301,22 @@ final class AppContainer {
         let live = mode == .live
         // Сквозное шифрование (C-0049, ADR-059): ключи — в Keychain, шифрует отправку, ленту и файлы вложений.
         var e2e: E2eEngine?
+        var groups: GroupsService?
         if live {
             let secure = KeychainStore()
             let engine = E2eEngine(store: E2eStore(secure: secure),
                                    backend: HTTPE2eKeysBackend(client: { [clients] in clients.makeBackendClient() }))
-            backend = SealedMessagesBackend(inner: backend, engine: engine, secure: secure)
+            // Группы (C-0051, ADR-071): каталог и снимок на диске; шифрование берёт из него получателей.
+            let directory = GroupsService(backend: HTTPGroupsBackend(client: { [clients] in clients.makeBackendClient() }),
+                                          engine: engine, fileURL: GroupsService.defaultFileURL())
+            let sealed = SealedMessagesBackend(inner: backend, engine: engine, secure: secure)
+            sealed.groups = directory
+            sealed.myName = { [weak communication] in
+                communication.map { $0.store.displayName.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
+            }
+            backend = sealed
             e2e = engine
+            groups = directory
         }
         // Канал устройства «печатает…», «в сети», «забери ленту».
         let channel = live ? DeviceChannel(transport: CallWebSocket(subprotocol: MessagesTuning.deviceProtocol),
@@ -316,9 +326,12 @@ final class AppContainer {
                                   files: (live ? AttachmentFiles.defaultDirectory() : nil).map(AttachmentFiles.init(directory:)))
         let messages = MessagesService(backend: backend, store: store, channel: channel)
         messages.onKeysChanged = { [weak e2e] contactID in e2e?.forgetDevices(contactID ?? E2eEngine.selfName) }
+        messages.groups = groups
+        messages.onGroupChanged = { [weak groups] id in Task { try? await groups?.refresh(id) } }
         messages.recheckKeys = { [weak e2e] in e2e?.recheck() }
         messages.onProfile = { [weak communication] id, version in communication?.setAvatarVersion(version, for: id) }
-        messages.knowsContact = { [weak communication] id in communication?.contact(id: id) != nil }
+        // Чат группы — не контакт: список контактов из-за него не перечитывается (C-0051).
+        messages.knowsContact = { [weak communication] id in GroupChat.isGroup(id) || communication?.contact(id: id) != nil }
         messages.onPinned = { [weak communication] contactID, messageID, pinned in
             communication?.store.applyServerPin(messageID: messageID, contactID: contactID, pinned: pinned)
         }
@@ -430,6 +443,7 @@ final class AppContainer {
         phonePhotos.update(cards.compactMapValues(\.image))
     }
 
+    /// Настройки изменились: перечитать возможности сервера.
     func settingsChanged() {
         Task { [features] in await features.refresh() }
         // Отправка журнала — только настоящему серверу.

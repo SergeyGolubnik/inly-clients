@@ -62,5 +62,8 @@ extension ChatMessage {
         readAt = item.readAt ?? readAt
         reactionMine = item.reactionMine
         reactionPeer = item.reactionPeer
+        if let member = item.senderMemberID { senderMemberID = member }
+        if let name = item.senderName { senderName = name }
+        memberReactions = item.memberReactions.isEmpty ? nil : item.memberReactions
     }
 }

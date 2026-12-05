@@ -22,7 +22,9 @@ struct AttachmentUpload: Equatable {
     /// JSON-тело запроса.
     var body: [String: Any] {
         // Обязательные поля.
-        var object: [String: Any] = ["contact_id": contactID, "kind": attachment.kind.rawValue, "mime": attachment.mime, "size": attachment.size]
+        var object: [String: Any] = ["kind": attachment.kind.rawValue, "mime": attachment.mime, "size": attachment.size]
+        // Группа (C-0051): ключ чата `g:<id>` уходит как group_id (вложение группы — только шифрованное).
+        if let group = GroupChat.groupID(contactID) { object["group_id"] = group } else { object["contact_id"] = contactID }
         if let name = attachment.name { object["name"] = name }
         if let duration = attachment.durationMs { object["duration_ms"] = duration }
         if let width = attachment.width { object["width"] = width }
