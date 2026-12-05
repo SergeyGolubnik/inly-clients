@@ -18,6 +18,10 @@ import chat.inly.messenger.core.contracts.LaunchOptions
 @Suppress("UNUSED_PARAMETER", "UnusedParameter")
 internal fun launchOptionsOf(intent: Intent?): LaunchOptions = ReleaseLaunchOptions
 
+/** В магазинной сборке подстановки кода нет. */
+@Suppress("UNUSED_PARAMETER")
+internal fun adoptDebugScan(intent: Intent?) = Unit
+
 /** Флаги запуска магазинной сборки: ни одного. */
 internal object ReleaseLaunchOptions : LaunchOptions {
     /** Флагов нет. */

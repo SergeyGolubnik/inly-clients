@@ -52,6 +52,7 @@ final class BackupService: @unchecked Sendable {
         guard let id = deviceID() else { return .noAccount }
         guard let (chats, files) = await MainActor.run(body: { store().map { ($0.archive.chats, $0.files) } }) else { return .noAccount }
         let labels = await MainActor.run { names.read() }
+        let profile = await MainActor.run { names.readProfile() }
         let mbk = keys.mbk()
         guard preserveForeign(storage, id: id, mbk: mbk) else { return .failed }
         let existing = storage.mediaNames()
@@ -63,7 +64,8 @@ final class BackupService: @unchecked Sendable {
         }
         let createdAt = Int(now().timeIntervalSince1970)
         do {
-            try HistoryUploader.write(chats: chats, files: nil, to: plain, now: now(), refs: refs, labels: labels)
+            try HistoryUploader.write(chats: chats, files: nil, to: plain, now: now(), refs: refs, labels: labels,
+                                      profile: profile)
             try BackupFile.write(plain: plain, to: sealed, mbk: mbk, deviceID: id, createdAt: createdAt, wraps: wraps)
         } catch {
             return .failed
@@ -184,17 +186,19 @@ final class BackupService: @unchecked Sendable {
         let files = await MainActor.run { store()?.files }
         var refs: [FileRef] = []
         var labels: [String: String] = [:]
-        var chats = HistoryReader.read(plain, files: nil, refs: &refs, labels: &labels)
+        var profile = ""
+        var chats = HistoryReader.read(plain, files: nil, refs: &refs, labels: &labels, profile: &profile)
         var restored = 0
         if let files {
             for ref in refs where restoreMedia(storage, ref: ref, chats: &chats, files: files) { restored += 1 }
         }
         let count = chats.values.reduce(0) { $0 + $1.count }
-        let merged = chats, names = labels
+        let merged = chats, names = labels, ownName = profile
         await MainActor.run {
             store()?.importHistory(merged)
             store()?.flush()
             if !names.isEmpty { self.names.apply(names) }
+            if !ownName.isEmpty { self.names.applyProfile(ownName) }
         }
         // Новой фразы ещё нет — берём ключ прежней копии: вложения в облаке не придётся грузить заново.
         if keys.wraps().isEmpty { keys.adopt(mbk) }

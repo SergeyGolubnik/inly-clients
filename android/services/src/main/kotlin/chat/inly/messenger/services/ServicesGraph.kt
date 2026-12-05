@@ -306,7 +306,7 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
         )
     }
 
-    /** Имена контактов для переноса и копии (ERR-0091): чужие метки не затираются. */
+    /** Имена контактов и своё имя для переноса и копии (ERR-0091, ERR-0101): уже записанные не затираются. */
     private val contactNames: ContactNames by lazy {
         ContactNames(
             read = { communicationPrefs.prefs.value.names },
@@ -314,6 +314,10 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
                 ContactNames.missing(communicationPrefs.prefs.value.labels, names).forEach { (id, name) ->
                     communicationPrefs.setLabel(id, name)
                 }
+            },
+            readProfile = { communicationPrefs.prefs.value.displayName },
+            applyProfile = { name ->
+                if (communicationPrefs.prefs.value.displayName.isBlank()) communicationPrefs.setDisplayName(name)
             },
         )
     }

@@ -169,7 +169,15 @@ public class BackupService internal constructor(
         val plain = temp("backup")
         try {
             val createdAt = clock() / MILLIS
-            HistoryPackage.write(plain, chats, files = null, now = createdAt, refs = refs, labels = names.read())
+            HistoryPackage.write(
+                plain,
+                chats,
+                files = null,
+                now = createdAt,
+                refs = refs,
+                labels = names.read(),
+                profileName = names.readProfile(),
+            )
             val meta = BackupMeta(id, createdAt, wraps)
             val saved = storage.write(id + EXTENSION) { out ->
                 plain.inputStream().use { BackupFile.write(out, it, plain.length(), mbk, meta) }
@@ -307,10 +315,14 @@ public class BackupService internal constructor(
         // Ссылки на вложения в папке и сами чаты.
         val refs = mutableListOf<FileRef>()
         val labels = mutableMapOf<String, String>()
-        val chats = plain.inputStream().use { HistoryPackage.read(it, files = null, refs = refs, labels = labels) }
+        val profile = StringBuilder()
+        val chats = plain.inputStream().use {
+            HistoryPackage.read(it, files = null, refs = refs, labels = labels, profile = profile)
+        }
         val files = session.attachmentFiles?.let { restoreMedia(storage, chats, refs, it) } ?: 0
         session.importHistory(chats)
         if (labels.isNotEmpty()) names.apply(labels)
+        if (profile.isNotBlank()) names.applyProfile(profile.toString())
         // Новой фразы ещё нет — берём ключ прежней копии: вложения в папке не придётся грузить заново.
         if (keys.wraps().isEmpty()) keys.adopt(opened.mbk)
         val count = chats.values.sumOf { it.size }

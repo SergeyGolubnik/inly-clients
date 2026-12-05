@@ -111,6 +111,22 @@ final class ChatBackupTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: target.url(for: local)), photo)
     }
 
+    /// Своё имя (ERR-0101): кадр `profile` доходит до читателя; без имени кадра нет.
+    func testProfileFrameRoundTrip() throws {
+        let plain = url("profile")
+        try HistoryUploader.write(chats: [:], files: nil, to: plain, profile: "Anya")
+        var refs: [FileRef] = []
+        var labels: [String: String] = [:]
+        var profile = ""
+        _ = HistoryReader.read(plain, files: nil, refs: &refs, labels: &labels, profile: &profile)
+        XCTAssertEqual(profile, "Anya")
+        let empty = url("no-profile")
+        try HistoryUploader.write(chats: [:], files: nil, to: empty)
+        var none = ""
+        _ = HistoryReader.read(empty, files: nil, refs: &refs, labels: &labels, profile: &none)
+        XCTAssertEqual(none, "")
+    }
+
     /// Векторы между платформами (F23 С1, protocol/vectors/history): пакет и копия Android и iOS читаются одинаково.
     func testCrossPlatformVectors() throws {
         // Папка векторов в корне репозитория.

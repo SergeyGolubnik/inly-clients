@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import chat.inly.messenger.app.debug.adoptDebugScan
 import chat.inly.messenger.app.debug.launchOptionsOf
 import chat.inly.messenger.app.di.InlyViewModelFactory
 import chat.inly.messenger.app.entry.GroupLinkInbox
@@ -67,6 +68,7 @@ class MainActivity : FragmentActivity() {
         // Приложение с контейнером зависимостей; флаги запуска должны попасть в него до создания контейнера.
         val app = application as InlyApplication
         app.adoptLaunchOptions(launchOptionsOf(intent))
+        adoptDebugScan(intent)
         // Фабрика ViewModel над контейнером приложения (ручное внедрение, ADR-A03).
         val factory = InlyViewModelFactory.from(app.container)
         // Пересоздание (поворот, тема) повторяет старый интент — просьба ярлыка уже забрана.
@@ -162,6 +164,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        adoptDebugScan(intent)
         adoptLaunchIntent(intent)
     }
 

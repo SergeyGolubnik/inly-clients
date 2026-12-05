@@ -7,6 +7,7 @@
 - v0 · 2026-12-04 · ADR-071: `protocol/groups.md` — модель, права ролей, маршруты `/v1/groups*`, сообщения группы (`group_id`, конверты `to: member`), жалобы, кадр `group_changed`, кадр `groups` пакета истории; коды `groups_off`, `group_not_found`, `group_forbidden`, `group_full`, `owner_must_transfer`, `group_invite_invalid`. Схемы openapi и ws — вместе с сервером (Ф1)
 
 ## v0 · 2026-12-04 · C-0065 — копия в скрытой папке облака
+- v0 · 2026-12-05 · ERR-0101: кадр `profile` (своё имя) в пакете переноса и копии; старые читатели его пропускают
 - v0 · 2026-12-04 · ERR-0091/0092: кадр `labels` (имена контактов) в пакете переноса и копии; «Стереть данные на этом телефоне» после переноса стирает приложение целиком
 - v0 · 2026-12-04 · ADR-070 § «Пересмотр»: место `.inlybak` — iCloud-контейнер `iCloud.chat.inly.messenger` (iOS) и Google Drive `appDataFolder` (Android), копия включена по умолчанию; iPhone ↔ Android без старого телефона — только перенос по QR
 

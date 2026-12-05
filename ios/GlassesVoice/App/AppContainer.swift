@@ -179,6 +179,11 @@ final class AppContainer {
             apply: { [weak communication] names in
                 guard let store = communication?.store else { return }
                 for (id, name) in ContactNames.missing(own: store.labels, incoming: names) { store.setLabel(name, for: id) }
+            },
+            readProfile: { [weak communication] in communication?.store.trimmedDisplayName ?? "" },
+            applyProfile: { [weak communication] name in
+                guard let store = communication?.store, store.trimmedDisplayName == nil else { return }
+                store.displayName = name
             })
         let backupService = BackupService(keys: backupKeys, deviceID: { DeviceIdentity.shared.deviceId },
                                           store: { [weak messages] in messages?.store }, names: contactNames)

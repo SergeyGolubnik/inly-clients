@@ -101,8 +101,8 @@ struct ContactChatScreen: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: InlySpacing.s) {
-                    if entries.isEmpty {
-                        InlyHintText(text: viewModel.emptyText, alignment: .center)
+                    if entries.isEmpty, let emptyText = viewModel.emptyText {
+                        InlyHintText(text: emptyText, alignment: .center)
                             .padding(.top, InlySpacing.screen)
                     }
                     ForEach(entries) { entry in

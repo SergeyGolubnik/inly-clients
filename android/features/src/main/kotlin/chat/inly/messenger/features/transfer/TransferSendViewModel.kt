@@ -43,6 +43,11 @@ public class TransferSendViewModel(
     /** «Сканировать код»: открывает камеру. */
     public fun onStartScan() {
         _uiState.update { it.copy(scanning = true, failure = null) }
+        // Пульт (только отладочная сборка задаёт код): QR нового телефона вместо камеры — у эмулятора её нет.
+        debugScanCode?.let { code ->
+            debugScanCode = null
+            onScanned(code)
+        }
     }
 
     /** Код из кадра: подходит только QR переноса, чужой пропускается молча. */
@@ -98,9 +103,13 @@ public class TransferSendViewModel(
         }
     }
 
-    /** Постоянные значения старого телефона. */
-    private companion object {
+    /** Постоянные значения старого телефона и код QR для пульта. */
+    public companion object {
         /** Префикс QR переноса — тот же, что разбирает `TransferQr` в :services. */
-        const val TRANSFER_QR_PREFIX = "inly://transfer?"
+        private const val TRANSFER_QR_PREFIX = "inly://transfer?"
+
+        /** Код переноса для следующего запуска сканера; задаёт только отладочная сборка (`adoptDebugScan`). */
+        @Volatile
+        public var debugScanCode: String? = null
     }
 }

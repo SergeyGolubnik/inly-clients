@@ -100,6 +100,13 @@ final class LinkedDevicesViewModel {
     /// Лист со сканером открылся: разрешение камеры и запуск.
     func startScanner() async {
         scanner.onCode = { [weak self] text in Task { await self?.scanned(text) } }
+        #if DEBUG
+        // Пульт: QR десктопа из аргумента запуска — у симулятора нет камеры.
+        if let code = LaunchArgument.linkCode.value {
+            await scanned(code)
+            return
+        }
+        #endif
         cameraAccess = await scanner.prepare()
         if cameraAccess == .granted { scanner.start() }
     }

@@ -14,9 +14,15 @@ package chat.inly.messenger.app.debug
 import android.content.Intent
 import chat.inly.messenger.core.contracts.LaunchOption
 import chat.inly.messenger.core.contracts.LaunchOptions
+import chat.inly.messenger.features.transfer.TransferSendViewModel
 
 /** Флаги запуска отладочной сборки — из интента [intent]. */
 internal fun launchOptionsOf(intent: Intent?): LaunchOptions = DebugLaunchOptions(intent)
+
+/** Пульт: код QR переноса из extra `inly.debugScan` — сканер старого телефона возьмёт его вместо камеры. */
+internal fun adoptDebugScan(intent: Intent?) {
+    intent?.getStringExtra("inly.debugScan")?.let { code -> TransferSendViewModel.debugScanCode = code }
+}
 
 /**
  * Флаги запуска из extras интента.

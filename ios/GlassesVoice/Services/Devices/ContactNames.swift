@@ -17,6 +17,10 @@ struct ContactNames {
     var read: @MainActor () -> [String: String] = { [:] }
     /// Имена из пакета.
     var apply: @MainActor ([String: String]) -> Void = { _ in }
+    /// Своё имя профиля на этом телефоне; пусто — нет (ERR-0101).
+    var readProfile: @MainActor () -> String = { "" }
+    /// Своё имя из пакета; ставится, только если на этом телефоне имени ещё нет.
+    var applyProfile: @MainActor (String) -> Void = { _ in }
 
     /// Имена из `incoming` для контактов без своей метки в `own` (пустая метка — нет метки).
     static func missing(own: [String: String], incoming: [String: String]) -> [String: String] {

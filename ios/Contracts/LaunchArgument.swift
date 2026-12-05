@@ -67,6 +67,8 @@ enum LaunchArgument: String, CaseIterable {
     case dualRouteProbe = "-dualRouteProbe"
     /// Перенос на новый телефон (DEBUG, пульт): код QR нового телефона вместо камеры (`-transferCode inly://transfer?…`).
     case transferCode = "-transferCode"
+    /// Привязка десктопа (DEBUG, пульт): текст QR десктопа вместо камеры (`-linkCode inly-link:…`) — на симуляторе камеры нет.
+    case linkCode = "-linkCode"
 
     /// Передан ли аргумент при запуске этого процесса.
     var isPresent: Bool { CommandLine.arguments.contains(rawValue) }

@@ -115,6 +115,21 @@ class HistoryTransferTest {
         assertEquals(mapOf("abc" to "Мама"), labels)
     }
 
+    /** Своё имя (ERR-0101): кадр `profile` доходит до читателя; без имени кадра нет. */
+    @Test
+    fun profileFrameRoundTrip() {
+        val file = folder.newFile()
+        HistoryPackage.write(file, emptyMap(), null, now = 100, profileName = "Anya")
+        val profile = StringBuilder()
+        file.inputStream().use { HistoryPackage.read(it, null, profile = profile) }
+        assertEquals("Anya", profile.toString())
+        val empty = folder.newFile()
+        HistoryPackage.write(empty, emptyMap(), null, now = 100)
+        val none = StringBuilder()
+        empty.inputStream().use { HistoryPackage.read(it, null, profile = none) }
+        assertEquals("", none.toString())
+    }
+
     /** Правило имён (ERR-0091, F23 С7): своя метка не затирается, пустая — заменяется, пустое входящее — мимо. */
     @Test
     fun missingKeepsOwnLabels() {

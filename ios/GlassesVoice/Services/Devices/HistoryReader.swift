@@ -26,6 +26,13 @@ enum HistoryReader {
 
     /// То же, и имена контактов кадра `labels` (ERR-0091) — в `labels`, id в нижнем регистре.
     static func read(_ url: URL, files: AttachmentFiles?, refs: inout [FileRef], labels: inout [String: String]) -> [String: [ChatMessage]] {
+        var profile = ""
+        return read(url, files: files, refs: &refs, labels: &labels, profile: &profile)
+    }
+
+    /// То же, и своё имя кадра `profile` (ERR-0101) — в `profile`.
+    static func read(_ url: URL, files: AttachmentFiles?, refs: inout [FileRef], labels: inout [String: String],
+                     profile: inout String) -> [String: [ChatMessage]] {
         var chats: [String: [ChatMessage]] = [:]
         guard let handle = try? FileHandle(forReadingFrom: url) else { return chats }
         defer { try? handle.close() }
@@ -44,6 +51,8 @@ enum HistoryReader {
                 if let ref = fileRef(header) { refs.append(ref) }
             case "labels":
                 for (id, name) in header["labels"] as? [String: String] ?? [:] { labels[id.lowercased()] = name }
+            case "profile":
+                profile = header["name"] as? String ?? ""
             default:
                 if size > 0 { _ = try? handle.seek(toOffset: (try handle.offset()) + UInt64(size)) }
             }

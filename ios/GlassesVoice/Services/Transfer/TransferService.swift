@@ -150,10 +150,12 @@ final class TransferService {
         defer { try? FileManager.default.removeItem(at: plain) }
         var refs: [FileRef] = []
         var labels: [String: String] = [:]
+        var profile = ""
         let files = messages.files
-        let chats = HistoryReader.read(plain, files: files, refs: &refs, labels: &labels)
+        let chats = HistoryReader.read(plain, files: files, refs: &refs, labels: &labels, profile: &profile)
         messages.importHistory(chats)
         if !labels.isEmpty { names.apply(labels) }
+        if !profile.isEmpty { names.applyProfile(profile) }
         messages.flush()
         await HistoryDownloader.delete(ready, client: backend)
         AppLog.trace(.talk, "перенос: импортировано чатов \(chats.count)")
@@ -171,7 +173,8 @@ final class TransferService {
                                                                           body: ["public_key": parsed.publicKey, "nonce": parsed.nonce]) }
         guard let id = created.object["transfer_id"] as? String else { throw TransferFailure.failed }
         let sent = await HistoryUploader.sendTransfer(chats: messages.archive.chats, files: messages.files, deviceID: ownID,
-                                                      agreementKey: parsed.agreementKey, labels: names.read(), client: backend)
+                                                      agreementKey: parsed.agreementKey, labels: names.read(),
+                                                      profile: names.readProfile(), client: backend)
         guard sent else {
             _ = try? await backend.callsRequest("DELETE", "\(BackendEndpoint.accountTransfer)/\(id)", body: nil)
             throw TransferFailure.network

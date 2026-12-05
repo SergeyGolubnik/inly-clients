@@ -212,6 +212,16 @@ final class GroupChatViewModelTests: XCTestCase {
         XCTAssertEqual(model.name, "Family", "the title survives removal")
         XCTAssertEqual(model.subtitle, L10n.Groups.chatLeft)
     }
+
+    /// Пустая лента: в группе — «напишите первым», а если меня удалили — подсказки нет (писать нельзя).
+    func testEmptyHintHiddenAfterRemoval() async throws {
+        let (model, _) = chat()
+        await model.onAppear()
+        XCTAssertEqual(model.emptyText, L10n.Groups.chatEmpty)
+        groupsBackend.entry = nil
+        _ = try? await groups.refresh(group)
+        XCTAssertNil(model.emptyText, "removed from the group — no «write first» above «no longer a member»")
+    }
 }
 
 /// Фейк сервера групп для чата группы: одна группа и записанные жалобы.

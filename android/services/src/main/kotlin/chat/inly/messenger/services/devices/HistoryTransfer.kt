@@ -113,7 +113,13 @@ public class HistoryTransferService internal constructor(
         val plain = File.createTempFile("transfer-", ".plain", tempDir.also { it.mkdirs() })
         try {
             val session = messages()
-            HistoryPackage.write(plain, session.state.value.chats, session.attachmentFiles, labels = names.read())
+            HistoryPackage.write(
+                plain,
+                session.state.value.chats,
+                session.attachmentFiles,
+                labels = names.read(),
+                profileName = names.readProfile(),
+            )
             val target = LinkedDevice(id = ownDeviceId, role = "primary", publicKey = agreementSpki)
             val size = uploadPackage(target, KIND_TRANSFER, plain) ?: return failed("пакет переноса не загрузился")
             AppLog.note("перенос: пакет $size Б загружен")
@@ -216,9 +222,13 @@ public class HistoryTransferService internal constructor(
             download(ready, privateKey, plain)?.let { reason -> return failed(reason) }
             val session = messages()
             val labels = mutableMapOf<String, String>()
-            val chats = plain.inputStream().use { HistoryPackage.read(it, session.attachmentFiles, labels = labels) }
+            val profile = StringBuilder()
+            val chats = plain.inputStream().use {
+                HistoryPackage.read(it, session.attachmentFiles, labels = labels, profile = profile)
+            }
             session.importHistory(chats)
             if (labels.isNotEmpty()) names.apply(labels)
+            if (profile.isNotBlank()) names.applyProfile(profile.toString())
             gateway.send(DELETE, "$HISTORY/${ready.id}", null, binary = false)
             AppLog.note("история: импортировано чатов ${chats.size}, сообщений ${chats.values.sumOf { it.size }}")
             mutableState.value = HistoryTransferState.DONE
@@ -341,7 +351,8 @@ internal object HistoryPackage {
 
     /**
      * Пишет пакет из [chats] в [file]; файлы вложений из [files] — новые первыми до [FILES_LIMIT]; [refs] — ссылки на
-     * вложения копии в облаке (C-0065, кадры `file_ref`) вместо файлов; [labels] — имена контактов (кадр `labels`).
+     * вложения копии в облаке (C-0065, кадры `file_ref`) вместо файлов; [labels] — имена контактов (кадр `labels`);
+     * [profileName] — своё имя профиля (кадр `profile`, ERR-0101), пустое — кадра нет.
      */
     fun write(
         file: File,
@@ -350,11 +361,16 @@ internal object HistoryPackage {
         now: Long = System.currentTimeMillis() / MILLIS_PER_SECOND,
         refs: List<FileRef> = emptyList(),
         labels: Map<String, String> = emptyMap(),
+        profileName: String = "",
     ) {
         DataOutputStream(file.outputStream().buffered()).use { out ->
             out.frame("""{"type":"history","version":1,"created_at":$now}""", ByteArray(0))
             if (labels.isNotEmpty()) {
                 out.frame(json.encodeToString(LabelsFrame.serializer(), LabelsFrame(labels = labels)), ByteArray(0))
+            }
+            if (profileName.isNotBlank()) {
+                val header = json.encodeToString(ProfileFrame.serializer(), ProfileFrame(name = profileName))
+                out.frame(header, ByteArray(0))
             }
             for ((contactId, list) in chats) {
                 val sent = list.filter { it.delivery == MessageDelivery.SENT }
@@ -394,18 +410,20 @@ internal object HistoryPackage {
 
     /**
      * Читает пакет: id контакта → сообщения; файлы пишутся в [files] и привязываются к сообщениям; ссылки на вложения
-     * копии (`file_ref`) складываются в [refs], имена контактов (`labels`) — в [labels].
+     * копии (`file_ref`) складываются в [refs], имена контактов (`labels`) — в [labels], своё имя (`profile`) —
+     * в [profile].
      */
     fun read(
         input: InputStream,
         files: AttachmentFiles?,
         refs: MutableList<FileRef>? = null,
         labels: MutableMap<String, String>? = null,
+        profile: StringBuilder? = null,
     ): MutableMap<String, MutableList<ChatMessage>> {
         val chats = mutableMapOf<String, MutableList<ChatMessage>>()
         val data = DataInputStream(input.buffered())
         // Кадры читаются, пока не кончится поток или не испортится пакет.
-        while (readFrame(data, chats, files, refs, labels)) {
+        while (readFrame(data, chats, files, refs, labels, profile)) {
             // Один кадр за вызов.
         }
         return chats
@@ -432,6 +450,7 @@ internal object HistoryPackage {
         files: AttachmentFiles?,
         refs: MutableList<FileRef>?,
         labels: MutableMap<String, String>? = null,
+        profile: StringBuilder? = null,
     ): Boolean {
         val length = try {
             data.readInt()
@@ -452,11 +471,20 @@ internal object HistoryPackage {
             "file" -> readFileFrame(data, obj, size, chats, files)
             "file_ref" -> runCatching { json.decodeFromString(FileRef.serializer(), header) }.getOrNull()
                 ?.let { refs?.add(it) }
-            "labels" -> runCatching { json.decodeFromString(LabelsFrame.serializer(), header) }.getOrNull()
-                ?.let { frame -> labels?.putAll(frame.labels.mapKeys { it.key.lowercase() }) }
+            "labels", "profile" -> readNames(header, labels, profile)
             else -> data.skipFully(size)
         }
         return true
+    }
+
+    /** Кадр имён: имена контактов (`labels`) — в [labels], своё имя (`profile`) — в [profile]. */
+    private fun readNames(header: String, labels: MutableMap<String, String>?, profile: StringBuilder?) {
+        runCatching { json.decodeFromString(LabelsFrame.serializer(), header) }.getOrNull()
+            ?.let { frame -> labels?.putAll(frame.labels.mapKeys { it.key.lowercase() }) }
+        runCatching { json.decodeFromString(ProfileFrame.serializer(), header) }.getOrNull()?.let { frame ->
+            profile?.clear()
+            profile?.append(frame.name)
+        }
     }
 
     /** Кадр чата: сообщения добавляются к списку своего контакта; неразборчивый кадр — мимо. */
@@ -525,6 +553,18 @@ internal object HistoryPackage {
 internal data class LabelsFrame(
     val type: String = "labels",
     val labels: Map<String, String>,
+)
+
+/**
+ * Своё имя профиля в пакете (ERR-0101): имя, которое видит собеседник, живёт только на телефоне.
+ *
+ * @property type всегда `profile`.
+ * @property name имя.
+ */
+@Serializable
+internal data class ProfileFrame(
+    val type: String = "profile",
+    val name: String,
 )
 
 /**

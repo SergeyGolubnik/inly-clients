@@ -42,7 +42,8 @@ struct TransferSendScreen: View {
                 }
         }
         .interactiveDismissDisabled(viewModel.step == .sending)
-        .confirmationDialog(L10n.Transfer.confirmTitle, isPresented: confirmationShown, titleVisibility: .visible) {
+        // Окно-вопрос, а не confirmationDialog: на iOS 26 тот над листом рисуется поповером без «Отмены».
+        .alert(L10n.Transfer.confirmTitle, isPresented: confirmationShown) {
             Button(L10n.Transfer.confirmAction) { viewModel.confirmTransfer() }
             Button(L10n.Common.actionCancel, role: .cancel) { viewModel.cancelConfirmation() }
         } message: {
