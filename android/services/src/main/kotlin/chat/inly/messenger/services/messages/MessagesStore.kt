@@ -104,15 +104,30 @@ internal class MessagesStore(
         return fresh
     }
 
-    /** Перенесённая история (C-0042): сообщения, которых нет (по id и client_id), добавляются; курсор не меняется. */
+    /**
+     * Перенесённая история (C-0042): сообщения, которых нет (по id и client_id), добавляются; уже пришедшие из ленты
+     * без тела получают тело из пакета (C-0066); курсор не меняется.
+     */
     fun importHistory(chats: Map<String, List<ChatMessage>>) {
         synchronized(lock) {
             for ((contactId, incoming) in chats) {
-                val current = messages(contactId)
-                val ids = current.mapTo(HashSet()) { it.id }
-                val clientIds = current.mapNotNullTo(HashSet()) { it.clientId }
-                val added = incoming.filter { it.id !in ids && (it.clientId == null || it.clientId !in clientIds) }
-                if (added.isNotEmpty()) put(contactId, (current + added).sortedBy(ChatMessage::createdAt))
+                val list = messages(contactId).toMutableList()
+                var changed = false
+                for (copy in incoming) {
+                    val index = list.indexOfFirst {
+                        it.id == copy.id || (copy.clientId != null && it.clientId == copy.clientId)
+                    }
+                    if (index < 0) {
+                        list.add(copy)
+                        changed = true
+                    } else {
+                        list[index].filledFrom(copy)?.let { filled ->
+                            list[index] = filled
+                            changed = true
+                        }
+                    }
+                }
+                if (changed) put(contactId, list.sortedBy(ChatMessage::createdAt))
             }
         }
         scheduleSave()

@@ -67,3 +67,19 @@ extension ChatMessage {
         memberReactions = item.memberReactions.isEmpty ? nil : item.memberReactions
     }
 }
+
+/// Перенесённая история.
+extension ChatMessage {
+    /// Тело из пакета `copy` для этого сообщения без тела: лента нового телефона могла прийти раньше пакета — без
+    /// конверта для этого устройства, то есть без текста (C-0066, С5 F24). Сообщение с телом не трогается; nil — нечего.
+    func filled(from copy: ChatMessage) -> ChatMessage? {
+        let empty = !deleted && attachment == nil && (text == nil || text == L10n.Chat.messageUnreadable)
+        guard empty, !copy.deleted, copy.text != nil || copy.attachment != nil else { return nil }
+        var result = self
+        result.text = copy.text
+        result.attachment = copy.attachment
+        if result.senderName == nil { result.senderName = copy.senderName }
+        if result.memberReactions?.isEmpty ?? true { result.memberReactions = copy.memberReactions }
+        return result
+    }
+}

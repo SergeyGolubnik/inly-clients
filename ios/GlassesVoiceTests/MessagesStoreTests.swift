@@ -70,6 +70,19 @@ final class MessagesStoreTests: XCTestCase {
         XCTAssertEqual(store.unreadCount(for: contact), 0, "a deleted message is not unread")
     }
 
+    /// Лента нового телефона пришла раньше пакета — без текста: пакет дополняет тело, с телом — не трогает (C-0066).
+    func testImportFillsBodyOfFeedMessageWithoutText() {
+        let store = MessagesStore(fileURL: nil)
+        store.apply([FakeMessagesBackend.incoming(id: "m1", seq: 1, contactID: contact, text: nil),
+                     FakeMessagesBackend.incoming(id: "m2", seq: 2, contactID: contact, text: "from feed")], next: 2)
+        let copy1 = ChatMessage(id: "m1", clientID: nil, contactID: contact, outgoing: false, text: "from package", replyTo: nil, forwarded: false, createdAt: Date())
+        let copy2 = ChatMessage(id: "m2", clientID: nil, contactID: contact, outgoing: false, text: "old", replyTo: nil, forwarded: false, createdAt: Date())
+        store.importHistory([contact: [copy1, copy2]])
+        XCTAssertEqual(store.message(id: "m1", contactID: contact)?.text, "from package")
+        XCTAssertEqual(store.message(id: "m2", contactID: contact)?.text, "from feed", "a message with a body is kept")
+        XCTAssertEqual(store.messages(for: contact).count, 2)
+    }
+
     /// «Прочитано» возвращает id для квитанции один раз; черновик пустой — удалён.
     func testMarkReadAndDrafts() {
         let store = MessagesStore(fileURL: nil)

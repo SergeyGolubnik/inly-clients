@@ -392,6 +392,8 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
                 // Лента сразу: перед ней ключи E2E уходят на сервер — иначе собеседники не могут писать (E2E_ONLY).
                 chat.messages.sync()
                 push.resync()
+                // Группы новой учётной записи (C-0066).
+                chat.groups?.refresh()
                 // Переписка из копии в облаке (C-0065): нужен доступ к Drive без окна — иначе ключ фразы ждёт экран.
                 config.scope.launch { backup.restore() }
             },
@@ -437,6 +439,8 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
                 chat.recheckKeys()
                 chat.messages.sync()
                 push.resync()
+                // Группы новой учётной записи (C-0066).
+                chat.groups?.refresh()
             },
             // Новый телефон пишет копию под тем же device_id — этот больше не пишет (фраза без обёртки → NoPhrase).
             afterSend = { backupKeys.dropPhraseWrap() },

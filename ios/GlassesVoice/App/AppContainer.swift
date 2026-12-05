@@ -193,6 +193,8 @@ final class AppContainer {
                                        await messages?.sync()
                                        await push?.sync(force: true)
                                        await communication?.refresh()
+                                       // Группы новой учётной записи: вкладка могла появиться ещё под прежней (C-0066).
+                                       try? await messages?.groups?.refresh()
                                        // Переписка из копии в iCloud (C-0065) — экран показывает итог.
                                        Task { await chatBackup?.restore() }
                                    })
@@ -203,6 +205,8 @@ final class AppContainer {
                                        await messages?.sync()
                                        await push?.sync(force: true)
                                        await communication?.refresh()
+                                       // Группы новой учётной записи: вкладка могла появиться ещё под прежней (C-0066).
+                                       try? await messages?.groups?.refresh()
                                    },
                                    afterSend: { [weak chatBackup] in chatBackup?.stopAfterTransfer() },
                                    names: contactNames)

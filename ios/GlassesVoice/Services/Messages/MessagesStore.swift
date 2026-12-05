@@ -209,16 +209,25 @@ final class MessagesStore {
         for contactID in stale { clear(contactID: contactID) }
     }
 
-    /// Сливает историю из пакета (перенос на новый телефон, копия в облаке; C-0065): добавляет только сообщения,
-    /// которых нет по `id` и `client_id`; порядок — по времени.
+    /// Сливает историю из пакета (перенос на новый телефон, копия в облаке; C-0065): добавляет сообщения, которых нет
+    /// по `id` и `client_id`; уже пришедшие лентой без тела получают тело из пакета (C-0066); порядок — по времени.
     func importHistory(_ chats: [String: [ChatMessage]]) {
         for (contactID, incoming) in chats {
-            let current = archive.chats[contactID] ?? []
-            let ids = Set(current.map(\.id))
-            let clientIDs = Set(current.compactMap(\.clientID))
-            let added = incoming.filter { !ids.contains($0.id) && ($0.clientID.map { !clientIDs.contains($0) } ?? true) }
-            guard !added.isEmpty else { continue }
-            archive.chats[contactID] = (current + added).sorted { $0.createdAt < $1.createdAt }
+            var list = archive.chats[contactID] ?? []
+            var changed = false
+            for copy in incoming {
+                if let index = list.firstIndex(where: { $0.id == copy.id || (copy.clientID != nil && $0.clientID == copy.clientID) }) {
+                    if let filled = list[index].filled(from: copy) {
+                        list[index] = filled
+                        changed = true
+                    }
+                } else {
+                    list.append(copy)
+                    changed = true
+                }
+            }
+            guard changed else { continue }
+            archive.chats[contactID] = list.sorted { $0.createdAt < $1.createdAt }
         }
         scheduleSave()
     }

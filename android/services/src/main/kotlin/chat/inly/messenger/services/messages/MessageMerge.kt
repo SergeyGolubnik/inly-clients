@@ -93,3 +93,22 @@ private fun ChatMessage.healed(item: MessageFeedItem, original: ChatMessage): Ch
     val kept = original.attachment?.takeIf { it.isLocal && it.mime == remote?.mime }
     return copy(text = item.text, attachment = remote?.let { kept ?: it })
 }
+
+/**
+ * Тело из перенесённой истории [copy] для этого сообщения без тела: лента нового телефона могла прийти раньше пакета —
+ * без конверта для этого устройства, то есть без текста (C-0066, С5 F24). Сообщение с телом не трогается; `null` —
+ * дополнять нечего.
+ */
+internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
+    // Без тела: не удалено, нет вложения, текст пуст или заглушка «Не удалось расшифровать».
+    val empty = !deleted && attachment == null && (text == null || text == SealedMessagesBackend.unreadable())
+    // В пакете тело есть.
+    val hasBody = !copy.deleted && (copy.text != null || copy.attachment != null)
+    if (!empty || !hasBody) return null
+    return copy(
+        text = copy.text,
+        attachment = copy.attachment,
+        senderName = senderName ?: copy.senderName,
+        memberReactions = memberReactions.ifEmpty { copy.memberReactions },
+    )
+}

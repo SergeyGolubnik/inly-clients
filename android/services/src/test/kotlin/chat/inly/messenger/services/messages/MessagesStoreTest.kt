@@ -144,6 +144,21 @@ class MessagesStoreTest {
         assertEquals(2L, store.cursor)
     }
 
+    /** Лента нового телефона пришла раньше пакета — без конверта, без текста: пакет дополняет тело (C-0066, С5 F24). */
+    @Test
+    fun importHistoryFillsBodyOfFeedMessageWithoutText() = runTest(dispatcher) {
+        // Дано: m1 пришло лентой без текста (конверт был только у старого телефона).
+        val store = store()
+        store.apply(listOf(incomingItem("m1", 1, text = null)), next = 1)
+
+        // Когда: пришёл пакет с текстом m1.
+        store.importHistory(mapOf(CHAT to listOf(incomingMessage("m1", "из пакета", createdAt = 1))))
+
+        // Тогда: одно сообщение, текст из пакета, курсор прежний.
+        assertEquals(listOf("из пакета"), store.messages(CHAT).map { it.text })
+        assertEquals(1L, store.cursor)
+    }
+
     /** История сохраняется и читается заново, а отправка, прерванная перезапуском, становится «не отправлено». */
     @Test
     fun savedHistoryRoundTripsAndMarksInterruptedSendAsFailed() = runTest(dispatcher) {
