@@ -54,7 +54,8 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         // Группа из каталога: `null` — личный чат или меня в группе больше нет.
         val group = inputs.group
         // Названия, инициалы и фото шапки: в группе — её название, звонков и присутствия нет.
-        val peerName = if (group != null) UiText.Raw(group.group.title) else nameOf(label)
+        val groupName = group?.group?.title ?: inputs.groupTitle
+        val peerName = if (groupId == null) nameOf(label) else groupNameOf(groupName)
         val canCall = groupId == null && contact != null && !contact.blocked && !contact.deleted
         val messagesEnabled = env.messagesEnabled()
         val canWrite = messagesEnabled && if (groupId == null) canCall else group != null
@@ -62,7 +63,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             isFound = groupId != null || !inputs.contacts.isLoaded || contact != null,
             header = ChatUiState.Header(
                 peerName,
-                if (group != null) initialsOf(group.group.title) else initialsOf(label),
+                if (groupId != null) initialsOf(groupName) else initialsOf(label),
                 inputs.photo.takeIf { groupId == null },
                 subtitle(contact, inputs, group),
             ),
@@ -90,6 +91,10 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
     }
 
     /** Окружение строк ленты: язык, пояс, предел файла и, в группе, отправители и права моей роли. */
+    /** Название группы; группы уже нет в каталоге и название неизвестно — «Группа», не «Контакт Inly» (C-0066). */
+    private fun groupNameOf(title: String?): UiText =
+        if (title.isNullOrBlank()) UiText.Res(R.string.groups_chat_untitled) else UiText.Raw(title)
+
     private fun rowContext(inputs: ChatInputs, peerName: UiText): RowContext {
         // Группа чата: её участники решают, чьё имя показать над сообщением.
         val group = inputs.group

@@ -200,6 +200,23 @@ class GroupChatViewModelTest {
         assertTrue(model.uiState.value.hidesComposer)
         assertFalse(model.uiState.value.canWrite)
         assertEquals(listOf("m10"), rig.messageIds(model))
+        // Название неизвестно — «Группа», не «Контакт Inly» (C-0066).
+        assertEquals(UiText.Res(R.string.groups_chat_untitled), model.uiState.value.header.name)
+    }
+
+    /** Группу удалили или меня удалили при открытом чате: шапка сохраняет её название (C-0066). */
+    @Test
+    fun removedGroupKeepsLastTitle() = runTest {
+        // Дано: чат группы открыт, название известно.
+        groups.entry = entry(GroupRole.OWNER)
+        val model = model().also { collect(it) }
+
+        // Когда: каталог убрал группу («Удалить группу» или меня удалили).
+        groups.entry = null
+
+        // Тогда: название на месте, подпись «Вы больше не участник».
+        assertEquals(UiText.Raw(GROUP_TITLE), model.uiState.value.header.name)
+        assertEquals(UiText.Res(R.string.groups_chat_left), model.uiState.value.header.subtitle)
     }
 
     /** Чат группы над фейками. */

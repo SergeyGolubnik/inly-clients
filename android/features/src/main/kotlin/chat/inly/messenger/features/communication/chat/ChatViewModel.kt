@@ -90,8 +90,13 @@ public class ChatViewModel(
 
     /** Группа чата: меня в ней больше нет — `null` (каталог убрал её после `group_changed`). */
     private val group: Flow<GroupEntry?> = deps.groups?.let { groups ->
-        groups.groups.map { entries -> entries.firstOrNull { it.group.id == groupId } }
+        groups.groups.map { entries ->
+            entries.firstOrNull { it.group.id == groupId }?.also { groupTitle = it.group.title }
+        }
     } ?: flowOf(null)
+
+    /** Последнее известное название группы: каталог убрал группу — шапка не становится «Контакт Inly» (C-0066). */
+    private var groupTitle: String? = null
 
     /** Всё, из чего строится состояние, кроме записи, проигрывания и фото. */
     private val sources: Flow<ChatInputs> = combine(
@@ -102,7 +107,7 @@ public class ChatViewModel(
         local,
     ) { contacts, labels, messages, prefs, state ->
         ChatInputs(contacts, labels, messages, prefs, state, VoiceRecordingState(), VoicePlayback())
-    }.combine(group) { inputs, entry -> inputs.copy(group = entry) }
+    }.combine(group) { inputs, entry -> inputs.copy(group = entry, groupTitle = groupTitle) }
 
     /** Состояние чата. */
     public val uiState: StateFlow<ChatUiState> = combine(

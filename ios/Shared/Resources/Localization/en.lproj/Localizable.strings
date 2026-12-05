@@ -728,6 +728,8 @@
 "groups.error.forbidden" = "You don't have rights in this group";
 /* Чат группы: меня удалили или я вышел — подпись в шапке */
 "groups.chat.left" = "You are no longer a member";
+/* Чат группы: название неизвестно (меня удалили до открытия чата) */
+"groups.chat.untitled" = "Group";
 
 /* Чат группы: пустая лента (звонков в группе нет) */
 "groups.chat.empty" = "No messages yet — write first, and the history will appear here";

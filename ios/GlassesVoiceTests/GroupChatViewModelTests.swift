@@ -198,6 +198,19 @@ final class GroupChatViewModelTests: XCTestCase {
         XCTAssertFalse(model.canWrite)
         XCTAssertEqual(rows(model).map(\.id), ["m1"], "history is not erased")
         XCTAssertNil(rows(model).first?.senderName, "no members — no sender names")
+        XCTAssertEqual(model.name, L10n.Groups.chatUntitled, "unknown title — «Group», not «Inly contact» (C-0066)")
+    }
+
+    /// Группу удалили или меня удалили при открытом чате: шапка сохраняет название (C-0066).
+    func testRemovedGroupKeepsLastTitle() async throws {
+        let (model, _) = chat()
+        await model.onAppear()
+        XCTAssertEqual(model.name, "Family")
+        groupsBackend.entry = nil
+        _ = try? await groups.refresh(group)
+        XCTAssertNil(model.groupEntry)
+        XCTAssertEqual(model.name, "Family", "the title survives removal")
+        XCTAssertEqual(model.subtitle, L10n.Groups.chatLeft)
     }
 }
 

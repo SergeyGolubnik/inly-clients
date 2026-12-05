@@ -27,6 +27,8 @@ final class ContactChatViewModel {
     let groupID: String?
     /// Группы (nil — сборка без групп, тесты и превью).
     let groups: GroupsService?
+    /// Последнее известное название группы: каталог убрал группу — шапка не становится «Контакт Inly» (C-0066).
+    @ObservationIgnored private var lastGroupTitle: String?
     /// Лист набора.
     var callSetup: CallSetupTarget?
     /// Лист «Инфо» (личный чат).
@@ -109,6 +111,7 @@ final class ContactChatViewModel {
         self.contactID = contactID
         self.groupID = GroupChat.groupID(contactID)
         self.groups = groups
+        self.lastGroupTitle = groupID.flatMap { groups?.find($0)?.group.title }
         self.service = service
         self.messages = messages
         self.messagesAvailable = messagesAvailable
@@ -151,7 +154,11 @@ final class ContactChatViewModel {
 
     /// Имя: в группе — её название, иначе метка контакта.
     var name: String {
-        if let title = groupEntry?.group.title, !title.isEmpty { return title }
+        if isGroup {
+            // Группы уже нет в каталоге (меня удалили, группу удалили) — последнее известное название, иначе «Группа».
+            if let title = groupEntry?.group.title, !title.isEmpty { lastGroupTitle = title }
+            return lastGroupTitle ?? L10n.Groups.chatUntitled
+        }
         return service.store.label(for: contactID) ?? L10n.Communication.contactUnnamed
     }
 

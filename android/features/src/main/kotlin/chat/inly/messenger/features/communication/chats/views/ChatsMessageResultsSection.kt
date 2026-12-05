@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,7 +40,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 
 /** Метка строки результата для UI-тестов: `search.message.<id>`, как `AccessibilityID` на iOS. */
 private const val MESSAGE_TEST_TAG_PREFIX = "search.message."
@@ -69,7 +69,7 @@ private fun MessageResultRow(result: MessageSearchResult, onOpen: (contactId: St
     val day: UiText = ChatFormat.dayTitle(
         ChatFormat.day(result.createdAt, ZoneId.systemDefault()),
         LocalDate.now(ZoneId.systemDefault()),
-        Locale.getDefault(),
+        LocalLocale.current.platformLocale,
     )
     Column(
         modifier = Modifier

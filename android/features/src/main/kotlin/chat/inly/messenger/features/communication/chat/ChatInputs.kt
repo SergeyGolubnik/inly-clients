@@ -33,6 +33,7 @@ import chat.inly.messenger.services.messages.voice.VoiceRecordingState
  * @property photo фото собеседника.
  * @property calls звонки с контактом из журнала звонков: идут в ленте вперемешку с сообщениями.
  * @property group группа чата с участниками (C-0051); `null` — личный чат или меня в группе больше нет.
+ * @property groupTitle последнее известное название группы: шапка после удаления меня или группы (C-0066).
  */
 internal data class ChatInputs(
     val contacts: CommunicationState,
@@ -45,4 +46,5 @@ internal data class ChatInputs(
     val photo: AvatarPhoto? = null,
     val calls: List<CallJournalEntry> = emptyList(),
     val group: GroupEntry? = null,
+    val groupTitle: String? = null,
 )
