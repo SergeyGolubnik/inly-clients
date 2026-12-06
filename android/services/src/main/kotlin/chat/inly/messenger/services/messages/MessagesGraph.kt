@@ -29,6 +29,7 @@ import chat.inly.messenger.services.linkpreview.HttpLinkPreviewLoader
 import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
 import chat.inly.messenger.services.messages.history.HistoryDatabase
 import chat.inly.messenger.services.messages.history.RoomHistoryStorage
+import chat.inly.messenger.services.messages.videonote.AndroidVideoNoteRecorder
 import chat.inly.messenger.services.messages.voice.AndroidVoicePlayer
 import chat.inly.messenger.services.messages.voice.AndroidVoiceRecorder
 import chat.inly.messenger.services.stub.stubDeviceChannelTransport
@@ -88,6 +89,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             recheckKeys = { e2e.engine.recheck() },
             groups = groups,
             linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, preferences, files::remove),
+            videoNotes = AndroidVideoNoteRecorder(graph.appContext, config.scope, config.clock),
         )
     }
 

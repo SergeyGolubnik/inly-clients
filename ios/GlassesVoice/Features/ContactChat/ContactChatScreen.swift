@@ -7,7 +7,8 @@
 //  сообщений и звонков с разделителями дней и «Новые сообщения»; снизу — композер (ответ, изменение) или подпись,
 //  почему писать нельзя; без сообщений на сервере — «Позвонить», как в 2.0. Листы: набор, «Инфо», «Инфо о группе»,
 //  «Переслать», причины жалобы; вопрос «Удалить у меня / у всех»; поиск по чату (меню «Поиск» — поле над лентой, найденное
-//  касанием показывается в чате; Ф9c); клавиатура: лента поднимается к последней строке, касание ленты её убирает (приёмка 15.10).
+//  касанием показывается в чате; Ф9c); клавиатура: лента поднимается к последней строке, касание ленты её убирает (приёмка 15.10);
+//  запись видеокружка — круг предпросмотра над композером (C-0054).
 //  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с переводом.
 //  Связи: ContactChatViewModel(+Messages), ContactChatHeader, ChatMessageView, InlyComposer, InlyDaySeparator,
 //  InlyEventBubble, CallSetupSheet, ContactDetailSheet, ChatForwardSheet, ChatReportSheet, GroupInfoSheet; CommunicationScreen.
@@ -59,6 +60,10 @@ struct ContactChatScreen: View {
             .onDisappear { viewModel.onDisappear() }
             .onChange(of: viewModel.exists) { _, exists in
                 if !exists { dismiss() }
+            }
+            // Записано 60 с — кружок останавливается и уходит сам, без отпускания пальца (C-0054).
+            .onChange(of: viewModel.videoRecorder.limitReached) { _, reached in
+                if reached { viewModel.finishVideoNote() }
             }
             .chatAttachments(viewModel)
             .sheet(item: $viewModel.callSetup) { target in
@@ -115,7 +120,7 @@ struct ContactChatScreen: View {
                         case .message(let row):
                             if viewModel.isSearching {
                                 // Найденное: касание — показать в чате (меню — после выхода из поиска).
-                                ChatMessageView(row: row) { _ in }
+                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row)) { _ in }
                                     .allowsHitTesting(false)
                                     .overlay {
                                         Color.clear.contentShape(Rectangle())
@@ -124,7 +129,9 @@ struct ContactChatScreen: View {
                                     .accessibilityAddTraits(.isButton)
                                     .accessibilityAction { viewModel.showInChat(messageID: row.id) }
                             } else {
-                                ChatMessageView(row: row) { action in Task { await viewModel.perform(action, on: row) } }
+                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row)) { action in
+                                    Task { await viewModel.perform(action, on: row) }
+                                }
                             }
                         }
                     }
@@ -250,6 +257,14 @@ struct ContactChatScreen: View {
     @ViewBuilder
     private var bottomBar: some View {
         VStack(spacing: 0) {
+            // Круг предпросмотра записи кружка (C-0054): кадр камеры, кольцо до предела записи, смена камеры.
+            if viewModel.videoRecorder.isRecording {
+                InlyVideoNoteRecorderView(session: viewModel.videoRecorder.session,
+                                          progress: viewModel.videoRecorder.elapsed / VideoNoteRecorder.maxSeconds,
+                                          elapsed: ChatAttachment.duration(Int(viewModel.videoRecorder.elapsed * 1000)),
+                                          flipLabel: L10n.Chat.videoNoteFlipCamera, onFlip: viewModel.flipVideoNoteCamera)
+                    .frame(maxWidth: .infinity)
+            }
             if let notice = viewModel.notice {
                 InlyInlineBanner(symbol: InlySymbol.errorCircle, message: notice,
                                  actionTitle: viewModel.noticeOpensSettings ? L10n.Chat.attachOpenSettings : L10n.Common.actionClose,

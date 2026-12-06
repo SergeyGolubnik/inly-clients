@@ -56,7 +56,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         guard !message.text.isEmpty || key != nil else { return try await inner.send(message) }
         if let groupID = GroupChat.groupID(message.contactID) {
             let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName(),
-                                     mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key))
+                                     mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key),
+                                     videoNote: message.videoNote && key != nil ? true : nil)
             let sent = try await sealedGroup(groupID, content) { envelopes in
                 var copy = message
                 copy.envelopes = envelopes
@@ -66,7 +67,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             return sent
         }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key,
-                                 linkPreview: Self.sent(message.linkPreview, message.text, key))
+                                 linkPreview: Self.sent(message.linkPreview, message.text, key),
+                                 videoNote: message.videoNote && key != nil ? true : nil)
         let sent = try await sealed(contactID: message.contactID, content) { envelopes in
             var copy = message
             copy.envelopes = envelopes
@@ -231,6 +233,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             out.attachment?.mime = key.mime
             out.attachment?.name = key.name
             out.attachment?.size = key.size
+        }
+        // Кружок — только квадратное видео (e2e.md § «Видеокружок»).
+        if content.videoNote == true, let a = out.attachment, a.kind == .video, (a.width ?? 0) > 0, a.width == a.height {
+            out.attachment?.videoNote = true
         }
         return out
     }

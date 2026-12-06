@@ -47,6 +47,7 @@ enum class DesktopIcon(val file: String) {
     CALL("sova_ic_call"),
     CALL_END("sova_ic_call_end"),
     VIDEO("sova_ic_videocam"),
+    PLAY("sova_ic_play_arrow"),
     MIC("sova_ic_mic"),
     MIC_OFF("sova_ic_mic_off"),
     RENAME("sova_ic_edit"),

@@ -32,6 +32,8 @@ struct OutgoingMessage: Equatable {
     var mentionIDs: [String] = []
     /// Превью ссылки (C-0053) — в шифрованное содержимое (`lp`).
     var linkPreview: LinkPreview?
+    /// Видеокружок (C-0054) — `vn` в шифрованное содержимое.
+    var videoNote = false
 
     /// JSON-тело запроса.
     var body: [String: Any] {

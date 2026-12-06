@@ -28,6 +28,7 @@ package chat.inly.messenger.models.messages
  * @property available файл ещё лежит на сервере: чужое можно скачать.
  * @property transfer передача сейчас.
  * @property progress доля передачи 0…1, пока [transfer] не `IDLE`.
+ * @property videoNote видеокружок: квадратное видео показывается кругом (`vn`, C-0054, ADR-074).
  */
 public data class ChatAttachment(
     val kind: AttachmentKind,
@@ -43,7 +44,12 @@ public data class ChatAttachment(
     val available: Boolean = false,
     val transfer: AttachmentTransfer = AttachmentTransfer.IDLE,
     val progress: Float = 0f,
+    val videoNote: Boolean = false,
 ) {
+    /** Квадратное видео: только такое показывается кружком (e2e.md § «Видеокружок»). */
+    public val isSquareVideo: Boolean
+        get() = kind == AttachmentKind.VIDEO && width != null && width > 0 && width == height
+
     /** Файл есть на телефоне. */
     public val isLocal: Boolean get() = localFile != null
 

@@ -94,6 +94,7 @@ extension MessagesService {
         outgoing.mentions = message.displayMentions
         outgoing.mentionIDs = mentionIDs(message)
         outgoing.linkPreview = message.displayLinkPreview
+        outgoing.videoNote = message.attachment?.isVideoNote == true
         do {
             if message.attachment != nil { outgoing.attachmentID = try await uploadAttachment(clientID: clientID, contactID: contactID) }
             let sent = try await backend.send(outgoing)

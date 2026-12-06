@@ -4,11 +4,12 @@
 //
 //  Что делает: сообщение ленты — пузырь кита и меню долгого нажатия «как в WhatsApp»: реакции, ответить, переслать,
 //  копировать, изменить, отправить ещё раз, пожаловаться (группа), удалить; касание «не отправлено» — повтор отправки.
+//  Видеокружок (C-0054) — кругом без фона пузыря: проигрывание на месте, время и галочки под ним.
 //  Свайп вправо — «Ответить», влево — «Переслать»; касание цитаты — к исходному; «Закрепить» в меню (приёмка 15.10).
 //  В группе «@Имя» в тексте подсвечено акцентом кита, упоминание меня — ещё и подложкой (C-0052).
 //  Зачем: 2.0-B, Ф9 (владелец 12.10); пункты меню зависят от `ChatMessageRow` (что можно), действие уходит одним
 //  замыканием.
-//  Связи: InlyMessageBubble, ChatMessageRow, ChatMessageAction, ContactChatScreen.
+//  Связи: InlyMessageBubble, InlyVideoNoteBubble, ChatMessageRow, ChatMessageAction, ContactChatScreen.
 //
 
 import SwiftUI
@@ -17,6 +18,8 @@ import SwiftUI
 struct ChatMessageView: View {
     /// Сообщение.
     let row: ChatMessageRow
+    /// Файл видеокружка на телефоне для проигрывания на месте (C-0054); nil — файла нет.
+    var videoNoteURL: URL?
     /// Намерение.
     let onAction: (ChatMessageAction) -> Void
 
@@ -27,6 +30,28 @@ struct ChatMessageView: View {
 
     /// Пузырь с касанием, свайпом и меню.
     var body: some View {
+        content
+            .contextMenu { if !row.isDeleted { menu } }
+            .offset(x: swipe)
+            .background(alignment: swipe > 0 ? .leading : .trailing) { swipeIcon }
+            .gesture(InlyHorizontalPan(onChange: dragged, onEnd: released))
+            .sensoryFeedback(.impact(weight: .light), trigger: abs(swipe) >= InlySpacing.messageSwipeThreshold)
+    }
+
+    /// Сообщение по виду: кружок кругом (C-0054), остальное — пузырём кита.
+    @ViewBuilder
+    private var content: some View {
+        if row.isVideoNote {
+            videoNote
+        } else {
+            bubble
+                .contentShape(Rectangle())
+                .onTapGesture { onAction(.tap) }
+        }
+    }
+
+    /// Пузырь кита.
+    private var bubble: some View {
         InlyMessageBubble(text: row.text, meta: row.meta, statusSymbol: row.statusSymbol,
                           statusHighlighted: row.statusHighlighted, statusLabel: row.statusLabel, header: row.header,
                           sender: row.senderName,
@@ -36,13 +61,48 @@ struct ChatMessageView: View {
                           onQuoteTap: row.replyToID == nil ? nil : { onAction(.openQuote) }, attachment: row.attachment,
                           onAttachmentTap: { onAction(.openAttachment) }, onVoicePlay: { onAction(.playVoice) },
                           onVoiceSpeed: { onAction(.voiceSpeed) }, attributedText: mentionText, linkCard: linkCard)
-            .contentShape(Rectangle())
-            .onTapGesture { onAction(.tap) }
-            .contextMenu { if !row.isDeleted { menu } }
-            .offset(x: swipe)
-            .background(alignment: swipe > 0 ? .leading : .trailing) { swipeIcon }
-            .gesture(InlyHorizontalPan(onChange: dragged, onEnd: released))
-            .sensoryFeedback(.impact(weight: .light), trigger: abs(swipe) >= InlySpacing.messageSwipeThreshold)
+    }
+
+    /// Видеокружок: круг без фона пузыря; «Переслано» — над ним, время и галочки — под ним, как у фото без подписи.
+    /// Касание играет кружок, полноэкранного просмотра нет; меню — долгим нажатием, как у остальных.
+    private var videoNote: some View {
+        HStack {
+            if row.isMine { Spacer(minLength: InlySpacing.bubbleOppositeInset) }
+            VStack(alignment: row.isMine ? .trailing : .leading, spacing: InlySpacing.xxs) {
+                if let header = row.header {
+                    Label(header, sova: InlySymbol.forward)
+                        .inlyFont(.caption)
+                        .foregroundStyle(InlyColor.textSecondary)
+                }
+                InlyVideoNoteBubble(fileURL: videoNoteURL, thumbnail: row.attachment?.thumbnail,
+                                    state: row.attachment?.state ?? .gone, duration: row.attachment?.detail ?? "",
+                                    playLabel: L10n.Chat.videoNotePlay, pauseLabel: L10n.Chat.videoNotePause,
+                                    onDownload: { onAction(.openAttachment) })
+                videoNoteMeta
+                if let footnote = row.footnote {
+                    Text(footnote)
+                        .inlyFont(.caption)
+                        .foregroundStyle(row.footnoteIsError ? InlyColor.warning : InlyColor.textSecondary)
+                        .onTapGesture { if row.canRetry { onAction(.retry) } }
+                }
+            }
+            if !row.isMine { Spacer(minLength: InlySpacing.bubbleOppositeInset) }
+        }
+    }
+
+    /// Время и галочки под кружком: мелким текстом, как у фото без подписи.
+    private var videoNoteMeta: some View {
+        HStack(spacing: InlySpacing.xxs) {
+            Text(row.meta)
+                .inlyFont(.caption2)
+                .foregroundStyle(InlyColor.textSecondary)
+            if let statusSymbol = row.statusSymbol {
+                Image(sova: statusSymbol)
+                    .inlyFont(.caption2)
+                    .foregroundStyle(row.statusHighlighted ? InlyColor.accent : InlyColor.textSecondary)
+                    .accessibilityLabel(row.statusLabel ?? "")
+            }
+        }
     }
 
     /// Текст пузыря с подсветкой упоминаний; nil — упоминаний нет (обычный текст).

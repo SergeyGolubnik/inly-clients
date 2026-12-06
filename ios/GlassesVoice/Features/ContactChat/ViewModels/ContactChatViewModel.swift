@@ -140,8 +140,16 @@ final class ContactChatViewModel {
     var isPreparing = false
     /// Запись голосового.
     @ObservationIgnored let recorder = VoiceRecorder()
+    /// Запись видеокружка (C-0054, ADR-074).
+    @ObservationIgnored let videoRecorder = VideoNoteRecorder()
     /// Запись голосового закреплена «замком».
     var voiceLocked = false
+    /// Запись кружка закреплена «замком» (C-0054).
+    var videoNoteLocked = false
+    /// Кнопка записи пишет кружок: последний выбор, помнится на телефоне (C-0054).
+    var videoNoteMode = VideoNoteSettings.videoMode
+    /// Кружок останавливается и уходит: повторный жест (предел и отпускание) запись не трогает (C-0054).
+    @ObservationIgnored var videoNoteFinishing = false
     /// Сообщения включены на сервере.
     private let messagesAvailable: () -> Bool
     /// Предел длины сообщения (знаков).
@@ -590,6 +598,8 @@ final class ContactChatViewModel {
     func onDisappear() {
         // Голосовое: запись отменяется, проигрывание останавливается.
         if recorder.isRecording { cancelVoice() }
+        // Кружок: запись отменяется, камера выключается (C-0054).
+        if videoRecorder.isRecording { cancelVideoNote() }
         media?.player.stop()
         // Превью ссылки брошено: файл картинки убирается, при возврате плашка снова возможна (C-0053).
         clearLinkPreview()

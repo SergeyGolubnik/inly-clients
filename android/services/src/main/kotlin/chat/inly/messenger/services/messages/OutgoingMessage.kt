@@ -39,4 +39,5 @@ internal data class OutgoingMessage(
     val mentions: List<ChatMention> = emptyList(),
     val mentionIds: List<String> = emptyList(),
     val linkPreview: LinkPreview? = null,
+    val videoNote: Boolean = false,
 )

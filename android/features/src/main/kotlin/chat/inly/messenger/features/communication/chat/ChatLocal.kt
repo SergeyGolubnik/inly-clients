@@ -4,7 +4,8 @@
  *
  * Что делает: то, что экран чата помнит сам: текст в поле, ответ и изменение, где показан оригинал, уведомление, окна,
  * поиск, подсветка, прокрутка, первое непрочитанное, готовое вложение, просмотр, просьба к экрану, «замок» записи,
- * причина жалобы на сообщение группы, выбранные упоминания группы и подсказки «@», превью первой ссылки текста.
+ * сеанс видеокружка (C-0054), причина жалобы на сообщение группы, выбранные упоминания группы и подсказки «@», превью
+ * первой ссылки текста.
  * Зачем: состояние экрана собирается из сервисов и этих локальных значений; контроллеры меняют их в одном месте.
  * Связи: хранит ChatContext; читает ChatStateBuilder; аналог на iOS — stored-поля ContactChatViewModel.
  */
@@ -38,6 +39,8 @@ import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
  * @property viewer открытое фото или видео.
  * @property request просьба к экрану.
  * @property voiceLocked запись голосового закреплена «замком».
+ * @property videoNoteActive идёт сеанс кружка: круг предпросмотра показан (C-0054).
+ * @property videoNoteLocked запись кружка закреплена «замком».
  * @property isPreparing готовится вложение (галерея, копирование).
  * @property clearAsked открыт вопрос «Очистить чат с Inly?».
  * @property linkDraft готовый черновик превью ссылки из текста поля (C-0053); `null` — плашки нет.
@@ -64,6 +67,8 @@ internal data class ChatLocal(
     val viewer: ChatUiState.Viewer? = null,
     val request: ChatRequest? = null,
     val voiceLocked: Boolean = false,
+    val videoNoteActive: Boolean = false,
+    val videoNoteLocked: Boolean = false,
     val isPreparing: Boolean = false,
     val clearAsked: Boolean = false,
     val linkDraft: LinkPreviewDraft? = null,

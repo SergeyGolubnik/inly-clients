@@ -606,6 +606,12 @@ private fun AttachmentBody(
     val colors = InlyDesktop.colors
     // Файл на этом компьютере: только его можно открыть системой и показать превью.
     val local = attachment.localFile?.let(attachmentPath)?.takeIf { file -> file.isFile }
+    // Кружок (C-0054): круг с первым кадром, открывается плеером; «Скачать» и полоска передачи — как у файла.
+    if (attachment.videoNote && attachment.isSquareVideo) {
+        VideoNoteCircle(attachment, local) { onOpenAttachment(message) }
+        TransferControls(attachment, message, local, onDownload)
+        return
+    }
     // Превью фото читается один раз на файл и его дату изменения (файлы вложений небольшие: до 2048 px).
     val preview: ImageBitmap? = if (attachment.kind == AttachmentKind.IMAGE && local != null) {
         remember(local.path, local.lastModified()) {
@@ -656,6 +662,13 @@ private fun AttachmentBody(
             )
         }
     }
+    TransferControls(attachment, message, local, onDownload)
+}
+
+/** «Скачать», пока файла нет на компьютере, и полоска передачи. */
+@Composable
+private fun TransferControls(attachment: ChatAttachment, message: ChatMessage, local: File?, onDownload: (String) -> Unit) {
+    val colors = InlyDesktop.colors
     if (local == null && attachment.available) {
         TextButton(
             onClick = { onDownload(message.id) },

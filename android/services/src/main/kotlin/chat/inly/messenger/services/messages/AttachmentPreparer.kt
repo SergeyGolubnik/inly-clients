@@ -34,4 +34,13 @@ public interface AttachmentPreparer {
      * стороне и ≤ [PhotoGeometry.LINK_MAX_BYTES]; не вышло — без картинки.
      */
     public suspend fun linkImage(image: ByteArray): PrepareOutcome = PrepareOutcome.Failed(PrepareFailure.UNSUPPORTED)
+
+    /**
+     * Видеокружок (C-0054, ADR-074) из записи [recording] длиной [durationMs]: квадрат
+     * [chat.inly.messenger.models.messages.MessagesTuning.VIDEO_NOTE_SIDE] px, H.264 + AAC; запись удаляется.
+     */
+    public suspend fun videoNote(recording: File, durationMs: Int): PrepareOutcome {
+        recording.delete()
+        return PrepareOutcome.Failed(PrepareFailure.UNSUPPORTED)
+    }
 }

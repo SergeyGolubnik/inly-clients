@@ -18,6 +18,7 @@ import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.MessagesService
+import chat.inly.messenger.services.messages.videonote.VideoNoteRecorder
 import chat.inly.messenger.services.messages.voice.VoicePlayer
 import chat.inly.messenger.services.messages.voice.VoiceRecorder
 
@@ -49,6 +50,9 @@ public class ChatDependencies(
 
     /** Проигрывание голосовых. */
     internal val player: VoicePlayer get() = chat.player
+
+    /** Запись видеокружков (C-0054); `null` — записи нет (десктоп, тесты, просмотр). */
+    internal val videoNotes: VideoNoteRecorder? get() = chat.videoNotes
 
     /** Группы (C-0051): чат `g:<id>` берёт из них название, участников и права; `null` — сборка без групп. */
     internal val groups: GroupsService? get() = chat.groups

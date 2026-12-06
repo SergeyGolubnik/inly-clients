@@ -56,14 +56,20 @@ internal class Media3VideoTranscoder(
         val target = if (hd) HD_SHORT_SIDE else STANDARD_SHORT_SIDE
         // Масштаб только вниз: меньший кадр не растягивается.
         val scaleTo = if (shortSide != null && shortSide > target) target else null
-        return withContext(main) { run(source, output, scaleTo, hd) }
+        // Масштаб кадра, если нужен.
+        val effects = listOfNotNull<Effect>(scaleTo?.let(Presentation::createForShortSide))
+        return withContext(main) { run(source, output, effects, if (hd) HD_BITRATE else STANDARD_BITRATE) }
     }
 
-    /** Запускает Transformer и ждёт его конца; отмена корутины отменяет перекодирование. */
-    private suspend fun run(source: Uri, output: File, scaleTo: Int?, hd: Boolean): Boolean =
+    /** Кружок: квадрат [side] по центру (лишнее обрезается), битрейт [NOTE_BITRATE]. */
+    override suspend fun videoNote(source: Uri, output: File, side: Int): Boolean {
+        val square = Presentation.createForWidthAndHeight(side, side, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+        return withContext(main) { run(source, output, listOf(square), NOTE_BITRATE) }
+    }
+
+    /** Запускает Transformer с эффектами [effects] и битрейтом [bitrate]; отмена корутины отменяет перекодирование. */
+    private suspend fun run(source: Uri, output: File, effects: List<Effect>, bitrate: Int): Boolean =
         suspendCancellableCoroutine { continuation ->
-            // Масштаб кадра, если нужен.
-            val effects = listOfNotNull<Effect>(scaleTo?.let(Presentation::createForShortSide))
             // Исходник с эффектами.
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source))
                 .setEffects(Effects(emptyList(), effects))
@@ -71,7 +77,7 @@ internal class Media3VideoTranscoder(
             // Кодировщик с ограниченным битрейтом.
             val encoder = DefaultEncoderFactory.Builder(context)
                 .setRequestedVideoEncoderSettings(
-                    VideoEncoderSettings.Builder().setBitrate(if (hd) HD_BITRATE else STANDARD_BITRATE).build(),
+                    VideoEncoderSettings.Builder().setBitrate(bitrate).build(),
                 )
                 .build()
             val transformer = Transformer.Builder(context)
@@ -133,5 +139,8 @@ internal class Media3VideoTranscoder(
 
         /** Битрейт «HD», бит/с: ≈ 40 секунд в пределе 25 МБ. */
         const val HD_BITRATE = 5_000_000
+
+        /** Битрейт кружка, бит/с: минута ≈ 7,5 МБ (ADR-074). */
+        const val NOTE_BITRATE = 1_000_000
     }
 }

@@ -936,6 +936,14 @@
 "chat.linkPreview.loading" = "Loading preview…";
 /* Чат: превью ссылки — VoiceOver касания карточки в пузыре: открыть ссылку (C-0053) */
 "chat.linkPreview.open" = "Open link";
+"chat.videoNote.record" = "Hold to record a video message";
+"chat.videoNote.switchToVideo" = "Tap to switch to video message";
+"chat.videoNote.switchToVoice" = "Tap to switch to voice message";
+"chat.videoNote.flipCamera" = "Switch camera";
+"chat.videoNote.cameraDenied" = "Inly needs access to the camera and microphone to record a video message";
+"chat.videoNote.label" = "Video message";
+"chat.videoNote.play" = "Play video message";
+"chat.videoNote.pause" = "Pause video message";
 /* Чат: меню — реакция */
 "chat.menu.react" = "React";
 /* Чат: меню — ответить */

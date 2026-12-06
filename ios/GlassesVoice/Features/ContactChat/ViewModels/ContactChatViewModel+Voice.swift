@@ -3,10 +3,10 @@
 //  Inly · Экран контакта · Модель
 //
 //  Что делает: голосовые в чате: микрофон композера (удержать — запись, влево — отмена, вверх — замок, отпустить —
-//  отправить), короче полсекунды — подсказка вместо отправки; слушать / пауза и скорость в пузыре; не во время разговора,
-//  перевода и звонка.
+//  отправить), короткое касание — кнопка меняет режим «голос ↔ кружок» (C-0054); слушать / пауза и скорость в пузыре;
+//  не во время разговора, перевода и звонка.
 //  Зачем: Ф9b — голосовые «как в WhatsApp» (перевод голосового — отдельной фазой после «да» на цену).
-//  Связи: ContactChatViewModel, VoiceRecorder, VoicePlayer, AttachmentPreparer, InlyVoiceControl.
+//  Связи: ContactChatViewModel(+VideoNote), VoiceRecorder, VoicePlayer, AttachmentPreparer, InlyVoiceControl.
 //
 
 import AVFoundation
@@ -17,15 +17,29 @@ extension ContactChatViewModel {
     /// Кратчайшее голосовое, мс (короче — случайное касание; было 1000 — держать приходилось долго, владелец 16.10).
     static var minVoiceMs: Int { 500 }
 
-    /// Микрофон в композере; nil — вложения выключены.
+    /// Кнопка записи в композере: микрофон голосового или камера кружка (C-0054); nil — вложения выключены.
     var voiceControl: InlyVoiceControl? {
         guard canAttach else { return nil }
-        return InlyVoiceControl(isRecording: recorder.isRecording, isLocked: voiceLocked,
-                                elapsed: ChatAttachment.duration(Int(recorder.elapsed * 1000)), recordLabel: L10n.Chat.voiceRecord,
+        // Кнопка пишет кружок: на ней камера, запись ведёт `videoRecorder` (C-0054).
+        let video = videoNoteMode
+        return InlyVoiceControl(isRecording: video ? videoRecorder.isRecording : recorder.isRecording,
+                                isLocked: video ? videoNoteLocked : voiceLocked,
+                                elapsed: ChatAttachment.duration(Int((video ? videoRecorder.elapsed : recorder.elapsed) * 1000)),
+                                videoMode: video,
+                                modeLabel: video ? L10n.Chat.videoNoteSwitchToVoice : L10n.Chat.videoNoteSwitchToVideo,
+                                recordLabel: video ? L10n.Chat.videoNoteRecord : L10n.Chat.voiceRecord,
                                 cancelHint: L10n.Chat.voiceSlideCancel, lockLabel: L10n.Chat.voiceLock, deleteLabel: L10n.Common.actionDelete,
                                 sendLabel: L10n.Chat.composerSend,
-                                onStart: { [weak self] in self?.startVoice() }, onCancel: { [weak self] in self?.cancelVoice() },
-                                onLock: { [weak self] in self?.voiceLocked = true }, onFinish: { [weak self] in self?.finishVoice() })
+                                onStart: { [weak self] in
+                                    if video { self?.startVideoNote() } else { self?.startVoice() }
+                                }, onCancel: { [weak self] in
+                                    if video { self?.cancelVideoNote() } else { self?.cancelVoice() }
+                                },
+                                onLock: { [weak self] in
+                                    if video { self?.lockVideoNote() } else { self?.voiceLocked = true }
+                                }, onFinish: { [weak self] in
+                                    if video { self?.finishVideoNote() } else { self?.finishVoice() }
+                                })
     }
 
     /// Палец на микрофоне: запись (первый раз — только вопрос о микрофоне).
@@ -53,18 +67,18 @@ extension ContactChatViewModel {
         voiceLocked = false
     }
 
-    /// Отпустили (или «Отправить» с замком): короче `minVoiceMs` — подсказка, иначе — отправка.
+    /// Отпустили (или «Отправить» с замком): короче `minVoiceMs` — кнопка меняет режим «голос ↔ кружок» (C-0054),
+    /// иначе — отправка.
     func finishVoice() {
         voiceLocked = false
-        // Отпустили, пока запись ещё готовилась, — та же подсказка, что и при слишком коротком.
-        let wasRecording = recorder.isRecording
+        // Отпустили раньше, чем запись пошла, или запись короче порога: это короткое касание, а не голосовое.
         guard let result = recorder.stop() else {
-            if wasRecording { notice = L10n.Chat.voiceRecord }
+            switchRecordingMode()
             return
         }
         guard result.durationMs >= Self.minVoiceMs else {
             try? FileManager.default.removeItem(at: result.url)
-            notice = L10n.Chat.voiceRecord
+            switchRecordingMode()
             return
         }
         guard let preparer, let messages else { return }

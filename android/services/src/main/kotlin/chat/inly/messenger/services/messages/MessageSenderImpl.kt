@@ -173,6 +173,7 @@ internal class MessageSenderImpl(
             mentions = message.displayMentions,
             mentionIds = mentionIds(message),
             linkPreview = message.displayLinkPreview,
+            videoNote = message.attachment?.videoNote == true,
         )
         return when (val reply = core.parts.backend.send(request)) {
             is BackendResult.Failure -> failed(message, MessageFailure.from(reply.error))

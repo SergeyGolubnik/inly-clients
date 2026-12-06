@@ -30,6 +30,10 @@ internal fun AttachmentKind.title(): UiText = UiText.Res(
     },
 )
 
+/** Название вида вложения: у видеокружка — «Видеосообщение» (C-0054). */
+internal fun ChatAttachment.kindTitle(): UiText =
+    if (videoNote) UiText.Res(R.string.chat_videoNote_label) else kind.title()
+
 /** Состояние файла для пузыря. */
 internal fun ChatAttachment.displayState(): InlyAttachmentState = when (transfer) {
     AttachmentTransfer.UPLOADING, AttachmentTransfer.DOWNLOADING -> InlyAttachmentState.Loading(progress)
@@ -55,5 +59,6 @@ internal fun ChatAttachment.toUi(): ChatAttachmentUi = ChatAttachmentUi(
     name = name,
     localFile = localFile,
     mime = mime,
-    kindTitle = kind.title(),
+    kindTitle = kindTitle(),
+    videoNote = videoNote,
 )

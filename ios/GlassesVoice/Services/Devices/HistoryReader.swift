@@ -109,7 +109,8 @@ enum HistoryReader {
         return ChatAttachment(kind: kind, mime: mime, name: object["name"] as? String,
                               size: (object["size"] as? NSNumber)?.intValue ?? 0,
                               durationMs: (object["duration_ms"] as? NSNumber)?.intValue,
-                              width: (object["width"] as? NSNumber)?.intValue, height: (object["height"] as? NSNumber)?.intValue)
+                              width: (object["width"] as? NSNumber)?.intValue, height: (object["height"] as? NSNumber)?.intValue,
+                              videoNote: object["video_note"] as? Bool == true ? true : nil)
     }
 
     /// Кадр чата: сообщения к своему контакту.

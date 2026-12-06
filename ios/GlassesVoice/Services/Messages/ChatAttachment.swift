@@ -56,6 +56,14 @@ struct ChatAttachment: Equatable, Codable {
     var transfer: Transfer = .idle
     /// Доля передачи 0…1 (пока `transfer` не `idle`).
     var progress = 0.0
+    /// Видеокружок (`vn`, C-0054, ADR-074): квадратное видео показывается кругом; nil — нет (старые записи истории без поля).
+    var videoNote: Bool?
+
+    /// Кружок ли это: признак и квадратное видео.
+    var isVideoNote: Bool { videoNote == true && isSquareVideo }
+
+    /// Квадратное видео: только такое показывается кружком (e2e.md § «Видеокружок»).
+    var isSquareVideo: Bool { kind == .video && (width ?? 0) > 0 && width == height }
 
     /// Файл есть на телефоне.
     var isLocal: Bool { localFile != nil }

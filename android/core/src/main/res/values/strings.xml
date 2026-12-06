@@ -751,6 +751,14 @@
     <string name="chat_voice_slideCancel">Slide to cancel</string>
     <!-- Запись голосового: замок — без удержания (VoiceOver) -->
     <string name="chat_voice_lock">Record hands-free</string>
+    <string name="chat_videoNote_record">Hold to record a video message</string>
+    <string name="chat_videoNote_switchToVideo">Tap to switch to video message</string>
+    <string name="chat_videoNote_switchToVoice">Tap to switch to voice message</string>
+    <string name="chat_videoNote_flipCamera">Switch camera</string>
+    <string name="chat_videoNote_cameraDenied">Inly needs access to the camera and microphone to record a video message</string>
+    <string name="chat_videoNote_label">Video message</string>
+    <string name="chat_videoNote_play">Play video message</string>
+    <string name="chat_videoNote_pause">Pause video message</string>
     <!-- Нет доступа к микрофону для голосового -->
     <string name="chat_voice_micDenied">Allow the microphone in Settings to record voice messages</string>
     <!-- Нет доступа к камере для вложения в чат (ERR-0241) -->

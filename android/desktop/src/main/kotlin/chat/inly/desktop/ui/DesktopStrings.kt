@@ -200,6 +200,9 @@ object DesktopStrings {
     /** Вложение без подписи: в списке вместо текста. */
     val attachment: String get() = pick("Вложение", "Attachment", "Anhang")
 
+    /** Видеокружок (C-0054): подпись кружка и закрепа. */
+    val videoNote: String get() = pick("Видеосообщение", "Video message", "Videonachricht")
+
     /** Ждём ответа сервера: приглашение создаётся. */
     val loading: String get() = pick("Загружаем…", "Loading…", "Wird geladen…")
 

@@ -4,7 +4,7 @@
  *
  * Что делает: строит состояние чата из входов: шапка (подпись «печатает…», «в сети», «был(а) …» или «Говорит на …»;
  * в группе — название и число участников), лента (или найденное при поиске), закреп, композер (ответ или изменение,
- * голосовое), «почему писать нельзя», окна и просьбы экрана.
+ * голосовое или видеокружок, C-0054), круг предпросмотра кружка, «почему писать нельзя», окна и просьбы экрана.
  * Зачем: все правила показа — в одной чистой функции, проверяемой тестом (ADR-0009 iOS); ViewModel только собирает
  * потоки и вызывает её.
  * Связи: ChatInputs, ChatTimelineBuilder, ChatFormat; пользуется ChatViewModel; аналог на iOS — вычисляемые свойства
@@ -21,14 +21,15 @@ import chat.inly.messenger.features.communication.chat.presentation.ChatTimeline
 import chat.inly.messenger.features.communication.chat.presentation.RowContext
 import chat.inly.messenger.features.communication.chat.presentation.TimelineMarks
 import chat.inly.messenger.features.communication.chat.presentation.hostOf
+import chat.inly.messenger.features.communication.chat.presentation.kindTitle
 import chat.inly.messenger.features.communication.chat.presentation.snippet
-import chat.inly.messenger.features.communication.chat.presentation.title
 import chat.inly.messenger.features.communication.groups.memberCountText
 import chat.inly.messenger.features.communication.presentation.initialsOf
 import chat.inly.messenger.features.communication.presentation.nameOf
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.PeerPresence
 import kotlinx.collections.immutable.ImmutableList
@@ -89,6 +90,21 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             // Меня удалили из группы: писать некуда, история остаётся.
             hidesComposer = groupId != null && group == null,
             linkPreviewBar = linkPreviewBar(inputs.local),
+            videoNote = videoNote(inputs),
+        )
+    }
+
+    /**
+     * Круг предпросмотра записи видеокружка (C-0054): пока идёт сеанс — прогресс до предела записи и время словами.
+     */
+    private fun videoNote(inputs: ChatInputs): ChatUiState.VideoNote? {
+        if (!inputs.local.videoNoteActive) return null
+        // Сколько записано кружка и предел записи, секунд.
+        val elapsed = inputs.videoNoteRecording.elapsedMs
+        val limitMs = MessagesTuning.VIDEO_NOTE_MAX_SECONDS * MILLIS
+        return ChatUiState.VideoNote(
+            progress = (elapsed.toFloat() / limitMs).coerceIn(0f, 1f),
+            elapsed = ChatFormat.duration(elapsed.toInt()),
         )
     }
 
@@ -241,7 +257,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             .filter { !it.deleted && (it.id in ids || it.clientId in ids) }
             .mapNotNull { message ->
                 // Текст закрепа: начало текста или название вложения.
-                val text = message.displayText?.let { UiText.Raw(snippet(it)) } ?: message.attachment?.kind?.title()
+                val text = message.displayText?.let { UiText.Raw(snippet(it)) } ?: message.attachment?.kindTitle()
                 text?.let { ChatUiState.Pinned(message.id, it) }
             }
             .toImmutableList()
@@ -271,16 +287,24 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             },
             accessoryText = target?.displayText?.let(::snippet) ?: target?.attachment?.let { null },
             canAttach = canWrite && env.attachmentsEnabled(),
-            voice = if (canWrite && env.attachmentsEnabled()) {
-                ChatUiState.Voice(
-                    isRecording = inputs.recording.isRecording,
-                    isLocked = local.voiceLocked,
-                    elapsed = ChatFormat.duration(inputs.recording.elapsedMs.toInt()),
-                )
-            } else {
-                null
-            },
+            voice = if (canWrite && env.attachmentsEnabled()) voice(inputs) else null,
             mentions = local.mentionSuggestions.toImmutableList(),
+        )
+    }
+
+    /**
+     * Запись кнопкой: голосовое или кружок (C-0054). Во время сеанса кружка полоса записи показывает его таймер и
+     * «замок», иначе — голосового.
+     */
+    private fun voice(inputs: ChatInputs): ChatUiState.Voice {
+        // Идёт сеанс кружка: круг показан, запись ведёт VideoNoteRecorder.
+        val note = inputs.local.videoNoteActive
+        val elapsed = if (note) inputs.videoNoteRecording.elapsedMs else inputs.recording.elapsedMs
+        return ChatUiState.Voice(
+            isRecording = note || inputs.recording.isRecording,
+            isLocked = if (note) inputs.local.videoNoteLocked else inputs.local.voiceLocked,
+            elapsed = ChatFormat.duration(elapsed.toInt()),
+            videoMode = inputs.videoNotesAvailable && inputs.chatPrefs.videoNoteMode,
         )
     }
 
@@ -305,5 +329,11 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
                 ChatUiState.ForwardRow(contact.id, nameOf(label), initialsOf(label))
             }
         return ChatUiState.Forward(target, rows.toImmutableList())
+    }
+
+    /** Значения состояний. */
+    private companion object {
+        /** Миллисекунд в секунде: предел записи кружка задан в секундах. */
+        const val MILLIS = 1_000
     }
 }

@@ -402,6 +402,14 @@
     <string name="chat_voice_record">Удерживай, чтобы записать голосовое</string>
     <string name="chat_voice_slideCancel">Влево — отмена</string>
     <string name="chat_voice_lock">Записывать без удержания</string>
+    <string name="chat_videoNote_record">Удерживай, чтобы записать кружок</string>
+    <string name="chat_videoNote_switchToVideo">Нажми, чтобы переключить на кружок</string>
+    <string name="chat_videoNote_switchToVoice">Нажми, чтобы переключить на голосовое</string>
+    <string name="chat_videoNote_flipCamera">Сменить камеру</string>
+    <string name="chat_videoNote_cameraDenied">Чтобы записать кружок, Inly нужен доступ к камере и микрофону</string>
+    <string name="chat_videoNote_label">Видеосообщение</string>
+    <string name="chat_videoNote_play">Воспроизвести кружок</string>
+    <string name="chat_videoNote_pause">Пауза кружка</string>
     <string name="chat_voice_micDenied">Разреши микрофон в Настройках, чтобы записывать голосовые</string>
     <string name="chat_attach_cameraDenied">Разреши камеру в Настройках → Inly, чтобы снимать фото и видео для чатов</string>
     <string name="chat_attach_openSettings">Открыть Настройки</string>

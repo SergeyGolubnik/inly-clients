@@ -26,6 +26,7 @@ import chat.inly.messenger.services.linkpreview.LoadedLinkPreview
 import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.PrepareOutcome
+import chat.inly.messenger.services.messages.videonote.VideoNoteRecorder
 import chat.inly.messenger.services.testing.FakeAttachmentFiles
 import chat.inly.messenger.services.testing.FakeAttachmentPreparer
 import chat.inly.messenger.services.testing.FakeAvatarService
@@ -89,17 +90,29 @@ internal class ChatRig {
     /** Черновики превью ссылок чата: загрузчик теста и подготовка картинки-вложения (C-0053). */
     fun linkPreviews(): LinkPreviewDrafts = LinkPreviewDrafts(linkLoader, LinkPreparer(preparer), chatPrefs)
 
-    /** Модель чата CHAT над фейками; [linkPreviews] — превью ссылок, без него плашки нет. */
+    /**
+     * Модель чата CHAT над фейками; [linkPreviews] — превью ссылок, без него плашки нет; [videoNotes] — запись
+     * кружков (C-0054), без неё кнопка записи остаётся голосовым.
+     */
     fun model(
         env: ChatEnvironment = environment(),
         linkPreviews: LinkPreviewDrafts? = null,
+        videoNotes: VideoNoteRecorder? = null,
     ): ChatViewModel = ChatViewModel(
         contactId = CHAT,
         deps = ChatDependencies(
             communication = communication,
             preferences = preferences,
             avatars = FakeAvatarService(),
-            chat = ChatServices(messages, chatPrefs, preparer, recorder, player, linkPreviews = linkPreviews),
+            chat = ChatServices(
+                messages,
+                chatPrefs,
+                preparer,
+                recorder,
+                player,
+                linkPreviews = linkPreviews,
+                videoNotes = videoNotes,
+            ),
         ),
         env = env,
     )

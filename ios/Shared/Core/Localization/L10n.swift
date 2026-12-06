@@ -450,6 +450,14 @@ enum L10n {
         "chat.linkPreview.dismiss",
         "chat.linkPreview.loading",
         "chat.linkPreview.open",
+        "chat.videoNote.record",
+        "chat.videoNote.switchToVideo",
+        "chat.videoNote.switchToVoice",
+        "chat.videoNote.flipCamera",
+        "chat.videoNote.cameraDenied",
+        "chat.videoNote.label",
+        "chat.videoNote.play",
+        "chat.videoNote.pause",
         "chat.menu.react",
         "chat.menu.reply",
         "chat.menu.forward",
@@ -984,6 +992,22 @@ enum L10n {
         static var linkPreviewLoading: String { Localizer.string("chat.linkPreview.loading") }
         /// Чат: превью ссылки — VoiceOver касания карточки в пузыре: открыть ссылку (C-0053) (en: «Open link»)
         static var linkPreviewOpen: String { Localizer.string("chat.linkPreview.open") }
+        /// Чат: видеокружок — кнопка записи в режиме кружка и подсказка после переключения (C-0054) (en: «Hold to record a video message»)
+        static var videoNoteRecord: String { Localizer.string("chat.videoNote.record") }
+        /// Чат: видеокружок — VoiceOver кнопки записи в режиме голоса (C-0054) (en: «Tap to switch to video message»)
+        static var videoNoteSwitchToVideo: String { Localizer.string("chat.videoNote.switchToVideo") }
+        /// Чат: видеокружок — VoiceOver кнопки записи в режиме кружка (C-0054) (en: «Tap to switch to voice message»)
+        static var videoNoteSwitchToVoice: String { Localizer.string("chat.videoNote.switchToVoice") }
+        /// Чат: видеокружок — кнопка смены камеры во время записи (C-0054) (en: «Switch camera»)
+        static var videoNoteFlipCamera: String { Localizer.string("chat.videoNote.flipCamera") }
+        /// Чат: видеокружок — нет доступа к камере или микрофону (C-0054) (en: «Inly needs access to the camera and microphone to record a video message»)
+        static var videoNoteCameraDenied: String { Localizer.string("chat.videoNote.cameraDenied") }
+        /// Чат: видеокружок — подпись вида в списке чатов, цитате, закрепе (C-0054) (en: «Video message»)
+        static var videoNoteLabel: String { Localizer.string("chat.videoNote.label") }
+        /// Чат: видеокружок — VoiceOver кружка: воспроизвести (C-0054) (en: «Play video message»)
+        static var videoNotePlay: String { Localizer.string("chat.videoNote.play") }
+        /// Чат: видеокружок — VoiceOver кружка: пауза (C-0054) (en: «Pause video message»)
+        static var videoNotePause: String { Localizer.string("chat.videoNote.pause") }
         /// Чат: свайп — убрать в архив (en: «Archive»)
         static var listArchive: String { Localizer.string("chat.list.archive") }
         /// Список чатов: раздел «Архив» (en: «Archived»)

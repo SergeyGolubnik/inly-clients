@@ -475,6 +475,14 @@
 "chat.linkPreview.dismiss" = "Убрать превью ссылки";
 "chat.linkPreview.loading" = "Загрузка превью…";
 "chat.linkPreview.open" = "Открыть ссылку";
+"chat.videoNote.record" = "Удерживай, чтобы записать кружок";
+"chat.videoNote.switchToVideo" = "Нажми, чтобы переключить на кружок";
+"chat.videoNote.switchToVoice" = "Нажми, чтобы переключить на голосовое";
+"chat.videoNote.flipCamera" = "Сменить камеру";
+"chat.videoNote.cameraDenied" = "Чтобы записать кружок, Inly нужен доступ к камере и микрофону";
+"chat.videoNote.label" = "Видеосообщение";
+"chat.videoNote.play" = "Воспроизвести кружок";
+"chat.videoNote.pause" = "Пауза кружка";
 "chat.menu.react" = "Реакция";
 "chat.menu.reply" = "Ответить";
 "chat.menu.forward" = "Переслать";

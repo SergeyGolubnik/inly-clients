@@ -13,7 +13,7 @@ package chat.inly.messenger.features.communication.chats
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
-import chat.inly.messenger.features.communication.chat.presentation.title
+import chat.inly.messenger.features.communication.chat.presentation.kindTitle
 import chat.inly.messenger.models.messages.ChatMessage
 import java.time.ZoneId
 import java.util.Locale
@@ -26,7 +26,7 @@ internal fun ChatMessage.previewText(): UiText {
     val body: UiText = when {
         deleted -> UiText.Res(R.string.chat_message_deleted)
         text.isNotBlank() -> UiText.Raw(text)
-        file != null -> file.kind.title()
+        file != null -> file.kindTitle()
         else -> UiText.Raw(text)
     }
     return if (outgoing && !deleted) UiText.Res(R.string.chat_preview_you, body) else body

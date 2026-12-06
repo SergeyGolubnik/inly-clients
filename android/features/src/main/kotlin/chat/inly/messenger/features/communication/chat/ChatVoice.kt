@@ -3,8 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: запись голосового сообщения: палец лёг на микрофон — запись пошла (если есть разрешение и звук
- * свободен), влево — отмена, вверх — «замок», отпустили — отправка; слишком короткая запись не уходит, а
- * подсказывает «Удерживайте, чтобы записать».
+ * свободен), влево — отмена, вверх — «замок», отпустили — отправка; слишком короткая запись не уходит, а подсказывает
+ * «Удерживайте, чтобы записать» — или, если кружки в сборке есть, переключает кнопку на видеокружок (C-0054).
  * Зачем: голосовые «как в WhatsApp» (ADR-0037 iOS); запись начинается с касания (ERR-0237 iOS), а не после жеста; звук
  * разговора и звонка не трогается — во время них записи нет (`chat_voice_busy`).
  * Связи: ChatContext, VoiceRecorder, AttachmentPreparer, MessagesService; пользуется ChatViewModel; аналог на iOS —
@@ -62,7 +62,8 @@ public class ChatVoice internal constructor(private val ctx: ChatContext) {
         val record = ctx.deps.recorder.stop()
         ctx.update { it.copy(voiceLocked = false) }
         if (record == null) {
-            ctx.notice(UiText.Res(R.string.chat_voice_record))
+            // Короткое касание переключает кнопку на кружок, если кружки в этой сборке есть (C-0054).
+            if (ctx.deps.videoNotes == null) ctx.notice(UiText.Res(R.string.chat_voice_record)) else switchMode()
             return
         }
         ctx.scope.launch {
@@ -104,5 +105,13 @@ public class ChatVoice internal constructor(private val ctx: ChatContext) {
     /** Микрофон запрещён: уведомление с кнопкой настроек. */
     private fun micDenied() {
         ctx.notice(UiText.Res(R.string.chat_voice_micDenied), opensSettings = true)
+    }
+
+    /** Короткое касание: кнопка меняет режим — голосовое или кружок (последний выбор запоминается, C-0054). */
+    private fun switchMode() {
+        // Новый режим: кружок, если был голос, и наоборот.
+        val video = !ctx.deps.chatPrefs.prefs.value.videoNoteMode
+        ctx.deps.chatPrefs.setVideoNoteMode(video)
+        ctx.notice(UiText.Res(if (video) R.string.chat_videoNote_record else R.string.chat_voice_record))
     }
 }

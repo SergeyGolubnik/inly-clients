@@ -38,6 +38,9 @@ public sealed interface ChatRequest {
     /** Спросить разрешение на микрофон. */
     public data object RecordPermission : ChatRequest
 
+    /** Спросить разрешения на камеру и микрофон разом: без обоих кружок не запишется (C-0054). */
+    public data object VideoNotePermission : ChatRequest
+
     /** Открыть системные настройки приложения. */
     public data object OpenSettings : ChatRequest
 

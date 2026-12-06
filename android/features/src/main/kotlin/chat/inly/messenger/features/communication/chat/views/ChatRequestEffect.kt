@@ -3,8 +3,8 @@
  * Inly Android · Features · Общение · Чат · Вид
  *
  * Что делает: выполняет просьбы ViewModel к системе: выбор фото и видео (Photo Picker, без разрешений на всё
- * хранилище), снимок камеры в файл через FileProvider, выбор документа, разрешение на микрофон, настройки
- * приложения, буфер обмена, открытие документа другим приложением.
+ * хранилище), снимок камеры в файл через FileProvider, выбор документа, разрешение на микрофон, разрешения на камеру
+ * и микрофон разом для кружка (C-0054), настройки приложения, буфер обмена, открытие документа другим приложением.
  * Зачем: окна системы открывает только экран; ViewModel об Android не знает и ждёт итог в ChatRequestResults.
  * Связи: ChatRequest, ChatRequestResults; манифест — FileProvider `${applicationId}.fileprovider`
  * (res/xml/file_paths.xml).
@@ -71,6 +71,11 @@ internal fun ChatRequestEffect(request: ChatRequest?, results: ChatRequestResult
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         results.onMicrophone(granted)
     }
+    // Камера и микрофон разом: кружок без обоих не запишется (C-0054).
+    val videoNotePermissions =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            results.onVideoNotePermission(granted.values.all { it })
+        }
     LaunchedEffect(request) {
         when (request) {
             null -> return@LaunchedEffect
@@ -81,6 +86,9 @@ internal fun ChatRequestEffect(request: ChatRequest?, results: ChatRequestResult
             }
             ChatRequest.PickDocument -> document.launch(arrayOf("*/*"))
             ChatRequest.RecordPermission -> microphone.launch(Manifest.permission.RECORD_AUDIO)
+            ChatRequest.VideoNotePermission -> videoNotePermissions.launch(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
+            )
             else -> runSystemRequest(context, request, results)
         }
         results.onHandled()

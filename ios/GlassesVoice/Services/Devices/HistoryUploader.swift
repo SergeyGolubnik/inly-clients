@@ -148,8 +148,11 @@ enum HistoryUploader {
             object["link_preview"] = json
         }
         if let a = message.attachment {
-            object["attachment"] = ["kind": a.kind.rawValue, "mime": a.mime, "size": a.size, "name": a.name ?? NSNull(),
-                                    "duration_ms": a.durationMs ?? NSNull(), "width": a.width ?? NSNull(), "height": a.height ?? NSNull()]
+            var file: [String: Any] = ["kind": a.kind.rawValue, "mime": a.mime, "size": a.size, "name": a.name ?? NSNull(),
+                                       "duration_ms": a.durationMs ?? NSNull(), "width": a.width ?? NSNull(), "height": a.height ?? NSNull()]
+            // Кружок (C-0054) — `video_note`, у остальных поля нет.
+            if a.videoNote == true { file["video_note"] = true }
+            object["attachment"] = file
         }
         return object
     }

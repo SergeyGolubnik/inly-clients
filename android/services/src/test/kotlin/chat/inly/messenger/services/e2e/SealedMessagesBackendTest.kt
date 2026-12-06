@@ -195,6 +195,53 @@ class SealedMessagesBackendTest {
         assertTrue(SealedAttachmentsBackend(bobFiles, bob, bobKeys).download(slot.id) is BackendResult.Failure)
     }
 
+    @Test
+    fun `кружок — vn едет в конверте, получатель видит квадратное видео кружком`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", "bob", all)) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        assertTrue(bob.ready())
+        val aliceKeys = AttachmentKeys(Memory())
+        val server = FakeAttachmentsBackend(partBytes = 768 * 1024)
+        val note = ChatAttachment(
+            kind = AttachmentKind.VIDEO,
+            mime = "video/mp4",
+            size = 1000,
+            durationMs = 3000,
+            width = 400,
+            height = 400,
+            videoNote = true,
+        )
+        val sealedFiles = SealedAttachmentsBackend(server, alice, aliceKeys)
+        val slot = (sealedFiles.create(AttachmentUpload("c-bob", note)) as BackendResult.Success).value
+        val aliceServer = FakeMessagesBackend()
+        val sent = OutgoingMessage("k1", "c-bob", "", null, null, false, slot.id, videoNote = true)
+        SealedMessagesBackend(aliceServer, alice, aliceKeys).send(sent)
+        val envelope = checkNotNull(aliceServer.sent.single().envelopes).single()
+
+        // Сервер видит обычное видео; квадрат — кружок.
+        val seen = ChatAttachment(
+            kind = AttachmentKind.VIDEO,
+            mime = "application/octet-stream",
+            size = 1048,
+            width = 400,
+            height = 400,
+            serverId = slot.id,
+        )
+        val incoming = item("m1", EnvelopeInDto(envelope.type, envelope.body, 1)).copy(attachment = seen)
+        val bobServer = FakeMessagesBackend()
+        bobServer.pages += MessageFeedPage(listOf(incoming), 1, false)
+        val page = SealedMessagesBackend(bobServer, bob, AttachmentKeys(Memory())).feed(0, 50)
+        val got = (page as BackendResult.Success).value
+        assertTrue(checkNotNull(got.items.single().attachment).videoNote)
+
+        // Кружком показывается только квадратное видео (e2e.md § «Видеокружок»).
+        val wide = ChatAttachment(kind = AttachmentKind.VIDEO, mime = "video/mp4", size = 1, width = 400, height = 300)
+        val photo = wide.copy(kind = AttachmentKind.IMAGE, mime = "image/jpeg", height = 400)
+        assertTrue(!wide.isSquareVideo)
+        assertTrue(!photo.isSquareVideo)
+    }
+
     private companion object {
         const val LOTS = 100
     }

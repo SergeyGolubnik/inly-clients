@@ -98,6 +98,21 @@ struct AttachmentPreparer {
         return ChatAttachment(kind: .voice, mime: "audio/mp4", size: size, durationMs: durationMs, localFile: name)
     }
 
+    /// Видеокружок (C-0054, ADR-074) из записи (уже квадрат 400 px, VideoNoteRecorder) → копия в папке с признаком кружка;
+    /// запись удаляется.
+    func videoNote(_ source: URL, durationMs: Int) async throws -> ChatAttachment {
+        defer { try? FileManager.default.removeItem(at: source) }
+        let size = (try? FileManager.default.attributesOfItem(atPath: source.path)[.size] as? Int) ?? 0
+        guard size > 0 else { throw AttachmentPrepareError.unreadable }
+        guard size <= maxBytes else { throw AttachmentPrepareError.tooLarge(maxBytes) }
+        let dimensions = try? await Self.dimensions(of: AVURLAsset(url: source))
+        let side = VideoNoteRecorder.side
+        let name = try files.copy(from: source)
+        return ChatAttachment(kind: .video, mime: "video/mp4", size: size, durationMs: durationMs,
+                              width: dimensions.map { Int($0.width) } ?? side,
+                              height: dimensions.map { Int($0.height) } ?? side, localFile: name, videoNote: true)
+    }
+
     /// Уменьшенная копия: большая сторона не больше `maxSide` px (меньшее — как есть).
     static func scaled(_ image: UIImage, maxSide: CGFloat) -> UIImage {
         // Размер в пикселях.

@@ -679,6 +679,7 @@ internal data class HistoryAttachment(
     @SerialName("duration_ms") val durationMs: Int? = null,
     val width: Int? = null,
     val height: Int? = null,
+    @SerialName("video_note") val videoNote: Boolean? = null,
 ) {
     fun toModel(): ChatAttachment? {
         val kind = AttachmentKind.entries.firstOrNull { it.wire == kind } ?: return null
@@ -689,7 +690,8 @@ internal data class HistoryAttachment(
             name = name,
             durationMs = durationMs,
             width = width,
-            height = height
+            height = height,
+            videoNote = videoNote == true,
         )
     }
 
@@ -702,6 +704,7 @@ internal data class HistoryAttachment(
             durationMs = attachment.durationMs,
             width = attachment.width,
             height = attachment.height,
+            videoNote = attachment.videoNote.takeIf { it },
         )
     }
 }

@@ -4,9 +4,11 @@
  *
  * Что делает: рисует одно сообщение ленты: имя отправителя группы, пузырь кита с цитатой, вложением, статусом,
  * подсветкой упоминаний (C-0052), карточкой превью ссылки (C-0053) и реакцией, сводку реакций участников группы;
- * долгое касание открывает меню с реакциями и действиями по правам сообщения.
+ * видеокружок (C-0054) — кругом без фона пузыря, со временем и галочками под ним; долгое касание открывает меню
+ * с реакциями и действиями по правам сообщения.
  * Зачем: строка сообщения знает только свои данные и набор действий; лента и ViewModel ей не нужны.
- * Связи: ChatMessageRow, ChatMessageActions, ThumbnailDecoder; кит — InlyMessageBubble, InlyMessageMenu.
+ * Связи: ChatMessageRow, ChatMessageActions, ThumbnailDecoder; кит — InlyMessageBubble, InlyVideoNoteBubble,
+ * InlyMessageMenu.
  */
 
 package chat.inly.messenger.features.communication.chat.views
@@ -52,13 +54,19 @@ import chat.inly.messenger.designsystem.components.communication.InlyAttachmentM
 import chat.inly.messenger.designsystem.components.communication.InlyAttachmentState
 import chat.inly.messenger.designsystem.components.communication.InlyMessageBubble
 import chat.inly.messenger.designsystem.components.communication.InlyMessageMenu
+import chat.inly.messenger.designsystem.components.communication.InlyMessageStatus
+import chat.inly.messenger.designsystem.components.communication.InlyVideoNoteBubble
+import chat.inly.messenger.designsystem.components.content.InlyIconImage
 import chat.inly.messenger.designsystem.components.controls.InlyMenuItem
 import chat.inly.messenger.designsystem.components.labels.InlyChip
+import chat.inly.messenger.designsystem.components.text.InlyHintKind
+import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlyOpacity
 import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
@@ -104,31 +112,44 @@ internal fun ChatBubbleItem(
         // Своё — у правого края, чужое — у левого: туда же ложатся имя отправителя и сводка реакций.
         Column(horizontalAlignment = if (row.isMine) Alignment.End else Alignment.Start) {
             row.senderName?.let { name -> SenderName(name.resolve()) }
-            InlyMessageBubble(
-                text = text,
-                meta = row.meta.resolve(),
-                isMine = row.isMine,
-                showsTail = row.showsTail,
-                status = row.status,
-                statusLabel = row.statusLabel?.resolve(),
-                header = row.header?.resolve(),
-                quoteTitle = row.quoteTitle?.resolve(),
-                quoteText = row.quoteText?.resolve(),
-                onQuoteClick = if (row.replyToId != null) ({ actions.onQuote(row) }) else null,
-                reaction = row.reaction,
-                footnote = row.footnote?.resolve(),
-                footnoteIsError = row.footnoteIsError,
-                onFootnoteClick = if (row.canRetry) ({ actions.onRetry(row) }) else null,
-                highlighted = row.highlighted,
-                attachment = row.attachment?.let { rememberAttachmentModel(row, it, playback, fileOf) },
-                onAttachmentClick = { actions.onAttachment(row) },
-                onVoicePlay = { actions.onAttachment(row) },
-                onVoiceSpeed = actions.onVoiceSpeed,
-                markdown = row.rendersMarkdown,
-                onLongClick = { menuOpen = true },
-                annotatedText = annotated,
-                linkPreview = { LinkPreviewSlot(row, fileOf) },
-            )
+            // Видеокружок (C-0054): круг без фона пузыря вместо плитки видео.
+            val note = row.attachment?.takeIf { it.videoNote }
+            if (note != null) {
+                VideoNoteItem(
+                    row = row,
+                    attachment = note,
+                    fileOf = fileOf,
+                    onDownload = { actions.onAttachment(row) },
+                    onRetry = if (row.canRetry) ({ actions.onRetry(row) }) else null,
+                    onLongClick = { menuOpen = true },
+                )
+            } else {
+                InlyMessageBubble(
+                    text = text,
+                    meta = row.meta.resolve(),
+                    isMine = row.isMine,
+                    showsTail = row.showsTail,
+                    status = row.status,
+                    statusLabel = row.statusLabel?.resolve(),
+                    header = row.header?.resolve(),
+                    quoteTitle = row.quoteTitle?.resolve(),
+                    quoteText = row.quoteText?.resolve(),
+                    onQuoteClick = if (row.replyToId != null) ({ actions.onQuote(row) }) else null,
+                    reaction = row.reaction,
+                    footnote = row.footnote?.resolve(),
+                    footnoteIsError = row.footnoteIsError,
+                    onFootnoteClick = if (row.canRetry) ({ actions.onRetry(row) }) else null,
+                    highlighted = row.highlighted,
+                    attachment = row.attachment?.let { rememberAttachmentModel(row, it, playback, fileOf) },
+                    onAttachmentClick = { actions.onAttachment(row) },
+                    onVoicePlay = { actions.onAttachment(row) },
+                    onVoiceSpeed = actions.onVoiceSpeed,
+                    markdown = row.rendersMarkdown,
+                    onLongClick = { menuOpen = true },
+                    annotatedText = annotated,
+                    linkPreview = { LinkPreviewSlot(row, fileOf) },
+                )
+            }
             if (row.reactions.isNotEmpty()) ReactionChips(row.reactions)
         }
         InlyMessageMenu(
@@ -143,6 +164,87 @@ internal fun ChatBubbleItem(
             items = rowMenu(row, actions) { menuOpen = false },
         )
     }
+}
+
+/**
+ * Видеокружок в ленте (C-0054): круг без фона пузыря; «Переслано» — над ним, время и галочки — мелким текстом под
+ * ним, как у фото без подписи; подпись ошибки отправки — тоже под кругом. Меню открывается долгим касанием круга.
+ */
+@Composable
+private fun VideoNoteItem(
+    row: ChatMessageRow,
+    attachment: ChatAttachmentUi,
+    fileOf: (String) -> File?,
+    onDownload: () -> Unit,
+    onRetry: (() -> Unit)?,
+    onLongClick: () -> Unit,
+) {
+    // Файл кружка на телефоне: тем же способом, что и для открытия видео.
+    val file = attachment.localFile?.let(fileOf)?.takeIf(File::exists)
+    // Первый кадр — как у видео в пузыре.
+    val thumbnail = rememberThumbnail(attachment, fileOf)
+    // Во всю ширину ленты: своё — у правого края (InlyMessageBubble делает так же сам).
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (row.isMine) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+    ) {
+        // «Переслано» над кругом, как у остальных пузырей.
+        row.header?.let { label -> InlyHintText(text = label.resolve()) }
+        InlyVideoNoteBubble(
+            file = file,
+            thumbnail = thumbnail,
+            state = attachment.state,
+            duration = attachment.durationMs?.let(ChatFormat::duration).orEmpty(),
+            playLabel = stringResource(R.string.chat_videoNote_play),
+            pauseLabel = stringResource(R.string.chat_videoNote_pause),
+            onDownload = onDownload,
+            onLongClick = onLongClick,
+        )
+        VideoNoteMeta(row)
+        // Подпись ошибки отправки: касание повторяет отправку.
+        row.footnote?.let { note ->
+            InlyText(
+                text = note.resolve(),
+                modifier = if (onRetry == null) Modifier else Modifier.clickable(onClick = onRetry),
+                style = InlyTheme.typography.caption,
+                color = if (row.footnoteIsError) InlyTheme.colors.warning else InlyTheme.colors.textSecondary,
+            )
+        }
+    }
+}
+
+/** Время и галочки доставки под кружком: мелким текстом, как у фото без подписи. */
+@Composable
+private fun VideoNoteMeta(row: ChatMessageRow) {
+    Row(
+        modifier = Modifier.padding(top = InlySpacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InlyHintText(text = row.meta.resolve(), kind = InlyHintKind.META)
+        videoNoteStatusIcon(row.status)?.let { icon ->
+            InlyIconImage(
+                icon = icon,
+                contentDescription = row.statusLabel?.resolve(),
+                tint = when (row.status) {
+                    InlyMessageStatus.READ -> InlyTheme.colors.accent
+                    InlyMessageStatus.FAILED -> InlyTheme.colors.warning
+                    else -> InlyTheme.colors.textSecondary
+                },
+                size = InlySize.iconSmall,
+            )
+        }
+    }
+}
+
+/** Значок галочек под кружком; у чужого сообщения его нет. */
+private fun videoNoteStatusIcon(status: InlyMessageStatus): InlyIcon? = when (status) {
+    InlyMessageStatus.NONE -> null
+    InlyMessageStatus.SENDING -> InlyIcon.RETENTION
+    InlyMessageStatus.SENT -> InlyIcon.MESSAGE_SENT
+    InlyMessageStatus.DELIVERED, InlyMessageStatus.READ -> InlyIcon.MESSAGE_DELIVERED
+    InlyMessageStatus.FAILED -> InlyIcon.ERROR_CIRCLE
 }
 
 /** Быстрые реакции меню. */

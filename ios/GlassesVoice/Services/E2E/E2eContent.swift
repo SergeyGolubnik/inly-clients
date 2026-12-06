@@ -26,6 +26,8 @@ struct E2eContent: Codable, Equatable {
     var mentions: [ChatMention]?
     /// Превью ссылки (`lp`, C-0053, ADR-073).
     var linkPreview: LinkPreview?
+    /// Видеокружок (`vn`, C-0054, ADR-074): вложение — квадратное видео, показывается кругом.
+    var videoNote: Bool?
 
     /// Имена полей протокола (`g`, `n` — groups.md).
     enum CodingKeys: String, CodingKey {
@@ -39,17 +41,20 @@ struct E2eContent: Codable, Equatable {
         case mentions = "m"
         /// Превью ссылки — `lp`.
         case linkPreview = "lp"
+        /// Видеокружок — `vn`.
+        case videoNote = "vn"
     }
 
     /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
     init(text: String? = nil, attachment: E2eAttachmentKey? = nil, group: String? = nil, name: String? = nil,
-         mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil) {
+         mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
         self.name = name
         self.mentions = mentions?.isEmpty == true ? nil : mentions
         self.linkPreview = linkPreview
+        self.videoNote = videoNote
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -64,5 +69,6 @@ struct E2eContent: Codable, Equatable {
         mentions = try? box.decodeIfPresent([ChatMention].self, forKey: .mentions)
         // Кривое превью тоже не роняет сообщение.
         linkPreview = try? box.decodeIfPresent(LinkPreview.self, forKey: .linkPreview)
+        videoNote = try? box.decodeIfPresent(Bool.self, forKey: .videoNote)
     }
 }

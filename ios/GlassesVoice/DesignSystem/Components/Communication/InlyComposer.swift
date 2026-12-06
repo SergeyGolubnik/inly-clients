@@ -3,8 +3,9 @@
 //  Inly · Дизайн-система · Общение
 //
 //  Что делает: нижняя панель чата — «скрепка» (вложения), многострочное поле (растёт до нескольких строк), кнопка
-//  «Отправить», а при пустом поле — микрофон голосового: удержать — запись, влево — отмена, вверх — «замок», отпустить —
-//  отправить (Ф9b). Над полем — необязательная полоска «Ответ <имени>» / «Изменение сообщения» с цитатой и крестиком.
+//  «Отправить», а при пустом поле — кнопка записи: микрофон голосового или камера видеокружка (C-0054); удержать —
+//  запись, влево — отмена, вверх — «замок», отпустить — отправить (Ф9b). Над полем — необязательная полоска
+//  «Ответ <имени>» / «Изменение сообщения» с цитатой и крестиком.
 //  Зачем: 2.0-B, Ф9 (владелец 12.10: чат «как в WhatsApp»); тексты и подписи VoiceOver приходят готовыми (ADR-0009).
 //  Связи: ContactChatScreen (композер чата), CallChatSheet (чат с гостем), InlyVoiceControl, InlyIconButton, InlyColor,
 //  InlySymbol.
@@ -144,9 +145,10 @@ struct InlyComposer: View {
         .accessibilityLabel(label)
     }
 
-    /// Микрофон: удержать — запись, влево — отмена, вверх — замок, отпустить — отправить.
+    /// Кнопка записи: микрофон голосового или камера видеокружка (C-0054); удержать — запись, влево — отмена,
+    /// вверх — замок, отпустить — отправить.
     private func micButton(_ voice: InlyVoiceControl) -> some View {
-        Image(sova: InlySymbol.voiceRecord)
+        Image(sova: voice.videoMode ? InlySymbol.video : InlySymbol.voiceRecord)
             .inlyFont(.headline)
             .foregroundStyle(InlyColor.onAccent)
             .frame(width: InlySize.avatar, height: InlySize.avatar)
@@ -182,7 +184,7 @@ struct InlyComposer: View {
                     }
             )
             .accessibilityElement()
-            .accessibilityLabel(voice.recordLabel)
+            .accessibilityLabel(recordLabel(voice))
             .accessibilityAddTraits(.isButton)
             // VoiceOver не удерживает: двойное касание — запись с «замком», дальше — «Отправить» или корзина.
             .accessibilityAction {
@@ -190,6 +192,11 @@ struct InlyComposer: View {
                 voice.onLock()
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: voice.isRecording)
+    }
+
+    /// Подпись кнопки записи для VoiceOver: что записывает и как переключить режим (C-0054).
+    private func recordLabel(_ voice: InlyVoiceControl) -> String {
+        [voice.recordLabel, voice.modeLabel].filter { !$0.isEmpty }.joined(separator: ". ")
     }
 
     /// Строка записи вместо поля: без замка — время и «влево — отмена», с замком — корзина и время.

@@ -20,6 +20,7 @@ import java.io.File
  * @property onMedia выбрано или снято фото или видео: адрес `content://` и признак видео.
  * @property onDocument выбран документ: адрес `content://`.
  * @property onMicrophone микрофон выдан или нет.
+ * @property onVideoNotePermission камера и микрофон для кружка выданы оба или нет (C-0054).
  * @property onCameraDenied камера не выдана.
  * @property onHandled просьба экрану выполнена.
  * @property fileOf файл вложения по имени в папке вложений.
@@ -29,6 +30,7 @@ internal class ChatRequestResults(
     val onMedia: (String, Boolean) -> Unit = { _, _ -> },
     val onDocument: (String) -> Unit = {},
     val onMicrophone: (Boolean) -> Unit = {},
+    val onVideoNotePermission: (Boolean) -> Unit = {},
     val onCameraDenied: () -> Unit = {},
     val onHandled: () -> Unit = {},
     val fileOf: (String) -> File? = { null },
@@ -40,6 +42,7 @@ internal class ChatRequestResults(
             onMedia = model.attachments::onMediaPicked,
             onDocument = model.attachments::onDocumentPicked,
             onMicrophone = model.voice::onPermissionResult,
+            onVideoNotePermission = model.videoNote::onPermissionResult,
             onCameraDenied = model.attachments::onCameraDenied,
             onHandled = model.search::onRequestHandled,
             fileOf = model::fileOf,

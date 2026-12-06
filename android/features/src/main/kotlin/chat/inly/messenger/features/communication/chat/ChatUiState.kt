@@ -3,8 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: состояние экрана чата: шапка (имя, фото, «печатает…»/«в сети»/«Говорит на…»), лента, закреп, поиск,
- * композер (текст, ответ/изменение, голосовое), почему писать нельзя, уведомление, окна (удалить, пожаловаться,
- * переслать, отправить вложение, просмотр), просьба к экрану и прокрутка.
+ * композер (текст, ответ/изменение, голосовое или видеокружок), почему писать нельзя, уведомление, окна (удалить,
+ * пожаловаться, переслать, отправить вложение, просмотр), просьба к экрану и прокрутка.
  * Зачем: экран и превью читают одно значение; вложенные типы лежат внутри, потому что нужны только этому состоянию.
  * Связи: строит ChatStateBuilder; читает ChatScreen; аналог на iOS — вычисляемые свойства ContactChatViewModel.
  */
@@ -48,6 +48,7 @@ import kotlinx.collections.immutable.persistentListOf
  * @property playback проигрывание голосового.
  * @property hidesComposer композера нет: меня удалили из группы, история только для чтения.
  * @property linkPreviewBar плашка превью ссылки над полем ввода (C-0053); `null` — плашки нет.
+ * @property videoNote круг предпросмотра записи видеокружка (C-0054); `null` — круга нет.
  */
 @Immutable
 public data class ChatUiState(
@@ -73,6 +74,7 @@ public data class ChatUiState(
     val playback: VoicePlayback = VoicePlayback(),
     val hidesComposer: Boolean = false,
     val linkPreviewBar: LinkPreviewBar? = null,
+    val videoNote: VideoNote? = null,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -136,14 +138,29 @@ public data class ChatUiState(
     public data class MentionSuggestion(val memberId: String, val name: String)
 
     /**
-     * Запись голосового.
+     * Запись голосового или видеокружка (C-0054).
      *
      * @property isRecording идёт запись.
      * @property isLocked запись закреплена «замком».
      * @property elapsed сколько записано («0:07»).
+     * @property videoMode кнопка записи пишет видеокружок, а не голосовое.
      */
     @Immutable
-    public data class Voice(val isRecording: Boolean = false, val isLocked: Boolean = false, val elapsed: String = "")
+    public data class Voice(
+        val isRecording: Boolean = false,
+        val isLocked: Boolean = false,
+        val elapsed: String = "",
+        val videoMode: Boolean = false,
+    )
+
+    /**
+     * Круг предпросмотра записи видеокружка (C-0054).
+     *
+     * @property progress сколько записано до предела записи, 0…1: кольцо вокруг круга.
+     * @property elapsed сколько записано («0:07»).
+     */
+    @Immutable
+    public data class VideoNote(val progress: Float, val elapsed: String)
 
     /**
      * Вопрос «Удалить сообщение?».

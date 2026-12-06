@@ -3,8 +3,9 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: экран чата с контактом «как в WhatsApp»: шапка («печатает…», «в сети», «Говорит на …»), лента с днями и
- * «Новые сообщения», закреп, поиск, композер с ответом, изменением и голосовым, вложения, меню сообщения. Тем же
- * экраном открывается чат группы (ключ `g:<id>`): шапка группы и её участники приходят из каталога групп.
+ * «Новые сообщения», закреп, поиск, композер с ответом, изменением, голосовым и видеокружком (C-0054), вложения, меню
+ * сообщения. Тем же экраном открывается чат группы (ключ `g:<id>`): шапка группы и её участники приходят из каталога
+ * групп.
  * Состояние собирает ChatStateBuilder из сервисов и локальных значений; действия делят контроллеры.
  * Зачем: владелец 12.10 — сначала контакт, в нём всё. Открытый чат помечает входящие прочитанными, черновик
  * переживает выход.
@@ -21,6 +22,7 @@ import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.messages.videonote.VideoNoteRecordingState
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,6 +74,9 @@ public class ChatViewModel(
     /** Запись и проигрывание голосовых. */
     public val voice: ChatVoice = ChatVoice(ctx)
 
+    /** Запись видеокружков (C-0054): круг предпросмотра и отправка. */
+    public val videoNote: ChatVideoNote = ChatVideoNote(ctx)
+
     /** Вложения. */
     public val attachments: ChatAttachments = ChatAttachments(ctx, voice)
 
@@ -98,6 +103,10 @@ public class ChatViewModel(
     /** Последнее известное название группы: каталог убрал группу — шапка не становится «Контакт Inly» (C-0066). */
     private var groupTitle: String? = null
 
+    /** Запись кружка: записи нет в этой сборке — пустое состояние. */
+    private val videoNoteState: Flow<VideoNoteRecordingState> =
+        deps.videoNotes?.state ?: flowOf(VideoNoteRecordingState())
+
     /** Всё, из чего строится состояние, кроме записи, проигрывания и фото. */
     private val sources: Flow<ChatInputs> = combine(
         deps.communication.state,
@@ -108,6 +117,9 @@ public class ChatViewModel(
     ) { contacts, labels, messages, prefs, state ->
         ChatInputs(contacts, labels, messages, prefs, state, VoiceRecordingState(), VoicePlayback())
     }.combine(group) { inputs, entry -> inputs.copy(group = entry, groupTitle = groupTitle) }
+        .combine(videoNoteState) { inputs, note ->
+            inputs.copy(videoNoteRecording = note, videoNotesAvailable = deps.videoNotes != null)
+        }
 
     /** Состояние чата. */
     public val uiState: StateFlow<ChatUiState> = combine(
@@ -126,6 +138,19 @@ public class ChatViewModel(
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
+
+    // Запись кружка дошла до предела записи: она уходит сама, один раз — дальше ChatVideoNote.onFinish держит
+    // повторный вызов при себе (C-0054).
+    init {
+        viewModelScope.launch {
+            videoNoteState.collect { note ->
+                if (note.limitReached && local.value.videoNoteActive) videoNote.onFinish()
+            }
+        }
+    }
+
+    /** Кнопка записи пишет кружок, а не голосовое: так запомнил человек (C-0054). */
+    public fun isVideoNoteMode(): Boolean = deps.videoNotes != null && deps.chatPrefs.prefs.value.videoNoteMode
 
     /** Экран появился: «Новые сообщения», черновик, чат открыт (входящие прочитаны), свежие контакты и лента. */
     public fun onAppear() {
@@ -147,6 +172,7 @@ public class ChatViewModel(
     /** Экран ушёл: запись отменена, проигрывание остановлено, чат закрыт, черновик сохранён. */
     public fun onDisappear() {
         if (deps.recorder.state.value.isRecording) voice.onCancel()
+        if (local.value.videoNoteActive) videoNote.onCancel()
         deps.player.stop()
         deps.messages.openChat(null)
         if (local.value.editingId == null) deps.chatPrefs.setDraft(contactId, local.value.composerText)

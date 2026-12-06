@@ -56,6 +56,36 @@ class HistoryTransferTest {
         assertEquals(preview, json.decodeFromString(HistoryMessage.serializer(), encoded).toModel("c1")?.linkPreview)
     }
 
+    /** Кружок (C-0054) переносится признаком `video_note` у вложения; у обычного видео поля нет. */
+    @Test
+    fun videoNoteSurvivesPackage() {
+        val note = ChatAttachment(
+            kind = AttachmentKind.VIDEO,
+            mime = "video/mp4",
+            size = 9,
+            width = 400,
+            height = 400,
+            videoNote = true,
+        )
+        val message = ChatMessage(
+            id = "m1",
+            clientId = null,
+            contactId = "c1",
+            outgoing = true,
+            text = null,
+            createdAt = 1,
+            attachment = note,
+        )
+        val json = kotlinx.serialization.json.Json { explicitNulls = false }
+        val encoded = json.encodeToString(HistoryMessage.serializer(), HistoryMessage.of(message))
+        assertEquals(true, encoded.contains("\"video_note\":true"))
+        val decoded = json.decodeFromString(HistoryMessage.serializer(), encoded).toModel("c1")
+        assertEquals(true, decoded?.attachment?.videoNote)
+        val video = message.copy(attachment = note.copy(videoNote = false))
+        val plain = json.encodeToString(HistoryMessage.serializer(), HistoryMessage.of(video))
+        assertEquals(false, plain.contains("video_note"))
+    }
+
     @Test
     fun packageRoundTrip() {
         // Дано: чат с текстом, своим фото и неотправленным; файл фото на телефоне.

@@ -13,6 +13,7 @@ package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.BackendError
@@ -70,6 +71,7 @@ internal class SealedMessagesBackend(
                 n = myName(),
                 m = marks,
                 lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
+                vn = videoNote(message, attachment),
             )
             val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
             if (result is BackendResult.Success) {
@@ -81,6 +83,7 @@ internal class SealedMessagesBackend(
             text = text,
             attachment = attachment,
             lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
+            vn = videoNote(message, attachment),
         )
         val result = withEnvelopes(message.contactId, content) { envelopes ->
             if (envelopes == null) inner.send(message) else inner.send(message.copy(envelopes = envelopes))
@@ -229,8 +232,7 @@ internal class SealedMessagesBackend(
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }
-        val attachment = key?.let { k -> item.attachment?.copy(mime = k.mime, name = k.name, size = k.size) }
-            ?: item.attachment
+        val attachment = openedAttachment(item.attachment, key, content.vn == true)
         val marks = content.m.orEmpty().map { it.model() }
         val mentions = if (groupId == null) emptyList() else ChatMention.valid(content.text, marks)
         return item.copy(
@@ -242,6 +244,16 @@ internal class SealedMessagesBackend(
             linkPreview = content.lp?.received(content.text, attachment != null),
         )
     }
+
+    /** Вложение после расшифровки: тип, имя и размер из ключа [key]; [note] у квадратного видео — кружок (C-0054). */
+    private fun openedAttachment(seen: ChatAttachment?, key: AttachmentKey?, note: Boolean): ChatAttachment? {
+        val real = key?.let { k -> seen?.copy(mime = k.mime, name = k.name, size = k.size) } ?: seen
+        return if (note && real != null && real.isSquareVideo) real.copy(videoNote = true) else real
+    }
+
+    /** `vn` отправляемого: только если уходит шифрованное вложение-кружок (e2e.md § «Видеокружок»). */
+    private fun videoNote(message: OutgoingMessage, attachment: AttachmentKey?): Boolean? =
+        true.takeIf { message.videoNote && attachment != null }
 
     /** Значения обёртки. */
     internal companion object {
@@ -277,6 +289,7 @@ internal class SealedMessagesBackend(
  * @property n группа: имя отправителя (для тех, у кого он не в контактах).
  * @property m группа: упоминания участников (C-0052).
  * @property lp превью ссылки (C-0053, ADR-073).
+ * @property vn видеокружок (C-0054, ADR-074): вложение — квадратное видео, показывается кругом.
  */
 @Serializable
 internal data class E2eContent(
@@ -287,6 +300,7 @@ internal data class E2eContent(
     val n: String? = null,
     val m: List<MentionDto>? = null,
     val lp: LinkPreviewDto? = null,
+    val vn: Boolean? = null,
 )
 
 /**

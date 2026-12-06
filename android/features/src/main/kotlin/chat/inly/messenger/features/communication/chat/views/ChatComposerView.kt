@@ -2,12 +2,12 @@
  * ChatComposerView.kt
  * Inly Android · Features · Общение · Чат · Вид
  *
- * Что делает: нижняя часть чата: уведомление над полем (с кнопкой «Открыть настройки» или «Баланс»), плашка превью
- * ссылки, подсказки «@» в группе, поле ввода кита со скрепкой и записью голосового; у недоступного собеседника
- * вместо поля — причина.
- * Зачем: собирает поле из кита по ChatUiState; разрешение на микрофон проверяет здесь, а решает ViewModel.
- * Связи: ChatUiState, ChatComposerActions, ThumbnailDecoder; кит — InlyComposer, InlyVoiceControl, InlyInlineBanner,
- * InlyCard, InlyProgressIndicator, InlyIconButton.
+ * Что делает: нижняя часть чата: круг предпросмотра записи видеокружка (C-0054), уведомление над полем (с кнопкой
+ * «Открыть настройки» или «Баланс»), плашка превью ссылки, подсказки «@» в группе, поле ввода кита со скрепкой и
+ * записью голосового или кружка; у недоступного собеседника вместо поля — причина.
+ * Зачем: собирает поле из кита по ChatUiState; разрешения на микрофон и камеру проверяет здесь, а решает ViewModel.
+ * Связи: ChatUiState, ChatComposerActions, ThumbnailDecoder; кит — InlyComposer, InlyVoiceControl,
+ * InlyVideoNoteRecorderView, InlyInlineBanner, InlyCard, InlyProgressIndicator, InlyIconButton.
  */
 
 package chat.inly.messenger.features.communication.chat.views
@@ -40,6 +40,7 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButtonStyle
 import chat.inly.messenger.designsystem.components.communication.InlyComposer
+import chat.inly.messenger.designsystem.components.communication.InlyVideoNoteRecorderView
 import chat.inly.messenger.designsystem.components.communication.InlyVoiceControl
 import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.content.InlyContactRow
@@ -60,6 +61,7 @@ import chat.inly.messenger.features.communication.chat.ChatUiState
 import chat.inly.messenger.features.communication.chat.model.ChatNotice
 import chat.inly.messenger.features.communication.presentation.initialsOf
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
+import chat.inly.messenger.services.messages.videonote.AndroidVideoNoteHost
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +72,8 @@ import java.io.File
 @Composable
 internal fun ChatComposerView(state: ChatUiState, actions: ChatComposerActions, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth()) {
+        // Круг записи кружка: над всем остальным, по центру.
+        state.videoNote?.let { note -> VideoNotePreview(note, actions) }
         state.notice?.let { notice -> NoticeBanner(notice, actions) }
         if (state.canWrite) {
             state.linkPreviewBar?.let { bar -> LinkPreviewBar(bar, actions) }
@@ -81,6 +85,19 @@ internal fun ChatComposerView(state: ChatUiState, actions: ChatComposerActions, 
             }
         }
     }
+}
+
+/** Круг предпросмотра записи кружка (C-0054): кадр камеры, кольцо до предела и кнопка смены камеры. */
+@Composable
+private fun VideoNotePreview(note: ChatUiState.VideoNote, actions: ChatComposerActions) {
+    InlyVideoNoteRecorderView(
+        progress = note.progress,
+        elapsed = note.elapsed,
+        flipLabel = stringResource(R.string.chat_videoNote_flipCamera),
+        onFlip = actions.onVideoNoteFlip,
+        onHost = { owner, surface -> actions.onVideoNoteHost(AndroidVideoNoteHost(owner, surface)) },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Подсказки «@»: участники группы над полем; касание вставляет «@Имя » (C-0052). Пусто — списка нет. */
@@ -214,11 +231,10 @@ private fun NoticeBanner(notice: ChatNotice, actions: ChatComposerActions) {
     )
 }
 
-/** Поле ввода кита со скрепкой и записью голосового. */
+/** Поле ввода кита со скрепкой и записью голосового или кружка. */
 @Composable
 private fun Composer(state: ChatUiState, actions: ChatComposerActions) {
-    // Микрофон выдан ли на момент касания.
-    val context = LocalContext.current
+    // Состояние композера: текст, ответ, вложения и кнопка записи.
     val composer = state.composer
     InlyComposer(
         text = composer.text,
@@ -242,27 +258,45 @@ private fun Composer(state: ChatUiState, actions: ChatComposerActions) {
         } else {
             persistentListOf()
         },
-        voice = composer.voice?.let { voice ->
-            InlyVoiceControl(
-                recordLabel = stringResource(R.string.chat_voice_record),
-                cancelHint = stringResource(R.string.chat_voice_slideCancel),
-                lockLabel = stringResource(R.string.chat_voice_lock),
-                deleteLabel = stringResource(R.string.chat_menu_delete),
-                sendLabel = stringResource(R.string.chat_composer_send),
-                onStart = {
-                    actions.onVoiceStart(
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                            PackageManager.PERMISSION_GRANTED,
-                    )
-                },
-                onCancel = actions.onVoiceCancel,
-                onLock = actions.onVoiceLock,
-                onFinish = actions.onVoiceFinish,
-                isRecording = voice.isRecording,
-                isLocked = voice.isLocked,
-                elapsed = voice.elapsed,
+        voice = composer.voice?.let { voice -> ComposerVoice(voice, actions) },
+    )
+}
+
+/** Кнопка записи: голосовое или кружок (C-0054); разрешения на микрофон и камеру проверяются в момент касания. */
+@Composable
+private fun ComposerVoice(voice: ChatUiState.Voice, actions: ChatComposerActions): InlyVoiceControl {
+    // Микрофон и камера выданы ли на момент касания.
+    val context = LocalContext.current
+    return InlyVoiceControl(
+        recordLabel = stringResource(
+            if (voice.videoMode) R.string.chat_videoNote_record else R.string.chat_voice_record,
+        ),
+        cancelHint = stringResource(R.string.chat_voice_slideCancel),
+        lockLabel = stringResource(R.string.chat_voice_lock),
+        deleteLabel = stringResource(R.string.chat_menu_delete),
+        sendLabel = stringResource(R.string.chat_composer_send),
+        onStart = {
+            actions.onVoiceStart(
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED,
+                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED,
             )
         },
+        onCancel = actions.onVoiceCancel,
+        onLock = actions.onVoiceLock,
+        onFinish = actions.onVoiceFinish,
+        isRecording = voice.isRecording,
+        isLocked = voice.isLocked,
+        elapsed = voice.elapsed,
+        videoMode = voice.videoMode,
+        modeLabel = stringResource(
+            if (voice.videoMode) {
+                R.string.chat_videoNote_switchToVoice
+            } else {
+                R.string.chat_videoNote_switchToVideo
+            },
+        ),
     )
 }
 

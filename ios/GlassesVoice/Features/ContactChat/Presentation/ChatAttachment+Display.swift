@@ -12,8 +12,9 @@ import Foundation
 
 /// Отображение вложения.
 extension ChatAttachment {
-    /// Название вида для превью и цитаты.
+    /// Название вида для превью и цитаты; кружок — «Видеосообщение» (C-0054).
     var kindTitle: String {
+        if isVideoNote { return L10n.Chat.videoNoteLabel }
         switch kind {
         case .image: return L10n.Chat.attachKindPhoto
         case .video: return L10n.Chat.attachKindVideo

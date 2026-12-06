@@ -32,7 +32,7 @@ delivered_at|null, read_at|null, reaction_mine|null, reaction_peer|null, attachm
 написал, `n`) `member_reactions|null` (`{member_id: эмодзи}`) и `mentions|null` (`[{id, o, l}]`, как `m` в `groups.md`, C-0052); без них в группе пропало бы, кто написал. Сами группы
 (состав, роли) не переносятся — новый телефон той же учётной записи берёт их с сервера (`GET /v1/groups`).
 `attachment`: `kind, mime, size,
-name|null, duration_ms|null, width|null, height|null`. Время — unix-секунды. Неотправленные (ошибка, в очереди) не переносятся.
+name|null, duration_ms|null, width|null, height|null, video_note|null` (`true` — кружок, `vn` в `e2e.md`, C-0054). Время — unix-секунды. Неотправленные (ошибка, в очереди) не переносятся.
 
 ## Снимок фото из книги (C-0043, ADR-057)
 Тот же шифр и порядок, `kind: "photos"` в `POST`; запрос — `photos_request`, готовность — `photos_ready`, список — `GET …?kind=photos`.

@@ -22,6 +22,7 @@ import chat.inly.messenger.models.messages.AutoDownloadPolicy
  * @property archivedChats чаты в архиве списка «Чаты» (только на этом телефоне).
  * @property autoDownload правила автозагрузки вложений.
  * @property linkPreviews строить превью ссылок при отправке (C-0053; локально, по умолчанию включено).
+ * @property videoNoteMode кнопка записи пишет видеокружок, а не голосовое (C-0054; последний выбор, локально).
  */
 public data class ChatPrefs(
     val isLoaded: Boolean = false,
@@ -31,6 +32,7 @@ public data class ChatPrefs(
     val archivedChats: Set<String> = emptySet(),
     val autoDownload: AutoDownloadPolicy = AutoDownloadPolicy(),
     val linkPreviews: Boolean = true,
+    val videoNoteMode: Boolean = false,
 )
 
 /** Закрепы после закрепа/открепа [messageId] в чате [contactId]: новый — в конец, пустой список убирается. */

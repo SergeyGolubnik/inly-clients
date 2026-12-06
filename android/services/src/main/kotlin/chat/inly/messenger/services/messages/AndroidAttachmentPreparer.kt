@@ -21,6 +21,7 @@ import android.provider.OpenableColumns
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.MessagesTuning
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -177,6 +178,30 @@ internal class AndroidAttachmentPreparer(
                 )
             }
         } finally {
+            recording.delete()
+        }
+    }
+
+    /**
+     * Видеокружок (C-0054, ADR-074): запись → квадрат [MessagesTuning.VIDEO_NOTE_SIDE] px в папке вложений с признаком
+     * `videoNote`; запись и промежуточный файл удаляются.
+     */
+    override suspend fun videoNote(recording: File, durationMs: Int): PrepareOutcome = withContext(io) {
+        // Промежуточный файл квадрата: удаляется после копирования в папку вложений.
+        val temp = File.createTempFile("note-", ".mp4", context.cacheDir)
+        try {
+            val coder = transcoder ?: return@withContext failed(PrepareFailure.UNSUPPORTED)
+            if (!coder.videoNote(Uri.fromFile(recording), temp, MessagesTuning.VIDEO_NOTE_SIDE) || temp.length() <= 0) {
+                return@withContext failed(PrepareFailure.UNREADABLE)
+            }
+            when (val outcome = copied(Uri.fromFile(temp), VIDEO, MP4, temp.length(), name = null)) {
+                is PrepareOutcome.Ready -> PrepareOutcome.Ready(
+                    outcome.attachment.copy(videoNote = true, durationMs = outcome.attachment.durationMs ?: durationMs),
+                )
+                is PrepareOutcome.Failed -> outcome
+            }
+        } finally {
+            temp.delete()
             recording.delete()
         }
     }

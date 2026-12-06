@@ -48,6 +48,17 @@ public class FakeAttachmentPreparer : AttachmentPreparer {
         return outcome(AttachmentKind.VOICE, "audio/mp4", SIZE, durationMs = durationMs)
     }
 
+    /** Видеокружок: квадрат 400 с признаком кружка (C-0054). */
+    override suspend fun videoNote(recording: File, durationMs: Int): PrepareOutcome {
+        calls += "videoNote:$durationMs"
+        return when (val outcome = outcome(AttachmentKind.VIDEO, "video/mp4", SIZE, durationMs = durationMs)) {
+            is PrepareOutcome.Ready -> PrepareOutcome.Ready(
+                outcome.attachment.copy(width = NOTE_SIDE, height = NOTE_SIDE, videoNote = true),
+            )
+            is PrepareOutcome.Failed -> outcome
+        }
+    }
+
     /** Итог по заданному отказу. */
     private fun outcome(
         kind: AttachmentKind,
@@ -66,5 +77,8 @@ public class FakeAttachmentPreparer : AttachmentPreparer {
 
         /** Размер «HD», байт. */
         const val HD_SIZE = 8_192L
+
+        /** Сторона кружка, px. */
+        const val NOTE_SIDE = 400
     }
 }

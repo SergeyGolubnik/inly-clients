@@ -21,4 +21,9 @@ internal fun interface VideoTranscoder {
      * (формат, память, кодек), и вызывающий решает, годится ли исходник как есть.
      */
     suspend fun transcode(source: Uri, output: File, hd: Boolean): Boolean
+
+    /**
+     * Видеокружок (C-0054): [source] → квадрат [side] px по центру кадра в MP4 [output]; `false` — не получилось.
+     */
+    suspend fun videoNote(source: Uri, output: File, side: Int): Boolean = false
 }

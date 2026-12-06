@@ -38,6 +38,9 @@ public interface ChatPreferences {
     /** Включает или выключает превью ссылок при отправке (C-0053). */
     public fun setLinkPreviews(on: Boolean)
 
+    /** Запоминает режим кнопки записи: [on] — видеокружок (C-0054). */
+    public fun setVideoNoteMode(on: Boolean): Unit = Unit
+
     /** Убирает данные чата [contactId]: чат очищен или контакт удалён. */
     public fun forget(contactId: String)
 

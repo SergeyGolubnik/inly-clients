@@ -3,7 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: собирает в одно значение всё, из чего строится состояние чата: контакты, метки, сообщения, локальные
- * данные чатов, локальное состояние экрана, запись и проигрывание голосового, фото собеседника, группу чата.
+ * данные чатов, локальное состояние экрана, запись и проигрывание голосового, запись видеокружка (C-0054), фото
+ * собеседника, группу чата.
  * Зачем: ChatStateBuilder — чистая функция одного аргумента; тест подставляет любые входы.
  * Связи: создаёт ChatViewModel (combine потоков); читает ChatStateBuilder.
  */
@@ -17,6 +18,7 @@ import chat.inly.messenger.services.communication.CommunicationState
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.ChatPrefs
 import chat.inly.messenger.services.messages.MessagesState
+import chat.inly.messenger.services.messages.videonote.VideoNoteRecordingState
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
 
@@ -34,6 +36,8 @@ import chat.inly.messenger.services.messages.voice.VoiceRecordingState
  * @property calls звонки с контактом из журнала звонков: идут в ленте вперемешку с сообщениями.
  * @property group группа чата с участниками (C-0051); `null` — личный чат или меня в группе больше нет.
  * @property groupTitle последнее известное название группы: шапка после удаления меня или группы (C-0066).
+ * @property videoNoteRecording запись видеокружка: идёт ли, сколько, достигнут ли предел (C-0054).
+ * @property videoNotesAvailable запись кружков есть в этой сборке: `false` — кнопка остаётся голосовым.
  */
 internal data class ChatInputs(
     val contacts: CommunicationState,
@@ -47,4 +51,6 @@ internal data class ChatInputs(
     val calls: List<CallJournalEntry> = emptyList(),
     val group: GroupEntry? = null,
     val groupTitle: String? = null,
+    val videoNoteRecording: VideoNoteRecordingState = VideoNoteRecordingState(),
+    val videoNotesAvailable: Boolean = false,
 )

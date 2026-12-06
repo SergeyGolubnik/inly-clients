@@ -81,6 +81,10 @@ public class FakeChatPreferences : ChatPreferences {
         mutablePrefs.update { it.copy(linkPreviews = on) }
     }
 
+    override fun setVideoNoteMode(on: Boolean) {
+        mutablePrefs.update { it.copy(videoNoteMode = on) }
+    }
+
     /** Убирает данные чата. */
     override fun forget(contactId: String) {
         mutablePrefs.update {

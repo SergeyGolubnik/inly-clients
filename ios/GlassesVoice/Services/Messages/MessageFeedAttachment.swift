@@ -30,6 +30,8 @@ struct MessageFeedAttachment: Equatable {
     let height: Int?
     /// Файл ещё на сервере.
     var available: Bool
+    /// Видеокружок (`vn` из шифрованного содержимого, C-0054); сервер его не знает.
+    var videoNote: Bool?
 
     /// Разбор поля `attachment`; nil — нет вложения или поле не разобрать.
     init?(json: Any?) {
@@ -50,6 +52,6 @@ struct MessageFeedAttachment: Equatable {
     /// Вложение на телефоне по записи ленты (файла ещё нет).
     var attachment: ChatAttachment {
         ChatAttachment(kind: kind, mime: mime, name: name, size: size, durationMs: durationMs, width: width, height: height,
-                       serverID: id, available: available)
+                       serverID: id, available: available, videoNote: videoNote)
     }
 }

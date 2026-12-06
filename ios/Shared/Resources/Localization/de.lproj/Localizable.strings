@@ -474,6 +474,14 @@
 "chat.linkPreview.dismiss" = "Linkvorschau entfernen";
 "chat.linkPreview.loading" = "Vorschau wird geladen…";
 "chat.linkPreview.open" = "Link öffnen";
+"chat.videoNote.record" = "Gedrückt halten, um eine Videonachricht aufzunehmen";
+"chat.videoNote.switchToVideo" = "Tippen, um zur Videonachricht zu wechseln";
+"chat.videoNote.switchToVoice" = "Tippen, um zur Sprachnachricht zu wechseln";
+"chat.videoNote.flipCamera" = "Kamera wechseln";
+"chat.videoNote.cameraDenied" = "Für Videonachrichten braucht Inly Zugriff auf Kamera und Mikrofon";
+"chat.videoNote.label" = "Videonachricht";
+"chat.videoNote.play" = "Videonachricht abspielen";
+"chat.videoNote.pause" = "Videonachricht pausieren";
 "chat.menu.react" = "Reagieren";
 "chat.menu.reply" = "Antworten";
 "chat.menu.forward" = "Weiterleiten";

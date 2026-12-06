@@ -396,6 +396,14 @@
     <string name="chat_voice_record">Gedrückt halten für eine Sprachnachricht</string>
     <string name="chat_voice_slideCancel">Zum Abbrechen wischen</string>
     <string name="chat_voice_lock">Freihändig aufnehmen</string>
+    <string name="chat_videoNote_record">Gedrückt halten, um eine Videonachricht aufzunehmen</string>
+    <string name="chat_videoNote_switchToVideo">Tippen, um zur Videonachricht zu wechseln</string>
+    <string name="chat_videoNote_switchToVoice">Tippen, um zur Sprachnachricht zu wechseln</string>
+    <string name="chat_videoNote_flipCamera">Kamera wechseln</string>
+    <string name="chat_videoNote_cameraDenied">Für Videonachrichten braucht Inly Zugriff auf Kamera und Mikrofon</string>
+    <string name="chat_videoNote_label">Videonachricht</string>
+    <string name="chat_videoNote_play">Videonachricht abspielen</string>
+    <string name="chat_videoNote_pause">Videonachricht pausieren</string>
     <string name="chat_voice_micDenied">Erlaube das Mikrofon in den Einstellungen, um Sprachnachrichten aufzunehmen</string>
     <string name="chat_attach_cameraDenied">Erlaube die Kamera unter Einstellungen → Inly, um Fotos und Videos für Chats aufzunehmen</string>
     <string name="chat_attach_openSettings">Einstellungen öffnen</string>

@@ -18,7 +18,10 @@ import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
 import chat.inly.messenger.features.communication.chat.presentation.ChatTimelineBuilder
 import chat.inly.messenger.features.communication.chat.presentation.RowContext
 import chat.inly.messenger.features.communication.chat.presentation.TimelineMarks
+import chat.inly.messenger.features.communication.chat.presentation.toUi
 import chat.inly.messenger.models.call.CallJournalEntry
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -182,6 +185,31 @@ class ChatTimelineBuilderTest {
         assertTrue(second.isMissed && second.showsTail)
     }
 
+    /** Вложение-кружок помечается признаком и подписью «Видеосообщение»; обычное видео — нет (C-0054). */
+    @Test
+    fun videoNoteAttachmentIsMarkedAndLabelled() {
+        // Дано: квадратное видео с признаком кружка и такое же без него.
+        val note = ChatAttachment(
+            kind = AttachmentKind.VIDEO,
+            mime = VIDEO_MIME,
+            size = MAX_BYTES,
+            durationMs = 7_000,
+            width = 400,
+            height = 400,
+            videoNote = true,
+        )
+
+        // Когда: оба вложения собраны для экрана.
+        val noteUi = note.toUi()
+        val videoUi = note.copy(videoNote = false).toUi()
+
+        // Тогда: у кружка есть признак и своя подпись вида, у обычного видео — нет.
+        assertTrue(noteUi.videoNote)
+        assertEquals(UiText.Res(R.string.chat_videoNote_label), noteUi.kindTitle)
+        assertFalse(videoUi.videoNote)
+        assertEquals(UiText.Res(R.string.chat_attach_kindVideo), videoUi.kindTitle)
+    }
+
     /** Длительность: минуты и секунды с ведущим нулём; отрицательная — ноль. */
     @Test
     fun durationFormat() {
@@ -214,5 +242,8 @@ class ChatTimelineBuilderTest {
     private companion object {
         /** Предел файла образца. */
         const val MAX_BYTES = 25L * 1024 * 1024
+
+        /** Тип видео образца. */
+        const val VIDEO_MIME = "video/mp4"
     }
 }

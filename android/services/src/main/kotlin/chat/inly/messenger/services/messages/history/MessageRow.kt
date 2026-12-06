@@ -58,6 +58,7 @@ import kotlinx.serialization.json.Json
  * @property attTranslatedFile файл переведённой речи.
  * @property attServerId id вложения на сервере.
  * @property attAvailable файл ещё лежит на сервере.
+ * @property attVideoNote вложение — видеокружок (C-0054).
  */
 @Entity(tableName = "messages", primaryKeys = ["contact_id", "id"], indices = [Index("contact_id", "created_at")])
 internal data class MessageRow(
@@ -98,6 +99,7 @@ internal data class MessageRow(
     @ColumnInfo(name = "member_reactions") val memberReactions: String? = null,
     @ColumnInfo(name = "mentions") val mentions: String? = null,
     @ColumnInfo(name = "link_preview") val linkPreview: String? = null,
+    @ColumnInfo(name = "att_video_note", defaultValue = "0") val attVideoNote: Boolean = false,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -146,6 +148,7 @@ internal data class MessageRow(
             translatedFile = attTranslatedFile,
             serverId = attServerId,
             available = attAvailable,
+            videoNote = attVideoNote,
         )
     }
 
@@ -188,6 +191,7 @@ internal data class MessageRow(
                 attTranslatedFile = attachment?.translatedFile,
                 attServerId = attachment?.serverId,
                 attAvailable = attachment?.available ?: false,
+                attVideoNote = attachment?.videoNote ?: false,
                 senderMemberId = message.senderMemberId,
                 senderName = message.senderName,
                 memberReactions = message.memberReactions.takeIf { it.isNotEmpty() }?.let(::encodeReactions),

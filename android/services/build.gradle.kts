@@ -54,6 +54,8 @@ dependencies {
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
+    // Видеокружки (C-0054): запись с камеры и микрофона в файл.
+    implementation(libs.androidx.camera.video)
     // Видеозвонки (блок G, ADR-A47): peer connection, рендер кадров; камера — CameraX, кадры в кодек реле — MediaCodec.
     implementation(libs.webrtc)
     // Firebase (Фаза 6): токен FCM; версии — из BOM. Задачи Google Play services — через `await()`.

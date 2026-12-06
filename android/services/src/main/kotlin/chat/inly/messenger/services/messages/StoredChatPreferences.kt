@@ -80,6 +80,7 @@ internal class StoredChatPreferences(
                         documents = AutoDownloadRule.fromWire(stored[AUTO_DOCUMENTS], AutoDownloadRule.WIFI),
                     ),
                     linkPreviews = stored[LINK_PREVIEWS] ?: current.linkPreviews,
+                    videoNoteMode = stored[VIDEO_NOTE_MODE] ?: current.videoNoteMode,
                 )
             }
         }
@@ -178,6 +179,12 @@ internal class StoredChatPreferences(
         persist { it[LINK_PREVIEWS] = on }
     }
 
+    /** Режим кнопки записи. */
+    override fun setVideoNoteMode(on: Boolean) {
+        _prefs.update { it.copy(videoNoteMode = on) }
+        persist { it[VIDEO_NOTE_MODE] = on }
+    }
+
     /** Убирает данные чата. */
     override fun forget(contactId: String) {
         // Данные после очистки.
@@ -248,6 +255,9 @@ internal class StoredChatPreferences(
 
         /** Превью ссылок. */
         val LINK_PREVIEWS = booleanPreferencesKey(StorageKeys.Messages.LINK_PREVIEWS)
+
+        /** Режим кнопки записи. */
+        val VIDEO_NOTE_MODE = booleanPreferencesKey(StorageKeys.Messages.VIDEO_NOTE_MODE)
 
         /** Словарь строк. */
         val STRING_MAP = MapSerializer(String.serializer(), String.serializer())

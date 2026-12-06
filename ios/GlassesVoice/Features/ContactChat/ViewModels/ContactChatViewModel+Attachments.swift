@@ -29,8 +29,8 @@ extension ContactChatViewModel {
     /// Галерея.
     func chooseGallery() { photoPickerShown = true }
 
-    /// В уведомлении — «Открыть настройки» (камера запрещена, ERR-0241).
-    var noticeOpensSettings: Bool { notice == L10n.Chat.attachCameraDenied }
+    /// В уведомлении — «Открыть настройки» (камера запрещена, ERR-0241; кружок — камера и микрофон, C-0054).
+    var noticeOpensSettings: Bool { notice == L10n.Chat.attachCameraDenied || notice == L10n.Chat.videoNoteCameraDenied }
 
     /// «Открыть настройки»: доступ к камере включается только там.
     func openSettings() {

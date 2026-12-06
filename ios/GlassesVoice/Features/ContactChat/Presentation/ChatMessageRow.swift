@@ -82,6 +82,8 @@ struct ChatMessageRow: Identifiable, Equatable {
     let attachmentFile: String?
     /// Вид вложения.
     let attachmentKind: ChatAttachment.Kind?
+    /// Видеокружок (C-0054): квадратное видео с признаком `vn` — круг без пузыря, проигрывание на месте.
+    let isVideoNote: Bool
     /// Упоминания участников в тексте (C-0052): отрезки «@Имя» подсвечиваются в пузыре.
     let mentions: [ChatMention]
     /// В тексте упомянут я — отрезки ярче (фон акцента).
@@ -140,6 +142,7 @@ struct ChatMessageRow: Identifiable, Equatable {
         attachment = message.deleted || isLinkImage ? nil : message.attachment?.model
         attachmentFile = message.deleted ? nil : message.attachment?.localFile
         attachmentKind = message.deleted ? nil : message.attachment?.kind
+        isVideoNote = !message.deleted && message.attachment?.isVideoNote == true
         // Упоминания: годные для текста (удалённое — без них) и упоминание меня.
         mentions = message.displayMentions
         mentionsMe = !message.deleted && message.mentions(myMemberID)

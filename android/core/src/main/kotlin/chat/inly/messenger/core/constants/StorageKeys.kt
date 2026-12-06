@@ -196,6 +196,9 @@ public object StorageKeys {
 
         /** Превью ссылок при отправке (C-0053, ADR-073; `true|false`, нет записи — включено). */
         public const val LINK_PREVIEWS: String = "messages.linkPreviews"
+
+        /** Режим кнопки записи (C-0054): `true` — видеокружок, нет записи — голосовое. */
+        public const val VIDEO_NOTE_MODE: String = "messages.videoNoteMode"
     }
 
     /** Ключи звонков (DataStore, паритет H–J): журнал звонков с контактами для ленты чата. Только на этом телефоне. */

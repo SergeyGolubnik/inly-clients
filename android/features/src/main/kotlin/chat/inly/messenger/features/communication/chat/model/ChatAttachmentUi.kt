@@ -28,6 +28,7 @@ import chat.inly.messenger.designsystem.components.communication.InlyAttachmentS
  * @property localFile имя файла в папке вложений; `null` — файла на телефоне нет.
  * @property mime тип содержимого: документ открывается приложением по нему.
  * @property kindTitle название вида («Фото», «Голосовое сообщение») для превью и цитаты.
+ * @property videoNote видеокружок (C-0054): квадратное видео рисуется кругом с проигрыванием на месте.
  */
 @Immutable
 public data class ChatAttachmentUi(
@@ -40,4 +41,5 @@ public data class ChatAttachmentUi(
     val localFile: String?,
     val mime: String,
     val kindTitle: UiText,
+    val videoNote: Boolean = false,
 )

@@ -2,8 +2,8 @@
  * InlyVoiceHoldButton.kt
  * Inly Android · Кит «Sova» · Компоненты · Общение
  *
- * Что делает: кнопка микрофона голосового: палец лёг — запись началась; влево дальше порога — отмена; вверх дальше
- * порога — замок; отпустили — отправка (если не отмена и не замок).
+ * Что делает: кнопка записи: микрофон голосового или камера видеокружка (C-0054); палец лёг — запись началась; влево
+ * дальше порога — отмена; вверх дальше порога — замок; отпустили — отправка (если не отмена и не замок).
  * Зачем: «удержать, чтобы записать» как в WhatsApp (ADR-0037 iOS); запись начинается с касания, а не после жеста, —
  * иначе короткое удержание не засчитывалось (ERR-0237 iOS).
  * Связи: рисует InlyComposer; данные — InlyVoiceControl.
@@ -39,7 +39,7 @@ private val cancelDistance = 80.dp
 /** Дальность жеста «вверх — замок», dp. */
 private val lockDistance = 64.dp
 
-/** Кнопка микрофона голосового; жесты и команды — [voice]. */
+/** Кнопка записи: голосовое или видеокружок ([voice], [InlyVoiceControl.videoMode]); жесты и команды — [voice]. */
 @Composable
 public fun InlyVoiceHoldButton(voice: InlyVoiceControl, modifier: Modifier = Modifier) {
     // Актуальные команды: жест живёт дольше одной перекомпоновки.
@@ -58,12 +58,16 @@ public fun InlyVoiceHoldButton(voice: InlyVoiceControl, modifier: Modifier = Mod
         contentAlignment = Alignment.Center,
     ) {
         InlyIconImage(
-            icon = InlyIcon.TALK,
-            contentDescription = voice.recordLabel,
+            icon = if (voice.videoMode) InlyIcon.VIDEO else InlyIcon.TALK,
+            contentDescription = label(voice),
             tint = if (voice.isRecording) colors.onAccent else colors.textSecondary,
         )
     }
 }
+
+/** Подпись кнопки для TalkBack: что записывает и как переключить режим. */
+private fun label(voice: InlyVoiceControl): String =
+    listOf(voice.recordLabel, voice.modeLabel).filter(String::isNotBlank).joinToString(". ")
 
 /** Одно удержание: касание начинает запись, жест решает её судьбу, отпускание — отправка. */
 private suspend fun AwaitPointerEventScope.holdOnce(current: () -> InlyVoiceControl, cancelPx: Float, lockPx: Float) {

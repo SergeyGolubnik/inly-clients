@@ -24,6 +24,9 @@ dependencies {
     // Списки в UiState — ImmutableList; тип стоит в публичном состоянии экранов.
     api(libs.kotlinx.collections.immutable)
 
+    // Окно камеры кружка (C-0054): поверхность предпросмотра в сигнатуре кита и AndroidVideoNoteHost.
+    implementation(libs.androidx.camera.core)
+
     // Тесты ViewModel: тестовый диспетчер, проверка потоков и общие фейки сервисов.
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

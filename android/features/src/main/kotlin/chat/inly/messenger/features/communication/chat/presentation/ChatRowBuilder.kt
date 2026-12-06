@@ -138,7 +138,7 @@ private fun ChatMessage.rules(context: RowContext): RowRules {
 private fun ChatMessage.quote(): UiText? = when {
     deleted -> UiText.Res(R.string.chat_message_deleted)
     displayText != null -> UiText.Raw(snippet(displayText.orEmpty()))
-    else -> attachment?.kind?.title()
+    else -> attachment?.kindTitle()
 }
 
 /** Галочки своего сообщения. */

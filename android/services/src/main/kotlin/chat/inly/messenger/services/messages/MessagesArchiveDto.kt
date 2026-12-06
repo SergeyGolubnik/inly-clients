@@ -33,6 +33,7 @@ import kotlinx.serialization.Serializable
  * @property translatedFile файл переведённой речи.
  * @property serverId id на сервере.
  * @property available файл ещё лежит на сервере.
+ * @property videoNote видеокружок (C-0054).
  */
 @Serializable
 internal data class StoredAttachment(
@@ -47,6 +48,7 @@ internal data class StoredAttachment(
     val translatedFile: String? = null,
     val serverId: String? = null,
     val available: Boolean = false,
+    val videoNote: Boolean = false,
 ) {
     /** Вложение модели; неизвестный вид — `null`. */
     fun toModel(): ChatAttachment? = AttachmentKind.fromWire(kind)?.let { parsed ->
@@ -62,6 +64,7 @@ internal data class StoredAttachment(
             translatedFile = translatedFile,
             serverId = serverId,
             available = available,
+            videoNote = videoNote,
         )
     }
 
@@ -80,6 +83,7 @@ internal data class StoredAttachment(
             translatedFile = model.translatedFile,
             serverId = model.serverId,
             available = model.available,
+            videoNote = model.videoNote,
         )
     }
 }
