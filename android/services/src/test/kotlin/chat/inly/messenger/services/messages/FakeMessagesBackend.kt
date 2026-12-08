@@ -66,6 +66,20 @@ internal class FakeMessagesBackend : MessagesBackend {
     /** Закрепы: id → закреплено. */
     val pins: MutableList<Pair<String, Boolean>> = mutableListOf()
 
+    /** Переносы отложенных (C-0069): id → время (`null` — сейчас). */
+    val schedules: MutableList<Pair<String, Long?>> = mutableListOf()
+
+    /** Ответ на перенос; по умолчанию — то же время, «сейчас» — создано в 900. */
+    var scheduleResult: (String, Long?) -> SentMessage =
+        { id, at -> SentMessage(id, seq = 9, targetLanguage = null, createdAt = 900, deliverAt = at) }
+
+    /** Перенос отложенного. */
+    override suspend fun schedule(id: String, deliverAt: Long?): BackendResult<SentMessage> {
+        schedules.add(id to deliverAt)
+        actionFailure?.let { return BackendResult.Failure(it) }
+        return BackendResult.Success(scheduleResult(id, deliverAt))
+    }
+
     /** Лента. */
     override suspend fun feed(since: Long, limit: Int): BackendResult<MessageFeedPage> {
         feedRequests.add(since)

@@ -48,7 +48,7 @@ object MessageSearch {
         val found = chats.flatMap { (contactId, messages) ->
             // Имя чата: `null` — контакта нет.
             val name = title(contactId) ?: return@flatMap emptyList()
-            messages.filter { !it.deleted && it.text?.contains(needle, ignoreCase = true) == true }.map { it to name }
+            messages.filter { !it.deleted && !it.isUnsent && it.text?.contains(needle, ignoreCase = true) == true }.map { it to name }
         }
         return found.sortedByDescending { (message, _) -> message.createdAt }.take(LIMIT).map { (message, name) ->
             FoundMessage(message.id, message.contactId, name, snippet(message.text.orEmpty(), needle), message.createdAt)

@@ -401,6 +401,32 @@ class ChatsViewModelTest {
         assertTrue(viewModel.uiState.value.rows.single { it.id == GROUP_CHAT }.hasMention)
     }
 
+    /** Отложенное сообщение не становится последним: подпись и порядок — по отправленному (C-0069). */
+    @Test
+    fun scheduledMessageIsNotLast() = runTest {
+        // Дано: у «c1» отправленное раньше, у «c2» — отправленное давно и своё отложенное сейчас.
+        communication.mutableState.value = CommunicationState(
+            contacts = listOf(Contact(id = "c1", createdAt = 1L), Contact(id = "c2", createdAt = 1L)),
+            isLoaded = true,
+        )
+        messages.mutableState.value = MessagesState(
+            chats = mapOf(
+                "c1" to listOf(message("c1a", outgoing = false, text = "Старое", at = NOW - DAY, chat = "c1")),
+                "c2" to listOf(
+                    message("c2a", outgoing = false, text = "Давнее", at = NOW - DAY * 2, chat = "c2"),
+                    message("c2b", outgoing = true, text = "Позже", at = NOW, chat = "c2").copy(deliverAt = NOW + DAY),
+                ),
+            ),
+        )
+
+        // Когда: вкладка собрана.
+        val state = collect().uiState.value
+
+        // Тогда: «c1» выше (его сообщение свежее), а подпись «c2» — от отправленного, не от отложенного.
+        assertEquals(listOf("c1", "c2"), state.rows.map { it.id })
+        assertEquals(UiText.Raw("Давнее"), state.rows.single { it.id == "c2" }.subtitle)
+    }
+
     /** Группа «Семья»: я m1, m2 — второй участник. */
     private fun groupEntry() = GroupEntry(
         group = Group(
@@ -445,9 +471,9 @@ class ChatsViewModelTest {
         return viewModel
     }
 
-    /** Сообщение чата «c1»: [outgoing] — своё, [at] — секунды Unix. */
-    private fun message(id: String, outgoing: Boolean, text: String, at: Long) =
-        ChatMessage(id = id, clientId = null, contactId = "c1", outgoing = outgoing, text = text, createdAt = at)
+    /** Сообщение чата [chat]: [outgoing] — своё, [at] — секунды Unix. */
+    private fun message(id: String, outgoing: Boolean, text: String, at: Long, chat: String = "c1") =
+        ChatMessage(id = id, clientId = null, contactId = chat, outgoing = outgoing, text = text, createdAt = at)
 
     /** ViewModel с подпиской на состояние: поток живёт, пока идёт тест. */
     private fun TestScope.collect(): ChatsViewModel {

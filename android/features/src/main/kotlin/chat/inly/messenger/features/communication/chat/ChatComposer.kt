@@ -4,7 +4,8 @@
  *
  * Что делает: поле ввода и отправка: текст (с «печатает…» собеседнику), ответ с цитатой, изменение своего сообщения,
  * отмена полоски, отправка текста, подсказки «@» в группе и упоминания участников в уходящем сообщении, превью первой
- * ссылки текста (C-0053); слишком длинный текст не уходит.
+ * ссылки текста (C-0053); слишком длинный текст не уходит; «Отправить позже» — время отправки и перенос отложенного
+ * (C-0069).
  * Зачем: после отправки поле очищается сразу, а не после ответа сервера (ERR-0228 iOS); неотправленное остаётся в ленте
  * «Не отправлено» с повтором; упоминания размечаются смещениями в тексте, а не поиском имён на сервере (ADR-072);
  * превью строит само устройство отправкой самой ссылки, а не сервер Inly (ADR-073).
@@ -14,6 +15,8 @@
 
 package chat.inly.messenger.features.communication.chat
 
+import chat.inly.messenger.core.R
+import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.groups.GroupMember
@@ -100,6 +103,82 @@ public class ChatComposer internal constructor(private val ctx: ChatContext) {
             // Отказ изменения или отправки.
             val failure = deliver(local, text, mentions, draft, image)
             if (failure != null && local.editingId != null) ctx.failed(failure)
+        }
+    }
+
+    /**
+     * Долгое нажатие на «Отправить»: лист выбора времени (C-0069). Отложить можно только новое сообщение с текстом —
+     * при правке и на пустом поле листа нет.
+     */
+    public fun onSendLater() {
+        // Правка уходит по обычному «Отправить», откладывать нечего.
+        if (ctx.local.editingId != null || ctx.local.composerText.isBlank()) return
+        ctx.update { it.copy(schedule = it.schedule.copy(sheet = true, list = false, rescheduleId = null)) }
+    }
+
+    /**
+     * Время [deliverAt] выбрано (C-0069): своё отложенное переносится, новое — отправляется с этим временем. Время вне
+     * окна «от минуты до 30 дней» не принимается: уведомление, лист остаётся открытым.
+     */
+    public fun onSchedulePick(deliverAt: Long) {
+        // Часы сейчас: то же окно, что проверяет сервер (`bad_deliver_at`, protocol/errors.json).
+        val now = ctx.env.wallClock.nowEpochSeconds()
+        if (deliverAt < now + MIN_DELAY_SECONDS || deliverAt > now + MAX_DELAY_SECONDS) {
+            ctx.notice(UiText.Res(R.string.chat_schedule_bad_time))
+            return
+        }
+        // Сообщение, которому меняют время; `null` — откладывается новое.
+        val rescheduleId = ctx.local.schedule.rescheduleId
+        ctx.update { it.copy(schedule = ChatUiState.Schedule()) }
+        if (rescheduleId != null) {
+            ctx.scope.launch { ctx.deps.messages.reschedule(rescheduleId, ctx.contactId, deliverAt)?.let(ctx::failed) }
+            return
+        }
+        scheduleSend(deliverAt)
+    }
+
+    /** Отправка текста поля с временем [deliverAt]: поле очищается сразу, как у обычного «Отправить» (C-0069). */
+    private fun scheduleSend(deliverAt: Long) {
+        // Текст без пробелов по краям и состояние поля на момент выбора времени.
+        val text = ctx.local.composerText.trim()
+        if (text.isEmpty()) return
+        if (text.length > ctx.env.maxChars()) {
+            ctx.failed(MessageFailure.TOO_LONG)
+            return
+        }
+        // Состояние поля: ответ, изменение, упоминания и превью на момент выбора времени.
+        val local = ctx.local
+        // Упоминания группы: смещения — в неурезанном тексте поля (C-0052).
+        val mentions = mentionsOf(local)
+        // Готовое превью уходит с сообщением, только если построено для этой же ссылки (C-0053).
+        val draft = local.linkDraft?.takeIf { it.preview.url == LinkPreview.firstLink(text) }
+        // Загрузка превью больше не нужна.
+        linkJob?.cancel()
+        linkJob = null
+        // Поле очищается сразу (ERR-0228 iOS); ответ, изменение, упоминания и превью сброшены.
+        ctx.update {
+            it.copy(
+                composerText = "",
+                replyingToId = null,
+                editingId = null,
+                pickedMentions = emptyList(),
+                mentionSuggestions = emptyList(),
+                linkDraft = null,
+                linkLoadingUrl = null,
+                linkDismissedUrl = null,
+            )
+        }
+        // Картинка превью отложенному не нужна: уходит только превью, файл брошенного черновика убирается.
+        if (draft != null) ctx.deps.chat.linkPreviews?.discard(draft)
+        ctx.scope.launch {
+            ctx.deps.messages.sendLater(
+                text = text,
+                contactId = ctx.contactId,
+                deliverAt = deliverAt,
+                replyTo = local.replyingToId,
+                mentions = mentions,
+                linkPreview = draft?.preview?.copy(image = false),
+            )?.let(ctx::failed)
         }
     }
 
@@ -321,5 +400,11 @@ public class ChatComposer internal constructor(private val ctx: ChatContext) {
 
         /** Пауза после набора перед загрузкой превью ссылки, мс: не ходить в сеть на каждой букве. */
         const val LINK_PREVIEW_DELAY_MILLIS: Long = 600L
+
+        /** Самое близкое время отправки, секунды: ближе минуты сервер не принимает (`bad_deliver_at`). */
+        const val MIN_DELAY_SECONDS: Long = 60L
+
+        /** Самое дальнее время отправки, секунды: 30 дней (ADR-076 п.1). */
+        const val MAX_DELAY_SECONDS: Long = 2_592_000L
     }
 }

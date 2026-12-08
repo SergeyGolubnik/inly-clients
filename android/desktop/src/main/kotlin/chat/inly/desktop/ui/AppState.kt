@@ -204,7 +204,7 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
                 // Свежесть чата: последнее сообщение, звонок или появление контакта (как на Android).
                 val activity = activityOf(contact, state)
                 // Последнее сообщение ленты: превью и время строки.
-                val last = state.messages(contact.id).lastOrNull()
+                val last = state.messages(contact.id).lastOrNull { !it.isUnsent }
                 ChatListRow(
                     id = contact.id,
                     title = labels[contact.id] ?: DesktopStrings.unnamedContact,
@@ -505,6 +505,27 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         scope.launch { graph.chat.messages.pin(messageId, contactId, pinned) }
     }
 
+    /** «Отправить сейчас» отложенного [messageId] выбранного чата: перенос на `null` — сервер доставит сразу (C-0069). */
+    fun sendScheduledNow(messageId: String) {
+        val contactId = selected.value ?: return
+        scope.launch { scheduledFailure(graph.chat.messages.reschedule(messageId, contactId, null)) }
+    }
+
+    /** «Удалить» отложенное [messageId] до отправки: прежнее «удалить у всех», собеседник ничего не узнает (ADR-076 п.5). */
+    fun deleteScheduled(messageId: String) {
+        val contactId = selected.value ?: return
+        scope.launch { scheduledFailure(graph.chat.messages.deleteForEveryone(messageId, contactId)) }
+    }
+
+    /** Отказ действия с отложенным: уже ушло — своя подпись, без сети — полоса «нет сети», прочее — тоже она. */
+    private fun scheduledFailure(failure: MessageFailure?) {
+        when (failure) {
+            null -> Unit
+            MessageFailure.ALREADY_DELIVERED -> notify(DesktopStrings.scheduledAlready)
+            else -> notify(DesktopStrings.offline)
+        }
+    }
+
     /** «Открепить все» в выбранном чате. */
     fun unpinAll() {
         val contactId = selected.value ?: return
@@ -657,7 +678,7 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
 
     /** Последняя активность чата: сообщение, звонок или создание контакта (как на Android ChatsViewModel). */
     private fun activityOf(contact: Contact, state: MessagesState): Long = maxOf(
-        state.messages(contact.id).lastOrNull()?.createdAt ?: 0L,
+        state.messages(contact.id).lastOrNull { !it.isUnsent }?.createdAt ?: 0L,
         contact.lastCallAt ?: contact.createdAt ?: 0L,
     )
 

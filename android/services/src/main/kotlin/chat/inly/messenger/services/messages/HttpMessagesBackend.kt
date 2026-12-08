@@ -73,6 +73,7 @@ internal class HttpMessagesBackend(
                 attachmentId = message.attachmentId,
                 envelopes = message.envelopes,
                 mentions = message.mentionIds.takeIf { it.isNotEmpty() && GroupChat.isGroup(message.contactId) },
+                deliverAt = message.deliverAt,
             ),
         )
         return gateway.call(POST, BackendEndpoint.MESSAGES, body, SendResponseDto.serializer()).map { it.toSent() }
@@ -103,6 +104,14 @@ internal class HttpMessagesBackend(
         // Тело правки без текста.
         val body = BackendJson.format.encodeToString(EditRequestDto.serializer(), EditRequestDto(envelopes = envelopes))
         return gateway.send(PATCH, "${BackendEndpoint.MESSAGES}/$id", body, binary = false).map { }
+    }
+
+    /** Перенос отложенного (C-0069); `null` — отправить сейчас: поле уходит явным `null`. */
+    override suspend fun schedule(id: String, deliverAt: Long?): BackendResult<SentMessage> {
+        // Тело с явным `null` для «сейчас».
+        val body = buildJsonObject { put("deliver_at", deliverAt?.let(::JsonPrimitive) ?: JsonNull) }.toString()
+        return gateway.call(POST, "${BackendEndpoint.MESSAGES}/$id/schedule", body, SendResponseDto.serializer())
+            .map { it.toSent() }
     }
 
     /** Удаление у всех. */

@@ -15,10 +15,13 @@ package chat.inly.messenger.services.messages
  * @property id id сообщения на сервере.
  * @property seq курсор ленты.
  * @property targetLanguage язык получателя.
+ * @property createdAt время сервера (у отложенного — время постановки, станет временем доставки).
+ * @property deliverAt отложенное (C-0069): когда сервер его отправит; `null` — отправлено сразу.
  */
 internal data class SentMessage(
     val id: String,
     val seq: Long?,
     val targetLanguage: String?,
     val createdAt: Long? = null,
+    val deliverAt: Long? = null,
 )

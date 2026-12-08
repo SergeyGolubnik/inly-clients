@@ -37,7 +37,7 @@ internal fun groupRow(entry: GroupEntry, state: MessagesState, draft: String = "
     // Ключ чата группы: по нему ядро хранит ленту и черновик.
     val key = GroupChat.key(entry.group.id)
     // Последнее сообщение ленты: его текст и время видны в строке.
-    val last = state.messages(key).lastOrNull()
+    val last = state.messages(key).lastOrNull { !it.isUnsent }
     return ChatListRow(
         id = key,
         title = entry.group.title,
@@ -51,7 +51,7 @@ internal fun groupRow(entry: GroupEntry, state: MessagesState, draft: String = "
 
 /** Свежесть чата группы: последнее сообщение, иначе когда группу создали (секунды Unix, как у контактов). */
 internal fun groupActivity(entry: GroupEntry, state: MessagesState): Long =
-    state.messages(GroupChat.key(entry.group.id)).lastOrNull()?.createdAt ?: entry.group.createdAt
+    state.messages(GroupChat.key(entry.group.id)).lastOrNull { !it.isUnsent }?.createdAt ?: entry.group.createdAt
 
 /**
  * Имя отправителя входящего сообщения группы: метка моего контакта, имя, которое он сам написал, иначе «Участник».

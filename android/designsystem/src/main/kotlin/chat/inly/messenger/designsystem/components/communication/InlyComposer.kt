@@ -6,6 +6,7 @@
  * поле — микрофон голосового: удержать — запись, влево — отмена, вверх — замок. Над полем — необязательная полоска
  * «Ответ <имени>» или «Изменение сообщения» с цитатой и крестиком; во время записи поле прячется под строкой записи
  * (таймер и подсказка), но остаётся в композиции — иначе теряется фокус и клавиатура уходит (ERR-0237 iOS).
+ * Долгое нажатие на круглую кнопку отправки — необязательное действие «Отправить позже» (C-0069).
  * Зачем: чат «как в WhatsApp» (владелец 12.10); тексты и подписи TalkBack приходят готовыми (ADR-0009).
  * Связи: InlyVoiceControl, InlyVoiceHoldButton, InlyDropdownMenu, InlyIconButton; экран чата и чат гостя в звонке.
  * Аналог на iOS — InlyComposer.swift.
@@ -13,9 +14,10 @@
 
 package chat.inly.messenger.designsystem.components.communication
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +69,8 @@ import kotlinx.collections.immutable.persistentListOf
  *
  * Необязательное: [accessoryTitle] и [accessoryText] — полоска «Ответ» или «Изменение» ([cancelLabel],
  * [onCancelAccessory] — её крестик); [attachLabel] и [attachMenu] — «скрепка» с меню; [voice] — микрофон голосового
- * вместо «Отправить» при пустом поле.
+ * вместо «Отправить» при пустом поле; [onSendLongPress] — долгое нажатие на круглую кнопку отправки («Отправить
+ * позже», C-0069), `null` — обычное поведение.
  */
 @Composable
 public fun InlyComposer(
@@ -85,6 +88,7 @@ public fun InlyComposer(
     attachLabel: String? = null,
     attachMenu: ImmutableList<InlyMenuItem> = persistentListOf(),
     voice: InlyVoiceControl? = null,
+    onSendLongPress: (() -> Unit)? = null,
 ) {
     // Идёт ли запись голосового: поле прячется, но не убирается.
     val recording = voice?.isRecording == true
@@ -102,7 +106,15 @@ public fun InlyComposer(
                 Field(text, onTextChange, prompt, hidden = recording)
                 if (voice != null && recording) RecordingRow(voice)
             }
-            TrailingButton(text, canSend, sendLabel, onSend, voice, replying = accessoryTitle != null)
+            TrailingButton(
+                text = text,
+                canSend = canSend,
+                sendLabel = sendLabel,
+                onSend = onSend,
+                voice = voice,
+                replying = accessoryTitle != null,
+                onLongPress = onSendLongPress,
+            )
         }
     }
 }
@@ -214,25 +226,30 @@ private fun TrailingButton(
     onSend: () -> Unit,
     voice: InlyVoiceControl?,
     replying: Boolean,
+    onLongPress: (() -> Unit)?,
 ) {
     when {
         voice != null && voice.isRecording && voice.isLocked ->
             RoundSend(voice.sendLabel, active = true, onClick = voice.onFinish)
         voice != null && (voice.isRecording || (text.isBlank() && !replying)) -> InlyVoiceHoldButton(voice)
-        else -> RoundSend(sendLabel, active = canSend, onClick = onSend)
+        else -> RoundSend(sendLabel, active = canSend, onClick = onSend, onLongClick = onLongPress)
     }
 }
 
-/** Круглая кнопка «Отправить»: самолётик в круге (владелец 15.10), как в WhatsApp. */
+/**
+ * Круглая кнопка «Отправить»: самолётик в круге (владелец 15.10), как в WhatsApp. [onLongClick] — долгое нажатие
+ * («Отправить позже», C-0069); `null` — кнопка реагирует только на касание.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RoundSend(label: String, active: Boolean, onClick: () -> Unit) {
+private fun RoundSend(label: String, active: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     // Палитра темы.
     val colors = InlyTheme.colors
     Box(
         modifier = Modifier
             .size(InlySize.touchTarget)
             .background(if (active) colors.accent else colors.surfaceCard, InlyRadius.circle)
-            .clickable(enabled = active, role = Role.Button, onClick = onClick),
+            .combinedClickable(enabled = active, role = Role.Button, onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
         InlyIconImage(

@@ -22,6 +22,8 @@ extension MessageFailure {
         case .tooLong: return L10n.Chat.failureTooLong
         case .tooMany: return L10n.Chat.failureTooMany
         case .messagesOff: return L10n.Chat.failureOff
+        case .badDeliverAt: return L10n.Chat.scheduleBadTime
+        case .alreadyDelivered: return L10n.Chat.scheduledAlready
         case .server(code: "attachment_too_large", _):
             return L10n.Chat.attachFailureTooLarge(BackendFeatures.fallbackAttachmentMaxBytes / 1_048_576)
         case .server(code: "attachment_type", _): return L10n.Chat.attachFailureType
@@ -37,6 +39,8 @@ extension MessageFailure {
         case .rejected: return L10n.Chat.failureRejected
         case .tooLong: return L10n.Chat.failureTooLong
         case .messagesOff: return L10n.Chat.failureOff
+        case .badDeliverAt: return L10n.Chat.scheduleBadTime
+        case .alreadyDelivered: return L10n.Chat.scheduledAlready
         default: return L10n.Chat.actionFailed
         }
     }

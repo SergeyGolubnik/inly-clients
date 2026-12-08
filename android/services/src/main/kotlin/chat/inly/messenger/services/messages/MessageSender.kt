@@ -43,6 +43,31 @@ public interface MessageSender {
         linkPreview: LinkPreview? = null,
     ): MessageFailure?
 
+    /**
+     * Отложенное (C-0069, ADR-076): [text] шифруется и уходит на сервер сразу, а собеседнику — в [deliverAt] (секунды
+     * Unix, от минуты до 30 дней вперёд). До доставки — в списке «Запланировано» ([ChatMessage.isScheduled]).
+     */
+    public suspend fun sendLater(
+        text: String,
+        contactId: String,
+        deliverAt: Long,
+        replyTo: String? = null,
+        mentions: List<ChatMention> = emptyList(),
+        linkPreview: LinkPreview? = null,
+    ): MessageFailure? = null
+
+    /** Отложенное вложение с подписью [caption] (C-0069): файл загружается сразу, собеседнику — в [deliverAt]. */
+    public suspend fun sendAttachmentLater(
+        attachment: ChatAttachment,
+        caption: String,
+        contactId: String,
+        deliverAt: Long,
+        replyTo: String? = null,
+    ): MessageFailure? = null
+
+    /** Переносит своё отложенное [messageId] на [deliverAt]; `null` — отправить сейчас (C-0069). */
+    public suspend fun reschedule(messageId: String, contactId: String, deliverAt: Long?): MessageFailure? = null
+
     /** Повторяет отправку «не отправлено» тем же `client_id`. */
     public suspend fun retry(messageId: String, contactId: String): MessageFailure?
 

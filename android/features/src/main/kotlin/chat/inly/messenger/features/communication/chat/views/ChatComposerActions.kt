@@ -4,6 +4,7 @@
  *
  * Что делает: действия нижней части чата одним набором: поле ввода, подсказки «@», вложения, голосовое и видеокружок
  * (C-0054), уведомление над полем, крестик плашки превью ссылки; сюда же — файл вложения для её миниатюры.
+ * Отложенные сообщения (C-0069): «Отправить позже», выбор времени, плашка и список запланированных.
  * Зачем: поле ввода получает один параметр вместо пятнадцати, а превью — набор-пустышку.
  * Связи: строится из ChatViewModel; пользуются ChatComposerView и ChatContent.
  */
@@ -37,6 +38,14 @@ import java.io.File
  * @property onDismissNotice убрать уведомление над полем.
  * @property onOpenSettings открыть настройки приложения.
  * @property fileOf файл вложения по имени в папке вложений: миниатюра картинки превью (C-0053).
+ * @property onSendLater долгое нажатие на «Отправить»: лист выбора времени (C-0069).
+ * @property onSchedulePick время отправки выбрано, секунды Unix.
+ * @property onScheduleDismiss лист выбора времени закрыт без изменений.
+ * @property onScheduledOpen плашка «Запланировано»: открыть список отложенных.
+ * @property onScheduledDismiss список отложенных закрыт.
+ * @property onScheduledSendNow «Отправить сейчас»: id отложенного сообщения.
+ * @property onScheduledChangeTime «Изменить время»: id отложенного сообщения.
+ * @property onScheduledDelete «Удалить»: id отложенного сообщения.
  */
 @Immutable
 internal class ChatComposerActions(
@@ -58,6 +67,14 @@ internal class ChatComposerActions(
     val onDismissNotice: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val fileOf: (String) -> File? = { null },
+    val onSendLater: () -> Unit = {},
+    val onSchedulePick: (Long) -> Unit = {},
+    val onScheduleDismiss: () -> Unit = {},
+    val onScheduledOpen: () -> Unit = {},
+    val onScheduledDismiss: () -> Unit = {},
+    val onScheduledSendNow: (String) -> Unit = {},
+    val onScheduledChangeTime: (String) -> Unit = {},
+    val onScheduledDelete: (String) -> Unit = {},
 ) {
     /** Наборы действий. */
     companion object {
@@ -84,6 +101,14 @@ internal class ChatComposerActions(
             onDismissNotice = model.search::onDismissNotice,
             onOpenSettings = onOpenSettings,
             fileOf = model::fileOf,
+            onSendLater = model.composer::onSendLater,
+            onSchedulePick = model.composer::onSchedulePick,
+            onScheduleDismiss = model::onScheduleDismiss,
+            onScheduledOpen = model::onScheduledOpen,
+            onScheduledDismiss = model::onScheduledDismiss,
+            onScheduledSendNow = model::onScheduledSendNow,
+            onScheduledChangeTime = model::onScheduledChangeTime,
+            onScheduledDelete = model::onScheduledDelete,
         )
     }
 }

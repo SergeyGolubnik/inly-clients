@@ -34,6 +34,8 @@ protocol MessagesBackendProviding: AnyObject {
     func react(id: String, emoji: String?) async throws
     /// Закрепить или открепить сообщение — общий закреп чата (Ф9c часть 2).
     func pin(id: String, pinned: Bool) async throws
+    /// Перенести своё отложенное на `deliverAt`; nil — отправить сейчас (C-0069, ADR-076).
+    func schedule(id: String, deliverAt: Date?) async throws -> SentMessage
     /// Создать загрузку вложения (Ф9b).
     func createAttachment(_ upload: AttachmentUpload) async throws -> AttachmentSlot
     /// Часть вложения по порядку; true — файл загружен целиком.
@@ -68,6 +70,9 @@ extension MessagesBackendProviding {
 
     /// Ответ на просьбу: новые конверты; `skip` — переотправить нечем. По умолчанию — ничего.
     func reseal(id: String, envelopes: [E2eEnvelopeOut], skip: [(to: String, deviceNo: UInt32, memberID: String?)]) async throws {}
+
+    /// Перенос отложенного (C-0069); фейки и заглушка сервера его не знают.
+    func schedule(id: String, deliverAt: Date?) async throws -> SentMessage { throw MessageFailure.notConfigured }
 }
 
 /// Правка без шифрования: упоминания не уходят (они живут только в шифрованном содержимом группы).

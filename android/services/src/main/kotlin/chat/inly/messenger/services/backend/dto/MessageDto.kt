@@ -96,6 +96,7 @@ internal data class ReactionsDto(
  * @property reactions реакции.
  * @property pinned общий закреп; `null` — сервер без закрепа.
  * @property attachment вложение.
+ * @property deliverAt своё отложенное до доставки (C-0069).
  */
 @Serializable
 internal data class FeedItemDto(
@@ -120,6 +121,7 @@ internal data class FeedItemDto(
     val envelope: EnvelopeInDto? = null,
     @SerialName("group_id") val groupId: String? = null,
     @SerialName("sender_member_id") val senderMemberId: String? = null,
+    @SerialName("deliver_at") val deliverAt: Long? = null,
 ) {
     /** Запись ленты модели приложения; [now] — время, если сервер не прислал `created_at`. */
     fun toItem(now: Long): MessageFeedItem = MessageFeedItem(
@@ -146,6 +148,7 @@ internal data class FeedItemDto(
         envelope = envelope,
         senderMemberId = senderMemberId?.lowercase(),
         memberReactions = reactions.members,
+        deliverAt = deliverAt.takeIf { direction == DIRECTION_OUT },
     )
 
     /**
@@ -190,6 +193,7 @@ internal data class FeedResponseDto(
  * @property forwarded переслано.
  * @property attachmentId id загруженного вложения.
  * @property mentions группа (C-0052): member_id упомянутых и автора reply_to — пуш сквозь «без звука».
+ * @property deliverAt отложенное (C-0069, ADR-076): время доставки, секунды Unix; `null` — сразу.
  */
 @Serializable
 internal data class SendRequestDto(
@@ -203,6 +207,7 @@ internal data class SendRequestDto(
     val envelopes: List<EnvelopeOutDto>? = null,
     @SerialName("group_id") val groupId: String? = null,
     val mentions: List<String>? = null,
+    @SerialName("deliver_at") val deliverAt: Long? = null,
 )
 
 /**
@@ -212,6 +217,7 @@ internal data class SendRequestDto(
  * @property seq курсор ленты.
  * @property dstLang язык получателя.
  * @property createdAt время сервера: от него отсчитывается срок исчезающего (C-0068).
+ * @property deliverAt отложенное (C-0069): когда сервер его отправит.
  */
 @Serializable
 internal data class SendResponseDto(
@@ -219,10 +225,17 @@ internal data class SendResponseDto(
     val seq: Long? = null,
     @SerialName("dst_lang") val dstLang: String? = null,
     @SerialName("created_at") val createdAt: Long? = null,
+    @SerialName("deliver_at") val deliverAt: Long? = null,
 ) {
     /** Итог отправки модели. */
     fun toSent(): SentMessage =
-        SentMessage(id = id.lowercase(), seq = seq, targetLanguage = dstLang, createdAt = createdAt)
+        SentMessage(
+            id = id.lowercase(),
+            seq = seq,
+            targetLanguage = dstLang,
+            createdAt = createdAt,
+            deliverAt = deliverAt,
+        )
 }
 
 /**

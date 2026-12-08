@@ -94,6 +94,14 @@ extension BackendSessionClient {
         _ = try await messagesRequest("POST", "\(BackendEndpoint.messages)/\(id)/pin", body: ["pinned": pinned])
     }
 
+    /// Перенос отложенного (C-0069); nil — «отправить сейчас»: поле уходит явным `null`.
+    func scheduleMessage(id: String, deliverAt: Date?) async throws -> SentMessage {
+        let value: Any = deliverAt.map { Int($0.timeIntervalSince1970) } ?? NSNull()
+        let object = try await messagesRequest("POST", "\(BackendEndpoint.messages)/\(id)/schedule", body: ["deliver_at": value])
+        guard let sent = SentMessage(json: object) else { throw MessageFailure.server(code: "bad_response", status: 200) }
+        return sent
+    }
+
     /// Отчёты о прочтении и «был(а) в сети».
     func messagePrivacy() async throws -> MessagePrivacy {
         let object = try await messagesRequest("GET", BackendEndpoint.messagesSettings)

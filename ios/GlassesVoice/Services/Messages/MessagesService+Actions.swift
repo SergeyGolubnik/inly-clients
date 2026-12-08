@@ -17,10 +17,11 @@ extension MessagesService {
 
     /// Отправляет текст контакту; nil — принято сервером, иначе отказ (сообщение остаётся в ленте «не отправлено»).
     /// `mentions` — упоминания участников группы в `text` (C-0052; смещения — в необрезанном тексте);
-    /// `linkPreview` — превью первой ссылки без картинки (C-0053).
+    /// `linkPreview` — превью первой ссылки без картинки (C-0053); `deliverAt` — отложенное (C-0069, ADR-076): уходит
+    /// на сервер сразу, собеседнику — в это время.
     @discardableResult
     func send(text: String, to contactID: String, replyTo: String? = nil, forwarded: Bool = false,
-              mentions: [ChatMention] = [], linkPreview: LinkPreview? = nil) async -> MessageFailure? {
+              mentions: [ChatMention] = [], linkPreview: LinkPreview? = nil, deliverAt: Date? = nil) async -> MessageFailure? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         // Ключ идемпотентности — он же id до ответа сервера.
@@ -38,6 +39,7 @@ extension MessagesService {
         }
         // Срок — таймер чата в момент написания (ADR-075); пересланное получает таймер этого чата.
         message.disappearS = timerForNew(contactID)
+        message.deliverAt = deliverAt
         store.insert(message)
         store.setDraft("", for: contactID)
         sendTyping(false, contactID: contactID)
@@ -71,10 +73,11 @@ extension MessagesService {
     }
 
     /// Отправляет вложение (файл уже в папке вложений) с подписью; nil — принято сервером, иначе «не отправлено».
-    /// `linkPreview` с `image` — вложение и есть картинка превью ссылки из подписи (C-0053, ADR-073).
+    /// `linkPreview` с `image` — вложение и есть картинка превью ссылки из подписи (C-0053, ADR-073); `deliverAt` —
+    /// отложенное (C-0069): файл загружается сразу, собеседнику — в это время.
     @discardableResult
     func send(attachment: ChatAttachment, caption: String, to contactID: String, replyTo: String? = nil, forwarded: Bool = false,
-              linkPreview: LinkPreview? = nil) async -> MessageFailure? {
+              linkPreview: LinkPreview? = nil, deliverAt: Date? = nil) async -> MessageFailure? {
         let trimmed = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         // Ключ идемпотентности — он же id до ответа сервера.
         let clientID = UUID().uuidString.lowercased()
@@ -83,8 +86,32 @@ extension MessagesService {
                                   delivery: .sending, attachment: attachment)
         if let linkPreview, linkPreview.fits(message.text) { message.linkPreview = linkPreview }
         message.disappearS = timerForNew(contactID)
+        message.deliverAt = deliverAt
         store.insert(message)
         return await deliver(clientID: clientID, contactID: contactID)
+    }
+
+    /// Переносит своё отложенное, уже принятое сервером, на `deliverAt`; nil — отправить сейчас (C-0069, ADR-076).
+    @discardableResult
+    func reschedule(messageID: String, contactID: String, deliverAt: Date?) async -> MessageFailure? {
+        guard let message = store.message(id: messageID, contactID: contactID), message.outgoing, message.isScheduled,
+              message.delivery == .sent else { return .notFound }
+        do {
+            let sent = try await backend.schedule(id: message.id, deliverAt: deliverAt)
+            store.update(id: message.id, contactID: contactID) {
+                $0.seq = sent.seq ?? $0.seq
+                $0.deliverAt = sent.deliverAt
+                if sent.deliverAt == nil {
+                    // Отправлено сейчас: время и срок исчезающего — от сервера.
+                    $0.createdAt = sent.createdAt
+                    $0.expiresAt = $0.disappearS.flatMap { $0 > 0 ? sent.createdAt.addingTimeInterval(TimeInterval($0)) : nil }
+                }
+            }
+            cleaner.reschedule()
+            return nil
+        } catch {
+            return MessageFailure(error)
+        }
     }
 
     /// Отправка на сервер своего сообщения из истории (вложение — сначала файл частями).
@@ -101,6 +128,8 @@ extension MessagesService {
         outgoing.videoNote = message.attachment?.isVideoNote == true
         outgoing.disappearS = message.disappearS
         outgoing.disappearSet = message.disappearSet
+        // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
+        outgoing.deliverAt = message.deliverAt.flatMap { $0 >= now().addingTimeInterval(Self.scheduleLeadSeconds) ? $0 : nil }
         do {
             if message.attachment != nil { outgoing.attachmentID = try await uploadAttachment(clientID: clientID, contactID: contactID) }
             let sent = try await backend.send(outgoing)
@@ -109,8 +138,12 @@ extension MessagesService {
                 $0.seq = sent.seq ?? $0.seq
                 $0.delivery = .sent
                 $0.failureCode = nil
+                // Отложенное (C-0069) до доставки не исчезает; сервер без `deliver_at` — отправил сразу.
+                $0.deliverAt = sent.deliverAt
                 // Отсчёт исчезающего — от времени сервера (ADR-075).
-                if let dt = $0.disappearS, dt > 0 { $0.expiresAt = sent.createdAt.addingTimeInterval(TimeInterval(dt)) }
+                if let dt = $0.disappearS, dt > 0, sent.deliverAt == nil {
+                    $0.expiresAt = sent.createdAt.addingTimeInterval(TimeInterval(dt))
+                }
             }
             cleaner.reschedule()
             log.note(.talk, "сообщения: отправлено (\(text.count) знаков\(message.attachment.map { ", \($0.kind.rawValue)" } ?? ""))")
@@ -126,6 +159,9 @@ extension MessagesService {
             return failure
         }
     }
+
+    /// Отложенное ближе этого уходит сразу: сервер принимает `deliver_at` не раньше чем через минуту (C-0069).
+    static let scheduleLeadSeconds: TimeInterval = 60
 
     /// Срок нового сообщения чата: текущий таймер; выключен — nil.
     private func timerForNew(_ contactID: String) -> Int? {

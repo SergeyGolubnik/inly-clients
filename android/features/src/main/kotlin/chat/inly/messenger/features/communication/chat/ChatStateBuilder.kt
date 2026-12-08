@@ -4,7 +4,8 @@
  *
  * Что делает: строит состояние чата из входов: шапка (подпись «печатает…», «в сети», «был(а) …» или «Говорит на …»;
  * в группе — название и число участников), лента (или найденное при поиске), закреп, композер (ответ или изменение,
- * голосовое или видеокружок, C-0054), круг предпросмотра кружка, «почему писать нельзя», окна и просьбы экрана.
+ * голосовое или видеокружок, C-0054), круг предпросмотра кружка, «почему писать нельзя», окна и просьбы экрана,
+ * отложенные сообщения — в список над полем, а не в ленту (C-0069).
  * Зачем: все правила показа — в одной чистой функции, проверяемой тестом (ADR-0009 iOS); ViewModel только собирает
  * потоки и вызывает её.
  * Связи: ChatInputs, ChatTimelineBuilder, ChatFormat; пользуется ChatViewModel; аналог на iOS — вычисляемые свойства
@@ -101,8 +102,26 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             disappearTimer = timer,
             canChangeTimer = canChangeTimer,
             disappearSheet = disappearSheet,
+            scheduled = scheduled(messages),
+            scheduleSheet = inputs.local.schedule.sheet,
+            scheduledList = inputs.local.schedule.list,
+            rescheduleId = inputs.local.schedule.rescheduleId,
         )
     }
+
+    /**
+     * Отложенные сообщения (C-0069): свои, ещё не доставленные сервером, ближайшие первыми. В ленту они не попадают:
+     * собеседник их не видит, да и время отправки ещё не наступило.
+     */
+    private fun scheduled(messages: List<ChatMessage>): ImmutableList<ChatUiState.ScheduledItem> =
+        messages.filter(ChatMessage::isScheduled)
+            .sortedBy { it.deliverAt ?: 0L }
+            .mapNotNull { message ->
+                // Текст строки: начало текста или название вложения.
+                val text = message.displayText?.let { UiText.Raw(snippet(it)) } ?: message.attachment?.kindTitle()
+                text?.let { ChatUiState.ScheduledItem(message.id, it, message.deliverAt ?: 0L) }
+            }
+            .toImmutableList()
 
     /** Таймер исчезающих (C-0068): личный — из истории [personal], группа — её открытое поле `disappear_s`. */
     private fun timerOf(group: GroupEntry?, personal: Int): Int =
@@ -238,7 +257,9 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         // Поиск с непустым запросом показывает только найденное.
         val query = inputs.local.searchText.orEmpty()
         val searching = inputs.local.searchText != null && query.isNotBlank()
-        val shown = if (searching) ChatTimelineBuilder.matching(messages, query) else messages
+        // Отложенные доставки в ленте нет — ни при поиске, ни без него (C-0069).
+        val sent = messages.filterNot(ChatMessage::isUnsent)
+        val shown = if (searching) ChatTimelineBuilder.matching(sent, query) else sent
         // Закреплённые сообщения чата.
         val pinnedIds = inputs.chatPrefs.pinnedMessages[contactId].orEmpty().toSet()
         return ChatTimelineBuilder.entries(
@@ -272,7 +293,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         val ids = inputs.chatPrefs.pinnedMessages[contactId].orEmpty().toSet()
         if (ids.isEmpty()) return persistentListOf()
         return messages.asReversed()
-            .filter { !it.deleted && (it.id in ids || it.clientId in ids) }
+            .filter { !it.deleted && !it.isUnsent && (it.id in ids || it.clientId in ids) }
             .mapNotNull { message ->
                 // Текст закрепа: начало текста или название вложения.
                 val text = message.displayText?.let { UiText.Raw(snippet(it)) } ?: message.attachment?.kindTitle()
@@ -307,6 +328,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             canAttach = canWrite && env.attachmentsEnabled(),
             voice = if (canWrite && env.attachmentsEnabled()) voice(inputs) else null,
             mentions = local.mentionSuggestions.toImmutableList(),
+            editing = local.editingId != null,
         )
     }
 

@@ -39,6 +39,13 @@ object TimeLabels {
         }
     }
 
+    /** День и время отложенного (C-0069): «9 дек., 21:00»; в другом году — с годом. */
+    fun dateTime(seconds: Long, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)): String {
+        val date = dateOf(seconds, zone)
+        val day = DateTimeFormatter.ofPattern(if (date.year == today.year) "d MMM" else "d MMM yyyy", Locale.getDefault())
+        return "${day.format(date)}, ${clock(seconds, zone)}"
+    }
+
     /** Ключ дня для разделителей ленты. */
     fun day(seconds: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = dateOf(seconds, zone)
 

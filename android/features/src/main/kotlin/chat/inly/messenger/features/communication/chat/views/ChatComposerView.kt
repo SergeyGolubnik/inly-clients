@@ -4,7 +4,7 @@
  *
  * Что делает: нижняя часть чата: круг предпросмотра записи видеокружка (C-0054), уведомление над полем (с кнопкой
  * «Открыть настройки» или «Баланс»), плашка превью ссылки, подсказки «@» в группе, поле ввода кита со скрепкой и
- * записью голосового или кружка; у недоступного собеседника вместо поля — причина.
+ * записью голосового или кружка, плашка «Запланировано: N» (C-0069); у недоступного собеседника вместо поля — причина.
  * Зачем: собирает поле из кита по ChatUiState; разрешения на микрофон и камеру проверяет здесь, а решает ViewModel.
  * Связи: ChatUiState, ChatComposerActions, ThumbnailDecoder; кит — InlyComposer, InlyVoiceControl,
  * InlyVideoNoteRecorderView, InlyInlineBanner, InlyCard, InlyProgressIndicator, InlyIconButton.
@@ -76,6 +76,10 @@ internal fun ChatComposerView(state: ChatUiState, actions: ChatComposerActions, 
         state.videoNote?.let { note -> VideoNotePreview(note, actions) }
         state.notice?.let { notice -> NoticeBanner(notice, actions) }
         if (state.canWrite) {
+            // Отложенные вне ленты — их число видно над полем (C-0069).
+            if (state.scheduled.isNotEmpty()) {
+                ChatScheduledBar(count = state.scheduled.size, onClick = actions.onScheduledOpen)
+            }
             state.linkPreviewBar?.let { bar -> LinkPreviewBar(bar, actions) }
             MentionSuggestions(state.composer.mentions, actions)
             Composer(state, actions)
@@ -259,6 +263,8 @@ private fun Composer(state: ChatUiState, actions: ChatComposerActions) {
             persistentListOf()
         },
         voice = composer.voice?.let { voice -> ComposerVoice(voice, actions) },
+        // Правка уходит сразу: «Отправить позже» ей не предлагается (C-0069).
+        onSendLongPress = if (composer.editing) null else actions.onSendLater,
     )
 }
 

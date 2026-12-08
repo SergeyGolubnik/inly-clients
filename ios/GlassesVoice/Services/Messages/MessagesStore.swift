@@ -86,7 +86,8 @@ final class MessagesStore {
 
     /// Последнее сообщение чата.
     func lastMessage(for contactID: String) -> ChatMessage? {
-        archive.chats[contactID]?.last
+        // Отложенное (C-0069) до отправки в списке чатов не всплывает.
+        archive.chats[contactID]?.last { !$0.isUnsent }
     }
 
     /// Непрочитанные чужие сообщения чата.

@@ -185,6 +185,8 @@ fun DesktopApp(
                     pinnedIds = selected?.let { id -> pinnedMessages[id] }.orEmpty(),
                     onPin = state::pin,
                     onUnpinAll = state::unpinAll,
+                    onSendScheduledNow = state::sendScheduledNow,
+                    onDeleteScheduled = state::deleteScheduled,
                     focusMessageId = focusMessage,
                     onFocusHandled = { state.focusMessage.value = null },
                     mentionCandidates = state::mentionCandidates,

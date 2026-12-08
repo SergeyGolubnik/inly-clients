@@ -31,8 +31,11 @@ extension ChatMessage {
         if let clientID = item.clientID { self.clientID = clientID }
         delivery = .sent
         failureCode = nil
-        // Своё упорядочено по времени телефона (сразу при отправке), чужое — по времени сервера.
-        if !outgoing { createdAt = item.createdAt }
+        // Своё упорядочено по времени телефона (сразу при отправке), чужое — по времени сервера. Своё отложенное
+        // (C-0069) в момент доставки встаёт на время сервера — там, где его увидел собеседник.
+        let delivered = outgoing && deliverAt != nil && item.deliverAt == nil && !item.deleted
+        if !outgoing || delivered { createdAt = item.createdAt }
+        deliverAt = outgoing ? item.deliverAt : nil
         replyTo = item.replyTo
         forwarded = item.forwarded
         deleted = item.deleted
@@ -80,7 +83,10 @@ extension ChatMessage {
     /// остаётся, новый берётся только у сообщения без срока (своё с другого устройства, вылеченная заглушка).
     private mutating func applyTimer(_ item: MessageFeedItem) {
         if disappearS == nil { disappearS = item.disappearS }
-        if expiresAt == nil {
+        // Отложенное (C-0069) до доставки не исчезает; срок — от `created_at` доставки.
+        if item.deliverAt != nil {
+            expiresAt = nil
+        } else if expiresAt == nil {
             expiresAt = item.expiresAt ?? disappearS.flatMap { $0 > 0 ? item.createdAt.addingTimeInterval(TimeInterval($0)) : nil }
         }
         if disappearSet == nil { disappearSet = item.disappearSet }

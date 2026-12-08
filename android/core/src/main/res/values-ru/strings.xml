@@ -673,6 +673,21 @@
     <string name="chat_disappear_week">7 дней</string>
     <string name="chat_disappear_month">30 дней</string>
     <string name="chat_disappear_hint">Новые сообщения в этом чате исчезнут у всех через выбранный срок. Сработает, если у собеседника свежая версия Inly.</string>
+    <!-- Отложенные сообщения (C-0069, ADR-076); ru — на «ты» (ERR-0111) -->
+    <string name="chat_schedule_send_later">Отправить позже</string>
+    <string name="chat_schedule_title">Когда отправить?</string>
+    <string name="chat_schedule_hint">Сообщение уйдёт само в выбранное время, даже если твой телефон будет выключен.</string>
+    <string name="chat_schedule_today_at">Сегодня в %1$s</string>
+    <string name="chat_schedule_tomorrow_at">Завтра в %1$s</string>
+    <string name="chat_schedule_pick">Выбрать дату и время</string>
+    <string name="chat_schedule_bad_time">Выбери время от минуты до 30 дней вперёд.</string>
+    <string name="chat_scheduled_bar">Запланировано: %1$d</string>
+    <string name="chat_scheduled_title">Отложенные сообщения</string>
+    <string name="chat_scheduled_at">Отправится %1$s</string>
+    <string name="chat_scheduled_send_now">Отправить сейчас</string>
+    <string name="chat_scheduled_change_time">Изменить время</string>
+    <string name="chat_scheduled_delete">Удалить</string>
+    <string name="chat_scheduled_already">Сообщение уже отправлено.</string>
     <string name="chat_disappear_onYou">Ты включил(а) исчезающие сообщения: %1$s</string>
     <string name="chat_disappear_offYou">Ты выключил(а) исчезающие сообщения</string>
     <string name="chat_disappear_onPeer">%1$s включил(а) исчезающие сообщения: %2$s</string>

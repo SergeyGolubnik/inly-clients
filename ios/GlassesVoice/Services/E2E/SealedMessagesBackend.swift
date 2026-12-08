@@ -362,6 +362,9 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     /// Закреп — как у оборачиваемого сервера.
     func pin(id: String, pinned: Bool) async throws { try await inner.pin(id: id, pinned: pinned) }
 
+    /// Перенос отложенного (C-0069) — как у оборачиваемого сервера: конверты уже на сервере.
+    func schedule(id: String, deliverAt: Date?) async throws -> SentMessage { try await inner.schedule(id: id, deliverAt: deliverAt) }
+
     /// Подтверждение вложения — как у оборачиваемого сервера.
     func confirmAttachment(id: String) async throws { try await inner.confirmAttachment(id: id) }
 

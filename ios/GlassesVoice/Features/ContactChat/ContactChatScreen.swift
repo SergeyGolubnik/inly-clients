@@ -8,7 +8,8 @@
 //  почему писать нельзя; без сообщений на сервере — «Позвонить», как в 2.0. Листы: набор, «Инфо», «Инфо о группе»,
 //  «Переслать», причины жалобы; вопрос «Удалить у меня / у всех»; поиск по чату (меню «Поиск» — поле над лентой, найденное
 //  касанием показывается в чате; Ф9c); клавиатура: лента поднимается к последней строке, касание ленты её убирает (приёмка 15.10);
-//  запись видеокружка — круг предпросмотра над композером (C-0054).
+//  запись видеокружка — круг предпросмотра над композером (C-0054); отложенные сообщения — плашка «Запланировано»
+//  над полем ввода и список (C-0069).
 //  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с переводом.
 //  Связи: ContactChatViewModel(+Messages), ContactChatHeader, ChatMessageView, InlyComposer, InlyDaySeparator,
 //  InlyEventBubble, CallSetupSheet, ContactDetailSheet, ChatForwardSheet, ChatReportSheet, GroupInfoSheet; CommunicationScreen.
@@ -82,6 +83,10 @@ struct ContactChatScreen: View {
                     Task { await viewModel.pickDisappear(seconds) }
                 }
             }
+            .sheet(isPresented: $viewModel.scheduleSheet) {
+                ChatScheduleSheet { date in Task { await viewModel.schedulePick(date) } }
+            }
+            .sheet(isPresented: $viewModel.scheduledListSheet) { scheduledListSheet }
             .sheet(isPresented: $showsPinnedList) {
                 ChatPinnedListSheet(rows: viewModel.pinnedMessages, onSelect: { id in
                     viewModel.showMessage(id)
@@ -281,13 +286,15 @@ struct ContactChatScreen: View {
                     .padding(.horizontal, InlySpacing.chatSideInset)
             }
             if viewModel.canWrite {
+                scheduledBar
                 linkPreviewBar
                 mentionSuggestions
                 InlyComposer(text: $viewModel.composerText, prompt: viewModel.composerPrompt, sendLabel: L10n.Chat.composerSend,
                              canSend: viewModel.canSend, accessoryTitle: viewModel.accessoryTitle, accessoryText: viewModel.accessoryText,
                              cancelLabel: L10n.Common.actionCancel, onCancelAccessory: viewModel.cancelAccessory,
                              isFocused: $composerFocused, attachLabel: viewModel.canAttach ? L10n.Chat.attachMenu : nil,
-                             attachMenu: attachMenu, voice: viewModel.voiceControl) {
+                             attachMenu: attachMenu, voice: viewModel.voiceControl,
+                             onSendLongPress: sendLongPress) {
                     Task { await viewModel.send() }
                 }
             } else if let blocked = viewModel.writeBlockedText {
@@ -304,6 +311,51 @@ struct ContactChatScreen: View {
                     .padding(.bottom, InlySpacing.s + InlySpacing.bottomControls)
                     .background(InlyColor.screenBackground)
             }
+        }
+    }
+
+    /// Долгое нажатие на «Отправить» — «Отправить позже»; при правке сообщения его нет (C-0069).
+    private var sendLongPress: (() -> Void)? {
+        guard viewModel.editingID == nil else { return nil }
+        return { viewModel.sendLater() }
+    }
+
+    /// Плашка отложенных над полем ввода (C-0069): «Запланировано: N», касание — список.
+    @ViewBuilder
+    private var scheduledBar: some View {
+        let count = viewModel.scheduled.count
+        if count > 0 {
+            // Фон экрана: плашка во вставке снизу, лента под ней не должна просвечивать.
+            ChatScheduledBar(count: count, onTap: viewModel.openScheduledList)
+                .padding(.horizontal, InlySpacing.chatSideInset)
+                .padding(.top, InlySpacing.xs)
+                .frame(maxWidth: .infinity)
+                .background(InlyColor.screenBackground)
+        }
+    }
+
+    /// Лист отложенных (C-0069): «Отправить сейчас», «Изменить время», «Удалить» у строки.
+    private var scheduledListSheet: some View {
+        // Строки читаются листом на каждой отрисовке: после действий список обновляется и закрывается, когда опустел.
+        let rows = { viewModel.scheduled.map { message in
+            ChatScheduledRow(id: message.id, text: scheduledText(message), deliverAt: message.deliverAt ?? Date())
+        } }
+        return ChatScheduledListSheet(rows: rows, onSendNow: { id in Task { await viewModel.sendScheduledNow(id) } },
+                                      onChangeTime: { id, date in
+                                          viewModel.rescheduleID = id
+                                          Task { await viewModel.schedulePick(date) }
+                                      },
+                                      onDelete: { id in Task { await viewModel.deleteScheduled(id) } })
+    }
+
+    /// Текст строки отложенного: подпись сообщения, а у вложения без подписи — его вид (C-0069).
+    private func scheduledText(_ message: ChatMessage) -> String {
+        if let text = message.displayText, !text.isEmpty { return text }
+        switch message.attachment?.kind {
+        case .image: return L10n.Chat.attachKindPhoto
+        case .video: return L10n.Chat.attachKindVideo
+        case .voice: return L10n.Chat.attachKindVoice
+        case .file, nil: return L10n.Chat.attachDocument
         }
     }
 

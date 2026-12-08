@@ -4,7 +4,7 @@
 //
 //  Что делает: намерения ленты и композера — отправить или сохранить изменение, ответить, изменить, копировать,
 //  удалить у себя / у всех, реакция, касание пузыря (оригинал / повтор), переслать (жалоб в личных чатах нет —
-//  ADR-024).
+//  ADR-024); отложенная отправка («Отправить позже», C-0069).
 //  Зачем: 2.0-B, Ф9 — «как в WhatsApp» (владелец 12.10): долгое нажатие — ответить / переслать / копировать / изменить /
 //  удалить / реакция / показать оригинал; вью только пересылает намерения (ADR-0009).
 //  Связи: ContactChatViewModel, MessagesService(+Actions), ChatMessageRow, MessageFailure+Display.
@@ -31,6 +31,12 @@ extension ContactChatViewModel {
             if let failure = await messages.edit(messageID: editingID, contactID: contactID, text: text) { notice = failure.noticeText }
             return
         }
+        await sendNew(text, to: messages, deliverAt: nil)
+    }
+
+    /// Новое сообщение `text`: цитата, упоминания, превью ссылки и очистка поля — как у `send()`; `deliverAt` — отложенное
+    /// (C-0069), nil — сразу.
+    private func sendNew(_ text: String, to messages: MessagesService, deliverAt: Date?) async {
         // Ответ на (до очистки полоски).
         let replyTo = replyingToID.flatMap(message)?.id
         // Упоминания — по необрезанному тексту поля и до его очистки (C-0052).
@@ -45,13 +51,15 @@ extension ContactChatViewModel {
         if let draft, let image = draft.image, marks.isEmpty {
             // Файл теперь принадлежит сообщению — и после неудачной отправки тоже (повтор берёт его же).
             linkDrafts?.consumed(draft)
-            await messages.send(attachment: image, caption: text, to: contactID, replyTo: replyTo, linkPreview: draft.preview)
+            await messages.send(attachment: image, caption: text, to: contactID, replyTo: replyTo, linkPreview: draft.preview,
+                                deliverAt: deliverAt)
             return
         }
         // Превью без картинки: файл брошенной картинки убирается.
         if let draft { linkDrafts?.discard(draft) }
         // Вложение ушло бы вместо картинки превью — с упоминаниями картинка не отправляется.
-        await messages.send(text: text, to: contactID, replyTo: replyTo, mentions: marks, linkPreview: draft.map(previewText(of:)))
+        await messages.send(text: text, to: contactID, replyTo: replyTo, mentions: marks,
+                            linkPreview: draft.map(previewText(of:)), deliverAt: deliverAt)
     }
 
     /// Превью для отправки текстом: только поля, без картинки (картинка — вложение или её нет).
@@ -59,6 +67,68 @@ extension ContactChatViewModel {
         var preview = draft.preview
         preview.image = false
         return preview
+    }
+
+    // MARK: - Отложенные (C-0069)
+
+    /// Долгое нажатие на «Отправить»: лист «Когда отправить?» — только для нового сообщения с текстом (правка не
+    /// откладывается, ADR-076 п.7).
+    func sendLater() {
+        guard canWrite, editingID == nil, canSend else { return }
+        rescheduleID = nil
+        scheduleSheet = true
+    }
+
+    /// Плашка «Запланировано»: лист списка отложенных; отложенных нет — листа нет (C-0069).
+    func openScheduledList() {
+        guard !scheduled.isEmpty else { return }
+        scheduledListSheet = true
+    }
+
+    /// Время выбрано в листе: новое сообщение уходит с `deliverAt`, своё отложенное — переносится (C-0069).
+    /// Поле очищается так же, как при обычной отправке; отказ — уведомлением экрана (`noticeText`).
+    func schedulePick(_ date: Date) async {
+        let now = Date()
+        // Сервер принимает время от минуты до 30 дней вперёд (ADR-076 п.1): иначе — уведомление, поле не трогаем.
+        guard date >= now.addingTimeInterval(MessagesService.scheduleLeadSeconds),
+              date <= now.addingTimeInterval(Self.scheduleAheadLimit) else {
+            notice = L10n.Chat.scheduleBadTime
+            return
+        }
+        guard canWrite, let messages else { return }
+        scheduleSheet = false
+        // «Изменить время» своего отложенного: перенос, поле ввода тут не при чём.
+        if let rescheduleID {
+            self.rescheduleID = nil
+            if let failure = await messages.reschedule(messageID: rescheduleID, contactID: contactID, deliverAt: date) {
+                notice = failure.noticeText
+            }
+            return
+        }
+        let text = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, editingID == nil else { return }
+        guard text.count <= maxChars() else {
+            notice = L10n.Chat.failureTooLong
+            return
+        }
+        notice = nil
+        await sendNew(text, to: messages, deliverAt: date)
+    }
+
+    /// «Отправить сейчас» из списка отложенных: перенос на `nil` — сервер доставит сообщение сразу (ADR-076 п.5).
+    func sendScheduledNow(_ id: String) async {
+        guard let messages else { return }
+        if let failure = await messages.reschedule(messageID: id, contactID: contactID, deliverAt: nil) {
+            notice = failure.noticeText
+        }
+    }
+
+    /// «Удалить» отложенное до отправки: прежнее «удалить у всех» — собеседник ничего не узнает (ADR-076 п.5).
+    func deleteScheduled(_ id: String) async {
+        guard let messages else { return }
+        if let failure = await messages.deleteForEveryone(messageID: id, contactID: contactID) {
+            notice = failure.noticeText
+        }
     }
 
     /// Клавиатура iOS иногда возвращает отправленный текст в поле (автоисправление дописывает слово после очистки —

@@ -41,6 +41,28 @@ internal class MessageSenderImpl(
         forwarded: Boolean,
         mentions: List<ChatMention>,
         linkPreview: LinkPreview?,
+    ): MessageFailure? = sendText(text, contactId, replyTo, forwarded, mentions, linkPreview, deliverAt = null)
+
+    /** Отложенный текст (C-0069): как обычный, с временем доставки. */
+    override suspend fun sendLater(
+        text: String,
+        contactId: String,
+        deliverAt: Long,
+        replyTo: String?,
+        mentions: List<ChatMention>,
+        linkPreview: LinkPreview?,
+    ): MessageFailure? = sendText(text, contactId, replyTo, false, mentions, linkPreview, deliverAt)
+
+    /** Текст сейчас или в [deliverAt]. */
+    @Suppress("LongParameterList") // поля запроса POST /v1/messages
+    private suspend fun sendText(
+        text: String,
+        contactId: String,
+        replyTo: String?,
+        forwarded: Boolean,
+        mentions: List<ChatMention>,
+        linkPreview: LinkPreview?,
+        deliverAt: Long?,
     ): MessageFailure? {
         // Текст без пробелов по краям; упоминания сдвигаются на обрезанное начало.
         val trimmed = text.trim()
@@ -54,7 +76,7 @@ internal class MessageSenderImpl(
         // Сообщение «отправляется» попадает в ленту сразу.
         val preview = linkPreview?.takeIf { it.fits(trimmed) }?.copy(image = false)
         val message = outgoing(contactId, trimmed, null, replyTo, forwarded)
-            .copy(mentions = marks, linkPreview = preview)
+            .copy(mentions = marks, linkPreview = preview, deliverAt = deliverAt)
         core.parts.store.insert(message)
         core.parts.prefs.setDraft(contactId, "")
         core.signalTyping(contactId, on = false)
@@ -69,13 +91,58 @@ internal class MessageSenderImpl(
         replyTo: String?,
         forwarded: Boolean,
         linkPreview: LinkPreview?,
+    ): MessageFailure? = sendFile(attachment, caption, contactId, replyTo, forwarded, linkPreview, deliverAt = null)
+
+    /** Отложенное вложение (C-0069). */
+    override suspend fun sendAttachmentLater(
+        attachment: ChatAttachment,
+        caption: String,
+        contactId: String,
+        deliverAt: Long,
+        replyTo: String?,
+    ): MessageFailure? = sendFile(attachment, caption, contactId, replyTo, false, null, deliverAt)
+
+    /** Вложение сейчас или в [deliverAt]. */
+    @Suppress("LongParameterList") // поля запроса POST /v1/messages
+    private suspend fun sendFile(
+        attachment: ChatAttachment,
+        caption: String,
+        contactId: String,
+        replyTo: String?,
+        forwarded: Boolean,
+        linkPreview: LinkPreview?,
+        deliverAt: Long?,
     ): MessageFailure? {
         // Подпись без пробелов по краям; пустая — без текста.
         val text = caption.trim().ifEmpty { null }
         val message = outgoing(contactId, text, attachment, replyTo, forwarded)
-            .copy(linkPreview = linkPreview?.takeIf { it.fits(text) })
+            .copy(linkPreview = linkPreview?.takeIf { it.fits(text) }, deliverAt = deliverAt)
         core.parts.store.insert(message)
         return deliver(message.id, contactId)
+    }
+
+    /** Перенос или «отправить сейчас» своего отложенного, уже принятого сервером (C-0069). */
+    override suspend fun reschedule(messageId: String, contactId: String, deliverAt: Long?): MessageFailure? {
+        // Отложенное, о котором знает сервер.
+        val message = core.parts.store.message(contactId, messageId)
+            ?.takeIf { it.outgoing && it.isScheduled && it.delivery == MessageDelivery.SENT }
+            ?: return MessageFailure.NOT_FOUND
+        return when (val reply = core.parts.backend.schedule(message.id, deliverAt)) {
+            is BackendResult.Failure -> MessageFailure.from(reply.error)
+            is BackendResult.Success -> {
+                val sent = reply.value
+                core.parts.store.update(contactId, message.id) {
+                    if (sent.deliverAt != null) {
+                        it.copy(deliverAt = sent.deliverAt, seq = sent.seq ?: it.seq)
+                    } else {
+                        // Отправлено сейчас: время и срок исчезающего — от сервера.
+                        val at = sent.createdAt ?: core.now()
+                        it.copy(deliverAt = null, seq = sent.seq ?: it.seq, createdAt = at, expiresAt = expiry(it, at))
+                    }
+                }
+                null
+            }
+        }
     }
 
     /** Повтор «не отправлено» тем же `client_id`. */
@@ -191,6 +258,8 @@ internal class MessageSenderImpl(
             videoNote = message.attachment?.videoNote == true,
             disappearS = message.disappearS,
             disappearSet = message.disappearSet,
+            // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
+            deliverAt = message.deliverAt?.takeIf { it >= core.now() + MIN_LEAD_S },
         )
         return when (val reply = core.parts.backend.send(request)) {
             is BackendResult.Failure -> failed(message, MessageFailure.from(reply.error))
@@ -222,14 +291,19 @@ internal class MessageSenderImpl(
                 targetLanguage = sent.targetLanguage ?: it.targetLanguage,
                 delivery = MessageDelivery.SENT,
                 failureCode = null,
+                // Отложенное (C-0069) до доставки не исчезает; сервер без поля `deliver_at` — отправил сразу.
+                deliverAt = sent.deliverAt,
                 // Отсчёт исчезающего — от времени сервера; старый сервер без `created_at` — от времени телефона.
-                expiresAt = it.disappearS?.takeIf { dt -> dt > 0 }?.let { dt -> (sent.createdAt ?: it.createdAt) + dt },
+                expiresAt = if (sent.deliverAt != null) null else expiry(it, sent.createdAt ?: it.createdAt),
             )
         }
         // Вид вложения для журнала.
         val kind = message.attachment?.let { ", ${it.kind.wire}" }.orEmpty()
         AppLog.note("сообщения: отправлено (${message.text?.length ?: 0} знаков$kind)")
     }
+
+    /** Когда исчезнет [message], отправленное в [at]; `null` — не исчезает. */
+    private fun expiry(message: ChatMessage, at: Long): Long? = message.disappearS?.takeIf { it > 0 }?.let { at + it }
 
     /** Не ушло: «не отправлено» с кодом причины; передача файла остановлена. */
     private fun failed(message: ChatMessage, failure: MessageFailure): MessageFailure {
@@ -242,5 +316,11 @@ internal class MessageSenderImpl(
         }
         AppLog.note("сообщения: не отправлено (${failure.code})")
         return failure
+    }
+
+    /** Константы отправки. */
+    private companion object {
+        /** Отложенное ближе этого (секунды) уходит сразу: сервер принимает `deliver_at` не раньше чем через минуту. */
+        const val MIN_LEAD_S = 60L
     }
 }

@@ -82,6 +82,11 @@ final class BackendMessagesService: MessagesBackendProviding {
         try await backend().pinMessage(id: id, pinned: pinned)
     }
 
+    /// Перенос отложенного (C-0069).
+    func schedule(id: String, deliverAt: Date?) async throws -> SentMessage {
+        try await backend().scheduleMessage(id: id, deliverAt: deliverAt)
+    }
+
     /// Создать загрузку вложения.
     func createAttachment(_ upload: AttachmentUpload) async throws -> AttachmentSlot {
         try await backend().createAttachment(upload)

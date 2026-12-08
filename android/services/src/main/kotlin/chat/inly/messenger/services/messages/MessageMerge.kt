@@ -43,20 +43,28 @@ internal fun newMessage(item: MessageFeedItem, contactId: String): ChatMessage =
  */
 private fun ChatMessage.withTimer(item: MessageFeedItem): ChatMessage = copy(
     disappearS = disappearS ?: item.disappearS,
-    expiresAt = expiresAt ?: item.expiresAt ?: disappearS?.takeIf { it > 0 }?.let { item.createdAt + it },
+    // Отложенное (C-0069) до доставки не исчезает; срок — от `created_at` доставки.
+    expiresAt = if (item.deliverAt != null) {
+        null
+    } else {
+        expiresAt ?: item.expiresAt ?: disappearS?.takeIf { it > 0 }?.let { item.createdAt + it }
+    },
     disappearSet = disappearSet ?: item.disappearSet,
 )
 
 /** Сообщение после слияния с записью ленты [item]. */
 internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
     // Общие поля: id, курсор, состояние отправки; чужое упорядочено по времени сервера, своё — по времени телефона.
+    // Своё отложенное (C-0069) в момент доставки встаёт на время сервера: в ленте оно там, где его увидел собеседник.
+    val delivered = outgoing && deliverAt != null && item.deliverAt == null && !item.deleted
     val base = copy(
         id = item.id,
         seq = item.seq,
         clientId = item.clientId ?: clientId,
         delivery = MessageDelivery.SENT,
         failureCode = null,
-        createdAt = if (outgoing) createdAt else item.createdAt,
+        createdAt = if (outgoing && !delivered) createdAt else item.createdAt,
+        deliverAt = if (outgoing) item.deliverAt else null,
         replyTo = item.replyTo,
         forwarded = item.forwarded,
         sourceLanguage = item.sourceLanguage ?: sourceLanguage,

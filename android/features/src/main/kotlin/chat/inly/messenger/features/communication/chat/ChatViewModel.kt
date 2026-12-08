@@ -5,7 +5,7 @@
  * Что делает: экран чата с контактом «как в WhatsApp»: шапка («печатает…», «в сети», «Говорит на …»), лента с днями и
  * «Новые сообщения», закреп, поиск, композер с ответом, изменением, голосовым и видеокружком (C-0054), вложения, меню
  * сообщения. Тем же экраном открывается чат группы (ключ `g:<id>`): шапка группы и её участники приходят из каталога
- * групп.
+ * групп. Плашка «Запланировано» и список отложенных: «Отправить сейчас», «Изменить время», «Удалить» (C-0069).
  * Состояние собирает ChatStateBuilder из сервисов и локальных значений; действия делят контроллеры.
  * Зачем: владелец 12.10 — сначала контакт, в нём всё. Открытый чат помечает входящие прочитанными, черновик
  * переживает выход.
@@ -50,6 +50,7 @@ import java.io.File
  * @property env окружение: часы, язык, пределы.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("TooManyFunctions") // по функции на намерение экрана, как у ChatAttachments
 public class ChatViewModel(
     public val contactId: String,
     private val deps: ChatDependencies,
@@ -238,6 +239,37 @@ public class ChatViewModel(
                 if (result is GroupResult.Failed) ctx.notice(result.failure.text())
             }
         }
+    }
+
+    /** Плашка «Запланировано»: лист со списком отложенных; отложенных нет — листа нет (C-0069). */
+    public fun onScheduledOpen() {
+        if (uiState.value.scheduled.isEmpty()) return
+        ctx.update { it.copy(schedule = ChatUiState.Schedule(list = true)) }
+    }
+
+    /** Лист списка отложенных закрыт. */
+    public fun onScheduledDismiss() {
+        ctx.update { it.copy(schedule = it.schedule.copy(list = false)) }
+    }
+
+    /** Лист выбора времени закрыт без изменений (C-0069). */
+    public fun onScheduleDismiss() {
+        ctx.update { it.copy(schedule = ChatUiState.Schedule()) }
+    }
+
+    /** «Отправить сейчас»: перенос на `null` — сервер доставляет сообщение сразу (ADR-076 п.5). */
+    public fun onScheduledSendNow(messageId: String) {
+        viewModelScope.launch { deps.messages.reschedule(messageId, contactId, null)?.let(ctx::failed) }
+    }
+
+    /** «Изменить время»: тот же лист выбора времени, но для своего отложенного (C-0069). */
+    public fun onScheduledChangeTime(messageId: String) {
+        ctx.update { it.copy(schedule = ChatUiState.Schedule(sheet = true, rescheduleId = messageId)) }
+    }
+
+    /** «Удалить» до отправки: прежнее «удалить у всех» — собеседник ничего не узнает (ADR-076 п.5). */
+    public fun onScheduledDelete(messageId: String) {
+        viewModelScope.launch { deps.messages.deleteForEveryone(messageId, contactId)?.let(ctx::failed) }
     }
 
     /** Значения ViewModel. */

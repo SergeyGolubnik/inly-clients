@@ -1,0 +1,283 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 7,
+    "identityHash": "05580b8f94fe7b8b95cbd8f9a772003c",
+    "entities": [
+      {
+        "tableName": "messages",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`contact_id` TEXT NOT NULL, `id` TEXT NOT NULL, `client_id` TEXT, `outgoing` INTEGER NOT NULL, `text` TEXT, `translated_text` TEXT, `translated_to` TEXT, `source_language` TEXT, `target_language` TEXT, `reply_to` TEXT, `forwarded` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `edited_at` INTEGER, `deleted` INTEGER NOT NULL, `delivered_at` INTEGER, `read_at` INTEGER, `reaction_mine` TEXT, `reaction_peer` TEXT, `delivery` TEXT NOT NULL, `failure_code` TEXT, `seq` INTEGER, `att_kind` TEXT, `att_mime` TEXT, `att_size` INTEGER NOT NULL, `att_name` TEXT, `att_duration_ms` INTEGER, `att_width` INTEGER, `att_height` INTEGER, `att_local_file` TEXT, `att_translated_file` TEXT, `att_server_id` TEXT, `att_available` INTEGER NOT NULL, `sender_member_id` TEXT, `sender_name` TEXT, `member_reactions` TEXT, `mentions` TEXT, `link_preview` TEXT, `att_video_note` INTEGER NOT NULL DEFAULT 0, `disappear_s` INTEGER, `expires_at` INTEGER, `disappear_set` INTEGER, `deliver_at` INTEGER, PRIMARY KEY(`contact_id`, `id`))",
+        "fields": [
+          {
+            "fieldPath": "contactId",
+            "columnName": "contact_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientId",
+            "columnName": "client_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "outgoing",
+            "columnName": "outgoing",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "translatedText",
+            "columnName": "translated_text",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "translatedTo",
+            "columnName": "translated_to",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceLanguage",
+            "columnName": "source_language",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "targetLanguage",
+            "columnName": "target_language",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "replyTo",
+            "columnName": "reply_to",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "forwarded",
+            "columnName": "forwarded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "editedAt",
+            "columnName": "edited_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deliveredAt",
+            "columnName": "delivered_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "readAt",
+            "columnName": "read_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reactionMine",
+            "columnName": "reaction_mine",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reactionPeer",
+            "columnName": "reaction_peer",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "delivery",
+            "columnName": "delivery",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "failureCode",
+            "columnName": "failure_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attKind",
+            "columnName": "att_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attMime",
+            "columnName": "att_mime",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attSize",
+            "columnName": "att_size",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attName",
+            "columnName": "att_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attDurationMs",
+            "columnName": "att_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attWidth",
+            "columnName": "att_width",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attHeight",
+            "columnName": "att_height",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attLocalFile",
+            "columnName": "att_local_file",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attTranslatedFile",
+            "columnName": "att_translated_file",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attServerId",
+            "columnName": "att_server_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attAvailable",
+            "columnName": "att_available",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "senderMemberId",
+            "columnName": "sender_member_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "senderName",
+            "columnName": "sender_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "memberReactions",
+            "columnName": "member_reactions",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "mentions",
+            "columnName": "mentions",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "linkPreview",
+            "columnName": "link_preview",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attVideoNote",
+            "columnName": "att_video_note",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "disappearS",
+            "columnName": "disappear_s",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "expiresAt",
+            "columnName": "expires_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "disappearSet",
+            "columnName": "disappear_set",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deliverAt",
+            "columnName": "deliver_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "contact_id",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_messages_contact_id_created_at",
+            "unique": false,
+            "columnNames": [
+              "contact_id",
+              "created_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_messages_contact_id_created_at` ON `${TABLE_NAME}` (`contact_id`, `created_at`)"
+          }
+        ]
+      },
+      {
+        "tableName": "history_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '05580b8f94fe7b8b95cbd8f9a772003c')"
+    ]
+  }
+}

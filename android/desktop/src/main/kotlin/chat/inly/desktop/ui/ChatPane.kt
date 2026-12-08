@@ -9,7 +9,8 @@
  * «Выйти из группы» с подтверждением; звонков и переименования нет, вышедшему поле ввода заменено подписью.
  * Вложения: превью фото 240 dp, строка «📎 имя · размер», «Скачать» для файла с сервера, полоска передачи;
  * файлы можно перетащить на ленту. Правый щелчок по пузырю — «Закрепить»/«Открепить»; под шапкой — плашка
- * закреплённых (PinnedBar, C-0056): щелчок прокручивает ленту к сообщению.
+ * закреплённых (PinnedBar, C-0056): щелчок прокручивает ленту к сообщению. Свои отложенные (C-0069) в ленте не стоят:
+ * над полем ввода — плашка «Запланировано: N» (ScheduledBar) с «Отправить сейчас» и «Удалить».
  * Зачем: раскладка «список слева, переписка справа» (ADR-054); колонка ленты не шире readableWidth и по центру
  * (ADR-049), поэтому на большом окне строки не растягиваются.
  * Связи: панель без состояния — сообщения, данные и колбэки приходят снаружи (DesktopApp); образец вёрстки —
@@ -146,6 +147,8 @@ fun ChatPane(
     pinnedIds: List<String> = emptyList(),
     onPin: (String, Boolean) -> Unit = { _, _ -> },
     onUnpinAll: () -> Unit = {},
+    onSendScheduledNow: (String) -> Unit = {},
+    onDeleteScheduled: (String) -> Unit = {},
     focusMessageId: String? = null,
     onFocusHandled: () -> Unit = {},
     mentionCandidates: (String) -> List<MentionCandidate> = { emptyList() },
@@ -184,6 +187,9 @@ fun ChatPane(
         }
         return
     }
+    // Лента без своих отложенных (C-0069): они в плашке над полем ввода, по возрастанию времени отправки.
+    val feed = remember(messages) { messages.filterNot { it.isUnsent } }
+    val scheduled = remember(messages) { scheduledOf(messages) }
     // Черновик (C-0046): свой у каждого чата, сохраняется в настройках и возвращается при открытии чата.
     var draft by remember(title) { mutableStateOf(initialDraft) }
     // Выбранные в «@»-списке участники (C-0052): по ним при отправке ищутся «@Имя» в тексте.
@@ -196,7 +202,7 @@ fun ChatPane(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // Закреплённые этого чата, самые новые первыми.
-    val pinned = remember(messages, pinnedIds) { pinnedOf(messages, pinnedIds) }
+    val pinned = remember(feed, pinnedIds) { pinnedOf(feed, pinnedIds) }
     Column(modifier = modifier.fillMaxSize().background(colors.screenBackground)) {
         // Шапка чата: аватарка и имя слева, иконки «Позвонить», «Видео», «Переименовать» справа (C-0063).
         // В группе (C-0051) под названием — «N участников», а справа вместо звонков — «Выйти из группы».
@@ -251,14 +257,14 @@ fun ChatPane(
         PinnedBar(
             pinned = pinned,
             onShow = { id ->
-                val position = messages.indexOfFirst { it.id == id }
+                val position = feed.indexOfFirst { it.id == id }
                 if (position >= 0) scope.launch { listState.animateScrollToItem(position) }
             },
             onUnpin = { id -> onPin(id, false) },
             onUnpinAll = onUnpinAll,
         )
         ChatFeed(
-            messages = messages,
+            messages = feed,
             listState = listState,
             pinnedIds = pinnedIds.toSet(),
             onPin = onPin,
@@ -274,8 +280,8 @@ fun ChatPane(
             modifier = Modifier.weight(1f),
         )
         // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
-        LaunchedEffect(focusMessageId, messages.isEmpty()) {
-            val position = focusMessageId?.let { id -> messages.indexOfFirst { it.id == id } } ?: -1
+        LaunchedEffect(focusMessageId, feed.isEmpty()) {
+            val position = focusMessageId?.let { id -> feed.indexOfFirst { it.id == id } } ?: -1
             if (position >= 0) {
                 withFrameNanos { }
                 listState.scrollToItem(position)
@@ -308,6 +314,7 @@ fun ChatPane(
                     onDraftChange(draft)
                 }
             }
+            ScheduledBar(scheduled, onSendScheduledNow, onDeleteScheduled)
             ChatInput(
                 draft = draft,
                 onDraftChange = {

@@ -77,6 +77,12 @@ public enum class MessageFailure(public val code: String) {
     /** Файл уже стёрт на сервере. */
     ATTACHMENT_GONE("attachment_gone"),
 
+    /** Время отложенного вне окна сервера (C-0069). */
+    BAD_DELIVER_AT("bad_deliver_at"),
+
+    /** Отложенное уже отправлено (C-0069). */
+    ALREADY_DELIVERED("already_delivered"),
+
     /** Любой другой отказ. */
     SERVER("server"),
     ;
@@ -113,6 +119,8 @@ public enum class MessageFailure(public val code: String) {
             BackendErrorCode.PEER_DELETED to PEER_DELETED,
             BackendErrorCode.MESSAGE_REJECTED to REJECTED,
             BackendErrorCode.MESSAGE_TOO_LONG to TOO_LONG,
+            BackendErrorCode.BAD_DELIVER_AT to BAD_DELIVER_AT,
+            BackendErrorCode.ALREADY_DELIVERED to ALREADY_DELIVERED,
             BackendErrorCode.TOO_MANY_MESSAGES to TOO_MANY,
             BackendErrorCode.RATE_LIMITED to TOO_MANY,
             BackendErrorCode.UPSTREAM to UPSTREAM,

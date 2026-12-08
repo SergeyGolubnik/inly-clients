@@ -171,6 +171,39 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         return sendFailure
     }
 
+    /** Отложенный текст (C-0069): записывается в [sentTexts] и вызов с временем — в [calls]. */
+    override suspend fun sendLater(
+        text: String,
+        contactId: String,
+        deliverAt: Long,
+        replyTo: String?,
+        mentions: List<ChatMention>,
+        linkPreview: LinkPreview?,
+    ): MessageFailure? {
+        calls += "sendLater:$contactId:$deliverAt"
+        sentTexts += SentText(contactId, text.trim(), replyTo, false, mentions, linkPreview)
+        return sendFailure
+    }
+
+    /** Отложенное вложение (C-0069). */
+    override suspend fun sendAttachmentLater(
+        attachment: ChatAttachment,
+        caption: String,
+        contactId: String,
+        deliverAt: Long,
+        replyTo: String?,
+    ): MessageFailure? {
+        calls += "sendAttachmentLater:$contactId:$deliverAt"
+        sentAttachments += SentAttachment(contactId, attachment, caption.trim(), replyTo, false, null)
+        return sendFailure
+    }
+
+    /** Перенос отложенного (C-0069); `null` — отправить сейчас. */
+    override suspend fun reschedule(messageId: String, contactId: String, deliverAt: Long?): MessageFailure? {
+        calls += "reschedule:$messageId:$deliverAt"
+        return actionFailure
+    }
+
     /** Повтор. */
     override suspend fun retry(messageId: String, contactId: String): MessageFailure? {
         calls += "retry:$messageId"

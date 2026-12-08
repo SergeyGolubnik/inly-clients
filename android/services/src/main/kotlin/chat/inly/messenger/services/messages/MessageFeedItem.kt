@@ -45,6 +45,7 @@ import chat.inly.messenger.services.backend.dto.EnvelopeInDto
  * @property linkPreview превью ссылки из содержимого (`lp`, C-0053).
  * @property disappearS срок исчезающего из содержимого (`dt`, C-0068); `null` — не исчезает.
  * @property disappearSet сервисное `svc: "dt"`: новый таймер личного чата; `null` — обычное сообщение.
+ * @property deliverAt своё отложенное, ещё не отправленное (C-0069); `null` — отправлено.
  * @property skipped неизвестное сервисное (`svc`): в ленту не попадает, квитанция — как обычно.
  */
 internal data class MessageFeedItem(
@@ -76,9 +77,13 @@ internal data class MessageFeedItem(
     val disappearS: Int? = null,
     val disappearSet: Int? = null,
     val skipped: Boolean = false,
+    val deliverAt: Long? = null,
 ) {
-    /** Когда исчезает: `created_at` сервера + срок (ADR-075); `null` — не исчезает. */
-    val expiresAt: Long? get() = disappearS?.takeIf { it > 0 }?.let { createdAt + it }
+    /**
+     * Когда исчезает: `created_at` сервера + срок (ADR-075); `null` — не исчезает. Отложенное (C-0069) до доставки не
+     * исчезает: срок пойдёт от `created_at` доставки.
+     */
+    val expiresAt: Long? get() = disappearS?.takeIf { it > 0 && deliverAt == null }?.let { createdAt + it }
 
     /** Есть что показать: текст, вложение или строка таймера. */
     val hasBody: Boolean get() = text != null || attachment != null || disappearSet != null

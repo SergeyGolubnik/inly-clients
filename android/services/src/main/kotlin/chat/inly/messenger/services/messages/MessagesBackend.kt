@@ -45,6 +45,9 @@ internal interface MessagesBackend {
     suspend fun editSealed(id: String, envelopes: List<EnvelopeOutDto>): BackendResult<Unit> =
         BackendResult.Failure(BackendError.Http(status = 501, code = null, message = "sealed edit unsupported"))
 
+    /** Переносит своё отложенное [id] на [deliverAt]; `null` — отправить сейчас (C-0069, ADR-076). */
+    suspend fun schedule(id: String, deliverAt: Long?): BackendResult<SentMessage> = unsupported()
+
     /** Удаляет своё сообщение [id] у всех. */
     suspend fun deleteForEveryone(id: String): BackendResult<Unit>
 

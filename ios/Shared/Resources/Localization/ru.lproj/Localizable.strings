@@ -724,3 +724,19 @@
 /* ══════════ chats — список чатов (C-0052) ══════════ */
 /* Список чатов: значок «@» — в группе меня упомянули в непрочитанном */
 "chats.mention.badge" = "Упоминание";
+
+/* Отложенные сообщения (C-0069, ADR-076); ru — на «ты» (ERR-0111) */
+"chat.schedule.sendLater" = "Отправить позже";
+"chat.schedule.title" = "Когда отправить?";
+"chat.schedule.hint" = "Сообщение уйдёт само в выбранное время, даже если твой телефон будет выключен.";
+"chat.schedule.todayAt" = "Сегодня в %@";
+"chat.schedule.tomorrowAt" = "Завтра в %@";
+"chat.schedule.pick" = "Выбрать дату и время";
+"chat.schedule.badTime" = "Выбери время от минуты до 30 дней вперёд.";
+"chat.scheduled.bar" = "Запланировано: %d";
+"chat.scheduled.title" = "Отложенные сообщения";
+"chat.scheduled.at" = "Отправится %@";
+"chat.scheduled.sendNow" = "Отправить сейчас";
+"chat.scheduled.changeTime" = "Изменить время";
+"chat.scheduled.delete" = "Удалить";
+"chat.scheduled.already" = "Сообщение уже отправлено.";

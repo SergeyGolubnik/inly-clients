@@ -160,6 +160,12 @@ public enum class BackendErrorCode(public val raw: String) {
     /** Сообщение длиннее предела сервера. */
     MESSAGE_TOO_LONG("message_too_long"),
 
+    /** Время отложенного вне окна «от минуты до 30 дней» (C-0069). */
+    BAD_DELIVER_AT("bad_deliver_at"),
+
+    /** Отложенное уже отправлено сервером — переносить нечего (C-0069). */
+    ALREADY_DELIVERED("already_delivered"),
+
     /** Слишком много сообщений подряд. */
     TOO_MANY_MESSAGES("too_many_messages"),
 

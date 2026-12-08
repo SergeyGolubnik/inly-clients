@@ -682,6 +682,20 @@ enum L10n {
         "transfer.scanAgain",
         "chat.mention.suggestions",
         "chats.mention.badge",
+        "chat.schedule.sendLater",
+        "chat.schedule.title",
+        "chat.schedule.hint",
+        "chat.schedule.todayAt",
+        "chat.schedule.tomorrowAt",
+        "chat.schedule.pick",
+        "chat.schedule.badTime",
+        "chat.scheduled.bar",
+        "chat.scheduled.title",
+        "chat.scheduled.at",
+        "chat.scheduled.sendNow",
+        "chat.scheduled.changeTime",
+        "chat.scheduled.delete",
+        "chat.scheduled.already",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -1107,6 +1121,34 @@ enum L10n {
         static func previewDraft(_ arg1: String) -> String { Localizer.format("chat.preview.draft", arg1) }
         /// Список чатов: превью своего сообщения; аргумент — начало текста (en: «You: %@»)
         static func previewYou(_ arg1: String) -> String { Localizer.format("chat.preview.you", arg1) }
+        /// Текст (en: «Pick a time from one minute to 30 days ahead.»).
+        static var scheduleBadTime: String { Localizer.string("chat.schedule.badTime") }
+        /// Текст (en: «The message will be sent at the chosen time, even if your phone is off.»).
+        static var scheduleHint: String { Localizer.string("chat.schedule.hint") }
+        /// Текст (en: «Pick date and time»).
+        static var schedulePick: String { Localizer.string("chat.schedule.pick") }
+        /// Отложенные сообщения (C-0069, ADR-076); ru — на «ты» (ERR-0111) (en: «Send later»)
+        static var scheduleSendLater: String { Localizer.string("chat.schedule.sendLater") }
+        /// Текст (en: «When to send?»).
+        static var scheduleTitle: String { Localizer.string("chat.schedule.title") }
+        /// Текст (en: «Today at %@»).
+        static func scheduleTodayAt(_ arg1: String) -> String { Localizer.format("chat.schedule.todayAt", arg1) }
+        /// Текст (en: «Tomorrow at %@»).
+        static func scheduleTomorrowAt(_ arg1: String) -> String { Localizer.format("chat.schedule.tomorrowAt", arg1) }
+        /// Текст (en: «The message has already been sent.»).
+        static var scheduledAlready: String { Localizer.string("chat.scheduled.already") }
+        /// Текст (en: «Sends %@»).
+        static func scheduledAt(_ arg1: String) -> String { Localizer.format("chat.scheduled.at", arg1) }
+        /// Текст (en: «Scheduled: %d»).
+        static func scheduledBar(_ arg1: Int) -> String { Localizer.format("chat.scheduled.bar", arg1) }
+        /// Текст (en: «Change time»).
+        static var scheduledChangeTime: String { Localizer.string("chat.scheduled.changeTime") }
+        /// Текст (en: «Delete»).
+        static var scheduledDelete: String { Localizer.string("chat.scheduled.delete") }
+        /// Текст (en: «Send now»).
+        static var scheduledSendNow: String { Localizer.string("chat.scheduled.sendNow") }
+        /// Текст (en: «Scheduled messages»).
+        static var scheduledTitle: String { Localizer.string("chat.scheduled.title") }
         /// Чат: меню шапки — поиск по сообщениям (en: «Search»)
         static var searchAction: String { Localizer.string("chat.search.action") }
         /// Чат: поиск ничего не нашёл (en: «Nothing found»)

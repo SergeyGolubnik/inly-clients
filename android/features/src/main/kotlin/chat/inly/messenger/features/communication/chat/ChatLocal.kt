@@ -46,6 +46,7 @@ import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
  * @property linkDraft готовый черновик превью ссылки из текста поля (C-0053); `null` — плашки нет.
  * @property linkLoadingUrl ссылка, превью которой строится сейчас; `null` — не строится.
  * @property linkDismissedUrl ссылка, превью которой убрали крестиком: для неё плашка больше не появляется.
+ * @property schedule листы отложенных сообщений (C-0069): выбор времени, список, сообщение для переноса.
  */
 internal data class ChatLocal(
     val composerText: String = "",
@@ -74,4 +75,5 @@ internal data class ChatLocal(
     val linkDraft: LinkPreviewDraft? = null,
     val linkLoadingUrl: String? = null,
     val linkDismissedUrl: String? = null,
+    val schedule: ChatUiState.Schedule = ChatUiState.Schedule(),
 )

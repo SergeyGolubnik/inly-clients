@@ -17,6 +17,8 @@ struct SentMessage: Equatable {
     let seq: Int?
     /// Когда создано.
     let createdAt: Date
+    /// Отложенное (C-0069): когда сервер его отправит; nil — отправлено сразу.
+    var deliverAt: Date?
 
     /// Разбор ответа; nil — нет id.
     init?(json object: [String: Any]) {
@@ -24,12 +26,14 @@ struct SentMessage: Equatable {
         self.id = id.lowercased()
         seq = (object["seq"] as? NSNumber)?.intValue
         createdAt = MessageFeedItem.date(object["created_at"]) ?? Date()
+        deliverAt = MessageFeedItem.date(object["deliver_at"])
     }
 
     /// Готовый ответ (тесты, фейки).
-    init(id: String, seq: Int? = nil, createdAt: Date = Date()) {
+    init(id: String, seq: Int? = nil, createdAt: Date = Date(), deliverAt: Date? = nil) {
         self.id = id
         self.seq = seq
         self.createdAt = createdAt
+        self.deliverAt = deliverAt
     }
 }

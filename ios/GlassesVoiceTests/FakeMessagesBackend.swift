@@ -63,7 +63,7 @@ final class FakeMessagesBackend: MessagesBackendProviding {
         if let sendFailure { throw sendFailure }
         onSend?()
         defer { nextID += 1 }
-        return SentMessage(id: String(format: "00000000-0000-4000-8000-%012d", nextID), seq: 100 + nextID)
+        return SentMessage(id: String(format: "00000000-0000-4000-8000-%012d", nextID), seq: 100 + nextID, deliverAt: message.deliverAt)
     }
 
     /// Следующая порция ленты.
@@ -108,6 +108,16 @@ final class FakeMessagesBackend: MessagesBackendProviding {
     func pin(id: String, pinned: Bool) async throws {
         if let actionFailure { throw actionFailure }
         pins.append((id, pinned))
+    }
+
+    /// Переносы отложенных (C-0069): id и время (nil — сейчас).
+    private(set) var schedules: [(id: String, deliverAt: Date?)] = []
+
+    /// Перенос: то же время; «сейчас» — создано в 1_760_700_000.
+    func schedule(id: String, deliverAt: Date?) async throws -> SentMessage {
+        if let actionFailure { throw actionFailure }
+        schedules.append((id, deliverAt))
+        return SentMessage(id: id, seq: 900, createdAt: Date(timeIntervalSince1970: 1_760_700_000), deliverAt: deliverAt)
     }
 
     /// Загрузка вложения: id по порядку.

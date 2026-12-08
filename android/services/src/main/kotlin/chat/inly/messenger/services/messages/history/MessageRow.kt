@@ -62,6 +62,7 @@ import kotlinx.serialization.json.Json
  * @property disappearS срок исчезающего, секунды (C-0068).
  * @property expiresAt когда исчезает, секунды Unix; по нему чистильщик стирает строку.
  * @property disappearSet сервисная строка «таймер изменён»: новый срок; `null` — обычное сообщение.
+ * @property deliverAt отложенное своё (C-0069): время доставки; `null` — отправлено.
  */
 @Entity(tableName = "messages", primaryKeys = ["contact_id", "id"], indices = [Index("contact_id", "created_at")])
 internal data class MessageRow(
@@ -106,6 +107,7 @@ internal data class MessageRow(
     @ColumnInfo(name = "disappear_s") val disappearS: Int? = null,
     @ColumnInfo(name = "expires_at") val expiresAt: Long? = null,
     @ColumnInfo(name = "disappear_set") val disappearSet: Int? = null,
+    @ColumnInfo(name = "deliver_at") val deliverAt: Long? = null,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -139,6 +141,7 @@ internal data class MessageRow(
         disappearS = disappearS,
         expiresAt = expiresAt,
         disappearSet = disappearSet,
+        deliverAt = deliverAt,
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -209,6 +212,7 @@ internal data class MessageRow(
                 disappearS = message.disappearS,
                 expiresAt = message.expiresAt,
                 disappearSet = message.disappearSet,
+                deliverAt = message.deliverAt,
             )
         }
     }

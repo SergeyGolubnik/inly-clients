@@ -38,6 +38,8 @@ struct OutgoingMessage: Equatable {
     var disappearS: Int?
     /// Сервисное `svc: "dt"` личного чата: новый таймер (`0` — выключить); nil — обычное.
     var disappearSet: Int?
+    /// Отложенное (C-0069, ADR-076): открытое время доставки; nil — сразу.
+    var deliverAt: Date?
 
     /// JSON-тело запроса.
     var body: [String: Any] {
@@ -53,6 +55,7 @@ struct OutgoingMessage: Equatable {
         if let attachmentID { object["attachment_id"] = attachmentID }
         if let replyTo { object["reply_to"] = replyTo }
         if GroupChat.groupID(contactID) != nil, !mentionIDs.isEmpty { object["mentions"] = mentionIDs }
+        if let deliverAt { object["deliver_at"] = Int(deliverAt.timeIntervalSince1970) }
         return object
     }
 }

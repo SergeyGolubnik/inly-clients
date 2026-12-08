@@ -3,7 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: экран чата с контактом (и чат группы): шапка, закреп, лента сообщений, поле ввода; окна «Отправить»,
- * «Переслать», удаление, жалоба, выбор таймера исчезающих (C-0068) и просмотр фото.
+ * «Переслать», удаление, жалоба, выбор таймера исчезающих (C-0068), выбор времени отправки и список отложенных
+ * (C-0069) и просмотр фото.
  * Зачем: переписка с собеседником на языках без языкового барьера; сообщения хранятся только на телефоне.
  * Связи: ChatViewModel, пакет views; кит — Sova*; открывается по AppRoute.Chat из «Чатов», пуша и карточки контакта.
  * Аналог на iOS — ContactChatView.
@@ -43,6 +44,8 @@ import chat.inly.messenger.features.communication.chat.views.ChatMessageActions
 import chat.inly.messenger.features.communication.chat.views.ChatReportSheet
 import chat.inly.messenger.features.communication.chat.views.ChatRequestEffect
 import chat.inly.messenger.features.communication.chat.views.ChatRequestResults
+import chat.inly.messenger.features.communication.chat.views.ChatScheduleSheet
+import chat.inly.messenger.features.communication.chat.views.ChatScheduledSheet
 import chat.inly.messenger.features.communication.chat.views.ChatSendSheet
 import chat.inly.messenger.features.communication.chat.views.ChatSheetActions
 import chat.inly.messenger.features.communication.chat.views.ChatTimeline
@@ -145,7 +148,7 @@ internal fun ChatContent(
         // Композера нет: меня удалили из группы, история только для чтения.
         if (!state.hidesComposer) ChatComposerView(state = state, actions = composer)
     }
-    ChatOverlays(state = state, sheets = sheets, results = results, header = header)
+    ChatOverlays(state = state, sheets = sheets, results = results, header = header, composer = composer)
 }
 
 /** Окна поверх чата: листы, просмотр и обработка просьб к системе. */
@@ -155,6 +158,7 @@ private fun ChatOverlays(
     sheets: ChatSheetActions,
     results: ChatRequestResults,
     header: ChatHeaderActions,
+    composer: ChatComposerActions,
 ) {
     state.pending?.let { ChatSendSheet(pending = it, actions = sheets) }
     state.forward?.let { ChatForwardSheet(forward = it, actions = sheets) }
@@ -166,6 +170,13 @@ private fun ChatOverlays(
             onPick = header.onDisappearPick,
             onDismiss = header.onDisappearDismiss,
         )
+    }
+    // Отложенные: список и лист выбора времени (C-0069).
+    if (state.scheduledList) {
+        ChatScheduledSheet(items = state.scheduled, actions = composer, onDismiss = composer.onScheduledDismiss)
+    }
+    if (state.scheduleSheet) {
+        ChatScheduleSheet(onPick = composer.onSchedulePick, onDismiss = composer.onScheduleDismiss)
     }
     state.viewer?.let { ChatViewerHost(viewer = it, fileOf = results.fileOf, onClose = sheets.onCloseViewer) }
     ChatRequestEffect(request = state.request, results = results)

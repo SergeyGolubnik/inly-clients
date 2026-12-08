@@ -2,6 +2,9 @@
 # CHANGELOG протокола Inly
 Формат: `версия · дата · что`, новые сверху. Дата — из `date`.
 
+## v0 · 2026-12-08 · C-0069 — отложенные сообщения
+- v0 · 2026-12-08 · ADR-076: необязательное `deliver_at` в `POST /v1/messages` (личные и группы), `deliver_at` в `MessageSent` и в `Message` ленты (только свои, до доставки), `POST /v1/messages/{id}/schedule {deliver_at|null}` (перенос / отправить сейчас), коды `bad_deliver_at`, `already_delivered`; `e2e.md`/`groups.md` § «Отложенные сообщения». Получателю до доставки ничего не видно; доставка — новый `seq`, `created_at` = время доставки (срок `dt` идёт с доставки). Сборки без C-0069 на других устройствах отправителя покажут отложенное как отправленное
+
 ## v0 · 2026-12-07 · C-0068 — исчезающие сообщения
 - v0 · 2026-12-07 · ADR-075: поля `dt` и сервисное `svc: "dt"` в содержимом (`e2e.md` § «Исчезающие сообщения»; `expires_at = created_at + dt`), `Group.disappear_s` и `disappear_by`, `disappear_s` в `PATCH /v1/groups/{id}` (owner/admin, кадр `group_changed`; `groups.md` § «Исчезающие сообщения»), `expires_at`, `service`/`disappear_s` в `HistoryMessage` и `disappear_s` у кадра `chat` пакета истории
 

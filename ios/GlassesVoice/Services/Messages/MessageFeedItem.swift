@@ -65,10 +65,13 @@ struct MessageFeedItem: Equatable {
     var disappearSet: Int?
     /// Неизвестное сервисное (`svc`): в ленту не попадает, квитанция — как обычно.
     var skipped = false
+    /// Своё отложенное, ещё не отправленное (C-0069); nil — отправлено.
+    var deliverAt: Date?
 
-    /// Когда исчезает: `created_at` сервера + срок (ADR-075); nil — не исчезает.
+    /// Когда исчезает: `created_at` сервера + срок (ADR-075); nil — не исчезает. Отложенное (C-0069) до доставки не
+    /// исчезает: срок пойдёт от `created_at` доставки.
     var expiresAt: Date? {
-        guard let disappearS, disappearS > 0 else { return nil }
+        guard let disappearS, disappearS > 0, deliverAt == nil else { return nil }
         return createdAt.addingTimeInterval(TimeInterval(disappearS))
     }
 
@@ -102,6 +105,7 @@ struct MessageFeedItem: Equatable {
         pinned = object["pinned"] as? Bool
         attachment = MessageFeedAttachment(json: object["attachment"])
         envelope = E2eEnvelopeIn(json: object["envelope"])
+        deliverAt = outgoing ? Self.date(object["deliver_at"]) : nil
     }
 
     /// Unix-секунды → дата; nil — поля нет или оно `null`.

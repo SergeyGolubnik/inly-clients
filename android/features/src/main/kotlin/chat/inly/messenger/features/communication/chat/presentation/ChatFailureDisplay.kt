@@ -40,6 +40,8 @@ internal fun MessageFailure.noticeText(): UiText = when (this) {
     MessageFailure.REJECTED -> UiText.Res(R.string.chat_failure_rejected)
     MessageFailure.TOO_LONG -> UiText.Res(R.string.chat_failure_tooLong)
     MessageFailure.MESSAGES_OFF -> UiText.Res(R.string.chat_failure_off)
+    MessageFailure.BAD_DELIVER_AT -> UiText.Res(R.string.chat_schedule_bad_time)
+    MessageFailure.ALREADY_DELIVERED -> UiText.Res(R.string.chat_scheduled_already)
     else -> UiText.Res(R.string.chat_action_failed)
 }
 

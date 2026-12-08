@@ -233,6 +233,22 @@ object DesktopStrings {
     /** Открепить все закреплённые чата. */
     val unpinAll: String get() = pick("Открепить все", "Unpin all", "Alle lösen")
 
+    /** Плашка отложенных над полем ввода (C-0069, `chat_scheduled_bar`). */
+    fun scheduledBar(count: Int): String = pick("Запланировано: $count", "Scheduled: $count", "Geplant: $count")
+
+    /** Время отправки отложенного (`chat_scheduled_at`). */
+    fun scheduledAt(time: String): String = pick("Отправится $time", "Sends $time", "Wird gesendet $time")
+
+    /** Отправить отложенное сразу (`chat_scheduled_send_now`). */
+    val scheduledSendNow: String get() = pick("Отправить сейчас", "Send now", "Jetzt senden")
+
+    /** Удалить отложенное до отправки (`chat_scheduled_delete`). */
+    val scheduledDelete: String get() = pick("Удалить", "Delete", "Löschen")
+
+    /** Отложенное уже ушло (`chat_scheduled_already`). */
+    val scheduledAlready: String
+        get() = pick("Сообщение уже отправлено.", "The message has already been sent.", "Die Nachricht wurde bereits gesendet.")
+
     /** Вложение без подписи: в списке вместо текста. */
     val attachment: String get() = pick("Вложение", "Attachment", "Anhang")
 

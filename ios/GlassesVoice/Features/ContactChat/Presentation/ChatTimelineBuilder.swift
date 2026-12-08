@@ -21,10 +21,11 @@ enum ChatTimelineBuilder {
                         firstUnreadID: String?, now: Date = Date(), calendar: Calendar = .current,
                         isGroup: Bool = false, canManage: Bool = false,
                         senderTitle: ((ChatMessage) -> String?)? = nil, myMemberID: String? = nil) -> [ChatTimelineEntry] {
-        // Сообщения по id — для цитат.
-        let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Сообщения по id — для цитат; отложенные (C-0069) в ленте не стоят: они в плашке над полем ввода.
+        let visible = messages.filter { !$0.isUnsent }
+        let byID = Dictionary(visible.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // События ленты с временем.
-        var events: [(date: Date, entry: ChatTimelineEntry)] = messages.compactMap { message in
+        var events: [(date: Date, entry: ChatTimelineEntry)] = visible.compactMap { message in
             // Строка таймера исчезающих (C-0068): не пузырь, а сервисная строка по центру; имя автора — группы по
             // `senderTitle`, личного чата — собеседника (`peerName`); у своего и без имени текста имени не нужно.
             if message.isService {
@@ -100,13 +101,14 @@ enum ChatTimelineBuilder {
 
 /// Поиск по чату (Ф9c).
 extension ChatTimelineBuilder {
-    /// Сообщения, где запрос есть в тексте (без учёта регистра); удалённые и строки таймера не ищутся.
+    /// Сообщения, где запрос есть в тексте (без учёта регистра); удалённые, строки таймера и отложенные
+    /// (их в ленте ещё нет, C-0069) не ищутся.
     static func matching(_ messages: [ChatMessage], query: String) -> [ChatMessage] {
         // Запрос без пробелов по краям.
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
         return messages.filter { message in
-            guard !message.deleted, !message.isService else { return false }
+            guard !message.deleted, !message.isService, !message.isUnsent else { return false }
             return [message.text].compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(needle) }
         }
     }

@@ -120,6 +120,7 @@ internal data class StoredAttachment(
  * @property disappearS срок исчезающего, секунды (C-0068).
  * @property expiresAt когда исчезает, секунды Unix.
  * @property disappearSet сервисная строка таймера: новый срок.
+ * @property deliverAt отложенное своё (C-0069): время доставки.
  */
 @Serializable
 internal data class StoredMessage(
@@ -153,6 +154,7 @@ internal data class StoredMessage(
     val disappearS: Int? = null,
     val expiresAt: Long? = null,
     val disappearSet: Int? = null,
+    val deliverAt: Long? = null,
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -187,6 +189,7 @@ internal data class StoredMessage(
         disappearS = disappearS,
         expiresAt = expiresAt,
         disappearSet = disappearSet,
+        deliverAt = deliverAt,
     )
 
     /** Запись сообщения из модели. */
@@ -230,6 +233,7 @@ internal data class StoredMessage(
             disappearS = model.disappearS,
             expiresAt = model.expiresAt,
             disappearSet = model.disappearSet,
+            deliverAt = model.deliverAt,
         )
     }
 }

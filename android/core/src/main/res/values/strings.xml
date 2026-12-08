@@ -1028,6 +1028,21 @@
     <string name="chat_disappear_week">7 days</string>
     <string name="chat_disappear_month">30 days</string>
     <string name="chat_disappear_hint">New messages in this chat will disappear for everyone after the chosen time. Works if the other person has a recent version of Inly.</string>
+    <!-- Отложенные сообщения (C-0069, ADR-076); ru — на «ты» (ERR-0111) -->
+    <string name="chat_schedule_send_later">Send later</string>
+    <string name="chat_schedule_title">When to send?</string>
+    <string name="chat_schedule_hint">The message will be sent at the chosen time, even if your phone is off.</string>
+    <string name="chat_schedule_today_at">Today at %1$s</string>
+    <string name="chat_schedule_tomorrow_at">Tomorrow at %1$s</string>
+    <string name="chat_schedule_pick">Pick date and time</string>
+    <string name="chat_schedule_bad_time">Pick a time from one minute to 30 days ahead.</string>
+    <string name="chat_scheduled_bar">Scheduled: %1$d</string>
+    <string name="chat_scheduled_title">Scheduled messages</string>
+    <string name="chat_scheduled_at">Sends %1$s</string>
+    <string name="chat_scheduled_send_now">Send now</string>
+    <string name="chat_scheduled_change_time">Change time</string>
+    <string name="chat_scheduled_delete">Delete</string>
+    <string name="chat_scheduled_already">The message has already been sent.</string>
     <string name="chat_disappear_onYou">You turned on disappearing messages: %1$s</string>
     <string name="chat_disappear_offYou">You turned off disappearing messages</string>
     <string name="chat_disappear_onPeer">%1$s turned on disappearing messages: %2$s</string>

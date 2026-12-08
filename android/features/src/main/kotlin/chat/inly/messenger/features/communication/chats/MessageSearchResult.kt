@@ -58,7 +58,9 @@ public data class MessageSearchResult(
             val found = chats.flatMap { (contactId, messages) ->
                 // Имя чата: `null` — контакта нет, совпадения не нужны.
                 val name = title(contactId) ?: return@flatMap emptyList()
-                ChatTimelineBuilder.matching(messages, needle).map { message -> message to name }
+                // Отложенные (C-0069) до отправки не ищутся — их нет и в ленте чата.
+                val sent = messages.filterNot { it.isUnsent }
+                ChatTimelineBuilder.matching(sent, needle).map { message -> message to name }
             }
             // Свежие сверху, не больше предела.
             return found.sortedByDescending { (message, _) -> message.createdAt }.take(LIMIT)

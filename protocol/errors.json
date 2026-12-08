@@ -375,6 +375,23 @@
    "description_ru": "У получателя iOS-приложение старше MESSAGES_MIN_APP_VERSION (2.1) по профилю пушей (Android не проверяется)"
   },
   {
+   "code": "bad_deliver_at",
+   "http": 400,
+   "where": [
+    "POST /v1/messages",
+    "POST /v1/messages/{id}/schedule"
+   ],
+   "description_ru": "deliver_at вне окна now+60 с … now+30 дней (C-0069, ADR-076)"
+  },
+  {
+   "code": "already_delivered",
+   "http": 409,
+   "where": [
+    "POST /v1/messages/{id}/schedule"
+   ],
+   "description_ru": "Отложенное сообщение уже доставлено — переносить нечего (C-0069)"
+  },
+  {
    "code": "too_many_messages",
    "http": 429,
    "where": [

@@ -28,6 +28,7 @@ import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
  * @property mentionIds группа: открытый список `mentions` запроса — упомянутые и автор `reply_to` (ADR-072).
  * @property disappearS срок исчезающего (`dt`, C-0068) — таймер чата в момент написания; `null` — не исчезает.
  * @property disappearSet сервисное `svc: "dt"` личного чата: новый таймер (`0` — выключить); `null` — обычное.
+ * @property deliverAt отложенное (C-0069, ADR-076): открытое время доставки, секунды Unix; `null` — сразу.
  */
 internal data class OutgoingMessage(
     val clientId: String,
@@ -44,4 +45,5 @@ internal data class OutgoingMessage(
     val videoNote: Boolean = false,
     val disappearS: Int? = null,
     val disappearSet: Int? = null,
+    val deliverAt: Long? = null,
 )

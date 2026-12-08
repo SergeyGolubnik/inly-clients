@@ -665,6 +665,21 @@
     <string name="chat_disappear_week">7 Tage</string>
     <string name="chat_disappear_month">30 Tage</string>
     <string name="chat_disappear_hint">Neue Nachrichten in diesem Chat verschwinden nach der gewählten Zeit für alle. Funktioniert, wenn dein Gegenüber eine aktuelle Inly-Version hat.</string>
+    <!-- Отложенные сообщения (C-0069, ADR-076); ru — на «ты» (ERR-0111) -->
+    <string name="chat_schedule_send_later">Später senden</string>
+    <string name="chat_schedule_title">Wann senden?</string>
+    <string name="chat_schedule_hint">Die Nachricht wird zur gewählten Zeit gesendet, auch wenn dein Handy aus ist.</string>
+    <string name="chat_schedule_today_at">Heute um %1$s</string>
+    <string name="chat_schedule_tomorrow_at">Morgen um %1$s</string>
+    <string name="chat_schedule_pick">Datum und Uhrzeit wählen</string>
+    <string name="chat_schedule_bad_time">Wähle eine Zeit zwischen einer Minute und 30 Tagen im Voraus.</string>
+    <string name="chat_scheduled_bar">Geplant: %1$d</string>
+    <string name="chat_scheduled_title">Geplante Nachrichten</string>
+    <string name="chat_scheduled_at">Wird gesendet %1$s</string>
+    <string name="chat_scheduled_send_now">Jetzt senden</string>
+    <string name="chat_scheduled_change_time">Zeit ändern</string>
+    <string name="chat_scheduled_delete">Löschen</string>
+    <string name="chat_scheduled_already">Die Nachricht wurde bereits gesendet.</string>
     <string name="chat_disappear_onYou">Du hast verschwindende Nachrichten aktiviert: %1$s</string>
     <string name="chat_disappear_offYou">Du hast verschwindende Nachrichten deaktiviert</string>
     <string name="chat_disappear_onPeer">%1$s hat verschwindende Nachrichten aktiviert: %2$s</string>

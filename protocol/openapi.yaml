@@ -1662,10 +1662,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageSent'
         '400':
-          description: bad_request | message_too_long | bad_attachment
+          description: bad_request | message_too_long | bad_attachment | bad_deliver_at
           content:
             application/json:
-              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, message_too_long, bad_attachment]}}}]}
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, message_too_long, bad_attachment, bad_deliver_at]}}}]}
         '409':
           description: devices_mismatch | peer_blocked | peer_outdated — devices_mismatch только при envelopes (e2e.md)
           content:
@@ -2021,6 +2021,59 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '503':
+          description: calls_off | messages_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [calls_off, messages_off]}}}]}
+  /v1/messages/{id}/schedule:
+    post:
+      operationId: scheduleMessage
+      tags: [messages]
+      summary: Перенести отложенное сообщение или отправить его сейчас (C-0069, ADR-076)
+      description: 'Только автор и только до доставки. Перенос — строка получает новый seq (мои устройства видят новое deliver_at); null — доставка
+        сразу (как планировщик: created_at := now, sync и пуш получателю). Личное и групповое — один маршрут.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id сообщения
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageScheduleRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSent'
+        '400':
+          description: bad_request | bad_deliver_at
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request, bad_deliver_at]}}}]}
+        '404':
+          description: not_found (нет такого моего сообщения)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
+        '409':
+          description: already_delivered
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [already_delivered]}}}]}
         '401':
           description: unauthorized
           content:
@@ -4490,6 +4543,10 @@ components:
           format: uuid
         forwarded:
           type: boolean
+        deliver_at:
+          type: integer
+          format: int64
+          description: 'Отложенное, ещё не доставленное (C-0069, ADR-076): только у своих (out); после доставки поля нет, created_at — время доставки'
         created_at:
           type: integer
           description: Unix-секунды
@@ -4696,6 +4753,11 @@ components:
           maxItems: 50
           uniqueItems: true
           items: {type: string, format: uuid}
+        deliver_at:
+          type: integer
+          format: int64
+          description: 'Отложенное сообщение (C-0069, ADR-076): unix-секунды, от now+60 до now+30 дней, иначе 400 bad_deliver_at. До этого времени
+            строку видят только мои устройства (у них в ленте deliver_at), получателю — ни ленты, ни пуша; в момент доставки created_at := now и новый seq'
         envelopes:
           type: array
           description: 'Сквозное шифрование (e2e.md): конверт на каждое устройство собеседника и каждое моё другое; тогда text не шлётся.
@@ -4721,6 +4783,18 @@ components:
           type: integer
           description: Unix-секунды
           format: int64
+        deliver_at:
+          type: integer
+          format: int64
+          description: 'Только у отложенного (C-0069): время доставки; created_at станет временем доставки'
+    MessageScheduleRequest:
+      type: object
+      required: [deliver_at]
+      properties:
+        deliver_at:
+          type: [integer, 'null']
+          format: int64
+          description: 'Новое время доставки (now+60 … now+30 дней); null — отправить сейчас'
     LinkCode:
       type: object
       properties:

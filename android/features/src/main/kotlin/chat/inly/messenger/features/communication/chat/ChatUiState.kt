@@ -4,7 +4,8 @@
  *
  * Что делает: состояние экрана чата: шапка (имя, фото, «печатает…»/«в сети»/«Говорит на…»), лента, закреп, поиск,
  * композер (текст, ответ/изменение, голосовое или видеокружок), почему писать нельзя, уведомление, окна (удалить,
- * пожаловаться, переслать, отправить вложение, просмотр), просьба к экрану и прокрутка.
+ * пожаловаться, переслать, отправить вложение, просмотр), просьба к экрану и прокрутка, отложенные сообщения
+ * (C-0069): плашка, список и лист выбора времени.
  * Зачем: экран и превью читают одно значение; вложенные типы лежат внутри, потому что нужны только этому состоянию.
  * Связи: строит ChatStateBuilder; читает ChatScreen; аналог на iOS — вычисляемые свойства ContactChatViewModel.
  */
@@ -52,6 +53,10 @@ import kotlinx.collections.immutable.persistentListOf
  * @property disappearTimer таймер исчезающих сообщений сейчас, секунды; `0` — выключен (C-0068).
  * @property canChangeTimer таймер можно менять: в личном чате всегда, в группе — владельцу и админу.
  * @property disappearSheet открыт лист выбора таймера исчезающих сообщений.
+ * @property scheduled отложенные сообщения чата, ближайшие первыми (C-0069); пусто — плашки нет.
+ * @property scheduleSheet открыт лист выбора времени отправки (C-0069).
+ * @property scheduledList открыт лист списка отложенных (C-0069).
+ * @property rescheduleId отложенное сообщение, которому меняют время; `null` — откладывается новое.
  */
 @Immutable
 public data class ChatUiState(
@@ -81,6 +86,10 @@ public data class ChatUiState(
     val disappearTimer: Int = 0,
     val canChangeTimer: Boolean = false,
     val disappearSheet: Boolean = false,
+    val scheduled: ImmutableList<ScheduledItem> = persistentListOf(),
+    val scheduleSheet: Boolean = false,
+    val scheduledList: Boolean = false,
+    val rescheduleId: String? = null,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -113,6 +122,30 @@ public data class ChatUiState(
     public data class Pinned(val id: String, val text: UiText)
 
     /**
+     * Отложенное сообщение (C-0069): своего нет в ленте до отправки, поэтому живёт в списке над полем ввода.
+     *
+     * @property id id сообщения.
+     * @property text текст или название вложения — то, что видно в строке списка.
+     * @property deliverAt время отправки, секунды Unix.
+     */
+    @Immutable
+    public data class ScheduledItem(val id: String, val text: UiText, val deliverAt: Long)
+
+    /**
+     * Листы отложенных (C-0069) сейчас: их держит экран, состояние их только читает.
+     *
+     * @property sheet открыт лист выбора времени.
+     * @property list открыт лист списка отложенных.
+     * @property rescheduleId отложенное сообщение, которому меняют время; `null` — откладывается новое.
+     */
+    @Immutable
+    public data class Schedule(
+        val sheet: Boolean = false,
+        val list: Boolean = false,
+        val rescheduleId: String? = null,
+    )
+
+    /**
      * Композер.
      *
      * @property text текст поля.
@@ -123,6 +156,7 @@ public data class ChatUiState(
      * @property voice запись голосового: идёт ли и сколько; `null` — записи нет и микрофона нет.
      * @property placeholder подсказка в пустом поле; `null` — «Сообщение».
      * @property mentions подсказки «@» над полем: участники группы (C-0052); пусто — списка нет.
+     * @property editing правится своё сообщение: отложить его нельзя, «Отправить позже» не предлагается (C-0069).
      */
     @Immutable
     public data class Composer(
@@ -134,6 +168,7 @@ public data class ChatUiState(
         val voice: Voice? = null,
         val placeholder: UiText? = null,
         val mentions: ImmutableList<MentionSuggestion> = persistentListOf(),
+        val editing: Boolean = false,
     )
 
     /**

@@ -230,7 +230,7 @@ public class ChatsViewModel(
         // Последняя активность личного чата: сообщение, звонок или создание контакта.
         val contactActivity = { contact: Contact ->
             maxOf(
-                messages.messages(contact.id).lastOrNull()?.createdAt ?: 0L,
+                messages.messages(contact.id).lastOrNull { !it.isUnsent }?.createdAt ?: 0L,
                 contact.lastCallAt ?: contact.createdAt ?: 0L,
             )
         }
@@ -281,7 +281,8 @@ public class ChatsViewModel(
     ): ChatRow {
         // Метка пользователя, если он записал контакт, и последнее сообщение чата.
         val label = labels[contact.id]
-        val last = messages.messages(contact.id).lastOrNull()
+        // Отложенное не считается последним: до отправки его не видно никому (C-0069, ADR-076).
+        val last = messages.messages(contact.id).lastOrNull { !it.isUnsent }
         return ChatRow(
             id = contact.id,
             title = nameOf(label),
@@ -310,7 +311,7 @@ public class ChatsViewModel(
         val now = wallClock.nowEpochSeconds()
         val language = locale()
         // Последнее сообщение группы.
-        val last = messages.messages(key).lastOrNull()
+        val last = messages.messages(key).lastOrNull { !it.isUnsent }
         return ChatRow(
             id = key,
             title = UiText.Raw(entry.group.title),
@@ -346,7 +347,7 @@ public class ChatsViewModel(
 
     /** Последняя активность группы [entry]: сообщение группы или её создание. */
     private fun groupActivity(entry: GroupEntry, messages: MessagesState): Long = maxOf(
-        messages.messages(GroupChat.key(entry.group.id)).lastOrNull()?.createdAt ?: 0L,
+        messages.messages(GroupChat.key(entry.group.id)).lastOrNull { !it.isUnsent }?.createdAt ?: 0L,
         entry.group.createdAt,
     )
 

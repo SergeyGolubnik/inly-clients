@@ -5,7 +5,8 @@
 //  Что делает: нижняя панель чата — «скрепка» (вложения), многострочное поле (растёт до нескольких строк), кнопка
 //  «Отправить», а при пустом поле — кнопка записи: микрофон голосового или камера видеокружка (C-0054); удержать —
 //  запись, влево — отмена, вверх — «замок», отпустить — отправить (Ф9b). Над полем — необязательная полоска
-//  «Ответ <имени>» / «Изменение сообщения» с цитатой и крестиком.
+//  «Ответ <имени>» / «Изменение сообщения» с цитатой и крестиком. Долгое нажатие на «Отправить» — «Отправить позже»
+//  (C-0069).
 //  Зачем: 2.0-B, Ф9 (владелец 12.10: чат «как в WhatsApp»); тексты и подписи VoiceOver приходят готовыми (ADR-0009).
 //  Связи: ContactChatScreen (композер чата), CallChatSheet (чат с гостем), InlyVoiceControl, InlyIconButton, InlyColor,
 //  InlySymbol.
@@ -41,6 +42,8 @@ struct InlyComposer: View {
     var attachMenu: [InlyMenuItem] = []
     /// Голосовое: микрофон вместо «Отправить» при пустом поле; nil — без микрофона (Ф9b).
     var voice: InlyVoiceControl?
+    /// Долгое нажатие на «Отправить» — «Отправить позже» (C-0069); nil — долгого нажатия нет.
+    var onSendLongPress: (() -> Void)?
     /// «Отправить».
     let onSend: () -> Void
 
@@ -127,22 +130,51 @@ struct InlyComposer: View {
         } else if let voice, voice.isRecording || (empty && accessoryTitle == nil) {
             micButton(voice)
         } else {
-            roundButton(InlySymbol.send, label: sendLabel, active: canSend, action: onSend)
+            sendButton(active: canSend)
                 .disabled(!canSend)
         }
     }
 
+    /// Кнопка «Отправить»: касание — сразу; `onSendLongPress` — удержание открывает «Отправить позже» (C-0069).
+    @ViewBuilder
+    private func sendButton(active: Bool) -> some View {
+        // Долгое нажатие и касание — взаимоисключающие: сработавшее удержание отменяет касание, иначе ушло бы дважды.
+        if let onSendLongPress {
+            let sendLater = ExclusiveGesture(LongPressGesture(minimumDuration: Self.sendLongPressDelay), TapGesture())
+            circle(InlySymbol.send, active: active)
+                .contentShape(Circle())
+                .gesture(sendLater.onEnded { result in
+                    switch result {
+                    case .first: onSendLongPress()
+                    case .second: onSend()
+                    }
+                })
+                .accessibilityElement()
+                .accessibilityLabel(sendLabel)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { onSend() }
+        } else {
+            roundButton(InlySymbol.send, label: sendLabel, active: active, action: onSend)
+        }
+    }
+
+    /// Сколько держать «Отправить», чтобы открылся лист времени (с, как долгое нажатие iOS).
+    private static let sendLongPressDelay: TimeInterval = 0.5
+
     /// Круглая кнопка справа: самолётик в круге (владелец 15.10), как в WhatsApp.
     private func roundButton(_ symbol: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(sova: symbol)
-                .inlyFont(.headline)
-                .foregroundStyle(active ? InlyColor.onAccent : InlyColor.textSecondary)
-                .frame(width: InlySize.avatar, height: InlySize.avatar)
-                .background(active ? InlyColor.accent : InlyColor.surfaceCard, in: Circle())
-                .frame(minWidth: InlySize.minTapHeight, minHeight: InlySize.minTapHeight)
-        }
-        .accessibilityLabel(label)
+        Button(action: action) { circle(symbol, active: active) }
+            .accessibilityLabel(label)
+    }
+
+    /// Круг кнопки: значок на акценте или карточке, зона касания не меньше 44 pt.
+    private func circle(_ symbol: String, active: Bool) -> some View {
+        Image(sova: symbol)
+            .inlyFont(.headline)
+            .foregroundStyle(active ? InlyColor.onAccent : InlyColor.textSecondary)
+            .frame(width: InlySize.avatar, height: InlySize.avatar)
+            .background(active ? InlyColor.accent : InlyColor.surfaceCard, in: Circle())
+            .frame(minWidth: InlySize.minTapHeight, minHeight: InlySize.minTapHeight)
     }
 
     /// Кнопка записи: микрофон голосового или камера видеокружка (C-0054); удержать — запись, влево — отмена,

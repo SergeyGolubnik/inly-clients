@@ -32,6 +32,10 @@ enum MessageFailure: Error, Equatable {
     case upstream
     /// Сообщение или контакт не найдены (`not_found`).
     case notFound
+    /// Время отложенного вне окна «от минуты до 30 дней» (`bad_deliver_at`, C-0069).
+    case badDeliverAt
+    /// Отложенное уже отправлено (`already_delivered`, C-0069).
+    case alreadyDelivered
     /// Сервер не настроен (режим без сервера).
     case notConfigured
     /// Нет сети; текст — для журнала.
@@ -52,6 +56,8 @@ enum MessageFailure: Error, Equatable {
         case "too_many_messages", "rate_limited": return .tooMany
         case "upstream": return .upstream
         case "not_found": return .notFound
+        case "bad_deliver_at": return .badDeliverAt
+        case "already_delivered": return .alreadyDelivered
         default: return .server(code: code ?? "http_\(status)", status: status)
         }
     }
@@ -80,6 +86,8 @@ enum MessageFailure: Error, Equatable {
         case .tooMany: return "too_many_messages"
         case .upstream: return "upstream"
         case .notFound: return "not_found"
+        case .badDeliverAt: return "bad_deliver_at"
+        case .alreadyDelivered: return "already_delivered"
         case .notConfigured: return "not_configured"
         case .network: return "network"
         case .server(let code, _): return code

@@ -244,6 +244,27 @@ final class ContactChatViewModel {
         if let failure = await messages.setDisappearTimer(contactID, seconds: seconds) { notice = failure.noticeText }
     }
 
+    // MARK: - Отложенные (C-0069)
+
+    /// Лист «Когда отправить?» открыт (долгое нажатие на «Отправить»).
+    var scheduleSheet = false
+
+    /// Лист списка отложенных открыт (плашка над полем ввода).
+    var scheduledListSheet = false
+
+    /// Своё отложенное, которому меняем время; nil — лист времени для нового сообщения.
+    var rescheduleID: String?
+
+    /// Отложенные своего чата по возрастанию времени отправки: в ленте их нет, они в плашке над полем ввода (ADR-076 п.7).
+    var scheduled: [ChatMessage] {
+        (messages?.store.messages(for: contactID) ?? [])
+            .filter(\.isScheduled)
+            .sorted { ($0.deliverAt ?? .distantFuture, $0.id) < ($1.deliverAt ?? .distantFuture, $1.id) }
+    }
+
+    /// Дальше этого сервер отложенное не принимает (30 дней, ADR-076 п.1).
+    static let scheduleAheadLimit: TimeInterval = 30 * 24 * 60 * 60
+
     /// Контакт (после удаления — `nil`: экран закрывается).
     var contact: ContactRecord? { service.contact(id: contactID) }
 
