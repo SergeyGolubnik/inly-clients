@@ -879,6 +879,32 @@
 "chat.message.forwarded" = "Forwarded";
 /* Чат: вместо текста, если конверт сообщения не расшифровался (SealedMessagesBackend) */
 "chat.message.unreadable" = "🔒 Couldn't decrypt this message";
+/* Чат (C-0068): пункт меню чата, строка инфо группы и заголовок листа выбора таймера исчезающих */
+"chat.disappear.title" = "Disappearing messages";
+/* Чат: срок исчезающих — выключено */
+"chat.disappear.off" = "Off";
+/* Чат: срок исчезающих — 1 день */
+"chat.disappear.day" = "1 day";
+/* Чат: срок исчезающих — 7 дней */
+"chat.disappear.week" = "7 days";
+/* Чат: срок исчезающих — 30 дней */
+"chat.disappear.month" = "30 days";
+/* Чат: подпись листа выбора таймера исчезающих (ADR-075: работает только у свежих версий) */
+"chat.disappear.hint" = "New messages in this chat will disappear for everyone after the chosen time. Works if the other person has a recent version of Inly.";
+/* Чат: строка в ленте — я включил таймер; аргумент — срок */
+"chat.disappear.onYou" = "You turned on disappearing messages: %1$@";
+/* Чат: строка в ленте — я выключил таймер */
+"chat.disappear.offYou" = "You turned off disappearing messages";
+/* Чат: строка в ленте — собеседник/участник включил таймер; аргументы — имя и срок */
+"chat.disappear.onPeer" = "%1$@ turned on disappearing messages: %2$@";
+/* Чат: строка в ленте — собеседник/участник выключил таймер; аргумент — имя */
+"chat.disappear.offPeer" = "%1$@ turned off disappearing messages";
+/* Чат: строка в ленте — таймер включён, автор неизвестен; аргумент — срок */
+"chat.disappear.onUnknown" = "Disappearing messages: %1$@";
+/* Чат: строка в ленте — таймер выключен, автор неизвестен */
+"chat.disappear.offUnknown" = "Disappearing messages are off";
+/* Чат: цитата ответа на исчезнувшее сообщение (C-0068) */
+"chat.message.vanished" = "Message disappeared";
 /* Чат: подпись под пузырём, когда показан оригинал */
 /* Чат: подпись под переведённым пузырём */
 /* Чат: VoiceOver — сообщение отправляется */

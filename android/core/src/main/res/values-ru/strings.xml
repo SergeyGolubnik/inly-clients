@@ -666,4 +666,18 @@
     <string name="groups_report_title">Пожаловаться</string>
     <!-- «Жалоба отправлена админам группы» — ChatMessageMenu -->
     <string name="groups_report_sent">Жалоба отправлена админам группы</string>
+    <!-- C-0068 исчезающие сообщения -->
+    <string name="chat_disappear_title">Исчезающие сообщения</string>
+    <string name="chat_disappear_off">Выкл.</string>
+    <string name="chat_disappear_day">1 день</string>
+    <string name="chat_disappear_week">7 дней</string>
+    <string name="chat_disappear_month">30 дней</string>
+    <string name="chat_disappear_hint">Новые сообщения в этом чате исчезнут у всех через выбранный срок. Сработает, если у собеседника свежая версия Inly.</string>
+    <string name="chat_disappear_onYou">Ты включил(а) исчезающие сообщения: %1$s</string>
+    <string name="chat_disappear_offYou">Ты выключил(а) исчезающие сообщения</string>
+    <string name="chat_disappear_onPeer">%1$s включил(а) исчезающие сообщения: %2$s</string>
+    <string name="chat_disappear_offPeer">%1$s выключил(а) исчезающие сообщения</string>
+    <string name="chat_disappear_onUnknown">Исчезающие сообщения: %1$s</string>
+    <string name="chat_disappear_offUnknown">Исчезающие сообщения выключены</string>
+    <string name="chat_message_vanished">Сообщение исчезло</string>
 </resources>

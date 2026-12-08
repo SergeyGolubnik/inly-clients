@@ -51,6 +51,16 @@ final class ChatAttachmentDisplayTests: XCTestCase {
         XCTAssertEqual(captioned.attachmentKind, .image)
     }
 
+    /// Строка таймера исчезающих в превью списка чатов (C-0068): её текст без «Вы: »; автор неизвестен — безлично.
+    func testPreviewOfDisappearingServiceLine() {
+        var off = ChatMessage(id: "s1", contactID: "c1", outgoing: true, createdAt: Date())
+        off.disappearSet = 0
+        XCTAssertEqual(ContactRowModel.lastMessageText(off), L10n.Chat.disappearOffYou)
+        var on = ChatMessage(id: "s2", contactID: "c1", outgoing: false, createdAt: Date())
+        on.disappearSet = DisappearTimer.week
+        XCTAssertEqual(ContactRowModel.lastMessageText(on), L10n.Chat.disappearOnUnknown(L10n.Chat.disappearWeek))
+    }
+
     /// Правила автозагрузки: по умолчанию фото — всегда, видео и документы — по Wi‑Fi, голосовые — всегда.
     func testAutoDownloadRules() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "auto-download-\(UUID().uuidString)"))

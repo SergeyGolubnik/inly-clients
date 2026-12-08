@@ -2,8 +2,8 @@
  * ChatHeaderView.kt
  * Inly Android · Features · Общение · Чат · Вид
  *
- * Что делает: шапка чата с кнопками «позвонить» и «ещё» (поиск, «переводить входящие»); при поиске — поле поиска
- * вместо кнопок; под шапкой — плашка закреплённых сообщений (ChatPinnedBar, C-0056).
+ * Что делает: шапка чата с кнопками «позвонить» и «ещё» (поиск, «Исчезающие сообщения» — C-0068); при поиске — поле
+ * поиска вместо кнопок; у имени — значок таймера исчезающих; под шапкой — плашка закреплённых сообщений (C-0056).
  * Зачем: собирает шапку из кита по ChatUiState; решений не принимает.
  * Связи: ChatUiState, ChatHeaderActions; кит — InlyChatTopBar, InlySearchField, InlyPinnedMessageBar, InlyDropdownMenu.
  */
@@ -34,8 +34,10 @@ import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.features.communication.chat.ChatUiState
+import chat.inly.messenger.features.communication.chat.presentation.DisappearLabels
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toPersistentList
 
 /** Шапка чата по состоянию [state]; действия уходят в [actions]. */
 @Composable
@@ -45,7 +47,7 @@ internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modi
             SearchRow(state.searchText.orEmpty(), actions)
         } else {
             InlyChatTopBar(
-                title = state.header.name.resolve(),
+                title = state.header.name.resolve() + if (state.header.disappearing) TIMER_MARK else "",
                 initials = state.header.initials,
                 backLabel = stringResource(R.string.common_action_close),
                 onBack = actions.onBack,
@@ -60,7 +62,7 @@ internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modi
                             onClick = actions.onCall,
                         )
                     }
-                    MoreMenu(actions)
+                    MoreMenu(state = state, actions = actions)
                 },
             )
         }
@@ -91,9 +93,9 @@ private fun SearchRow(text: String, actions: ChatHeaderActions) {
     }
 }
 
-/** Кнопка «ещё» и её меню: поиск. */
+/** Кнопка «ещё» и её меню: «Исчезающие сообщения» и поиск. */
 @Composable
-private fun MoreMenu(actions: ChatHeaderActions) {
+private fun MoreMenu(state: ChatUiState, actions: ChatHeaderActions) {
     // Меню открыто.
     var expanded by remember { mutableStateOf(false) }
     InlyIconButton(
@@ -106,21 +108,48 @@ private fun MoreMenu(actions: ChatHeaderActions) {
     InlyDropdownMenu(
         expanded = expanded,
         onDismiss = close,
-        items = contactItems(actions, close),
+        items = chatItems(state, actions, close),
     )
 }
 
-/** Пункты меню чата с контактом: поиск. */
+/**
+ * Пункты меню чата: «Исчезающие сообщения» с текущим сроком (только тому, кто вправе менять таймер) и поиск.
+ */
 @Composable
-private fun contactItems(actions: ChatHeaderActions, close: () -> Unit) = persistentListOf(
-    InlyMenuItem(
-        title = stringResource(R.string.chat_search_action),
-        onClick = {
-            close()
-            actions.onSearchOpen()
-        },
-    ),
-)
+private fun chatItems(state: ChatUiState, actions: ChatHeaderActions, close: () -> Unit): ImmutableList<InlyMenuItem> =
+    buildList {
+        if (state.canChangeTimer) {
+            add(
+                InlyMenuItem(
+                    title = disappearTitle(state.disappearTimer),
+                    onClick = {
+                        close()
+                        actions.onDisappear()
+                    },
+                ),
+            )
+        }
+        add(
+            InlyMenuItem(
+                title = stringResource(R.string.chat_search_action),
+                onClick = {
+                    close()
+                    actions.onSearchOpen()
+                },
+            ),
+        )
+    }.toPersistentList()
+
+/** Подпись пункта меню: «Исчезающие сообщения · 7 дней» — текущий срок чата (C-0068). */
+@Composable
+private fun disappearTitle(seconds: Int): String =
+    stringResource(R.string.chat_disappear_title) + TITLE_SEPARATOR + DisappearLabels.label(seconds).resolve()
+
+/** Значок у имени чата: таймер исчезающих включён (C-0068). */
+private const val TIMER_MARK = " ⏱"
+
+/** Разделитель названия пункта меню и текущего срока. */
+private const val TITLE_SEPARATOR = " · "
 
 @InlyPreviews
 @Composable

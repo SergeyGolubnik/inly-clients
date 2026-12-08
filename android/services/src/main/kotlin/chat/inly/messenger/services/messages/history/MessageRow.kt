@@ -59,6 +59,9 @@ import kotlinx.serialization.json.Json
  * @property attServerId id вложения на сервере.
  * @property attAvailable файл ещё лежит на сервере.
  * @property attVideoNote вложение — видеокружок (C-0054).
+ * @property disappearS срок исчезающего, секунды (C-0068).
+ * @property expiresAt когда исчезает, секунды Unix; по нему чистильщик стирает строку.
+ * @property disappearSet сервисная строка «таймер изменён»: новый срок; `null` — обычное сообщение.
  */
 @Entity(tableName = "messages", primaryKeys = ["contact_id", "id"], indices = [Index("contact_id", "created_at")])
 internal data class MessageRow(
@@ -100,6 +103,9 @@ internal data class MessageRow(
     @ColumnInfo(name = "mentions") val mentions: String? = null,
     @ColumnInfo(name = "link_preview") val linkPreview: String? = null,
     @ColumnInfo(name = "att_video_note", defaultValue = "0") val attVideoNote: Boolean = false,
+    @ColumnInfo(name = "disappear_s") val disappearS: Int? = null,
+    @ColumnInfo(name = "expires_at") val expiresAt: Long? = null,
+    @ColumnInfo(name = "disappear_set") val disappearSet: Int? = null,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -130,6 +136,9 @@ internal data class MessageRow(
         memberReactions = memberReactions?.let(::decodeReactions).orEmpty(),
         mentions = mentions?.let(::decodeMentions).orEmpty(),
         linkPreview = linkPreview?.let(::decodeLinkPreview),
+        disappearS = disappearS,
+        expiresAt = expiresAt,
+        disappearSet = disappearSet,
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -197,6 +206,9 @@ internal data class MessageRow(
                 memberReactions = message.memberReactions.takeIf { it.isNotEmpty() }?.let(::encodeReactions),
                 mentions = message.mentions.takeIf { it.isNotEmpty() }?.let(::encodeMentions),
                 linkPreview = message.linkPreview?.let(::encodeLinkPreview),
+                disappearS = message.disappearS,
+                expiresAt = message.expiresAt,
+                disappearSet = message.disappearSet,
             )
         }
     }

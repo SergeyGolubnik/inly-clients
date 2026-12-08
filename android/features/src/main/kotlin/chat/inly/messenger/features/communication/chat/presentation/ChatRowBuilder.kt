@@ -3,7 +3,8 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: превращает сообщение в строку ленты: текст, время и «изменено», галочки, «Переслано», имя отправителя
- * группы, цитата ответа, реакции, подпись ошибки, вложение, упоминания участников и правила «что можно».
+ * группы, цитата ответа, реакции, подпись ошибки, вложение, упоминания участников и правила «что можно»; у исчезающего
+ * (C-0068) — значок таймера у времени и цитата «Сообщение исчезло» на исчезнувший ответ.
  * Зачем: форматирование и правила — не в экране (ADR-0009 iOS), проверяются тестом; те же правила, что у iOS
  * (`ChatMessageRow.init`).
  * Связи: ChatMessage (:models), ChatMessageRow, ChatFormat, ChatFailureDisplay; пользуется ChatTimelineBuilder.
@@ -103,21 +104,32 @@ private fun ChatMessage.chips(context: RowContext): ImmutableList<ChatReactionCh
         .toImmutableList()
 }
 
-/** Время сообщения и «изменено». */
+/** Время сообщения и «изменено»; у исчезающего перед временем — значок таймера (C-0068). */
 private fun ChatMessage.metaOf(context: RowContext): UiText {
     // Время сообщения в языке и поясе телефона.
     val time = ChatFormat.time(createdAt, context.locale, context.zone)
-    return if (editedAt != null && !deleted) UiText.Res(R.string.chat_message_metaEdited, time) else UiText.Raw(time)
+    // Исчезающее и не удалённое — время со значком таймера.
+    val shown = if (disappearS != null && !deleted) TIMER_MARK + time else time
+    return if (editedAt != null && !deleted) UiText.Res(R.string.chat_message_metaEdited, shown) else UiText.Raw(shown)
 }
 
-/** Цитата ответа: у удалённого сообщения её нет. */
+/** Цитата ответа: у удалённого сообщения её нет; ответ на исчезнувшее — «Сообщение исчезло» (C-0068). */
 private fun ChatMessage.quoteOf(replied: ChatMessage?, context: RowContext): RowQuote {
-    if (replied == null || deleted) return RowQuote(null, null, null)
-    return RowQuote(
-        title = if (replied.outgoing) UiText.Res(R.string.chat_you) else context.peerName,
-        text = replied.quote(),
-        replyToId = replied.id,
-    )
+    if (deleted) return RowQuote(null, null, null)
+    return when {
+        replied != null -> RowQuote(
+            title = if (replied.outgoing) UiText.Res(R.string.chat_you) else context.peerName,
+            text = replied.quote(),
+            replyToId = replied.id,
+        )
+        // Ответ на уже исчезнувшее сообщение исчезающего чата: исходного нет, показывает «Сообщение исчезло».
+        replyTo != null && disappearS != null -> RowQuote(
+            title = null,
+            text = UiText.Res(R.string.chat_message_vanished),
+            replyToId = replyTo,
+        )
+        else -> RowQuote(null, null, null)
+    }
 }
 
 /** Правила «что можно» по сообщению; в группе права админа открывают чужое сообщение для удаления и жалобы. */
@@ -174,3 +186,6 @@ private fun ChatMessage.pairReaction(context: RowContext): String? {
     if (context.isGroup) return null
     return listOfNotNull(reactionPeer, reactionMine).joinToString("").ifEmpty { null }
 }
+
+/** Значок таймера перед временем исчезающего сообщения (C-0068): символ, а не строка интерфейса. */
+private const val TIMER_MARK = "⏱ "

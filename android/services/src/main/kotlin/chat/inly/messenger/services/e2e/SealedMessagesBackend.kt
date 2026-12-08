@@ -61,7 +61,10 @@ internal class SealedMessagesBackend(
         val text = message.text.takeIf { it.isNotEmpty() }
         // Ключ шифрованного вложения (SealedAttachmentsBackend) — внутри конверта.
         val attachment = message.attachmentId?.let { keys?.get(it) }
-        if (text == null && attachment == null) return inner.send(message)
+        // Срок исчезающего (C-0068): в каждое новое сообщение; сервисное — только в личном чате.
+        val dt = message.disappearSet ?: message.disappearS?.takeIf { it > 0 }
+        val svc = SVC_TIMER.takeIf { message.disappearSet != null && !GroupChat.isGroup(message.contactId) }
+        if (text == null && attachment == null && svc == null) return inner.send(message)
         GroupChat.groupId(message.contactId)?.let { groupId ->
             val marks = MentionDto.of(message.mentions)
             val content = E2eContent(
@@ -72,6 +75,7 @@ internal class SealedMessagesBackend(
                 m = marks,
                 lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
                 vn = videoNote(message, attachment),
+                dt = message.disappearS?.takeIf { it > 0 },
             )
             val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
             if (result is BackendResult.Success) {
@@ -84,9 +88,16 @@ internal class SealedMessagesBackend(
             attachment = attachment,
             lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
             vn = videoNote(message, attachment),
+            dt = dt,
+            svc = svc,
         )
         val result = withEnvelopes(message.contactId, content) { envelopes ->
-            if (envelopes == null) inner.send(message) else inner.send(message.copy(envelopes = envelopes))
+            when {
+                envelopes != null -> inner.send(message.copy(envelopes = envelopes))
+                // Сервисное открыто не уходит: у собеседника старая сборка — пустое сообщение ему ни к чему.
+                svc != null -> BackendResult.Failure(OUTDATED)
+                else -> inner.send(message)
+            }
         }
         if (result is BackendResult.Success) {
             engine.keepSent(listOf(message.clientId, result.value.id), encoded(content))
@@ -229,6 +240,17 @@ internal class SealedMessagesBackend(
                 envelope = null,
             )
         }
+        // Сервисное (C-0068): `dt` — смена таймера личного чата; неизвестный `svc` — мимо ленты (e2e.md).
+        if (content.svc != null) {
+            val timer = content.dt?.takeIf { content.svc == SVC_TIMER && groupId == null && it >= 0 }
+            return item.copy(
+                text = null,
+                attachment = null,
+                envelope = null,
+                disappearSet = timer,
+                skipped = timer == null,
+            )
+        }
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }
@@ -242,6 +264,7 @@ internal class SealedMessagesBackend(
             senderName = content.n,
             mentions = mentions,
             linkPreview = content.lp?.received(content.text, attachment != null),
+            disappearS = content.dt?.takeIf { it > 0 },
         )
     }
 
@@ -271,6 +294,10 @@ internal class SealedMessagesBackend(
         private const val RETRY_ASKS = 2
         private const val TO_SELF = "self"
 
+        /** Сервисное «таймер исчезающих» (`svc`, e2e.md § «Исчезающие сообщения»). */
+        const val SVC_TIMER = "dt"
+        private val OUTDATED = BackendError.Http(409, BackendErrorCode.PEER_OUTDATED, "peer_outdated")
+
         private val JSON = Json {
             ignoreUnknownKeys = true
             explicitNulls = false
@@ -290,6 +317,8 @@ internal class SealedMessagesBackend(
  * @property m группа: упоминания участников (C-0052).
  * @property lp превью ссылки (C-0053, ADR-073).
  * @property vn видеокружок (C-0054, ADR-074): вложение — квадратное видео, показывается кругом.
+ * @property dt срок исчезающего, секунды (C-0068, ADR-075); у сервисного — новый таймер чата.
+ * @property svc сервисное сообщение (`dt` — смена таймера личного чата); неизвестное — пропускается.
  */
 @Serializable
 internal data class E2eContent(
@@ -301,6 +330,8 @@ internal data class E2eContent(
     val m: List<MentionDto>? = null,
     val lp: LinkPreviewDto? = null,
     val vn: Boolean? = null,
+    val dt: Int? = null,
+    val svc: String? = null,
 )
 
 /**

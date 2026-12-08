@@ -3,8 +3,8 @@
  * Inly Android · Общение · Группы · Экран «Инфо о группе»
  *
  * Что делает: показывает группу: название и число участников, «Без звука», действия владельца и админа
- * (переименование, добавление участников, ссылка и её отзыв, вступление с одобрением), заявки, жалобы, участников с
- * меню ролей, «Выйти из группы» и «Удалить группу» с вопросами.
+ * (переименование, добавление участников, ссылка и её отзыв, вступление с одобрением, таймер исчезающих сообщений —
+ * C-0068), заявки, жалобы, участников с меню ролей, «Выйти из группы» и «Удалить группу» с вопросами.
  * Зачем: C-0051 Ф3 (ADR-071) — управление группой из одного экрана, как карточка контакта; действия по ролям берутся
  * из таблицы «Права» `protocol/groups.md` и уже посчитаны ViewModel (ERR-0216 iOS — строки не меньше 48 dp).
  * Связи: GroupInfoViewModel; кит — InlySheetScaffold, InlyCard, InlyContactRow, InlySwitchRow, InlyFormLinkRow,
@@ -53,6 +53,8 @@ import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.chat.presentation.DisappearLabels
+import chat.inly.messenger.features.communication.chat.views.ChatDisappearSheet
 import chat.inly.messenger.features.communication.presentation.shareLinkText
 import chat.inly.messenger.features.communication.preview.CommunicationPreviewData
 import kotlinx.collections.immutable.ImmutableList
@@ -113,6 +115,13 @@ private fun GroupInfoContent(
         GroupFooter(state = state, viewModel = viewModel)
     }
     GroupInfoDialogs(state = state, viewModel = viewModel)
+    if (state.disappearSheet) {
+        ChatDisappearSheet(
+            current = state.disappearS,
+            onPick = viewModel::onDisappearPick,
+            onDismiss = viewModel::onDisappearDismiss,
+        )
+    }
 }
 
 /** Шапка: название и число участников формой множественного числа. */
@@ -154,7 +163,17 @@ private fun ManageActions(state: GroupInfoUiState, viewModel: GroupInfoViewModel
         checked = state.joinApproval,
         onCheckedChange = viewModel::onToggleJoinApproval,
     )
+    InlyFormLinkRow(
+        title = disappearTitle(state.disappearS),
+        icon = InlyIcon.RETENTION,
+        onClick = viewModel::onDisappearOpen,
+    )
 }
+
+/** Подпись строки: «Исчезающие сообщения · 7 дней» — текущий срок группы (C-0068). */
+@Composable
+private fun disappearTitle(seconds: Int): String =
+    stringResource(R.string.chat_disappear_title) + TITLE_SEPARATOR + DisappearLabels.label(seconds).resolve()
 
 /** Заявки на вступление: имя и «Принять» / «Отклонить». */
 @Composable
@@ -384,6 +403,9 @@ private const val ACTION_REMOVE = "remove"
 
 /** Действие разбора жалобы: отклонить. */
 private const val ACTION_DISMISS = "dismiss"
+
+/** Разделитель названия строки и текущего срока исчезающих сообщений. */
+private const val TITLE_SEPARATOR = " · "
 
 @InlyPreviews
 @Composable

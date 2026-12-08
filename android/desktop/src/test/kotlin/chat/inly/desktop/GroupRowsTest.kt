@@ -17,6 +17,7 @@ import chat.inly.desktop.ui.mentionsIn
 import chat.inly.desktop.ui.mentionQuery
 import chat.inly.desktop.ui.mentionCandidates
 import chat.inly.desktop.ui.MentionCandidate
+import chat.inly.desktop.ui.chatPreview
 import chat.inly.desktop.ui.groupActivity
 import chat.inly.desktop.ui.groupRow
 import chat.inly.desktop.ui.reactionSummary
@@ -182,5 +183,15 @@ class GroupRowsTest {
         val text = withMention("Привет @Бо", all[0]).trim()
         assertEquals("Привет @Боря", text)
         assertEquals(listOf(ChatMention("u2", 7, 5)), mentionsIn(text, all))
+    }
+
+    /** Строка таймера исчезающих (C-0068): в превью — её текст без «Ты: »; неизвестный срок — днями. */
+    @Test
+    fun disappearingLine() {
+        val line = message("s1", "u1", 10, outgoing = true).copy(text = null, disappearSet = 0)
+        assertEquals(DesktopStrings.disappearLine(0, outgoing = true, name = null), chatPreview(line))
+        assertTrue(!chatPreview(line).startsWith(DesktopStrings.you))
+        assertEquals("⏱ 3d", DesktopStrings.disappearLabel(3 * 86_400))
+        assertTrue(DesktopStrings.disappearLine(86_400, outgoing = false, name = "Аня").contains("Аня"))
     }
 }

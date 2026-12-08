@@ -36,6 +36,8 @@ extension MessagesService {
             preview.image = false
             message.linkPreview = preview
         }
+        // Срок — таймер чата в момент написания (ADR-075); пересланное получает таймер этого чата.
+        message.disappearS = timerForNew(contactID)
         store.insert(message)
         store.setDraft("", for: contactID)
         sendTyping(false, contactID: contactID)
@@ -80,13 +82,15 @@ extension MessagesService {
                                   text: trimmed.isEmpty ? nil : trimmed, replyTo: replyTo, forwarded: forwarded, createdAt: now(),
                                   delivery: .sending, attachment: attachment)
         if let linkPreview, linkPreview.fits(message.text) { message.linkPreview = linkPreview }
+        message.disappearS = timerForNew(contactID)
         store.insert(message)
         return await deliver(clientID: clientID, contactID: contactID)
     }
 
     /// Отправка на сервер своего сообщения из истории (вложение — сначала файл частями).
     private func deliver(clientID: String, contactID: String) async -> MessageFailure? {
-        guard let message = store.message(id: clientID, contactID: contactID), message.text != nil || message.attachment != nil else { return nil }
+        guard let message = store.message(id: clientID, contactID: contactID),
+              message.text != nil || message.attachment != nil || message.isService else { return nil }
         let text = message.text ?? ""
         // Тело запроса.
         var outgoing = OutgoingMessage(clientID: clientID, contactID: contactID, text: text,
@@ -95,6 +99,8 @@ extension MessagesService {
         outgoing.mentionIDs = mentionIDs(message)
         outgoing.linkPreview = message.displayLinkPreview
         outgoing.videoNote = message.attachment?.isVideoNote == true
+        outgoing.disappearS = message.disappearS
+        outgoing.disappearSet = message.disappearSet
         do {
             if message.attachment != nil { outgoing.attachmentID = try await uploadAttachment(clientID: clientID, contactID: contactID) }
             let sent = try await backend.send(outgoing)
@@ -103,7 +109,10 @@ extension MessagesService {
                 $0.seq = sent.seq ?? $0.seq
                 $0.delivery = .sent
                 $0.failureCode = nil
+                // Отсчёт исчезающего — от времени сервера (ADR-075).
+                if let dt = $0.disappearS, dt > 0 { $0.expiresAt = sent.createdAt.addingTimeInterval(TimeInterval(dt)) }
             }
+            cleaner.reschedule()
             log.note(.talk, "сообщения: отправлено (\(text.count) знаков\(message.attachment.map { ", \($0.kind.rawValue)" } ?? ""))")
             return nil
         } catch {
@@ -116,6 +125,33 @@ extension MessagesService {
             log.note(.talk, "сообщения: не отправлено (\(failure.code))")
             return failure
         }
+    }
+
+    /// Срок нового сообщения чата: текущий таймер; выключен — nil.
+    private func timerForNew(_ contactID: String) -> Int? {
+        let timer = disappearTimer(contactID)
+        return timer > 0 ? timer : nil
+    }
+
+    // MARK: - Исчезающие (C-0068)
+
+    /// Таймер исчезающих чата сейчас, секунды; `0` — выключен: группа — открытое `disappear_s`, личный — последняя
+    /// строка `svc: "dt"`.
+    func disappearTimer(_ contactID: String) -> Int {
+        store.chatTimer(contactID, groupTimer: groupTimer)
+    }
+
+    /// Меняет таймер личного чата сервисным сообщением `svc: "dt"` (`seconds` = `0` — выключить); строка появляется
+    /// в ленте сразу, отправка — как у обычного. Таймер группы меняет GroupsService.setDisappear.
+    @discardableResult
+    func setDisappearTimer(_ contactID: String, seconds: Int) async -> MessageFailure? {
+        guard GroupChat.groupID(contactID) == nil, seconds >= 0, seconds != disappearTimer(contactID) else { return nil }
+        let clientID = UUID().uuidString.lowercased()
+        var message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true, createdAt: now(),
+                                  delivery: .sending)
+        message.disappearSet = seconds
+        store.insert(message)
+        return await deliver(clientID: clientID, contactID: contactID)
     }
 
     /// Открытый список `mentions` (ADR-072): упомянутые и автор сообщения, на которое ответ (если не моё), — им пуш

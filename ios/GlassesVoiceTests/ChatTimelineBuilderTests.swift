@@ -111,6 +111,43 @@ final class ChatTimelineBuilderTests: XCTestCase {
         XCTAssertEqual(ChatMessageRow(message: message("Bonjour", at: 1), peerName: "Anna", replied: nil).text, "Bonjour")
     }
 
+    /// Строка таймера исчезающих (C-0068): не пузырь, а сервисная строка по центру; своё — «Ты включил(а)…»,
+    /// чужое — по имени собеседника; выключенный таймер — «Имя выключил(а)…».
+    func testDisappearingServiceLine() {
+        let day = 1_760_500_000.0
+        let now = Date(timeIntervalSince1970: day + 600)
+        // Чужое включение таймера на 1 день.
+        var peerOn = message("svc-peer", at: day + 30)
+        peerOn.disappearSet = DisappearTimer.day
+        // Своё выключение.
+        var mineOff = message("svc-mine", at: day + 60, outgoing: true)
+        mineOff.disappearSet = 0
+        let entries = ChatTimelineBuilder.entries(messages: [message("a", at: day), peerOn, mineOff], calls: [],
+                                                  peerName: "Anna", firstUnreadID: nil, now: now, calendar: calendar)
+        let lines = entries.compactMap { entry -> String? in if case .service(_, let text) = entry { return text } else { return nil } }
+        XCTAssertEqual(lines, [L10n.Chat.disappearOnPeer("Anna", L10n.Chat.disappearDay), L10n.Chat.disappearOffYou])
+        // Id строки — со своей приставкой (не пузырь).
+        XCTAssertEqual(entries.last?.id, "service-svc-mine")
+    }
+
+    /// Ответ на исчезнувшее сообщение: цитата без имени автора, «Сообщение исчезло», касание ничего не делает (C-0068).
+    func testReplyToVanishedMessage() {
+        var reply = message("reply", at: 1_760_500_100)
+        reply.replyTo = "gone"
+        let row = ChatMessageRow(message: reply, peerName: "Anna", replied: nil)
+        XCTAssertEqual(row.quoteText, L10n.Chat.messageVanished)
+        XCTAssertNil(row.quoteTitle)
+        XCTAssertNil(row.replyToID)
+    }
+
+    /// Исчезающее сообщение: у времени пузыря — значок таймера (C-0068).
+    func testDisappearingFlag() {
+        var fading = message("dt", at: 1_760_500_000)
+        fading.disappearS = 86_400
+        XCTAssertTrue(ChatMessageRow(message: fading, peerName: "Anna", replied: nil).disappearing)
+        XCTAssertFalse(ChatMessageRow(message: message("plain", at: 1_760_500_000), peerName: "Anna", replied: nil).disappearing)
+    }
+
     /// Направление письма строки — по самому тексту (ar/he справа налево), языка сообщения сервер не отдаёт (ADR-025).
     func testRightToLeftComesFromText() {
         XCTAssertTrue(ChatMessageRow(message: message("مرحبا", at: 1), peerName: "Anna", replied: nil).rightToLeft)

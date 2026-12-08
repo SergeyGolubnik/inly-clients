@@ -236,7 +236,8 @@ final class ContactChatViewModelTests: XCTestCase {
         XCTAssertTrue(messagesBackend.edits.isEmpty)
     }
 
-    /// С2 · Переход к оригиналу: оригинала нет в локальной истории — цитаты нет, лента цела (H-0043).
+    /// С2 · Переход к оригиналу: оригинала нет в локальной истории — цитата без перехода, лента цела (H-0043);
+    /// ответ на исчезнувшее показывает «Сообщение исчезло» (C-0068, H-0090).
     func test_С2_MissingOriginalBreaksNothing() async throws {
         let messagesBackend = FakeMessagesBackend()
         // Ответ на сообщение, которого на этом iPhone уже нет.
@@ -247,8 +248,8 @@ final class ContactChatViewModelTests: XCTestCase {
         let (model, _) = chatModel(backend: messagesBackend)
         await model.onAppear()
         let answer = try XCTUnwrap(rows(model).first { $0.id == "m2" })
-        XCTAssertNil(answer.replyToID, "оригинала нет — цитаты нет")
-        XCTAssertNil(answer.quoteText)
+        XCTAssertNil(answer.replyToID, "оригинала нет — цитата не ведёт к нему")
+        XCTAssertEqual(answer.quoteText, L10n.Chat.messageVanished, "ответ на исчезнувшее — «Сообщение исчезло»")
         let before = model.entries.count
         await model.perform(.openQuote, on: answer)
         XCTAssertNil(model.scrollRequest, "переходить некуда")
@@ -305,6 +306,25 @@ final class ContactChatViewModelTests: XCTestCase {
         let copy = try XCTUnwrap(messages.store.messages(for: "c2").last?.attachment)
         XCTAssertNotEqual(copy.localFile, name, "у копии свой файл")
         XCTAssertEqual(try Data(contentsOf: files.url(for: XCTUnwrap(copy.localFile))), Data(repeating: 7, count: 6))
+    }
+
+    /// Личный чат: выбор срока в листе шлёт сервисное сообщение с таймером; тот же срок — новой отправки нет (C-0068).
+    func testPickDisappearTimerSendsServiceLine() async {
+        let messagesBackend = FakeMessagesBackend()
+        let (model, _) = chatModel(backend: messagesBackend)
+        await model.onAppear()
+        XCTAssertEqual(model.disappearTimer, 0)
+        XCTAssertTrue(model.canChangeTimer, "в личном чате таймер меняет любой из двоих")
+        await model.pickDisappear(DisappearTimer.week)
+        XCTAssertEqual(messagesBackend.sent.last?.disappearSet, DisappearTimer.week)
+        XCTAssertEqual(model.disappearTimer, DisappearTimer.week)
+        // Тот же срок — ничего не шлётся.
+        let sent = messagesBackend.sent.count
+        await model.pickDisappear(DisappearTimer.week)
+        XCTAssertEqual(messagesBackend.sent.count, sent, "тот же таймер — не шлётся")
+        // Лист открывается только при праве менять и отдаёт срок параметром, а не из модели (ERR-0060).
+        model.openDisappearSheet()
+        XCTAssertTrue(model.showsDisappearSheet)
     }
 
     /// Строки сообщений ленты.

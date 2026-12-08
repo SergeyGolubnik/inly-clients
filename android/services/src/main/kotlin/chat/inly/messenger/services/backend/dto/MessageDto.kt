@@ -211,15 +211,18 @@ internal data class SendRequestDto(
  * @property id id сообщения на сервере.
  * @property seq курсор ленты.
  * @property dstLang язык получателя.
+ * @property createdAt время сервера: от него отсчитывается срок исчезающего (C-0068).
  */
 @Serializable
 internal data class SendResponseDto(
     val id: String,
     val seq: Long? = null,
     @SerialName("dst_lang") val dstLang: String? = null,
+    @SerialName("created_at") val createdAt: Long? = null,
 ) {
     /** Итог отправки модели. */
-    fun toSent(): SentMessage = SentMessage(id = id.lowercase(), seq = seq, targetLanguage = dstLang)
+    fun toSent(): SentMessage =
+        SentMessage(id = id.lowercase(), seq = seq, targetLanguage = dstLang, createdAt = createdAt)
 }
 
 /**

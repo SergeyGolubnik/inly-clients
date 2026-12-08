@@ -109,14 +109,17 @@ enum HistoryUploader {
         if !labels.isEmpty { try frame(["type": "labels", "labels": labels]) }
         if !profile.isEmpty { try frame(["type": "profile", "name": profile]) }
         for (contactID, list) in chats {
-            let sent = list.filter { $0.delivery == .sent }
+            let sent = list.filter { packable($0, now: now) }
             guard !sent.isEmpty else { continue }
-            try frame(["type": "chat", "contact_id": contactID, "messages": sent.map(json)])
+            var header: [String: Any] = ["type": "chat", "contact_id": contactID, "messages": sent.map(json)]
+            // Таймер личного чата — последняя строка `svc: "dt"` (C-0068); у группы — открытое поле группы.
+            if let timer = sent.last(where: \.isService)?.disappearSet, timer > 0 { header["disappear_s"] = timer }
+            try frame(header)
         }
         for ref in refs { try frame(ref.frame) }
         guard let files else { return }
         var total = 0
-        let withFiles = chats.values.joined().filter { $0.delivery == .sent && $0.attachment?.localFile != nil }
+        let withFiles = chats.values.joined().filter { packable($0, now: now) && $0.attachment?.localFile != nil }
             .sorted { $0.createdAt > $1.createdAt }
         for message in withFiles {
             guard let name = message.attachment?.localFile, let data = try? Data(contentsOf: files.url(for: name)),
@@ -124,6 +127,12 @@ enum HistoryUploader {
             total += data.count
             try frame(["type": "file", "contact_id": message.contactID, "message_id": message.id, "size": data.count], data)
         }
+    }
+
+    /// Сообщение идёт в пакет: принято сервером и не истекло к `now` (C-0068, history-package.md); строки таймера
+    /// группы — локальные (таймер группы открыт на сервере), в пакет не идут.
+    static func packable(_ message: ChatMessage, now: Date) -> Bool {
+        message.delivery == .sent && !message.isExpired(now) && !(message.isService && GroupChat.isGroup(message.contactID))
     }
 
     /// Сообщение в пакете (HistoryMessage).
@@ -136,6 +145,12 @@ enum HistoryUploader {
             "read_at": seconds(message.readAt), "reaction_mine": message.reactionMine ?? NSNull(), "reaction_peer": message.reactionPeer ?? NSNull(),
             "attachment": NSNull(),
         ]
+        // Исчезающие (C-0068): срок — `expires_at` (`dt` в пакете не пишется); строка таймера — `service` + `disappear_s`.
+        if let expiresAt = message.expiresAt { object["expires_at"] = Int(expiresAt.timeIntervalSince1970) }
+        if let timer = message.disappearSet {
+            object["service"] = HistoryReader.serviceTimer
+            object["disappear_s"] = timer
+        }
         // Группа (C-0051): кто написал и реакции участников.
         if let sender = message.senderMemberID { object["sender_member_id"] = sender }
         if let name = message.senderName { object["sender_name"] = name }

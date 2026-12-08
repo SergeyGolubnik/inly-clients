@@ -18,15 +18,17 @@ import androidx.room.RoomDatabase
 // Версия 2 (C-0051): поля сообщений групп — sender_member_id, sender_name, member_reactions
 // (новые колонки, без потерь). Версия 3 (C-0052): колонка mentions — упоминания группы.
 // Версия 4 (C-0053): колонка link_preview — превью ссылки. Версия 5 (C-0054): att_video_note — видеокружок.
+// Версия 6 (C-0068): disappear_s, expires_at, disappear_set — исчезающие сообщения и строка таймера.
 @Database(
     entities = [MessageRow::class, MetaRow::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 internal abstract class HistoryDatabase : RoomDatabase() {

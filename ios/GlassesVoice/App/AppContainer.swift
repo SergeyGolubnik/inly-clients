@@ -336,6 +336,9 @@ final class AppContainer {
         let messages = MessagesService(backend: backend, store: store, channel: channel)
         messages.onKeysChanged = { [weak e2e] contactID in e2e?.forgetDevices(contactID ?? E2eEngine.selfName) }
         messages.groups = groups
+        // Исчезающие (C-0068): таймер группы — открытое поле группы, его смена — строка в ленте группы.
+        messages.groupTimer = { [weak groups] id in groups?.timer(id) ?? 0 }
+        groups?.onTimerChanged = { [weak store] change in store?.noteGroupTimer(change, now: Date()) }
         messages.onGroupChanged = { [weak groups] id in Task { try? await groups?.refresh(id) } }
         messages.recheckKeys = { [weak e2e] in e2e?.recheck() }
         messages.onProfile = { [weak communication] id, version in communication?.setAvatarVersion(version, for: id) }

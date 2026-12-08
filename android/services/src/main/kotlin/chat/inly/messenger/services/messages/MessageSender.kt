@@ -45,4 +45,13 @@ public interface MessageSender {
 
     /** Повторяет отправку «не отправлено» тем же `client_id`. */
     public suspend fun retry(messageId: String, contactId: String): MessageFailure?
+
+    /** Таймер исчезающих чата [contactId] сейчас, секунды; `0` — выключен (C-0068, ADR-075). */
+    public fun disappearTimer(contactId: String): Int = 0
+
+    /**
+     * Меняет таймер исчезающих личного чата [contactId] сервисным сообщением `svc: "dt"` ([seconds] = `0` — выключить);
+     * строка появляется в ленте сразу. Таймер группы меняет GroupsService.setDisappear.
+     */
+    public suspend fun setDisappearTimer(contactId: String, seconds: Int): MessageFailure? = null
 }

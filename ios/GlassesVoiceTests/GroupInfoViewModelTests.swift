@@ -125,6 +125,26 @@ final class GroupInfoViewModelTests: XCTestCase {
         XCTAssertTrue(model.isMuted)
     }
 
+    /// Таймер исчезающих (C-0068): владелец меняет его полем группы `disappear_s`; участнику без прав менять нечего.
+    func testPickDisappearTimerPatchesGroup() async {
+        server.entry = FakeInfoGroups.makeEntry(role: .owner)
+        await model.load()
+        XCTAssertEqual(model.disappearTimer, 0)
+        await model.pickDisappear(DisappearTimer.day)
+        XCTAssertTrue(server.calls.contains("PATCH v1/groups/\(FakeInfoGroups.groupID)"), "таймер — поле группы")
+        XCTAssertEqual(server.patches.last?["disappear_s"] as? Int, DisappearTimer.day)
+        XCTAssertEqual(model.disappearTimer, DisappearTimer.day)
+        // Тот же срок — новой отправки нет.
+        let sent = server.patches.count
+        await model.pickDisappear(DisappearTimer.day)
+        XCTAssertEqual(server.patches.count, sent, "тот же таймер — не шлётся")
+        // Участник без прав: менять нельзя.
+        server.entry = FakeInfoGroups.makeEntry(role: .member)
+        await model.load()
+        await model.pickDisappear(DisappearTimer.week)
+        XCTAssertEqual(server.patches.count, sent, "участник без прав таймер не меняет")
+    }
+
     /// Активная ссылка с сервера видна при повторном входе («Поделиться» и «Отозвать»); после отзыва — нет (C-0051).
     func testServerInviteShowsRevoke() async {
         var entry = FakeInfoGroups.makeEntry(role: .owner)
@@ -173,6 +193,8 @@ private final class FakeInfoGroups: GroupsBackend {
     var reports: [[String: Any]] = []
     /// Вызовы по порядку.
     private(set) var calls: [String] = []
+    /// Тела `PATCH` группы по порядку (проверка полей вроде `disappear_s`).
+    private(set) var patches: [[String: Any]] = []
     /// Действия разбора жалоб по порядку.
     private(set) var resolveActions: [String] = []
 
@@ -213,10 +235,12 @@ private final class FakeInfoGroups: GroupsBackend {
             return [:]
         }
         if method == "PATCH", let current = entry {
+            if let body { patches.append(body) }
             var updated = current
             if let muted = body?["muted"] as? Bool { updated.group.muted = muted }
             if let approval = body?["join_approval"] as? Bool { updated.group.joinApproval = approval }
             if let title = body?["title"] as? String { updated.group.title = title }
+            if let disappear = body?["disappear_s"] as? Int { updated.group.disappearS = disappear }
             self.entry = updated
             return [:]
         }

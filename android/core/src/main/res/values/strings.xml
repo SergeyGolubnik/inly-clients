@@ -1021,4 +1021,18 @@
     <string name="groups_report_title">Report</string>
     <!-- «Жалоба отправлена админам группы» — ChatMessageMenu -->
     <string name="groups_report_sent">Report sent to the group admins</string>
+    <!-- C-0068 исчезающие сообщения -->
+    <string name="chat_disappear_title">Disappearing messages</string>
+    <string name="chat_disappear_off">Off</string>
+    <string name="chat_disappear_day">1 day</string>
+    <string name="chat_disappear_week">7 days</string>
+    <string name="chat_disappear_month">30 days</string>
+    <string name="chat_disappear_hint">New messages in this chat will disappear for everyone after the chosen time. Works if the other person has a recent version of Inly.</string>
+    <string name="chat_disappear_onYou">You turned on disappearing messages: %1$s</string>
+    <string name="chat_disappear_offYou">You turned off disappearing messages</string>
+    <string name="chat_disappear_onPeer">%1$s turned on disappearing messages: %2$s</string>
+    <string name="chat_disappear_offPeer">%1$s turned off disappearing messages</string>
+    <string name="chat_disappear_onUnknown">Disappearing messages: %1$s</string>
+    <string name="chat_disappear_offUnknown">Disappearing messages are off</string>
+    <string name="chat_message_vanished">Message disappeared</string>
 </resources>

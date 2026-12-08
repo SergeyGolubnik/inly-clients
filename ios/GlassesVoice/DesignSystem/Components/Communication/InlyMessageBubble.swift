@@ -18,6 +18,8 @@ struct InlyMessageBubble: View {
     let text: String
     /// Время и «изменено» (уже собрано).
     let meta: String
+    /// Значок перед временем (исчезающее сообщение, C-0068) — SF Symbol; `nil` — без него.
+    var metaSymbol: String?
     /// Символ состояния своего сообщения (галочки); `nil` — без него.
     var statusSymbol: String?
     /// Состояние выделено акцентом («прочитано»).
@@ -139,6 +141,13 @@ struct InlyMessageBubble: View {
                     .padding(.horizontal, captionInset)
             }
             HStack(spacing: InlySpacing.xxs) {
+                if let metaSymbol {
+                    // Значок таймера исчезающего — того же размера и цвета, что время (C-0068).
+                    Image(sova: metaSymbol)
+                        .inlyFont(.caption2)
+                        .foregroundStyle(InlyColor.textSecondary)
+                        .accessibilityHidden(true)
+                }
                 Text(meta).inlyFont(.caption2).foregroundStyle(InlyColor.textSecondary)
                 if let statusSymbol {
                     Image(sova: statusSymbol)

@@ -113,6 +113,7 @@ class GroupSealedTest {
             title: String?,
             joinApproval: Boolean?,
             muted: Boolean?,
+            disappearS: Int?,
         ) = unused<GroupDto>()
         override suspend fun delete(id: String) = unused<Unit>()
         override suspend fun setPhoto(id: String, jpeg: ByteArray?) = unused<Unit>()

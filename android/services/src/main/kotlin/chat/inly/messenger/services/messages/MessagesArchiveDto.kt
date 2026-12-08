@@ -117,6 +117,9 @@ internal data class StoredAttachment(
  * @property senderName группа: имя отправителя из содержимого.
  * @property memberReactions группа: реакции участников.
  * @property mentions группа (C-0052): упоминания в тексте.
+ * @property disappearS срок исчезающего, секунды (C-0068).
+ * @property expiresAt когда исчезает, секунды Unix.
+ * @property disappearSet сервисная строка таймера: новый срок.
  */
 @Serializable
 internal data class StoredMessage(
@@ -147,6 +150,9 @@ internal data class StoredMessage(
     val memberReactions: Map<String, String> = emptyMap(),
     val mentions: List<MentionDto> = emptyList(),
     val linkPreview: LinkPreviewDto? = null,
+    val disappearS: Int? = null,
+    val expiresAt: Long? = null,
+    val disappearSet: Int? = null,
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -178,6 +184,9 @@ internal data class StoredMessage(
         memberReactions = memberReactions,
         mentions = mentions.map { it.model() },
         linkPreview = linkPreview?.model(),
+        disappearS = disappearS,
+        expiresAt = expiresAt,
+        disappearSet = disappearSet,
     )
 
     /** Запись сообщения из модели. */
@@ -218,6 +227,9 @@ internal data class StoredMessage(
             memberReactions = model.memberReactions,
             mentions = MentionDto.of(model.mentions).orEmpty(),
             linkPreview = model.linkPreview?.let(LinkPreviewDto::of),
+            disappearS = model.disappearS,
+            expiresAt = model.expiresAt,
+            disappearSet = model.disappearSet,
         )
     }
 }

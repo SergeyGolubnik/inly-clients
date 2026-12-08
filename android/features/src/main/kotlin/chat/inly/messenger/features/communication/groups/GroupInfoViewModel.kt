@@ -3,8 +3,8 @@
  * Inly Android · Общение · Группы · ViewModel «Инфо о группе»
  *
  * Что делает: ведёт «Инфо о группе»: название и участники, «Без звука», действия по ролям (переименование, добавление
- * участников, ссылка и её отзыв, вступление с одобрением, заявки, жалобы, роли, выход и удаление группы), вопросы об
- * опасных действиях и текст отказа.
+ * участников, ссылка и её отзыв, вступление с одобрением, таймер исчезающих сообщений (C-0068), заявки, жалобы, роли,
+ * выход и удаление группы), вопросы об опасных действиях и текст отказа.
  * Зачем: C-0051 Ф3 (ADR-071), таблица «Права» `protocol/groups.md` — владелец и админ управляют составом и
  * содержимым, участник только пишет и выходит; все правила — в одном месте, экран показывает готовое.
  * Связи: GroupsService (:services), CommunicationService и CommunicationPreferences (имена участников — на телефоне,
@@ -64,6 +64,7 @@ public class GroupInfoViewModel(
      * @property selected отмеченные контакты в окне «Добавить участников».
      * @property renaming открыто окно названия.
      * @property addingMembers открыто окно выбора контактов.
+     * @property disappearSheet открыт лист выбора срока исчезающих сообщений (C-0068).
      * @property confirm открытый вопрос об опасном действии.
      * @property confirmMemberId участник, о котором вопрос.
      * @property isBusy идёт операция.
@@ -78,6 +79,7 @@ public class GroupInfoViewModel(
         val selected: Set<String> = emptySet(),
         val renaming: Boolean = false,
         val addingMembers: Boolean = false,
+        val disappearSheet: Boolean = false,
         val confirm: GroupInfoUiState.Confirm? = null,
         val confirmMemberId: String? = null,
         val isBusy: Boolean = false,
@@ -181,6 +183,26 @@ public class GroupInfoViewModel(
     /** «Вступление с одобрением» переключено. */
     public fun onToggleJoinApproval(approval: Boolean) {
         run({ groups.setJoinApproval(groupId, approval) })
+    }
+
+    /** «Исчезающие сообщения»: открывается лист выбора срока, если таймер мне доступен (C-0068). */
+    public fun onDisappearOpen() {
+        if (!uiState.value.canManage) return
+        local.update { it.copy(disappearSheet = true) }
+    }
+
+    /** Лист выбора срока закрыт без изменений. */
+    public fun onDisappearDismiss() {
+        local.update { it.copy(disappearSheet = false) }
+    }
+
+    /** Срок [seconds] выбран: лист закрыт; тот же срок ничего не меняет, иначе он уходит на сервер. */
+    public fun onDisappearPick(seconds: Int) {
+        // Таймер и права на момент выбора.
+        val state = uiState.value
+        local.update { it.copy(disappearSheet = false) }
+        if (!state.canManage || seconds == state.disappearS) return
+        run({ groups.setDisappear(groupId, seconds) })
     }
 
     /** Заявка на вступление принята или отклонена; разобранная заявка уходит из списка. */
@@ -302,6 +324,8 @@ public class GroupInfoViewModel(
             isOwner = myRole == GroupRole.OWNER,
             canManage = myRole.canManage,
             joinApproval = entry.group.joinApproval,
+            disappearS = entry.group.disappearS,
+            disappearSheet = own.disappearSheet,
             members = members.toImmutableList(),
             requests = own.requests.map { request -> requestOf(request, labels) }.toImmutableList(),
             reports = own.reports.map(::reportOf).toImmutableList(),

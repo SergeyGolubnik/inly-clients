@@ -69,10 +69,17 @@ enum HistoryReader {
         return true
     }
 
-    /// Сообщение из кадра (HistoryMessage); nil — без id.
+    /// Сервисная строка таймера исчезающих (`service: "dt"`, history-package.md, C-0068).
+    static let serviceTimer = "dt"
+
+    /// Сообщение из кадра (HistoryMessage); nil — без id или неизвестное сервисное.
     static func message(_ object: [String: Any], contactID: String) -> ChatMessage? {
         guard let id = (object["id"] as? String)?.lowercased(), !id.isEmpty,
               let created = (object["created_at"] as? NSNumber)?.doubleValue else { return nil }
+        // Неизвестное сервисное — мимо (как в ленте, e2e.md); строка таймера без срока — тоже.
+        let service = object["service"] as? String
+        let timer = service == serviceTimer ? (object["disappear_s"] as? NSNumber).map { max(0, $0.intValue) } : nil
+        if service != nil, timer == nil { return nil }
         func date(_ key: String) -> Date? { (object[key] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) } }
         var message = ChatMessage(id: id, clientID: object["client_id"] as? String, contactID: contactID,
                                   outgoing: object["outgoing"] as? Bool ?? false, text: object["text"] as? String,
@@ -86,6 +93,13 @@ enum HistoryReader {
         message.reactionMine = object["reaction_mine"] as? String
         message.reactionPeer = object["reaction_peer"] as? String
         message.attachment = (object["attachment"] as? [String: Any]).flatMap(attachment)
+        // Исчезающие (C-0068): срок — из `expires_at`; истёкшие убирает MessagesStore.importHistory.
+        if let expires = (object["expires_at"] as? NSNumber)?.doubleValue {
+            message.expiresAt = Date(timeIntervalSince1970: expires)
+            let dt = Int(expires - created)
+            message.disappearS = dt > 0 ? dt : nil
+        }
+        message.disappearSet = timer
         // Группа (C-0051): кто написал и реакции участников.
         message.senderMemberID = (object["sender_member_id"] as? String)?.lowercased()
         message.senderName = object["sender_name"] as? String

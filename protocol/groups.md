@@ -6,8 +6,9 @@
 Флаг сервера — `features.groups` (`GROUPS_ENABLED`, по умолчанию выкл.); выключен → `503 groups_off`.
 
 ## Модель
-- `Group {id, title, photo_version, my_role, my_member_id, join_approval, muted, member_count, created_at, updated_at}` —
-  название (≤ 64 символа) и фото открыты, как профиль; `muted` — мой «без звука» (без пушей).
+- `Group {id, title, photo_version, my_role, my_member_id, join_approval, disappear_s, disappear_by, muted, member_count, created_at, updated_at}` —
+  название (≤ 64 символа) и фото открыты, как профиль; `muted` — мой «без звука» (без пушей); `disappear_s` — таймер
+  исчезающих сообщений (§ «Исчезающие сообщения»), `disappear_by` — `member_id`, кто его последним менял (`null` — никто).
 - `GroupMember {member_id, role, contact_id|null, me, avatar_version, joined_at, devices:[device_no]}` — `contact_id`,
   если участник — мой контакт; `devices` — номера устройств с ключами (адреса конвертов). Учётная запись не раскрывается.
 - **Имён на сервере нет** (как у контактов): контакт — имя из моей книги; не контакт — имя, которое он сам пишет в
@@ -21,7 +22,7 @@
 | писать, реагировать, отвечать, жаловаться, выйти | ✅ | ✅ | ✅ |
 | добавить участника, ссылка группы, одобрить заявку | ✅ | ✅ | — |
 | удалить участника (не owner и не admin для admin) | ✅ | ✅ (только member) | — |
-| название, фото, `join_approval`, закреп | ✅ | ✅ | — |
+| название, фото, `join_approval`, `disappear_s`, закреп | ✅ | ✅ | — |
 | удалить чужое сообщение у всех, разобрать жалобу | ✅ | ✅ | — |
 | назначить/снять admin, передать владение, удалить группу | ✅ | — | — |
 Нет прав → `403 group_forbidden`; не участник → `404 group_not_found`. Владелец выходит только после передачи владения
@@ -30,7 +31,8 @@
 ## Маршруты (`Authorization` как везде; привязанное устройство — как телефон, ADR-055)
 - `POST /v1/groups {client_id, title, member_contact_ids[]}` → `201 Group` (идемпотентно по `client_id`); > 50 → `409 group_full`.
 - `GET /v1/groups` — мои группы; `GET /v1/groups/{id}` — группа + `members[]`.
-- `PATCH /v1/groups/{id} {title?, join_approval?, muted?}` (`muted` — себе, любой участник);
+- `PATCH /v1/groups/{id} {title?, join_approval?, disappear_s?, muted?}` (`muted` — себе, любой участник; `disappear_s` —
+  `0|86400|604800|2592000`, иначе `400 bad_request`);
   `PUT {image: base64 JPEG}|DELETE|GET /v1/groups/{id}/photo` (как фото профиля); `GET /v1/groups/{id}/members/{member_id}/avatar` — фото участника.
 - `POST /v1/groups/{id}/members {contact_ids[]}` — добавить своих контактов; `DELETE /v1/groups/{id}/members/{member_id}` —
   удалить (свой `member_id` = выйти); `PATCH /v1/groups/{id}/members/{member_id} {role}` — `admin`/`member`/`owner` (передача).
@@ -85,8 +87,17 @@
 жалующийся шифрует для каждого устройства owner и admin (`to:"member"`). Сервер хранит метаданные и конверты до разбора,
 ≤ 30 дней; анализа нет. `GET /v1/groups/{id}/reports` (admin/owner); `POST /v1/groups/{id}/reports/{rid} {action: delete|remove|dismiss}`.
 
+## Исчезающие сообщения (C-0068, ADR-075)
+- Таймер группы — `Group.disappear_s` (секунды, `0` — выкл.): открыт, как название; новый участник узнаёт его из `GET`.
+  Меняют owner и admin (`PATCH`), member → `403 group_forbidden`. Смена на то же значение — `200` без кадра.
+- Смена → `disappear_by` = `member_id` автора, кадр `group_changed`. Клиент после `GET` сравнивает `disappear_s` со своим:
+  изменилось — строка в ленте «<Имя> включил(а) исчезающие сообщения: 7 дней» / «…выключил(а)…» (имя — по `disappear_by`,
+  `member_id` = мой — «Вы»). Без `disappear_by` (`null`) — «Исчезающие сообщения: 7 дней».
+- Каждое новое сообщение группы несёт `dt` = текущий `disappear_s` (`e2e.md` § «Исчезающие сообщения»); получатель
+  стирает по `dt` сообщения. Сервис `svc: "dt"` в группе не шлётся.
+
 ## Кадры `/v1/ws`
-- `group_changed {group_id}` — состав, роли, название, фото, ссылка, заявки, жалобы: клиент перечитывает `GET /v1/groups/{id}`.
+- `group_changed {group_id}` — состав, роли, название, фото, таймер исчезающих, ссылка, заявки, жалобы: клиент перечитывает `GET /v1/groups/{id}`.
   Удалили меня или группу — `GET` вернёт `404`: клиент помечает группу «Вы больше не участник», историю не стирает.
 - Новые сообщения — обычный `sync`. Пуш — как у личного (без содержимого), `kind: group_message`.
 

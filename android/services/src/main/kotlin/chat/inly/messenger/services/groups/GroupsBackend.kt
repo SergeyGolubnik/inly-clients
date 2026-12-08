@@ -36,6 +36,7 @@ internal interface GroupsBackend {
         title: String? = null,
         joinApproval: Boolean? = null,
         muted: Boolean? = null,
+        disappearS: Int? = null,
     ): BackendResult<GroupDto>
 
     /** `DELETE /v1/groups/{id}` (владелец). */
@@ -102,8 +103,9 @@ internal class HttpGroupsBackend(private val gateway: AuthorizedGateway) : Group
         title: String?,
         joinApproval: Boolean?,
         muted: Boolean?,
+        disappearS: Int?,
     ): BackendResult<GroupDto> {
-        val body = encode(GroupPatchDto.serializer(), GroupPatchDto(title, joinApproval, muted))
+        val body = encode(GroupPatchDto.serializer(), GroupPatchDto(title, joinApproval, muted, disappearS))
         return gateway.call(PATCH, "$GROUPS/$id", body, GroupResponseDto.serializer()).map { it.group }
     }
 

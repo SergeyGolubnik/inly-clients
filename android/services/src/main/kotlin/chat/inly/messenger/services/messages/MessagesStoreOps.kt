@@ -41,10 +41,14 @@ internal fun MessagesStore.remove(contactId: String, key: String) {
     edit(contactId) { list -> list.filterNot { it.matches(key) } }
 }
 
-/** Очищает чат [contactId] вместе с файлами. */
-internal fun MessagesStore.clear(contactId: String) {
+/**
+ * Очищает чат [contactId] вместе с файлами; [keepTimer] — последняя строка таймера исчезающих остаётся: по ней
+ * личный чат знает свой таймер (C-0068).
+ */
+internal fun MessagesStore.clear(contactId: String, keepTimer: Boolean = true) {
     messages(contactId).mapNotNull { it.attachment?.localFile }.forEach { name -> files?.remove(name) }
-    edit(contactId) { emptyList() }
+    val timer = messages(contactId).lastOrNull(ChatMessage::isService)?.takeIf { keepTimer && it.disappearSet != 0 }
+    edit(contactId) { listOfNotNull(timer) }
 }
 
 /** Отмечает чужие сообщения чата прочитанными в момент [at]; возвращает их id (для квитанции). */
@@ -67,7 +71,7 @@ internal fun MessagesStore.markRead(contactId: String, at: Long): List<String> {
 
 /** Оставляет чаты контактов [contactIds]: остальные контакты удалены. */
 internal fun MessagesStore.prune(contactIds: Set<String>) {
-    chats.value.keys.filterNot(contactIds::contains).forEach(::clear)
+    chats.value.keys.filterNot(contactIds::contains).forEach { clear(it, keepTimer = false) }
 }
 
 /** Файлы вложений удалены («Данные и хранилище» → «Очистить»): у сообщений остаётся пузырь без файла. */

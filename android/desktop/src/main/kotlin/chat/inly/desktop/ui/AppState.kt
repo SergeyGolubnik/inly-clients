@@ -259,6 +259,9 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Метка контакта, данная здесь или на телефоне; `null` — без имени. */
     fun labelOf(contactId: String): String? = names.value[contactId]
 
+    /** Таймер исчезающих чата [contactId], секунды; `0` — выкл. (C-0068; менять — с телефона). */
+    fun disappearTimer(contactId: String): Int = graph.chat.messages.disappearTimer(contactId)
+
     /**
      * Имя отправителя сообщения группы (C-0051): метка моего контакта, имя из содержимого или «Участник».
      * `null` — личный чат или своё сообщение: подписи над пузырём нет.

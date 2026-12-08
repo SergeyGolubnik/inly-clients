@@ -59,6 +59,21 @@ struct MessageFeedItem: Equatable {
     var mentions: [ChatMention]?
     /// Превью ссылки из содержимого (`lp`, C-0053) — ставит расшифровка.
     var linkPreview: LinkPreview?
+    /// Срок исчезающего из содержимого (`dt`, C-0068) — ставит расшифровка; nil — не исчезает.
+    var disappearS: Int?
+    /// Сервисное `svc: "dt"`: новый таймер личного чата; nil — обычное сообщение.
+    var disappearSet: Int?
+    /// Неизвестное сервисное (`svc`): в ленту не попадает, квитанция — как обычно.
+    var skipped = false
+
+    /// Когда исчезает: `created_at` сервера + срок (ADR-075); nil — не исчезает.
+    var expiresAt: Date? {
+        guard let disappearS, disappearS > 0 else { return nil }
+        return createdAt.addingTimeInterval(TimeInterval(disappearS))
+    }
+
+    /// Есть что показать: текст, вложение или строка таймера.
+    var hasBody: Bool { text != nil || attachment != nil || disappearSet != nil }
 
     /// Разбор записи; nil — нет id или курсора.
     init?(json: Any?) {

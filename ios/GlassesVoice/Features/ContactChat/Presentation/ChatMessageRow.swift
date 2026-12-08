@@ -5,7 +5,8 @@
 //  Что делает: сообщение ленты, готовое для `InlyMessageBubble` и меню долгого нажатия: текст, время и «изменено»,
 //  галочки с подписью VoiceOver, «Переслано», имя отправителя группы, цитата ответа, реакции (в группе — сводка
 //  участников), упоминания «@Имя» в тексте (C-0052), подпись ошибки; что можно сделать (ответить, копировать, изменить,
-//  удалить у всех, пожаловаться, повторить).
+//  удалить у всех, пожаловаться, повторить); исчезающее (C-0068) — значок таймера у времени и «Сообщение исчезло»
+//  в цитате ответа на исчезнувшее.
 //  Зачем: 2.0-B, Ф9 — форматирование и правила «что можно» — не во вью (ADR-0009), проверяются тестом.
 //  Связи: ChatMessage, MessageFailure+Display, ChatTimelineBuilder, ContactChatScreen, ChatMessageView.
 //
@@ -54,6 +55,8 @@ struct ChatMessageRow: Identifiable, Equatable {
     var footnoteIsError: Bool
     /// Удалено у всех (приглушённый вид).
     let isDeleted: Bool
+    /// Исчезающее сообщение (C-0068): у времени пузыря — значок таймера.
+    let disappearing: Bool
     /// Справа налево (ar/he).
     let rightToLeft: Bool
     /// Текст для «Копировать» (то, что видно).
@@ -89,6 +92,10 @@ struct ChatMessageRow: Identifiable, Equatable {
     /// В тексте упомянут я — отрезки ярче (фон акцента).
     let mentionsMe: Bool
 
+    /// Значок исчезающего сообщения у времени пузыря (C-0068): таймер того же размера и цвета, что текст времени.
+    /// Имени в ките (`InlySymbol`) пока нет — держим здесь, чтобы вью не писала строку символа.
+    static let timerSymbol = "timer"
+
     /// Строка по сообщению: `peerName` — имя собеседника для цитаты, `replied` — сообщение, на которое ответили;
     /// в группе — `isGroup`, права моей роли `canManage`, `senderTitle` — имя отправителя по сообщению (nil вне группы),
     /// `myMemberID` — мой `member_id` группы (упоминание меня; nil вне группы).
@@ -97,6 +104,7 @@ struct ChatMessageRow: Identifiable, Equatable {
         id = message.id
         isMine = message.outgoing
         isDeleted = message.deleted
+        disappearing = (message.disappearS ?? 0) > 0
         // Текст: удалено или сам текст.
         let shown = message.displayText
         text = message.deleted ? L10n.Chat.messageDeleted : (shown ?? "")
@@ -107,11 +115,16 @@ struct ChatMessageRow: Identifiable, Equatable {
         // Отправитель группы: имя только у чужого (своё — у правого края, без подписи).
         senderMemberID = message.senderMemberID
         senderName = message.outgoing ? nil : senderTitle?(message)
-        // Цитата ответа: в группе — имя отправителя оригинала.
+        // Цитата ответа: в группе — имя отправителя оригинала; исходного уже нет (исчез) — «Сообщение исчезло».
         if let replied, !message.deleted {
             quoteTitle = replied.outgoing ? L10n.Chat.you : (senderTitle?(replied) ?? peerName)
             quoteText = replied.deleted ? L10n.Chat.messageDeleted : (replied.displayText.map(Self.snippet) ?? replied.attachment?.kindTitle)
             replyToID = replied.id
+        } else if message.replyTo != nil, !message.deleted {
+            // Ответ на исчезнувшее сообщение (C-0068): заголовка нет, касание цитаты ничего не делает.
+            quoteTitle = nil
+            quoteText = L10n.Chat.messageVanished
+            replyToID = nil
         } else {
             quoteTitle = nil
             quoteText = nil

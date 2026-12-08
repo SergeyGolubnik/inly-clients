@@ -2,7 +2,8 @@
 //  ChatTimelineEntry.swift
 //  Inly · Экран контакта · Отображение
 //
-//  Что делает: одна строка ленты чата: разделитель дня, «Новые сообщения», звонок или сообщение.
+//  Что делает: одна строка ленты чата: разделитель дня, «Новые сообщения», строка таймера исчезающих, звонок или
+//  сообщение.
 //  Зачем: 2.0-B, Ф9 — лента «как в WhatsApp» (владелец 12.10): сообщения и звонки вперемешку по времени, разделители
 //  дат и «новые сообщения»; строки готовы для вью (ADR-0009).
 //  Куда открыть ленту — `openingTarget` (15.10, ERR-0226: один `defaultScrollAnchor` у ленивой ленты не держал низ).
@@ -17,6 +18,8 @@ enum ChatTimelineEntry: Identifiable, Equatable {
     case day(id: String, title: String)
     /// «Новые сообщения» перед первым непрочитанным.
     case newMessages
+    /// Сервисная строка таймера исчезающих («Ты включил(а)…», C-0068): по центру, как разделитель дня, без пузыря.
+    case service(id: String, text: String)
     /// Звонок.
     case call(ChatTimelineItem)
     /// Сообщение.
@@ -27,6 +30,7 @@ enum ChatTimelineEntry: Identifiable, Equatable {
         switch self {
         case .day(let id, _): return "day-" + id
         case .newMessages: return "new-messages"
+        case .service(let id, _): return "service-" + id
         case .call(let item): return "call-" + item.id
         case .message(let row): return Self.messageEntryID(row.id)
         }

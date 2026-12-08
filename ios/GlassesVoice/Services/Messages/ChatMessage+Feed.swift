@@ -73,6 +73,17 @@ extension ChatMessage {
         if let member = item.senderMemberID { senderMemberID = member }
         if let name = item.senderName { senderName = name }
         memberReactions = item.memberReactions.isEmpty ? nil : item.memberReactions
+        applyTimer(item)
+    }
+
+    /// Срок исчезающего после слияния с `item` (C-0068): правка `dt` не меняет и не переносит (e2e.md) — известный срок
+    /// остаётся, новый берётся только у сообщения без срока (своё с другого устройства, вылеченная заглушка).
+    private mutating func applyTimer(_ item: MessageFeedItem) {
+        if disappearS == nil { disappearS = item.disappearS }
+        if expiresAt == nil {
+            expiresAt = item.expiresAt ?? disappearS.flatMap { $0 > 0 ? item.createdAt.addingTimeInterval(TimeInterval($0)) : nil }
+        }
+        if disappearSet == nil { disappearSet = item.disappearSet }
     }
 }
 
@@ -90,6 +101,9 @@ extension ChatMessage {
         result.linkPreview = copy.linkPreview
         if result.senderName == nil { result.senderName = copy.senderName }
         if result.memberReactions?.isEmpty ?? true { result.memberReactions = copy.memberReactions }
+        if result.disappearS == nil { result.disappearS = copy.disappearS }
+        if result.expiresAt == nil { result.expiresAt = copy.expiresAt }
+        if result.disappearSet == nil { result.disappearSet = copy.disappearSet }
         return result
     }
 }

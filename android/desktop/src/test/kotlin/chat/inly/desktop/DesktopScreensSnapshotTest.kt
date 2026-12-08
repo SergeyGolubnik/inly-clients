@@ -272,6 +272,22 @@ class DesktopScreensSnapshotTest {
      * имя отправителя у первого из подряд идущих, под первым пузырём — сводка реакций участников.
      * Второй кадр — меня убрали из группы: в шапке «Ты больше не участник», кнопки выхода нет, поля ввода нет.
      */
+    /** Лента с исчезающими (C-0068): строка включения таймера, ⏱ у времени, ⏱ у названия. */
+    @Test fun rendersDisappearing() {
+        val out = File("build/snapshots").apply { mkdirs() }
+        val feed = listOf(
+            message(id = "d0", outgoing = false, text = "Привет!", at = 1_763_000_000),
+            message(id = "d1", outgoing = false, text = "", at = 1_763_000_060).copy(text = null, disappearSet = 604_800),
+            message(id = "d2", outgoing = false, text = "Теперь всё исчезнет через неделю", at = 1_763_000_120)
+                .copy(disappearS = 604_800, expiresAt = 1_763_604_920),
+            message(id = "d3", outgoing = true, text = "Ок", at = 1_763_000_180).copy(disappearS = 604_800),
+            message(id = "d4", outgoing = true, text = "", at = 1_763_000_240).copy(text = null, disappearSet = 0),
+        )
+        render(File(out, "chat-disappearing-light.png"), 660, 680, false) {
+            ChatPane(title = "Аня", messages = feed, onSend = {}, disappearing = true)
+        }
+    }
+
     @Test fun rendersGroupChat() {
         // Папка кадров модуля десктопа.
         val out = File("build/snapshots").apply { mkdirs() }

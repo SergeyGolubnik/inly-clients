@@ -17,6 +17,7 @@ import chat.inly.messenger.services.messages.MemoryAttachmentFiles
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -140,6 +141,43 @@ class HistoryTransferTest {
         val local = list[1].attachment?.localFile ?: error("нет файла")
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), deskFiles.file(local).readBytes())
         assertNull(list[1].attachment?.serverId)
+    }
+
+    /**
+     * Исчезающие (C-0068): истёкшие не пишутся, срок и строка таймера переносятся, у кадра чата — таймер; строка
+     * таймера группы — локальная, в пакет не идёт; истёкшее за время переноса читатель отбрасывает.
+     */
+    @Test
+    fun disappearingRoundTrip() {
+        fun msg(id: String, contactId: String = "c1", createdAt: Long = 10) =
+            ChatMessage(
+                id = id,
+                clientId = null,
+                contactId = contactId,
+                outgoing = false,
+                text = id,
+                createdAt = createdAt,
+            )
+        val chats = mapOf(
+            "c1" to listOf(
+                msg("gone").copy(disappearS = 50, expiresAt = 60),
+                msg("timer").copy(text = null, disappearSet = 86_400),
+                msg("lives").copy(disappearS = 86_400, expiresAt = 200),
+                msg("soon").copy(disappearS = 100, expiresAt = 150),
+            ),
+            "g:g1" to listOf(msg("gline", "g:g1").copy(text = null, disappearSet = 604_800)),
+        )
+        val file = folder.newFile("plain")
+        HistoryPackage.write(file, chats, null, now = 100)
+        val header = file.readBytes().toString(Charsets.ISO_8859_1)
+        assertTrue(header.contains("\"disappear_s\":86400"))
+
+        val read = file.inputStream().use { HistoryPackage.read(it, null, now = 160) }
+        val list = read.getValue("c1")
+        assertEquals(listOf("timer", "lives"), list.map { it.id })
+        assertEquals(86_400, list[0].disappearSet)
+        assertEquals(200L, list[1].expiresAt)
+        assertNull(read["g:g1"])
     }
 
     /** Часть пакета открывается тем же ключом и не открывается другим. */

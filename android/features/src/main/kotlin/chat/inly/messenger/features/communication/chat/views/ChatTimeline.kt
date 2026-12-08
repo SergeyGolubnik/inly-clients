@@ -3,7 +3,8 @@
  * Inly Android · Features · Общение · Чат · Вид
  *
  * Что делает: лента чата: список снизу вверх (новые внизу), разделители дней, «Новые сообщения», пузыри; сама
- * прокручивается к сообщению, которое попросили показать, и вниз при новом своём сообщении.
+ * прокручивается к сообщению, которое попросили показать, и вниз при новом своём сообщении; сервисную строку таймера
+ * исчезающих (C-0068) рисует разделителем дня.
  * Зачем: общее место показа сообщений; пустой чат показывает подсказку.
  * Связи: ChatUiState, ChatBubbleItem; кит — InlyDaySeparator.
  */
@@ -84,6 +85,7 @@ internal fun ChatTimeline(
             items(reversed, key = { it.id }) { entry ->
                 when (entry) {
                     is ChatEntry.Day -> InlyDaySeparator(title = entry.title.resolve())
+                    is ChatEntry.Service -> InlyDaySeparator(title = entry.text.resolve())
                     ChatEntry.NewMessages ->
                         InlyDaySeparator(title = stringResource(R.string.chat_newMessages), highlighted = true)
                     is ChatEntry.Call -> InlyEventBubble(

@@ -14,6 +14,7 @@
 package chat.inly.messenger.services.devices
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
@@ -373,26 +374,33 @@ internal object HistoryPackage {
                 out.frame(header, ByteArray(0))
             }
             for ((contactId, list) in chats) {
-                val sent = list.filter { it.delivery == MessageDelivery.SENT }
+                val sent = list.filter { it.packable(now) }
                 if (sent.isEmpty()) continue
+                // Таймер личного чата — последняя строка `svc: "dt"` (C-0068); у группы — открытое поле группы.
+                val timer = sent.lastOrNull(ChatMessage::isService)?.disappearSet?.takeIf { it > 0 }
                 val header = json.encodeToString(
                     ChatFrame.serializer(),
-                    ChatFrame(contactId = contactId, messages = sent.map(HistoryMessage::of))
+                    ChatFrame(contactId = contactId, disappearS = timer, messages = sent.map(HistoryMessage::of))
                 )
                 out.frame(header, ByteArray(0))
             }
             for (ref in refs) out.frame(json.encodeToString(FileRef.serializer(), ref), ByteArray(0))
             if (files == null) return@use
             var total = 0L
-            val withFiles = chats.values.flatten().filter {
-                it.delivery == MessageDelivery.SENT && it.attachment?.localFile != null
-            }
+            val withFiles = chats.values.flatten().filter { it.packable(now) && it.attachment?.localFile != null }
                 .sortedByDescending(ChatMessage::createdAt)
             for (message in withFiles) {
                 total = out.fileFrame(message, files, total)
             }
         }
     }
+
+    /**
+     * Сообщение идёт в пакет: принято сервером и не истекло к [now] (C-0068, history-package.md); строки таймера
+     * группы — локальные (таймер группы открыт на сервере), в пакет не идут.
+     */
+    private fun ChatMessage.packable(now: Long): Boolean =
+        delivery == MessageDelivery.SENT && !isExpired(now) && !(isService && GroupChat.isGroup(contactId))
 
     /** Кадр файла вложения [message]; возвращает занятое место — без файла или сверх [FILES_LIMIT] не растёт. */
     private fun DataOutputStream.fileFrame(
@@ -419,6 +427,7 @@ internal object HistoryPackage {
         refs: MutableList<FileRef>? = null,
         labels: MutableMap<String, String>? = null,
         profile: StringBuilder? = null,
+        now: Long = System.currentTimeMillis() / MILLIS_PER_SECOND,
     ): MutableMap<String, MutableList<ChatMessage>> {
         val chats = mutableMapOf<String, MutableList<ChatMessage>>()
         val data = DataInputStream(input.buffered())
@@ -426,6 +435,12 @@ internal object HistoryPackage {
         while (readFrame(data, chats, files, refs, labels, profile)) {
             // Один кадр за вызов.
         }
+        // Истёкшие за время переноса — не берутся (C-0068); их файлы, если уже записаны, удаляются.
+        for (list in chats.values) {
+            list.filter { it.isExpired(now) }.mapNotNull { it.attachment?.localFile }.forEach { files?.remove(it) }
+            list.removeAll { it.isExpired(now) }
+        }
+        chats.values.removeAll { it.isEmpty() }
         return chats
     }
 
@@ -591,6 +606,7 @@ internal data class FileRef(
 internal data class ChatFrame(
     val type: String = "chat",
     @SerialName("contact_id") val contactId: String,
+    @SerialName("disappear_s") val disappearS: Int? = null,
     val messages: List<HistoryMessage>,
 )
 
@@ -616,9 +632,16 @@ internal data class HistoryMessage(
     @SerialName("member_reactions") val memberReactions: Map<String, String>? = null,
     val mentions: List<chat.inly.messenger.services.e2e.MentionDto>? = null,
     @SerialName("link_preview") val linkPreview: chat.inly.messenger.services.e2e.LinkPreviewDto? = null,
+    @SerialName("expires_at") val expiresAt: Long? = null,
+    val service: String? = null,
+    @SerialName("disappear_s") val disappearS: Int? = null,
 ) {
     fun toModel(contactId: String): ChatMessage? {
         if (id.isBlank()) return null
+        // Неизвестное сервисное — мимо (как в ленте, e2e.md).
+        if (service != null && service != SERVICE_TIMER) return null
+        val timer = disappearS?.takeIf { service == SERVICE_TIMER }?.coerceAtLeast(0)
+        if (service == SERVICE_TIMER && timer == null) return null
         return ChatMessage(
             id = id.lowercase(),
             clientId = clientId,
@@ -641,6 +664,10 @@ internal data class HistoryMessage(
             memberReactions = memberReactions.orEmpty().mapKeys { it.key.lowercase() },
             mentions = mentions.orEmpty().map { it.model() },
             linkPreview = linkPreview?.model(),
+            // Срок исчезающего — `expires_at` (`dt` в пакете не пишется); строка таймера — `disappear_s`.
+            disappearS = expiresAt?.let { (it - createdAt).toInt() }?.takeIf { it > 0 },
+            expiresAt = expiresAt,
+            disappearSet = timer,
         )
     }
 
@@ -665,7 +692,13 @@ internal data class HistoryMessage(
             memberReactions = message.memberReactions.takeIf { it.isNotEmpty() },
             mentions = chat.inly.messenger.services.e2e.MentionDto.of(message.mentions),
             linkPreview = message.linkPreview?.let(chat.inly.messenger.services.e2e.LinkPreviewDto::of),
+            expiresAt = message.expiresAt,
+            service = SERVICE_TIMER.takeIf { message.isService },
+            disappearS = message.disappearSet,
         )
+
+        /** Сервисная строка таймера исчезающих (`service: "dt"`, history-package.md). */
+        const val SERVICE_TIMER = "dt"
     }
 }
 

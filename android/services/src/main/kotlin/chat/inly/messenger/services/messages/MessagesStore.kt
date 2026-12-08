@@ -89,14 +89,24 @@ internal class MessagesStore(
 
     /**
      * Сливает записи ленты [items], курсор становится не меньше [next]. Возвращает новые чужие сообщения: для квитанций
-     * и автоперевода.
+     * и автоперевода. Новые, но уже истёкшие к [now] и неизвестные сервисные (C-0068) в историю не попадают — их id
+     * уходят в [dropped] (квитанция всё равно нужна).
      */
-    fun apply(items: List<MessageFeedItem>, next: Long, copies: MutableList<ChatMessage>? = null): List<ChatMessage> {
+    fun apply(
+        items: List<MessageFeedItem>,
+        next: Long,
+        copies: MutableList<ChatMessage>? = null,
+        now: Long? = null,
+        dropped: MutableList<String>? = null,
+    ): List<ChatMessage> {
         // Новые чужие сообщения этой порции.
         val fresh = mutableListOf<ChatMessage>()
         synchronized(lock) {
             for ((contactId, group) in items.filter { it.contactId != null }.groupBy { it.contactId.orEmpty() }) {
-                put(contactId, mergeGroup(messages(contactId), group, contactId, fresh, copies))
+                val current = messages(contactId)
+                val (kept, gone) = group.partition { item -> current.any { it.isFor(item) } || !item.unwanted(now) }
+                gone.mapTo(dropped ?: mutableListOf(), MessageFeedItem::id)
+                put(contactId, mergeGroup(messages(contactId), kept, contactId, fresh, copies))
             }
             cursor = maxOf(cursor, next)
         }
@@ -166,8 +176,7 @@ internal class MessagesStore(
         val list = current.toMutableList()
         for (item in group) {
             // Своё ищется по client_id (до ответа сервера его id — client_id), чужое — по id.
-            val key = item.clientId
-            val index = list.indexOfFirst { it.id == item.id || (key != null && it.clientId == key) }
+            val index = list.indexOfFirst { it.isFor(item) }
             if (index >= 0) {
                 // Файл вложения до изменения: «удалено у всех» его убирает.
                 val old = list[index]
@@ -177,7 +186,7 @@ internal class MessagesStore(
                 }
                 // Правка своего с другого устройства пришла с телом — квитанция.
                 if (item.outgoing && item.text != null) copies?.add(list[index])
-            } else if (!item.outgoing || item.text != null || item.attachment != null) {
+            } else if (!item.outgoing || item.hasBody) {
                 // Новое сообщение; своё с другого моего устройства — с телом или вложением (C-0042), пустое не
                 // показываем.
                 val message = newMessage(item, contactId)
@@ -187,6 +196,14 @@ internal class MessagesStore(
         }
         return list.sortedBy(ChatMessage::createdAt)
     }
+
+    /** Запись ленты [item] — об этом сообщении (своё — по `client_id`). */
+    private fun ChatMessage.isFor(item: MessageFeedItem): Boolean =
+        id == item.id || (item.clientId != null && clientId == item.clientId)
+
+    /** Новая запись не нужна истории: неизвестное сервисное или исчезающее, истёкшее к [now] (C-0068). */
+    private fun MessageFeedItem.unwanted(now: Long?): Boolean =
+        skipped || (now != null && expiresAt?.let { it <= now } == true)
 
     /** Кладёт список чата в состояние; пустой убирает чат. */
     private fun put(contactId: String, list: List<ChatMessage>) {

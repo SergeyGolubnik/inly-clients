@@ -176,6 +176,10 @@ public interface GroupsService {
     /** «Без звука» для меня. */
     public suspend fun setMuted(groupId: String, muted: Boolean): GroupResult<Unit>
 
+    /** Таймер исчезающих сообщений группы (C-0068; владелец и админ): `0`, 86400, 604800, 2592000 секунд. */
+    public suspend fun setDisappear(groupId: String, seconds: Int): GroupResult<Unit> =
+        GroupResult.Failed(GroupFailure.OTHER)
+
     /** Фото группы (JPEG); `null` — убрать. */
     public suspend fun setPhoto(groupId: String, jpeg: ByteArray?): GroupResult<Unit>
 

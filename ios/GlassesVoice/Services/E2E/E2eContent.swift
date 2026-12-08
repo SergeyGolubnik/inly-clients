@@ -28,6 +28,10 @@ struct E2eContent: Codable, Equatable {
     var linkPreview: LinkPreview?
     /// Видеокружок (`vn`, C-0054, ADR-074): вложение — квадратное видео, показывается кругом.
     var videoNote: Bool?
+    /// Срок исчезающего (`dt`, C-0068, ADR-075), секунды; у сервисного — новый таймер чата; nil — не исчезает.
+    var dt: Int?
+    /// Сервисное сообщение (`svc`): `dt` — смена таймера личного чата; неизвестное — мимо ленты.
+    var svc: String?
 
     /// Имена полей протокола (`g`, `n` — groups.md).
     enum CodingKeys: String, CodingKey {
@@ -43,11 +47,14 @@ struct E2eContent: Codable, Equatable {
         case linkPreview = "lp"
         /// Видеокружок — `vn`.
         case videoNote = "vn"
+        /// Срок исчезающего и сервисное — под своими именами.
+        case dt, svc
     }
 
     /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
     init(text: String? = nil, attachment: E2eAttachmentKey? = nil, group: String? = nil, name: String? = nil,
-         mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil) {
+         mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil,
+         dt: Int? = nil, svc: String? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
@@ -55,6 +62,8 @@ struct E2eContent: Codable, Equatable {
         self.mentions = mentions?.isEmpty == true ? nil : mentions
         self.linkPreview = linkPreview
         self.videoNote = videoNote
+        self.dt = dt
+        self.svc = svc
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -70,5 +79,8 @@ struct E2eContent: Codable, Equatable {
         // Кривое превью тоже не роняет сообщение.
         linkPreview = try? box.decodeIfPresent(LinkPreview.self, forKey: .linkPreview)
         videoNote = try? box.decodeIfPresent(Bool.self, forKey: .videoNote)
+        // Кривой срок — сообщение без срока, а не потеря сообщения.
+        dt = try? box.decodeIfPresent(Int.self, forKey: .dt)
+        svc = try? box.decodeIfPresent(String.self, forKey: .svc)
     }
 }

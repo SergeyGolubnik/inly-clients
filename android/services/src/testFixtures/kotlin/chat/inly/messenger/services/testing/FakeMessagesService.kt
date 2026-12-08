@@ -177,6 +177,19 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         return sendFailure
     }
 
+    /** Таймеры исчезающих по чатам (C-0068); тест может задать напрямую. */
+    public val timers: MutableMap<String, Int> = mutableMapOf()
+
+    /** Таймер чата: из [timers], иначе выключен. */
+    override fun disappearTimer(contactId: String): Int = timers[contactId] ?: 0
+
+    /** Смена таймера: записывается вызов, при успехе таймер меняется. */
+    override suspend fun setDisappearTimer(contactId: String, seconds: Int): MessageFailure? {
+        calls += "timer:$contactId:$seconds"
+        if (sendFailure == null) timers[contactId] = seconds
+        return sendFailure
+    }
+
     /** Правка. */
     override suspend fun edit(messageId: String, contactId: String, text: String): MessageFailure? {
         calls += "edit:$messageId:$text"

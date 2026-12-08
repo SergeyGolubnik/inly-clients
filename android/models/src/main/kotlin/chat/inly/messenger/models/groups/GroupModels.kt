@@ -49,6 +49,8 @@ public enum class GroupRole(public val wire: String) {
  * @property memberCount участников.
  * @property createdAt создана, секунды Unix.
  * @property inviteUrl активная ссылка группы (только owner/admin); `null` — нет.
+ * @property disappearS таймер исчезающих сообщений (`disappear_s`, C-0068), секунды; `0` — выключен.
+ * @property disappearBy `member_id` того, кто таймер менял последним; `null` — никто.
  */
 public data class Group(
     val id: String,
@@ -61,6 +63,8 @@ public data class Group(
     val memberCount: Int,
     val createdAt: Long,
     val inviteUrl: String? = null,
+    val disappearS: Int = 0,
+    val disappearBy: String? = null,
 ) {
     /** Ключ чата группы в истории. */
     public val chatKey: String get() = GroupChat.key(id)

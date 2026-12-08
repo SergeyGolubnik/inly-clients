@@ -142,6 +142,42 @@ object DesktopStrings {
     /** Сообщение удалено у всех: в списке вместо текста. */
     val deletedMessage: String get() = pick("Сообщение удалено", "This message was deleted", "Diese Nachricht wurde gelöscht")
 
+    /** Срок исчезающих (C-0068): «Выкл.», «1 день», «7 дней», «30 дней»; иной — днями. */
+    fun disappearLabel(seconds: Int): String = when (seconds) {
+        0 -> pick("Выкл.", "Off", "Aus")
+        DAY -> pick("1 день", "1 day", "1 Tag")
+        DAY * 7 -> pick("7 дней", "7 days", "7 Tage")
+        DAY * 30 -> pick("30 дней", "30 days", "30 Tage")
+        else -> "⏱ ${(seconds + DAY - 1) / DAY}d"
+    }
+
+    /**
+     * Строка таймера исчезающих в ленте и превью (C-0068): своё — «Ты включил(а)…», чужое с именем [name] —
+     * «Имя включил(а)…», без имени — «Исчезающие сообщения: …».
+     */
+    fun disappearLine(seconds: Int, outgoing: Boolean, name: String?): String {
+        val term = disappearLabel(seconds)
+        val on = seconds > 0
+        return when {
+            outgoing && on -> pick("Ты включил(а) исчезающие сообщения: $term", "You turned on disappearing messages: $term",
+                "Du hast verschwindende Nachrichten aktiviert: $term")
+            outgoing -> pick("Ты выключил(а) исчезающие сообщения", "You turned off disappearing messages",
+                "Du hast verschwindende Nachrichten deaktiviert")
+            !name.isNullOrBlank() && on -> pick("$name включил(а) исчезающие сообщения: $term",
+                "$name turned on disappearing messages: $term", "$name hat verschwindende Nachrichten aktiviert: $term")
+            !name.isNullOrBlank() -> pick("$name выключил(а) исчезающие сообщения", "$name turned off disappearing messages",
+                "$name hat verschwindende Nachrichten deaktiviert")
+            on -> pick("Исчезающие сообщения: $term", "Disappearing messages: $term", "Verschwindende Nachrichten: $term")
+            else -> pick("Исчезающие сообщения выключены", "Disappearing messages are off", "Verschwindende Nachrichten sind aus")
+        }
+    }
+
+    /** Подсказка у значка ⏱ (C-0068). */
+    val disappearing: String get() = pick("Исчезающие сообщения", "Disappearing messages", "Verschwindende Nachrichten")
+
+    /** Сутки, секунды. */
+    private const val DAY = 86_400
+
     /** Группа (C-0051): имя отправителя, которого мы не знаем. */
     val memberUnknown: String get() = pick("Участник", "Member", "Mitglied")
 

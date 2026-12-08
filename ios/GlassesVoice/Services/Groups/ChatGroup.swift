@@ -31,6 +31,13 @@ struct ChatGroup: Codable, Equatable, Identifiable {
     let createdAt: Date
     /// Активная ссылка группы (только owner/admin); nil — нет.
     var inviteURL: String?
+    /// Таймер исчезающих сообщений (`disappear_s`, C-0068), секунды; nil или `0` — выключен (nil — снимок прежней сборки).
+    var disappearS: Int?
+    /// `member_id` того, кто таймер менял последним (`disappear_by`); nil — никто.
+    var disappearBy: String?
+
+    /// Таймер исчезающих, секунды; `0` — выключен.
+    var disappearTimer: Int { max(0, disappearS ?? 0) }
 
     /// Ключ чата группы в истории.
     var chatKey: String { GroupChat.key(id) }
@@ -44,6 +51,8 @@ struct ChatGroup: Codable, Equatable, Identifiable {
                   memberCount: (o["member_count"] as? NSNumber)?.intValue ?? 0,
                   createdAt: Date(timeIntervalSince1970: (o["created_at"] as? NSNumber)?.doubleValue ?? 0),
                   inviteURL: o["invite_url"] as? String)
+        disappearS = max(0, (o["disappear_s"] as? NSNumber)?.intValue ?? 0)
+        disappearBy = (o["disappear_by"] as? String)?.lowercased()
     }
 
     /// Группа из готовых полей.

@@ -27,7 +27,12 @@ final class MessagesService {
     private(set) var isSyncing = false
     /// Чат, открытый на экране: его входящие сразу «прочитаны», пуш о нём не показывается баннером.
     var openChatID: String? {
-        didSet { if let openChatID, openChatID != oldValue { Task { await markRead(contactID: openChatID) } } }
+        didSet {
+            guard let openChatID, openChatID != oldValue else { return }
+            // Истёкшие за время, пока чат был закрыт, — до показа (C-0068).
+            cleaner.purge()
+            Task { await markRead(contactID: openChatID) }
+        }
     }
 
     /// Сервер сообщений.
@@ -69,6 +74,10 @@ final class MessagesService {
     @ObservationIgnored private var syncAgain = false
     /// Журнал.
     @ObservationIgnored let log = AppLog.shared
+    /// Таймер исчезающих группы по id (`disappear_s`, C-0068), секунды; `0` — выключен (ставит контейнер).
+    @ObservationIgnored var groupTimer: (String) -> Int = { _ in 0 }
+    /// Чистильщик исчезающих (C-0068).
+    @ObservationIgnored let cleaner: DisappearingCleaner
 
     /// Сервис над сервером, историей и каналом; без побочных эффектов (подключение — `activate`).
     init(backend: any MessagesBackendProviding, store: MessagesStore, channel: DeviceChannel? = nil,
@@ -77,6 +86,10 @@ final class MessagesService {
         self.store = store
         self.channel = channel
         self.now = now
+        cleaner = DisappearingCleaner(store: store, now: now)
+        cleaner.onPurged = { [weak self] contactID, ids in
+            for id in ids { self?.onPinned?(contactID, id, false) }
+        }
         channel?.onEvent = { [weak self] event in self?.handle(event) }
         // Канал открылся (сеть вернулась): лента, затем очередь «не отправлено» (C-0033).
         channel?.onOpen = { [weak self] in
@@ -95,6 +108,8 @@ final class MessagesService {
     /// Приложение на переднем плане: канал и лента.
     func activate() {
         wantsActive = true
+        // Истёкшие за время, пока приложение было закрыто или в фоне, — сразу; дальше — будильник (C-0068).
+        cleaner.purge()
         guard isAvailable() else { return }
         channel?.start()
         Task { await sync() }
@@ -112,6 +127,7 @@ final class MessagesService {
         for task in typingExpiry.values { task.cancel() }
         typingExpiry.removeAll()
         typing.removeAll()
+        cleaner.stop()
         store.flush()
     }
 
@@ -135,11 +151,18 @@ final class MessagesService {
                 while more, pages < MessagesTuning.feedMaxPages {
                     let page = try await backend.feed(since: store.cursor, limit: MessagesTuning.feedPageLimit)
                     var copies: [ChatMessage] = []
-                    let fresh = store.apply(page.items, next: page.next, copies: &copies)
+                    // Уже истёкшие и неизвестные сервисные (C-0068): в историю не попали, квитанция — всё равно.
+                    var dropped: [String] = []
+                    let fresh = store.apply(page.items, next: page.next, copies: &copies, now: now(), dropped: &dropped)
                     // Общий закреп: поменялся у меня или у собеседника.
-                    for item in page.items {
+                    for item in page.items where !dropped.contains(item.id) {
                         if let pinned = item.pinned, let contactID = item.contactID { onPinned?(contactID, item.id, pinned) }
                     }
+                    if !dropped.isEmpty {
+                        store.flush()
+                        try? await backend.acknowledge(ids: Array(Set(dropped)), read: false, cursor: page.next)
+                    }
+                    cleaner.purge()
                     await received(fresh, cursor: page.next)
                     await mirrored(copies, cursor: page.next)
                     more = page.more && !page.items.isEmpty

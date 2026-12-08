@@ -5,7 +5,7 @@
  * Что делает: собирает ленту чата: сообщения по времени, разделитель перед каждым новым днём («Сегодня», «Вчера»,
  * «12 окт.»), «Новые сообщения» перед первым непрочитанным на момент открытия чата; хвостик пузыря — только у первого
  * сообщения подряд с одной стороны (16.10 iOS); в группе имя отправителя — только у первого сообщения подряд от него.
- * Поиск: сообщения, где запрос есть в тексте.
+ * Поиск: сообщения, где запрос есть в тексте. Сервисная строка таймера исчезающих (C-0068) — как разделитель дня.
  * Зачем: лента «как в WhatsApp» (владелец 12.10); чистая функция без состояния проверяется тестом.
  * Связи: ChatEntry, ChatMessageRow, ChatRowBuilder, ChatFormat; пользуется ChatViewModel; аналог на iOS —
  * ChatTimelineBuilder.swift.
@@ -53,19 +53,24 @@ internal object ChatTimelineBuilder {
             }
             // Сообщение: всё, что не звонок.
             val message = item as ChatMessage
-            if (message.id == marks.firstUnreadId) result.add(ChatEntry.NewMessages)
-            result.add(
-                ChatEntry.Message(
-                    message.toRow(
-                        context = context,
-                        replied = message.replyTo?.let(byId::get),
-                        view = RowView(
-                            isPinned = message.id in marks.pinnedIds || message.clientId in marks.pinnedIds,
-                            highlighted = message.id == marks.highlightedId,
+            if (message.isService) {
+                // Сервисная строка таймера исчезающих (C-0068): как разделитель дня — без пузыря и галочек.
+                result.add(ChatEntry.Service(SERVICE_PREFIX + message.id, message.serviceText(context)))
+            } else {
+                if (message.id == marks.firstUnreadId) result.add(ChatEntry.NewMessages)
+                result.add(
+                    ChatEntry.Message(
+                        message.toRow(
+                            context = context,
+                            replied = message.replyTo?.let(byId::get),
+                            view = RowView(
+                                isPinned = message.id in marks.pinnedIds || message.clientId in marks.pinnedIds,
+                                highlighted = message.id == marks.highlightedId,
+                            ),
                         ),
                     ),
-                ),
-            )
+                )
+            }
         }
         return withTails(result)
     }
@@ -121,6 +126,7 @@ internal object ChatTimelineBuilder {
                     entry.copy(showsTail = tail)
                 }
                 else -> {
+                    // Разделитель дня, «Новые сообщения» и строка таймера рвут серию хвостиков.
                     previousMine = null
                     previousSender = null
                     entry
@@ -129,16 +135,20 @@ internal object ChatTimelineBuilder {
         }
     }
 
-    /** Сообщения, где [query] есть в тексте (без учёта регистра); удалённые не ищутся. */
+    /** Сообщения, где [query] есть в тексте (без учёта регистра); удалённые и сервисные строки не ищутся. */
     fun matching(messages: List<ChatMessage>, query: String): List<ChatMessage> {
         // Запрос без пробелов по краям.
         val needle = query.trim()
         if (needle.isEmpty()) return emptyList()
         return messages.filter { message ->
-            !message.deleted && listOfNotNull(message.text).any { it.contains(needle, ignoreCase = true) }
+            !message.deleted && !message.isService &&
+                listOfNotNull(message.text).any { it.contains(needle, ignoreCase = true) }
         }
     }
 
     /** Миллисекунд в секунде: длительность звонка форматируется по миллисекундам. */
     private const val MILLIS_PER_SECOND = 1_000
+
+    /** Приставка id сервисной строки: не совпадает с id пузыря (`m-`) и разделителя дня. */
+    private const val SERVICE_PREFIX = "s-"
 }

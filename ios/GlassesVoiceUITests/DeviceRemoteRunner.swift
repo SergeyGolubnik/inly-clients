@@ -51,6 +51,15 @@ enum DeviceRemoteRunner {
             let x = command["x"] as? Double ?? 0, y = command["y"] as? Double ?? 0
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
             return ["ok": true]
+        case "hold", "drag":
+            // hold: удержание в точке {x,y,seconds}; drag: удержать и потянуть в {x2,y2} (замок записи, C-0054).
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: command["x"] as? Double ?? 0, dy: command["y"] as? Double ?? 0))
+            let seconds = command["seconds"] as? Double ?? 1.5
+            if op == "hold" { start.press(forDuration: seconds); return ["ok": true] }
+            let end = origin.withOffset(CGVector(dx: command["x2"] as? Double ?? 0, dy: command["y2"] as? Double ?? 0))
+            start.press(forDuration: seconds, thenDragTo: end)
+            return ["ok": true]
         case "type":
             app.typeText(command["text"] as? String ?? "")
             return ["ok": true]

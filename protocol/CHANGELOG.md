@@ -2,6 +2,9 @@
 # CHANGELOG протокола Inly
 Формат: `версия · дата · что`, новые сверху. Дата — из `date`.
 
+## v0 · 2026-12-07 · C-0068 — исчезающие сообщения
+- v0 · 2026-12-07 · ADR-075: поля `dt` и сервисное `svc: "dt"` в содержимом (`e2e.md` § «Исчезающие сообщения»; `expires_at = created_at + dt`), `Group.disappear_s` и `disappear_by`, `disappear_s` в `PATCH /v1/groups/{id}` (owner/admin, кадр `group_changed`; `groups.md` § «Исчезающие сообщения»), `expires_at`, `service`/`disappear_s` в `HistoryMessage` и `disappear_s` у кадра `chat` пакета истории
+
 ## v0 · 2026-12-06 · C-0054 — видеокружки
 - v0 · 2026-12-06 · ADR-074: поле `vn` в содержимом (`e2e.md` § «Видеокружок»; вложение — обычное `kind: video`, квадрат 400×400, 1–60 с), `video_note` у `attachment` в `HistoryMessage`; сервер и openapi не меняются
 

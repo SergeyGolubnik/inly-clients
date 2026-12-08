@@ -40,6 +40,11 @@ package chat.inly.messenger.models.messages
  * @property failureCode код отказа сервера (`peer_blocked`, `message_rejected`…), если не отправлено.
  * @property seq курсор ленты сервера, на котором сообщение менялось последний раз.
  * @property attachment вложение; текст тогда — подпись.
+ * @property disappearS срок исчезающего (`dt`, C-0068, ADR-075), секунды; `null` — не исчезает.
+ * @property expiresAt когда исчезает: `created_at` сервера + [disappearS], секунды Unix; `null` — не исчезает или
+ *   своё ещё не принято сервером.
+ * @property disappearSet сервисное сообщение «таймер изменён» (`svc: "dt"`, в группе — локальная строка по
+ *   `disappear_s`): новый срок, `0` — выключено; `null` — обычное сообщение.
  */
 public data class ChatMessage(
     val id: String,
@@ -67,9 +72,18 @@ public data class ChatMessage(
     val memberReactions: Map<String, String> = emptyMap(),
     val mentions: List<ChatMention> = emptyList(),
     val linkPreview: LinkPreview? = null,
+    val disappearS: Int? = null,
+    val expiresAt: Long? = null,
+    val disappearSet: Int? = null,
 ) {
-    /** Чужое, не удалённое и ещё не прочитанное мной. */
-    public val isUnread: Boolean get() = !outgoing && !deleted && readAt == null
+    /** Чужое, не удалённое и ещё не прочитанное мной; сервисная строка таймера непрочитанной не бывает. */
+    public val isUnread: Boolean get() = !outgoing && !deleted && readAt == null && !isService
+
+    /** Сервисная строка «таймер исчезающих изменён» (C-0068). */
+    public val isService: Boolean get() = disappearSet != null
+
+    /** Истекло к моменту [now] (секунды Unix): стирается целиком (ADR-075). */
+    public fun isExpired(now: Long): Boolean = expiresAt?.let { it <= now } == true
 
     /** Текст для показа: текст сообщения; удалённое у всех — `null`. */
     public val displayText: String? get() = if (deleted) null else text

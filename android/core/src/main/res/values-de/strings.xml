@@ -658,4 +658,18 @@
     <string name="groups_report_title">Melden</string>
     <!-- «Жалоба отправлена админам группы» — ChatMessageMenu -->
     <string name="groups_report_sent">Meldung an die Gruppenadmins gesendet</string>
+    <!-- C-0068 исчезающие сообщения -->
+    <string name="chat_disappear_title">Verschwindende Nachrichten</string>
+    <string name="chat_disappear_off">Aus</string>
+    <string name="chat_disappear_day">1 Tag</string>
+    <string name="chat_disappear_week">7 Tage</string>
+    <string name="chat_disappear_month">30 Tage</string>
+    <string name="chat_disappear_hint">Neue Nachrichten in diesem Chat verschwinden nach der gewählten Zeit für alle. Funktioniert, wenn dein Gegenüber eine aktuelle Inly-Version hat.</string>
+    <string name="chat_disappear_onYou">Du hast verschwindende Nachrichten aktiviert: %1$s</string>
+    <string name="chat_disappear_offYou">Du hast verschwindende Nachrichten deaktiviert</string>
+    <string name="chat_disappear_onPeer">%1$s hat verschwindende Nachrichten aktiviert: %2$s</string>
+    <string name="chat_disappear_offPeer">%1$s hat verschwindende Nachrichten deaktiviert</string>
+    <string name="chat_disappear_onUnknown">Verschwindende Nachrichten: %1$s</string>
+    <string name="chat_disappear_offUnknown">Verschwindende Nachrichten sind aus</string>
+    <string name="chat_message_vanished">Nachricht ist verschwunden</string>
 </resources>

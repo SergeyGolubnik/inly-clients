@@ -20,14 +20,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -460,39 +458,38 @@ private fun LinkPreviewCard(
     val uriHandler = LocalUriHandler.current
     // Палитра темы: акцент для полоски и сайта, вторичный цвет для описания.
     val colors = InlyTheme.colors
-    Row(
+    // Полоска цвета акцента слева — как у цитаты ответа — рисуется фоном колонки: высота по содержимому без
+    // IntrinsicSize (он занижал высоту картинки в узком пузыре, и время со следующим сообщением ложились на неё).
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .clickable(
                 role = Role.Button,
                 onClickLabel = stringResource(R.string.chat_link_preview_open),
-            ) { uriHandler.openUri(preview.url) },
-        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs),
+            ) { uriHandler.openUri(preview.url) }
+            .drawBehind { drawRect(colors.accent, size = Size(InlySize.quoteBar.toPx(), size.height)) }
+            .padding(start = InlySize.quoteBar + InlySpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
     ) {
-        // Полоска цвета акцента слева — как у цитаты ответа.
-        Box(modifier = Modifier.width(InlySize.quoteBar).fillMaxHeight().background(colors.accent))
-        Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
-            // Сайт: мелким акцентом, как подпись цитаты.
+        // Сайт: мелким акцентом, как подпись цитаты.
+        InlyText(
+            text = preview.site.orEmpty(),
+            style = InlyTheme.typography.captionBold,
+            color = colors.accent,
+            maxLines = 1,
+        )
+        // Заголовок страницы: полужирным, не больше двух строк.
+        InlyText(text = preview.title, style = InlyTheme.typography.footnoteEmphasized, maxLines = 2)
+        preview.description?.let { text ->
+            // Описание страницы: вторичным цветом, не больше трёх строк.
             InlyText(
-                text = preview.site.orEmpty(),
-                style = InlyTheme.typography.captionBold,
-                color = colors.accent,
-                maxLines = 1,
+                text = text,
+                style = InlyTheme.typography.footnote,
+                color = colors.textSecondary,
+                maxLines = 3,
             )
-            // Заголовок страницы: полужирным, не больше двух строк.
-            InlyText(text = preview.title, style = InlyTheme.typography.footnoteEmphasized, maxLines = 2)
-            preview.description?.let { text ->
-                // Описание страницы: вторичным цветом, не больше трёх строк.
-                InlyText(
-                    text = text,
-                    style = InlyTheme.typography.footnote,
-                    color = colors.textSecondary,
-                    maxLines = 3,
-                )
-            }
-            image?.let { picture -> LinkPreviewImage(picture, fileOf) }
         }
+        image?.let { picture -> LinkPreviewImage(picture, fileOf) }
     }
 }
 

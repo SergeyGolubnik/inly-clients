@@ -78,6 +78,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import chat.inly.desktop.InlyDesktop
@@ -138,6 +139,7 @@ fun ChatPane(
     photo: AvatarPhoto? = null,
     isGroup: Boolean = false,
     subtitle: String? = null,
+    disappearing: Boolean = false,
     canWrite: Boolean = true,
     senderTitle: (ChatMessage) -> String? = { null },
     onLeave: () -> Unit = {},
@@ -208,7 +210,8 @@ fun ChatPane(
             DesktopAvatar(name = title, photo = photo, size = InlySize.roundButton)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
                 Text(
-                    text = title,
+                    // Таймер исчезающих включён (C-0068) — ⏱ у названия; менять его — с телефона (ADR-075 п.7).
+                    text = if (disappearing) "$title ⏱" else title,
                     style = InlyDesktop.typography.style(InlyTextStyle.HEADLINE),
                     color = colors.textPrimary,
                     maxLines = 1,
@@ -265,6 +268,7 @@ fun ChatPane(
             onDownload = onDownload,
             isGroup = isGroup,
             senderTitle = senderTitle,
+            peerName = title.takeUnless { isGroup },
             myMemberId = myMemberId,
             onOpenLink = onOpenLink,
             modifier = Modifier.weight(1f),
@@ -355,6 +359,7 @@ private fun ChatFeed(
     onDownload: (String) -> Unit,
     isGroup: Boolean = false,
     senderTitle: (ChatMessage) -> String? = { null },
+    peerName: String? = null,
     myMemberId: String? = null,
     onOpenLink: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -391,6 +396,13 @@ private fun ChatFeed(
                 // Разделитель дня (C-0063): над первым сообщением каждого дня.
                 val day = TimeLabels.day(message.createdAt)
                 if (index == 0 || TimeLabels.day(messages[index - 1].createdAt) != day) DaySeparator(day)
+                // Строка таймера исчезающих (C-0068): по центру, без пузыря и меню.
+                val timer = message.disappearSet
+                if (timer != null) {
+                    val name = if (isGroup) senderTitle(message) else peerName
+                    ServiceLine(DesktopStrings.disappearLine(timer, message.outgoing, name))
+                    return@itemsIndexed
+                }
                 // Закреплено ли сообщение: в меню правого щелчка «Открепить» вместо «Закрепить».
                 val isPinned = message.id in pinnedIds || message.clientId in pinnedIds
                 // Имя отправителя группы: только у первого сообщения серии (C-0051).
@@ -557,6 +569,10 @@ private fun MessageMeta(message: ChatMessage, isPinned: Boolean, modifier: Modif
         if (message.editedAt != null && !message.deleted) {
             Text(DesktopStrings.edited, style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = tint, maxLines = 1)
         }
+        // Исчезающее (C-0068): ⏱ перед временем.
+        if ((message.disappearS ?: 0) > 0) {
+            Text("⏱", style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = tint, maxLines = 1)
+        }
         Text(TimeLabels.clock(message.createdAt), style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = tint, maxLines = 1)
         if (message.outgoing) {
             val icon = when {
@@ -571,6 +587,21 @@ private fun MessageMeta(message: ChatMessage, isPinned: Boolean, modifier: Modif
                 size = InlySize.iconSmall,
             )
         }
+    }
+}
+
+/** Строка таймера исчезающих в ленте (C-0068): мелкий серый текст по центру, как разделитель дня. */
+@Composable
+private fun ServiceLine(text: String) {
+    // Палитра кита.
+    val colors = InlyDesktop.colors
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = InlySpacing.xxs), contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

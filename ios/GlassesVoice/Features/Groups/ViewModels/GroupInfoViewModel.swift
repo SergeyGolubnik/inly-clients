@@ -197,6 +197,12 @@ final class GroupInfoViewModel {
     /// Вступление по ссылке — с одобрением.
     var joinApproval: Bool { entry?.group.joinApproval ?? false }
 
+    /// Таймер исчезающих сообщений группы (`disappear_s`, C-0068), секунды; `0` — выключен.
+    var disappearTimer: Int { entry?.group.disappearTimer ?? 0 }
+
+    /// Открыт лист выбора срока исчезающих.
+    var showsDisappearSheet = false
+
     /// Группы у меня больше нет (прочитали и не нашли).
     var isMissing: Bool { hasLoaded && entry == nil }
 
@@ -297,6 +303,13 @@ final class GroupInfoViewModel {
     /// «Вступление с одобрением».
     func setJoinApproval(_ approval: Bool) async {
         await perform { try await groups.setJoinApproval(groupID, approval) }
+    }
+
+    /// Таймер исчезающих группы (C-0068): тот же срок — ничего; иначе `PATCH` с `disappear_s`, отказ — `errorText`.
+    /// Меняют только владелец и админ (поле проверяет и сервер).
+    func pickDisappear(_ seconds: Int) async {
+        guard canManage, seconds != disappearTimer else { return }
+        await perform { try await groups.setDisappear(groupID, seconds: seconds) }
     }
 
     /// «Переименовать»: окно с полем названия.

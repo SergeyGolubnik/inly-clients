@@ -60,6 +60,10 @@ internal class FakeChatGroups : GroupsService {
     /** «Без звука»: записывается вызов. */
     override suspend fun setMuted(groupId: String, muted: Boolean): GroupResult<Unit> = answer("setMuted $muted")
 
+    /** Таймер исчезающих (C-0068): записывается вызов. */
+    override suspend fun setDisappear(groupId: String, seconds: Int): GroupResult<Unit> =
+        answer("setDisappear $seconds")
+
     /** Фото группы: не проверяется. */
     override suspend fun setPhoto(groupId: String, jpeg: ByteArray?): GroupResult<Unit> = answer("setPhoto")
 

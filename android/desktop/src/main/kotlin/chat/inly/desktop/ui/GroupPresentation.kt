@@ -19,6 +19,8 @@ import chat.inly.messenger.services.messages.MessagesState
 /** Вторая строка списка: первая строка текста, вид вложения или «Сообщение удалено». */
 internal fun chatPreview(message: ChatMessage?): String {
     if (message == null) return ""
+    // Строка таймера исчезающих (C-0068): её текст без «Ты: ».
+    message.disappearSet?.let { return DesktopStrings.disappearLine(it, message.outgoing, null) }
     // Своё сообщение начинается с «Ты: », как в списке чатов Android.
     val prefix = if (message.outgoing) DesktopStrings.you else ""
     val body = when {

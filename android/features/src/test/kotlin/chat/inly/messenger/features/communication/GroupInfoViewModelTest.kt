@@ -4,7 +4,7 @@
  *
  * Что делает: проверяет «Инфо о группе»: участник без прав не видит действий админа, владелец видит роли и удаление,
  * владелец не выходит из группы без передачи владения (текст «Сначала передайте владение»), жалоба «удалить» зовёт
- * разбор с `delete`, «Без звука» уходит на сервер, выход закрывает экран.
+ * разбор с `delete`, «Без звука» и таймер исчезающих уходят на сервер (C-0068), выход закрывает экран.
  * Зачем: таблица «Права» `protocol/groups.md` и ADR-071 — ошибка в правах отдаёт управление группой не тому, а выход
  * владельца оставил бы группу без хозяина.
  * Связи: GroupInfoViewModel; фейк групп — в этом файле, контакты — FakeCommunicationService,
@@ -15,6 +15,7 @@ package chat.inly.messenger.features.communication
 
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
+import chat.inly.messenger.features.communication.chat.presentation.DisappearLabels
 import chat.inly.messenger.features.communication.groups.GroupInfoUiState
 import chat.inly.messenger.features.communication.groups.GroupInfoViewModel
 import chat.inly.messenger.models.communication.Contact
@@ -222,6 +223,24 @@ class GroupInfoViewModelTest {
         assertTrue("setMuted true" in groups.calls)
     }
 
+    /** Таймер исчезающих: выбранный срок уходит в группу, лист закрыт (C-0068). */
+    @Test
+    fun disappearTimerSentToGroup() = runTest {
+        // Дано: экран группы, таймер выключен.
+        val viewModel = collect()
+
+        // Когда: открыт лист и выбран срок «1 день».
+        viewModel.onDisappearOpen()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.disappearSheet)
+        viewModel.onDisappearPick(DisappearLabels.DAY)
+        advanceUntilIdle()
+
+        // Тогда: группа получила новый срок, лист закрыт.
+        assertTrue("setDisappear ${DisappearLabels.DAY}" in groups.calls)
+        assertFalse(viewModel.uiState.value.disappearSheet)
+    }
+
     /** Активная ссылка с сервера видна при повторном входе (есть «Отозвать»), но «Поделиться» сама не открывается. */
     @Test
     fun serverInviteShowsRevokeWithoutShare() = runTest {
@@ -357,6 +376,10 @@ class GroupInfoViewModelTest {
 
         /** «Без звука»: записывается вызов. */
         override suspend fun setMuted(groupId: String, muted: Boolean): GroupResult<Unit> = answer("setMuted $muted")
+
+        /** Таймер исчезающих (C-0068): записывается вызов. */
+        override suspend fun setDisappear(groupId: String, seconds: Int): GroupResult<Unit> =
+            answer("setDisappear $seconds")
 
         /** Фото группы: не проверяется здесь. */
         override suspend fun setPhoto(groupId: String, jpeg: ByteArray?): GroupResult<Unit> = answer("setPhoto")

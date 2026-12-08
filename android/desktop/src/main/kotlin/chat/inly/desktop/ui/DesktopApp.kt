@@ -178,6 +178,7 @@ fun DesktopApp(
                     photo = photo,
                     isGroup = isGroup,
                     subtitle = subtitle,
+                    disappearing = selected?.let { id -> state.disappearTimer(id) > 0 } == true,
                     canWrite = !isGroup || selectedGroup != null,
                     senderTitle = state::senderTitle,
                     onLeave = state::leaveGroup,

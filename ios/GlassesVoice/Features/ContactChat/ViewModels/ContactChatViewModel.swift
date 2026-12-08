@@ -210,6 +210,40 @@ final class ContactChatViewModel {
     /// Я владелец или админ группы (удаление чужого, закреп).
     var canManageGroup: Bool { groupEntry?.group.myRole.canManage == true }
 
+    // MARK: - Таймер исчезающих (C-0068)
+
+    /// Текущий срок исчезающих сообщений чата, секунды; `0` — выключен. Личный — по последней строке таймера
+    /// в истории, группа — поле `disappear_s` группы; читается вычислением, поэтому лента и шапка обновляются сами.
+    var disappearTimer: Int { messages?.disappearTimer(contactID) ?? 0 }
+
+    /// Таймер можно менять: в личном чате — любому из двоих, в группе — владельцу и админу (ADR-075).
+    var canChangeTimer: Bool { isGroup ? canManageGroup : true }
+
+    /// Открыт лист выбора срока.
+    var showsDisappearSheet = false
+
+    /// Открыть лист выбора срока (без права менять — листа нет).
+    func openDisappearSheet() {
+        guard canChangeTimer else { return }
+        showsDisappearSheet = true
+    }
+
+    /// Выбор срока в листе: тот же — ничего; личный чат — сервисным сообщением, группа — полем группы `disappear_s`.
+    /// Срок приходит параметром из листа, а не читается из модели после закрытия (ERR-0060). Отказ — в `notice`.
+    func pickDisappear(_ seconds: Int) async {
+        guard canChangeTimer, seconds != disappearTimer else { return }
+        if let groupID {
+            do {
+                try await groups?.setDisappear(groupID, seconds: seconds)
+            } catch {
+                notice = GroupInfoViewModel.failureText(error)
+            }
+            return
+        }
+        guard let messages else { return }
+        if let failure = await messages.setDisappearTimer(contactID, seconds: seconds) { notice = failure.noticeText }
+    }
+
     /// Контакт (после удаления — `nil`: экран закрывается).
     var contact: ContactRecord? { service.contact(id: contactID) }
 

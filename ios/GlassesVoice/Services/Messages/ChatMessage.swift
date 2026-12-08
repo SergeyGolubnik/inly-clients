@@ -69,6 +69,19 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var mentions: [ChatMention]?
     /// Превью первой ссылки текста (`lp`, C-0053, ADR-073); `image` — картинка превью в `attachment`.
     var linkPreview: LinkPreview?
+    /// Срок исчезающего (`dt`, C-0068, ADR-075), секунды; nil — не исчезает.
+    var disappearS: Int?
+    /// Когда исчезает: `created_at` сервера + `disappearS`; nil — не исчезает или своё ещё не принято сервером.
+    var expiresAt: Date?
+    /// Сервисная строка «таймер изменён» (`svc: "dt"`, в группе — локальная по `disappear_s`): новый срок, `0` —
+    /// выключено; nil — обычное сообщение.
+    var disappearSet: Int?
+
+    /// Сервисная строка «таймер исчезающих изменён» (C-0068).
+    var isService: Bool { disappearSet != nil }
+
+    /// Истекло к моменту `now`: стирается целиком (ADR-075).
+    func isExpired(_ now: Date) -> Bool { expiresAt.map { $0 <= now } ?? false }
 
     /// Текст для показа; nil — сообщение удалено у всех.
     var displayText: String? {

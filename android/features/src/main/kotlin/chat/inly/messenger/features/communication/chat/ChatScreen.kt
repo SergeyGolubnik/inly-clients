@@ -3,7 +3,7 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: экран чата с контактом (и чат группы): шапка, закреп, лента сообщений, поле ввода; окна «Отправить»,
- * «Переслать», удаление, жалоба и просмотр фото.
+ * «Переслать», удаление, жалоба, выбор таймера исчезающих (C-0068) и просмотр фото.
  * Зачем: переписка с собеседником на языках без языкового барьера; сообщения хранятся только на телефоне.
  * Связи: ChatViewModel, пакет views; кит — Sova*; открывается по AppRoute.Chat из «Чатов», пуша и карточки контакта.
  * Аналог на iOS — ContactChatView.
@@ -35,6 +35,7 @@ import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.communication.chat.views.ChatComposerActions
 import chat.inly.messenger.features.communication.chat.views.ChatComposerView
 import chat.inly.messenger.features.communication.chat.views.ChatDeleteSheet
+import chat.inly.messenger.features.communication.chat.views.ChatDisappearSheet
 import chat.inly.messenger.features.communication.chat.views.ChatForwardSheet
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderActions
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderView
@@ -144,16 +145,28 @@ internal fun ChatContent(
         // Композера нет: меня удалили из группы, история только для чтения.
         if (!state.hidesComposer) ChatComposerView(state = state, actions = composer)
     }
-    ChatOverlays(state = state, sheets = sheets, results = results)
+    ChatOverlays(state = state, sheets = sheets, results = results, header = header)
 }
 
 /** Окна поверх чата: листы, просмотр и обработка просьб к системе. */
 @Composable
-private fun ChatOverlays(state: ChatUiState, sheets: ChatSheetActions, results: ChatRequestResults) {
+private fun ChatOverlays(
+    state: ChatUiState,
+    sheets: ChatSheetActions,
+    results: ChatRequestResults,
+    header: ChatHeaderActions,
+) {
     state.pending?.let { ChatSendSheet(pending = it, actions = sheets) }
     state.forward?.let { ChatForwardSheet(forward = it, actions = sheets) }
     state.deleteTarget?.let { ChatDeleteSheet(target = it, actions = sheets) }
     if (state.reportTarget != null) ChatReportSheet(actions = sheets)
+    if (state.disappearSheet) {
+        ChatDisappearSheet(
+            current = state.disappearTimer,
+            onPick = header.onDisappearPick,
+            onDismiss = header.onDisappearDismiss,
+        )
+    }
     state.viewer?.let { ChatViewerHost(viewer = it, fileOf = results.fileOf, onClose = sheets.onCloseViewer) }
     ChatRequestEffect(request = state.request, results = results)
 }

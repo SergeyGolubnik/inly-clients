@@ -28,11 +28,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * @property core общая основа сообщений.
  * @property autoDownload автозагрузка вложений новых входящих.
+ * @property cleaner чистильщик исчезающих (C-0068).
  */
 @Suppress("TooManyFunctions") // реализует весь MessagesSession: по функции на каждое намерение
 internal class MessagesSyncer(
     private val core: MessagesCore,
     private val autoDownload: (List<ChatMessage>) -> Unit,
+    private val cleaner: DisappearingCleaner = DisappearingCleaner(core),
 ) : MessagesSession {
     /** Идёт синхронизация. */
     private val syncing = AtomicBoolean(false)
@@ -49,10 +51,13 @@ internal class MessagesSyncer(
     init {
         core.channel?.onEvent = ::handle
         core.channel?.onOpen = { core.scope.launch { sync() } }
+        // Истёкшие за время, пока приложение было закрыто, — сразу; дальше — будильник.
+        cleaner.start()
     }
 
     /** Приложение на переднем плане: канал и лента. */
     override fun activate() {
+        cleaner.purge()
         if (!core.parts.env.isAvailable()) return
         core.channel?.start()
         core.scope.launch { sync() }
@@ -83,6 +88,7 @@ internal class MessagesSyncer(
                 if (!pull()) return
             } while (syncAgain.get())
         } finally {
+            cleaner.purge()
             syncing.set(false)
             core.updateRuntime { it.copy(isSyncing = false) }
         }
@@ -91,6 +97,7 @@ internal class MessagesSyncer(
     /** Открытый чат: его входящие читаются сразу. */
     override fun openChat(contactId: String?) {
         core.openChatId = contactId
+        if (contactId != null) cleaner.purge()
         if (contactId != null) core.scope.launch { markRead(contactId) }
     }
 
@@ -132,6 +139,7 @@ internal class MessagesSyncer(
     /** Перенесённая история: слить и сразу на диск. */
     override suspend fun importHistory(chats: Map<String, List<ChatMessage>>) {
         core.parts.store.importHistory(chats)
+        cleaner.purge()
         core.parts.store.flush()
     }
 
@@ -159,10 +167,15 @@ internal class MessagesSyncer(
             }
             // Новые чужие сообщения порции и свои с другого моего устройства (C-0042).
             val copies = mutableListOf<ChatMessage>()
-            val fresh = core.parts.store.apply(page.items, page.next, copies)
-            page.items.forEach(::pinFrom)
+            // Уже истёкшие и неизвестные сервисные (C-0068): в историю не попали, квитанция — всё равно.
+            val dropped = mutableListOf<String>()
+            val fresh = core.parts.store.apply(page.items, page.next, copies, core.now(), dropped)
+            page.items.filterNot { it.id in dropped }.forEach(::pinFrom)
             received(fresh, page.next)
             mirrored(copies, page.next)
+            if (dropped.isNotEmpty()) {
+                core.parts.backend.acknowledge(dropped.distinct(), read = false, cursor = page.next)
+            }
             more = page.more && page.items.isNotEmpty()
             pages += 1
         }

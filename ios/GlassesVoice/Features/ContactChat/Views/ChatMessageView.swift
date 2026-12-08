@@ -52,7 +52,8 @@ struct ChatMessageView: View {
 
     /// Пузырь кита.
     private var bubble: some View {
-        InlyMessageBubble(text: row.text, meta: row.meta, statusSymbol: row.statusSymbol,
+        InlyMessageBubble(text: row.text, meta: row.meta, metaSymbol: row.disappearing ? ChatMessageRow.timerSymbol : nil,
+                          statusSymbol: row.statusSymbol,
                           statusHighlighted: row.statusHighlighted, statusLabel: row.statusLabel, header: row.header,
                           sender: row.senderName,
                           quoteTitle: row.quoteTitle, quoteText: row.quoteText, reaction: row.reaction, footnote: row.footnote,
@@ -90,9 +91,15 @@ struct ChatMessageView: View {
         }
     }
 
-    /// Время и галочки под кружком: мелким текстом, как у фото без подписи.
+    /// Время и галочки под кружком: мелким текстом, как у фото без подписи; исчезающий — со значком таймера (C-0068).
     private var videoNoteMeta: some View {
         HStack(spacing: InlySpacing.xxs) {
+            if row.disappearing {
+                Image(sova: ChatMessageRow.timerSymbol)
+                    .inlyFont(.caption2)
+                    .foregroundStyle(InlyColor.textSecondary)
+                    .accessibilityHidden(true)
+            }
             Text(row.meta)
                 .inlyFont(.caption2)
                 .foregroundStyle(InlyColor.textSecondary)

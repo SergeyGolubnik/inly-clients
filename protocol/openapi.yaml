@@ -2866,8 +2866,8 @@ paths:
     patch:
       operationId: patchGroup
       tags: [groups]
-      summary: 'Название, одобрение вступления, «без звука» (C-0051)'
-      description: 'title и join_approval — owner/admin; muted — свой «без звука» (любой участник). Нет прав — 403 group_forbidden.'
+      summary: 'Название, одобрение вступления, таймер исчезающих, «без звука» (C-0051, C-0068)'
+      description: 'title, join_approval и disappear_s — owner/admin; muted — свой «без звука» (любой участник). Нет прав — 403 group_forbidden. Смена disappear_s — кадр group_changed.'
       parameters:
       - name: id
         in: path
@@ -5301,7 +5301,7 @@ components:
     Group:
       type: object
       description: Группа в ответе API (C-0051, ADR-071; protocol/groups.md) — глазами участника
-      required: [id, title, photo_version, my_role, my_member_id, join_approval, muted, member_count, created_at, updated_at]
+      required: [id, title, photo_version, my_role, my_member_id, join_approval, disappear_s, disappear_by, muted, member_count, created_at, updated_at]
       properties:
         id: {type: string, format: uuid}
         title: {type: string, maxLength: 64, description: 'Название без управляющих символов, ≤ 64 символа'}
@@ -5309,6 +5309,8 @@ components:
         my_role: {type: string, enum: [owner, admin, member]}
         my_member_id: {type: string, format: uuid, description: Мой member_id — адрес libsignal в этой группе}
         join_approval: {type: boolean, description: Вступление по ссылке — с одобрением owner/admin}
+        disappear_s: {type: integer, enum: [0, 86400, 604800, 2592000], description: 'Таймер исчезающих сообщений, секунды; 0 — выкл. (C-0068, ADR-075)'}
+        disappear_by: {type: [string, 'null'], format: uuid, description: 'member_id, кто последним менял disappear_s; null — никто'}
         muted: {type: boolean, description: Мой «без звука» — без пушей}
         member_count: {type: integer}
         created_at: {type: integer, format: int64, description: Unix-секунды}
@@ -5367,10 +5369,11 @@ components:
       additionalProperties: false
     GroupPatchRequest:
       type: object
-      description: 'title и join_approval — owner/admin; muted — свой, любой участник'
+      description: 'title, join_approval и disappear_s — owner/admin; muted — свой, любой участник'
       properties:
         title: {type: string, maxLength: 64}
         join_approval: {type: boolean}
+        disappear_s: {type: integer, enum: [0, 86400, 604800, 2592000], description: 'Таймер исчезающих, секунды; 0 — выкл. (C-0068)'}
         muted: {type: boolean}
       additionalProperties: false
     GroupDeleted:

@@ -76,6 +76,12 @@ struct ContactChatScreen: View {
             .sheet(item: $viewModel.reportTarget) { row in
                 ChatReportSheet { reason in Task { await viewModel.report(row, reason: reason) } }
             }
+            // Таймер исчезающих: лист на экране, а не на меню; срок — параметром из листа (ERR-0060).
+            .sheet(isPresented: $viewModel.showsDisappearSheet) {
+                ChatDisappearSheet(current: viewModel.disappearTimer) { seconds in
+                    Task { await viewModel.pickDisappear(seconds) }
+                }
+            }
             .sheet(isPresented: $showsPinnedList) {
                 ChatPinnedListSheet(rows: viewModel.pinnedMessages, onSelect: { id in
                     viewModel.showMessage(id)
@@ -114,6 +120,7 @@ struct ContactChatScreen: View {
                         switch entry {
                         case .day(_, let title): InlyDaySeparator(title: title)
                         case .newMessages: InlyDaySeparator(title: L10n.Chat.newMessages, highlighted: true)
+                        case .service(_, let text): InlyDaySeparator(title: text)
                         case .call(let item):
                             InlyEventBubble(symbol: item.symbol, title: item.title, detail: item.detail, isMine: item.isMine,
                                             showsTail: item.showsTail)
@@ -379,7 +386,8 @@ struct ContactChatScreen: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             ContactChatHeader(name: viewModel.name, initials: viewModel.initials, image: viewModel.avatar, subtitle: viewModel.subtitle,
-                              infoLabel: L10n.Communication.chatInfo, onTap: viewModel.openInfo)
+                              infoLabel: L10n.Communication.chatInfo, disappearing: viewModel.disappearTimer > 0,
+                              onTap: viewModel.openInfo)
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if viewModel.canVideoCall {
@@ -391,6 +399,13 @@ struct ContactChatScreen: View {
             }
             if viewModel.messagesEnabled {
                 Menu {
+                    // Исчезающие сообщения — только у того, кто вправе менять таймер (C-0068).
+                    if viewModel.canChangeTimer {
+                        Button(action: viewModel.openDisappearSheet) {
+                            Label(L10n.Chat.disappearTitle + " · " + DisappearTimer.label(viewModel.disappearTimer),
+                                  sova: InlySymbol.retention)
+                        }
+                    }
                     Button(action: viewModel.openSearch) { Label(L10n.Chat.searchAction, sova: InlySymbol.search) }
                     Button(action: viewModel.openInfo) {
                         Label(viewModel.isGroup ? L10n.Groups.infoTitle : L10n.Communication.chatInfo, sova: InlySymbol.contacts)

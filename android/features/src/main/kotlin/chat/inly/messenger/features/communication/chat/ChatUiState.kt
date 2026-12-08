@@ -49,6 +49,9 @@ import kotlinx.collections.immutable.persistentListOf
  * @property hidesComposer композера нет: меня удалили из группы, история только для чтения.
  * @property linkPreviewBar плашка превью ссылки над полем ввода (C-0053); `null` — плашки нет.
  * @property videoNote круг предпросмотра записи видеокружка (C-0054); `null` — круга нет.
+ * @property disappearTimer таймер исчезающих сообщений сейчас, секунды; `0` — выключен (C-0068).
+ * @property canChangeTimer таймер можно менять: в личном чате всегда, в группе — владельцу и админу.
+ * @property disappearSheet открыт лист выбора таймера исчезающих сообщений.
  */
 @Immutable
 public data class ChatUiState(
@@ -75,6 +78,9 @@ public data class ChatUiState(
     val hidesComposer: Boolean = false,
     val linkPreviewBar: LinkPreviewBar? = null,
     val videoNote: VideoNote? = null,
+    val disappearTimer: Int = 0,
+    val canChangeTimer: Boolean = false,
+    val disappearSheet: Boolean = false,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -86,6 +92,7 @@ public data class ChatUiState(
      * @property initials инициалы для аватара без фото.
      * @property photo фото собеседника.
      * @property subtitle «печатает…», «в сети» или «был(а) …».
+     * @property disappearing таймер исчезающих включён: у имени значок `⏱` (C-0068).
      */
     @Immutable
     public data class Header(
@@ -93,6 +100,7 @@ public data class ChatUiState(
         val initials: String = "",
         val photo: AvatarPhoto? = null,
         val subtitle: UiText? = null,
+        val disappearing: Boolean = false,
     )
 
     /**

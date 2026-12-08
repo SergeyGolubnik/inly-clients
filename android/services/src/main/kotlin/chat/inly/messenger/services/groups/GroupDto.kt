@@ -30,12 +30,15 @@ internal data class GroupDto(
     @SerialName("member_count") val memberCount: Int = 0,
     @SerialName("created_at") val createdAt: Long = 0,
     @SerialName("invite_url") val inviteUrl: String? = null,
+    @SerialName("disappear_s") val disappearS: Int = 0,
+    @SerialName("disappear_by") val disappearBy: String? = null,
 ) {
     /** Модель. */
     fun toGroup(): Group = Group(
         id = id.lowercase(), title = title, photoVersion = photoVersion, myRole = GroupRole.fromWire(myRole),
         myMemberId = myMemberId.lowercase(), joinApproval = joinApproval, muted = muted, memberCount = memberCount,
-        createdAt = createdAt, inviteUrl = inviteUrl,
+        createdAt = createdAt, inviteUrl = inviteUrl, disappearS = disappearS.coerceAtLeast(0),
+        disappearBy = disappearBy?.lowercase(),
     )
 }
 
@@ -86,6 +89,7 @@ internal data class GroupPatchDto(
     val title: String? = null,
     @SerialName("join_approval") val joinApproval: Boolean? = null,
     val muted: Boolean? = null,
+    @SerialName("disappear_s") val disappearS: Int? = null,
 )
 
 /** Тело `PUT /v1/groups/{id}/photo`. */

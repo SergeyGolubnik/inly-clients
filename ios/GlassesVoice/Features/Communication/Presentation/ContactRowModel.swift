@@ -94,7 +94,9 @@ struct ContactRowModel: Identifiable, Equatable {
 
     /// Превью сообщения в строке чата: «Вы: …» для своего, «Сообщение удалено»; nil — текста на этом телефоне нет
     /// (например, после переустановки), строка показывает звонок или «был в сети» (C-0028).
+    /// Строка таймера исчезающих (C-0068) — её текст без «Вы: ».
     static func lastMessageText(_ message: ChatMessage) -> String? {
+        if message.isService { return DisappearTimer.serviceText(message, name: nil) }
         if message.deleted { return L10n.Chat.messageDeleted }
         guard let text = message.displayText ?? message.attachment?.kindTitle else { return nil }
         let snippet = ChatMessageRow.snippet(text)

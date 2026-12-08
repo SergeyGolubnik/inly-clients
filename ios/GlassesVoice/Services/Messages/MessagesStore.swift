@@ -134,6 +134,14 @@ final class MessagesStore {
 
     /// То же; свои с другого моего устройства с телом или вложением (C-0042) — в `copies`: по ним квитанция и загрузка файла.
     func apply(_ items: [MessageFeedItem], next: Int, copies: inout [ChatMessage]) -> [ChatMessage] {
+        var dropped: [String] = []
+        return apply(items, next: next, copies: &copies, now: nil, dropped: &dropped)
+    }
+
+    /// То же; новые, но уже истёкшие к `now` и неизвестные сервисные (C-0068) в историю не попадают — их id уходят
+    /// в `dropped` (квитанция всё равно нужна).
+    func apply(_ items: [MessageFeedItem], next: Int, copies: inout [ChatMessage], now: Date?,
+               dropped: inout [String]) -> [ChatMessage] {
         // Новые чужие сообщения этой порции.
         var fresh: [ChatMessage] = []
         for item in items {
@@ -147,9 +155,12 @@ final class MessagesStore {
                 if let oldFile, archive.chats[contactID]![match].attachment?.localFile == nil { files?.remove(oldFile) }
                 // Правка своего с другого моего устройства пришла с телом — квитанция.
                 if item.outgoing, item.text != nil { copies.append(archive.chats[contactID]![match]) }
+            } else if item.skipped || (item.expiresAt.flatMap { at in now.map { at <= $0 } } ?? false) {
+                // Неизвестное сервисное или исчезающее, истёкшее до прихода (C-0068): мимо истории, квитанция — да.
+                dropped.append(item.id)
             } else {
                 // Новое сообщение; своё с другого моего устройства — с телом или вложением (C-0042), пустое не показываем.
-                guard !item.outgoing || item.text != nil || item.attachment != nil else { continue }
+                guard !item.outgoing || item.hasBody else { continue }
                 let message = ChatMessage(item: item, contactID: contactID)
                 archive.chats[contactID, default: []].append(message)
                 if !message.outgoing { fresh.append(message) } else { copies.append(message) }
@@ -171,10 +182,12 @@ final class MessagesStore {
         scheduleSave()
     }
 
-    /// Очищает чат (контакт удалён или «Очистить чат»).
-    func clear(contactID: String) {
+    /// Очищает чат (контакт удалён или «Очистить чат»); `keepTimer` — последняя строка таймера исчезающих остаётся:
+    /// по ней личный чат знает свой таймер (C-0068).
+    func clear(contactID: String, keepTimer: Bool = true) {
+        let timer = keepTimer ? archive.chats[contactID]?.last(where: \.isService).flatMap { $0.disappearSet != 0 ? $0 : nil } : nil
         removeFiles(of: archive.chats[contactID] ?? [])
-        archive.chats[contactID] = nil
+        archive.chats[contactID] = timer.map { [$0] }
         archive.drafts[contactID] = nil
         scheduleSave()
     }
@@ -206,16 +219,21 @@ final class MessagesStore {
     func prune(keeping contactIDs: Set<String>) {
         let stale = Set(archive.chats.keys).subtracting(contactIDs)
         guard !stale.isEmpty else { return }
-        for contactID in stale { clear(contactID: contactID) }
+        for contactID in stale { clear(contactID: contactID, keepTimer: false) }
     }
 
     /// Сливает историю из пакета (перенос на новый телефон, копия в облаке; C-0065): добавляет сообщения, которых нет
     /// по `id` и `client_id`; уже пришедшие лентой без тела получают тело из пакета (C-0066); порядок — по времени.
-    func importHistory(_ chats: [String: [ChatMessage]]) {
+    /// Истёкшие к `now` исчезающие (C-0068) не берутся, их уже записанные файлы удаляются.
+    func importHistory(_ chats: [String: [ChatMessage]], now: Date = Date()) {
         for (contactID, incoming) in chats {
             var list = archive.chats[contactID] ?? []
             var changed = false
             for copy in incoming {
+                if copy.isExpired(now) {
+                    if list.allSatisfy({ $0.attachment?.localFile != copy.attachment?.localFile }) { removeFiles(of: [copy]) }
+                    continue
+                }
                 if let index = list.firstIndex(where: { $0.id == copy.id || (copy.clientID != nil && $0.clientID == copy.clientID) }) {
                     if let filled = list[index].filled(from: copy) {
                         list[index] = filled
@@ -230,6 +248,21 @@ final class MessagesStore {
             archive.chats[contactID] = list.sorted { $0.createdAt < $1.createdAt }
         }
         scheduleSave()
+    }
+
+    /// Стирает сообщения, истёкшие к `now`, целиком: строку и файл вложения (C-0068). Возвращает id стёртых по чатам —
+    /// для снятия закрепа.
+    func purgeExpired(now: Date) -> [String: [String]] {
+        var gone: [String: [String]] = [:]
+        for (contactID, list) in archive.chats {
+            let expired = list.filter { $0.isExpired(now) }
+            guard !expired.isEmpty else { continue }
+            removeFiles(of: expired)
+            archive.chats[contactID] = list.filter { !$0.isExpired(now) }
+            gone[contactID] = expired.map(\.id)
+        }
+        if !gone.isEmpty { scheduleSave() }
+        return gone
     }
 
     /// Всё стереть («Удалить мои данные»).
@@ -298,6 +331,6 @@ final class MessagesStore {
 
 /// Признак непрочитанного.
 extension ChatMessage {
-    /// Чужое, не удалённое и ещё не прочитанное мной.
-    var isUnread: Bool { !outgoing && !deleted && readAt == nil }
+    /// Чужое, не удалённое и ещё не прочитанное мной; сервисная строка таймера непрочитанной не бывает.
+    var isUnread: Bool { !outgoing && !deleted && readAt == nil && !isService }
 }

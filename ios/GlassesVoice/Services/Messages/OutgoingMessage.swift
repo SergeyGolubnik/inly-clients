@@ -34,6 +34,10 @@ struct OutgoingMessage: Equatable {
     var linkPreview: LinkPreview?
     /// Видеокружок (C-0054) — `vn` в шифрованное содержимое.
     var videoNote = false
+    /// Срок исчезающего (`dt`, C-0068) — таймер чата в момент написания; nil — не исчезает.
+    var disappearS: Int?
+    /// Сервисное `svc: "dt"` личного чата: новый таймер (`0` — выключить); nil — обычное.
+    var disappearSet: Int?
 
     /// JSON-тело запроса.
     var body: [String: Any] {

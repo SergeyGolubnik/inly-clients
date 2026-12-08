@@ -16,4 +16,9 @@ package chat.inly.messenger.services.messages
  * @property seq курсор ленты.
  * @property targetLanguage язык получателя.
  */
-internal data class SentMessage(val id: String, val seq: Long?, val targetLanguage: String?)
+internal data class SentMessage(
+    val id: String,
+    val seq: Long?,
+    val targetLanguage: String?,
+    val createdAt: Long? = null,
+)

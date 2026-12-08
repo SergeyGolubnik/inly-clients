@@ -16,7 +16,9 @@
 ## Открытый текст — поток кадров
 Кадр: `u32 big-endian длина заголовка ‖ заголовок JSON UTF-8 ‖ тело (длина — из заголовка, у chat — 0)`.
 - Первый кадр: `{"type":"history","version":1,"created_at":<unix-с>}`.
-- `{"type":"chat","contact_id":"<id моей строки контакта>","messages":[HistoryMessage…]}` — один кадр на чат.
+- `{"type":"chat","contact_id":"<id моей строки контакта>","disappear_s":<секунды|0>,"messages":[HistoryMessage…]}` — один
+  кадр на чат; `disappear_s` — текущий таймер исчезающих личного чата (C-0068, ADR-075; нет поля — `0`; у группы
+  таймер берётся с сервера, поле пишется для справки).
 - `{"type":"file","contact_id":"…","message_id":"…","size":<байт>}` + байты файла вложения. Файлы — после всех chat, новые
   первыми, всего ≤ 300 МБ; остальные вложения приходят без файла (пузырь «файла нет»).
 - `{"type":"labels","labels":{"<contact_id>":"<имя>"}}` — имена контактов (метки и имена из книги), только перенос
@@ -33,6 +35,9 @@ delivered_at|null, read_at|null, reaction_mine|null, reaction_peer|null, attachm
 (состав, роли) не переносятся — новый телефон той же учётной записи берёт их с сервера (`GET /v1/groups`).
 `attachment`: `kind, mime, size,
 name|null, duration_ms|null, width|null, height|null, video_note|null` (`true` — кружок, `vn` в `e2e.md`, C-0054). Время — unix-секунды. Неотправленные (ошибка, в очереди) не переносятся.
+`expires_at|null` (unix-с, C-0068) — срок исчезающего (`created_at + dt`); истёкшие к моменту сборки пакета не пишутся,
+получатель стирает пришедшие с `expires_at` в прошлом. Сервисное `svc: "dt"` личного чата переносится как
+`HistoryMessage` с `service: "dt"` и `disappear_s: <срок>` (без `text`) — строка в ленте сохраняется.
 
 ## Снимок фото из книги (C-0043, ADR-057)
 Тот же шифр и порядок, `kind: "photos"` в `POST`; запрос — `photos_request`, готовность — `photos_ready`, список — `GET …?kind=photos`.

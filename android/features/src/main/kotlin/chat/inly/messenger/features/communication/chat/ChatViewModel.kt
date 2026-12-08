@@ -18,10 +18,12 @@ package chat.inly.messenger.features.communication.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import chat.inly.messenger.features.communication.groups.text
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.messages.videonote.VideoNoteRecordingState
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
@@ -107,6 +109,14 @@ public class ChatViewModel(
     private val videoNoteState: Flow<VideoNoteRecordingState> =
         deps.videoNotes?.state ?: flowOf(VideoNoteRecordingState())
 
+    /** Лист выбора срока исчезающих сообщений открыт (C-0068). */
+    private val disappearSheet = MutableStateFlow(false)
+
+    /** Таймер исчезающих личного чата: пересчитывается при каждом обновлении истории (C-0068). */
+    private val disappearSeconds: Flow<Int> = deps.messages.state
+        .map { deps.messages.disappearTimer(contactId) }
+        .distinctUntilChanged()
+
     /** Всё, из чего строится состояние, кроме записи, проигрывания и фото. */
     private val sources: Flow<ChatInputs> = combine(
         deps.communication.state,
@@ -121,23 +131,26 @@ public class ChatViewModel(
             inputs.copy(videoNoteRecording = note, videoNotesAvailable = deps.videoNotes != null)
         }
 
-    /** Состояние чата. */
-    public val uiState: StateFlow<ChatUiState> = combine(
+    /** Входы состояния и таймер личного чата: его пересчитывает история. */
+    private val inputsWithTimer: Flow<Pair<ChatInputs, Int>> = combine(
         sources,
         deps.recorder.state,
         deps.player.state,
         photo,
         deps.chat.calls.entries,
     ) { inputs, recording, playback, picture, calls ->
-        builder.build(
-            inputs.copy(
-                recording = recording,
-                playback = playback,
-                photo = picture,
-                calls = calls.filter { it.contactId == contactId },
-            ),
+        inputs.copy(
+            recording = recording,
+            playback = playback,
+            photo = picture,
+            calls = calls.filter { it.contactId == contactId },
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
+    }.combine(disappearSeconds) { inputs, timer -> inputs to timer }
+
+    /** Состояние чата. */
+    public val uiState: StateFlow<ChatUiState> = inputsWithTimer
+        .combine(disappearSheet) { (inputs, timer), open -> builder.build(inputs, timer, open) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     // Запись кружка дошла до предела записи: она уходит сама, один раз — дальше ChatVideoNote.onFinish держит
     // повторный вызов при себе (C-0054).
@@ -197,6 +210,35 @@ public class ChatViewModel(
 
     /** Файл вложения по имени в папке вложений: для картинки в ленте, просмотра и «Открыть». */
     public fun fileOf(name: String): File = deps.messages.files.file(name)
+
+    /** «Исчезающие сообщения»: открывается лист выбора срока, если таймер мне доступен (C-0068). */
+    public fun onDisappearOpen() {
+        if (!uiState.value.canChangeTimer) return
+        disappearSheet.value = true
+    }
+
+    /** Лист выбора срока закрыт без изменений. */
+    public fun onDisappearDismiss() {
+        disappearSheet.value = false
+    }
+
+    /** Срок [seconds] выбран: лист закрыт; тот же срок ничего не меняет (C-0068). */
+    public fun onDisappearPick(seconds: Int) {
+        // Таймер и права на момент выбора.
+        val state = uiState.value
+        disappearSheet.value = false
+        if (!state.canChangeTimer || seconds == state.disappearTimer) return
+        viewModelScope.launch {
+            if (groupId == null) {
+                // Личный чат: сервисная строка `svc: "dt"` уходит собеседнику, отказ — уведомлением экрана.
+                deps.messages.setDisappearTimer(contactId, seconds)?.let(ctx::failed)
+            } else {
+                // Группа: открытое поле `disappear_s` меняют владелец и админ.
+                val result = deps.groups?.setDisappear(groupId, seconds)
+                if (result is GroupResult.Failed) ctx.notice(result.failure.text())
+            }
+        }
+    }
 
     /** Значения ViewModel. */
     private companion object {

@@ -43,6 +43,9 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     // MARK: - Сообщения
 
+    /// Сервисное «таймер исчезающих» (`svc`, e2e.md § «Исчезающие сообщения»).
+    static let svcTimer = "dt"
+
     /// `lp` отправляемого: годное для `text`; `img` — только если вложение `key` и правда уходит (ADR-073).
     private static func sent(_ preview: LinkPreview?, _ text: String, _ key: E2eAttachmentKey?) -> LinkPreview? {
         guard var preview, preview.fits(text) else { return nil }
@@ -53,11 +56,15 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     /// Отправляет сообщение: текст и ключ вложения — конвертами, без ключей собеседника — открыто.
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
         let key = message.attachmentID.flatMap(attachmentKey)
-        guard !message.text.isEmpty || key != nil else { return try await inner.send(message) }
+        // Срок исчезающего (C-0068): в каждое новое сообщение; сервисное — только в личном чате.
+        let isGroup = GroupChat.groupID(message.contactID) != nil
+        let svc = message.disappearSet != nil && !isGroup ? Self.svcTimer : nil
+        let dt = svc != nil ? message.disappearSet : message.disappearS.flatMap { $0 > 0 ? $0 : nil }
+        guard !message.text.isEmpty || key != nil || svc != nil else { return try await inner.send(message) }
         if let groupID = GroupChat.groupID(message.contactID) {
             let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName(),
                                      mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key),
-                                     videoNote: message.videoNote && key != nil ? true : nil)
+                                     videoNote: message.videoNote && key != nil ? true : nil, dt: dt)
             let sent = try await sealedGroup(groupID, content) { envelopes in
                 var copy = message
                 copy.envelopes = envelopes
@@ -68,8 +75,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key,
                                  linkPreview: Self.sent(message.linkPreview, message.text, key),
-                                 videoNote: message.videoNote && key != nil ? true : nil)
+                                 videoNote: message.videoNote && key != nil ? true : nil, dt: dt, svc: svc)
         let sent = try await sealed(contactID: message.contactID, content) { envelopes in
+            // Сервисное открыто не уходит: у собеседника старая сборка — пустое сообщение ему ни к чему.
+            if envelopes == nil, svc != nil { throw MessageFailure.peerOutdated }
             var copy = message
             copy.envelopes = envelopes
             return try await self.inner.send(copy)
@@ -220,8 +229,18 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             failed.append(item.id)
             return out
         }
+        // Сервисное (C-0068): `dt` — смена таймера личного чата; неизвестный `svc` — мимо ленты (e2e.md).
+        if let svc = content.svc {
+            let timer = svc == Self.svcTimer && groupID == nil ? content.dt.flatMap { $0 >= 0 ? $0 : nil } : nil
+            out.text = nil
+            out.attachment = nil
+            out.disappearSet = timer
+            out.skipped = timer == nil
+            return out
+        }
         out.text = content.text
         out.senderName = content.name
+        out.disappearS = content.dt.flatMap { $0 > 0 ? $0 : nil }
         // Превью ссылки — только годное для текста; «картинка» — только если вложение есть (ADR-073).
         out.linkPreview = content.linkPreview?.received(text: content.text, hasAttachment: item.attachment != nil)
         if groupID != nil {

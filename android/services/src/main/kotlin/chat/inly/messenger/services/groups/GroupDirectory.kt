@@ -19,6 +19,7 @@ import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.e2e.E2eContent
 import chat.inly.messenger.services.e2e.E2eEngine
 import chat.inly.messenger.services.e2e.GroupRecipient
+import chat.inly.messenger.services.messages.GroupTimerChange
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +71,13 @@ internal class GroupDirectory(
 ) : GroupsService {
     private val state = MutableStateFlow(load())
     override val groups: StateFlow<List<GroupEntry>> = state.asStateFlow()
+
+    /** Таймер исчезающих группы сменился (C-0068): графы пишут строку в ленту группы. */
+    @Volatile
+    var onTimerChanged: ((GroupTimerChange) -> Unit)? = null
+
+    /** Таймер исчезающих группы [groupId] из памяти, секунды; группы нет — `0`. */
+    fun timer(groupId: String): Int = find(groupId)?.group?.disappearS ?: 0
 
     /** Один refresh за раз: два кадра group_changed подряд не перемешивают список. */
     private val lock = Mutex()
@@ -144,6 +152,9 @@ internal class GroupDirectory(
 
     override suspend fun setJoinApproval(groupId: String, approval: Boolean): GroupResult<Unit> =
         after(groupId, backend.update(groupId, joinApproval = approval))
+
+    override suspend fun setDisappear(groupId: String, seconds: Int): GroupResult<Unit> =
+        after(groupId, backend.update(groupId, disappearS = seconds))
 
     override suspend fun setMuted(groupId: String, muted: Boolean): GroupResult<Unit> =
         after(groupId, backend.update(groupId, muted = muted))
@@ -283,9 +294,19 @@ internal class GroupDirectory(
     private fun entryOf(view: GroupViewDto): GroupEntry =
         GroupEntry(view.group.toGroup(), view.members.map { it.toMember() })
 
-    /** Новый список — в память и на диск (по времени создания). */
+    /**
+     * Новый список — в память и на диск (по времени создания). Таймер исчезающих сменился (C-0068) — [onTimerChanged]:
+     * строка в ленте группы; группа, которую я ещё не знал, — только если таймер включён.
+     */
     private fun publish(entries: List<GroupEntry>) {
         val sorted = entries.sortedBy { it.group.createdAt }
+        val before = state.value.associate { it.group.id to it.group.disappearS }
+        for (entry in sorted) {
+            val group = entry.group
+            if (group.disappearS == (before[group.id] ?: 0)) continue
+            val mine = group.disappearBy != null && group.disappearBy == group.myMemberId
+            onTimerChanged?.invoke(GroupTimerChange(group.id, group.disappearS, group.disappearBy, mine))
+        }
         state.update { sorted }
         snapshot?.write(JSON.encodeToString(ListSerializer(SnapshotDto.serializer()), sorted.map(SnapshotDto::of)))
     }
@@ -314,6 +335,8 @@ internal class GroupDirectory(
                     muted = e.group.muted,
                     memberCount = e.group.memberCount,
                     createdAt = e.group.createdAt,
+                    disappearS = e.group.disappearS,
+                    disappearBy = e.group.disappearBy,
                 ),
                 members = e.members.map {
                     GroupMemberDto(it.memberId, it.role.wire, it.contactId, it.me, it.avatarVersion, it.devices)

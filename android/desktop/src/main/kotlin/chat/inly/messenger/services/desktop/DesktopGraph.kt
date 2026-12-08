@@ -77,6 +77,7 @@ import chat.inly.messenger.services.messages.MessagesEnvironment
 import chat.inly.messenger.services.messages.MessagesParts
 import chat.inly.messenger.services.messages.MessagesService
 import chat.inly.messenger.services.messages.MessagesStore
+import chat.inly.messenger.services.messages.noteGroupTimer
 import chat.inly.messenger.services.messages.OkHttpDeviceChannelTransport
 import chat.inly.messenger.services.messages.StoredChatPreferences
 import chat.inly.messenger.services.settings.AppSettings
@@ -269,6 +270,8 @@ public class DesktopGraph(
             scope = config.scope,
             io = config.dispatchers.io,
         )
+        // Смена таймера исчезающих группы — строка в ленте группы (C-0068).
+        groups.onTimerChanged = { change -> store.noteGroupTimer(change, config.wallClock.nowEpochSeconds()) }
         return BackendMessagesService.of(
             parts = MessagesParts(
                 store = store,
@@ -289,6 +292,7 @@ public class DesktopGraph(
                     isAvailable = { true },
                     onKeysChanged = e2e::keysChanged,
                     onGroupChanged = { id -> config.scope.launch { groups.refresh(id) } },
+                    groupTimer = groups::timer,
                     // Пушей у десктопа нет: входящий звонок приходит кадром канала (C-0027, ServerCall).
                     onCall = { event ->
                         config.scope.launch {

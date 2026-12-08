@@ -3,7 +3,7 @@
  * Inly Android · Общение · Группы · Состояние «Инфо о группе»
  *
  * Что делает: описывает «Инфо о группе»: название, участников с их ролями и допустимыми действиями, заявки, жалобы,
- * ссылку, открытые вопросы и отказ.
+ * ссылку, таймер исчезающих сообщений (C-0068), открытые вопросы и отказ.
  * Зачем: действия по ролям (таблица «Права» `protocol/groups.md`) решает ViewModel, а экран только показывает то, что
  * разрешено; имена участников живут на телефоне (ADR-0034).
  * Связи: строит GroupInfoViewModel; показывает GroupInfoScreen.
@@ -26,6 +26,8 @@ import kotlinx.collections.immutable.persistentListOf
  * @property isOwner я владелец группы.
  * @property canManage я владелец или админ: состав и содержимое мне доступны.
  * @property joinApproval вступление по ссылке — с одобрением админа.
+ * @property disappearS таймер исчезающих сообщений группы, секунды; `0` — выключен (C-0068).
+ * @property disappearSheet открыт лист выбора срока исчезающих сообщений.
  * @property members участники группы.
  * @property requests заявки на вступление; пусто — заявок нет или я не админ.
  * @property reports открытые жалобы; пусто — жалоб нет или я не админ.
@@ -48,6 +50,8 @@ public data class GroupInfoUiState(
     val isOwner: Boolean = false,
     val canManage: Boolean = false,
     val joinApproval: Boolean = false,
+    val disappearS: Int = 0,
+    val disappearSheet: Boolean = false,
     val members: ImmutableList<Member> = persistentListOf(),
     val requests: ImmutableList<Request> = persistentListOf(),
     val reports: ImmutableList<Report> = persistentListOf(),

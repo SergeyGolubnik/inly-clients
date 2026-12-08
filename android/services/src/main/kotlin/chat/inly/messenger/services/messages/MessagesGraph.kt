@@ -113,6 +113,8 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             scope = config.scope,
             io = config.dispatchers.io,
         )
+        // Смена таймера исчезающих группы — строка в ленте группы (C-0068).
+        groups.onTimerChanged = { change -> store.noteGroupTimer(change, config.wallClock.nowEpochSeconds()) }
         return BackendMessagesService.of(
             parts = MessagesParts(
                 store = store,
@@ -150,6 +152,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
         onAccount = graph::onAccountEvent,
         onKeysChanged = e2e::keysChanged,
         onGroupChanged = { id -> config.scope.launch { groups.refresh(id) } },
+        groupTimer = groups::timer,
     )
 
     /** Билет канала: адрес сервера и токен устройства; `null` — токен получить не удалось. */

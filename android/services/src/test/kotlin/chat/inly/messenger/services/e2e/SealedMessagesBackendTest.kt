@@ -242,7 +242,39 @@ class SealedMessagesBackendTest {
         assertTrue(!photo.isSquareVideo)
     }
 
+    @Test
+    fun `исчезающие — dt и svc едут в конверте, неизвестный svc пропускается (C-0068)`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", "bob", all)) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        assertTrue(bob.ready())
+        val aliceServer = FakeMessagesBackend()
+        val sealed = SealedMessagesBackend(aliceServer, alice)
+        sealed.send(OutgoingMessage("k1", "c-bob", "пока", null, null, false, null, disappearS = DAY))
+        sealed.send(OutgoingMessage("k2", "c-bob", "", null, null, false, null, disappearSet = WEEK))
+        val (text, timer) = aliceServer.sent.map { checkNotNull(it.envelopes).single() }
+
+        val bobServer = FakeMessagesBackend()
+        val first = item("m1", EnvelopeInDto(text.type, text.body, 1)).copy(createdAt = 100)
+        val second = item("m2", EnvelopeInDto(timer.type, timer.body, 1)).copy(createdAt = 101)
+        bobServer.pages += MessageFeedPage(listOf(first, second), 2, false)
+        val got = (SealedMessagesBackend(bobServer, bob).feed(0, 50) as BackendResult.Success).value.items
+        assertEquals(DAY, got[0].disappearS)
+        assertEquals(100L + DAY, got[0].expiresAt)
+        assertEquals(WEEK, got[1].disappearSet)
+        assertNull(got[1].text)
+
+        // Неизвестный svc — запись помечена «мимо ленты».
+        val future = (alice.seal("c-bob", "{\"v\":1,\"svc\":\"future\"}".toByteArray()) as SealOutcome.Sealed)
+        val envelope = future.envelopes.single()
+        bobServer.pages += MessageFeedPage(listOf(item("m3", EnvelopeInDto(envelope.type, envelope.body, 1))), 3, false)
+        val third = (SealedMessagesBackend(bobServer, bob).feed(2, 50) as BackendResult.Success).value.items.single()
+        assertTrue(third.skipped)
+    }
+
     private companion object {
         const val LOTS = 100
+        const val DAY = 86_400
+        const val WEEK = 604_800
     }
 }

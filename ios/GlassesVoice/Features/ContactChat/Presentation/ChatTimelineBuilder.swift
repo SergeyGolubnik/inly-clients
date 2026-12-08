@@ -4,7 +4,8 @@
 //
 //  Что делает: собирает ленту чата: сообщения и звонки по времени, разделитель перед каждым новым днём («Сегодня»,
 //  «Вчера», «12 окт.»), «Новые сообщения» перед первым непрочитанным на момент открытия чата; хвостик пузыря — у первого
-//  сообщения подряд с одной стороны (16.10); в группе — имя отправителя и упоминания «@Имя» (C-0052).
+//  сообщения подряд с одной стороны (16.10); в группе — имя отправителя и упоминания «@Имя» (C-0052); сервисная строка
+//  таймера исчезающих (C-0068) — как разделитель дня.
 //  Зачем: 2.0-B, Ф9 — лента «как в WhatsApp» (владелец 12.10); чистая функция без состояния проверяется тестом.
 //  Связи: ChatTimelineEntry, ChatMessageRow, ChatTimelineItem, ContactChatViewModel; ChatTimelineBuilderTests.
 //
@@ -23,7 +24,13 @@ enum ChatTimelineBuilder {
         // Сообщения по id — для цитат.
         let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // События ленты с временем.
-        var events: [(date: Date, entry: ChatTimelineEntry)] = messages.map { message in
+        var events: [(date: Date, entry: ChatTimelineEntry)] = messages.compactMap { message in
+            // Строка таймера исчезающих (C-0068): не пузырь, а сервисная строка по центру; имя автора — группы по
+            // `senderTitle`, личного чата — собеседника (`peerName`); у своего и без имени текста имени не нужно.
+            if message.isService {
+                guard let text = DisappearTimer.serviceText(message, name: senderTitle?(message) ?? peerName) else { return nil }
+                return (message.createdAt, .service(id: message.id, text: text))
+            }
             let replied = message.replyTo.flatMap { byID[$0] }
             let row = ChatMessageRow(message: message, peerName: peerName, replied: replied, isGroup: isGroup,
                                      canManage: canManage, senderTitle: senderTitle, myMemberID: myMemberID)
@@ -69,7 +76,8 @@ enum ChatTimelineBuilder {
                 previousMine = item.isMine
                 previousSender = nil
                 return .call(item)
-            case .day, .newMessages:
+            case .day, .newMessages, .service:
+                // Разделитель дня, «Новые сообщения» и строка таймера рвут серию хвостиков и имён отправителя.
                 previousMine = nil
                 previousSender = nil
                 return entry
@@ -92,13 +100,13 @@ enum ChatTimelineBuilder {
 
 /// Поиск по чату (Ф9c).
 extension ChatTimelineBuilder {
-    /// Сообщения, где запрос есть в тексте (без учёта регистра); удалённые не ищутся.
+    /// Сообщения, где запрос есть в тексте (без учёта регистра); удалённые и строки таймера не ищутся.
     static func matching(_ messages: [ChatMessage], query: String) -> [ChatMessage] {
         // Запрос без пробелов по краям.
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
         return messages.filter { message in
-            guard !message.deleted else { return false }
+            guard !message.deleted, !message.isService else { return false }
             return [message.text].compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(needle) }
         }
     }

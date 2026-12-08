@@ -4,12 +4,12 @@
 //
 //  Что делает: лист «Инфо о группе» (C-0051) — шапка группы и «N участников», «Без звука», участники с ролями и
 //  меню действий, действия владельца и админа (название, добавление контактов, ссылка группы и её отзыв,
-//  «Вступление с одобрением», заявки, жалобы), «Выйти из группы» и «Удалить группу» с вопросами; отказ — строкой
-//  сверху листа.
+//  «Исчезающие сообщения», «Вступление с одобрением», заявки, жалобы), «Выйти из группы» и «Удалить группу» с вопросами;
+//  отказ — строкой сверху листа.
 //  Зачем: всё о группе в одном листе, а доступное зависит от роли (таблица «Права» protocol/groups.md); правила
 //  решает модель (ADR-0009), вью только показывает.
 //  Связи: GroupInfoViewModel, InlySheetScaffold, InlyAvatar, InlyActionRow, InlyOverlineHeader, InlyHintText,
-//  InlyStatusText, InlySize, InlySpacing, InlyColor, InlySymbol.
+//  InlyStatusText, InlySize, InlySpacing, InlyColor, InlySymbol, ChatDisappearSheet.
 //
 
 import SwiftUI
@@ -41,9 +41,13 @@ struct GroupInfoSheet: View {
                 membersSection
                 if viewModel.canManage {
                     manageSection
+                    disappearSection
                     joinApprovalSection
                     requestsSection
                     reportsSection
+                } else if viewModel.disappearTimer > 0 {
+                    // Участнику без прав таймер виден, но менять его нельзя — строка только для чтения.
+                    disappearReadOnlySection
                 }
                 leaveSection
             }
@@ -51,6 +55,12 @@ struct GroupInfoSheet: View {
         .task { await viewModel.load() }
         .sheet(isPresented: $viewModel.showsAddMembers) {
             GroupInfoAddMembersSheet(viewModel: viewModel)
+        }
+        // Таймер исчезающих: лист на экране, а не на секции; срок — параметром из листа (ERR-0060, ERR-0080).
+        .sheet(isPresented: $viewModel.showsDisappearSheet) {
+            ChatDisappearSheet(current: viewModel.disappearTimer) { seconds in
+                Task { await viewModel.pickDisappear(seconds) }
+            }
         }
         .alert(L10n.Groups.renameTitle, isPresented: $viewModel.showsRename) {
             TextField(L10n.Groups.renameTitle, text: $viewModel.renameTitle)
@@ -145,6 +155,28 @@ struct GroupInfoSheet: View {
                   isOn: Binding(get: { viewModel.joinApproval },
                                 set: { on in Task { await viewModel.setJoinApproval(on) } }))
             .inlyCard()
+    }
+
+    /// «Исчезающие сообщения»: текущий срок, касание — лист выбора (владелец и админ; C-0068).
+    private var disappearSection: some View {
+        InlyActionRow(L10n.Chat.disappearTitle + " · " + DisappearTimer.label(viewModel.disappearTimer),
+                      symbol: InlySymbol.retention) { viewModel.showsDisappearSheet = true }
+            .inlyCard()
+    }
+
+    /// «Исчезающие сообщения» участнику без прав: только срок, без касания.
+    private var disappearReadOnlySection: some View {
+        HStack(spacing: InlySpacing.m) {
+            Label(L10n.Chat.disappearTitle, sova: InlySymbol.retention)
+                .inlyFont(.body)
+                .foregroundStyle(InlyColor.textPrimary)
+            Spacer(minLength: InlySpacing.s)
+            Text(DisappearTimer.label(viewModel.disappearTimer))
+                .inlyFont(.body)
+                .foregroundStyle(InlyColor.textSecondary)
+        }
+        .frame(minHeight: InlySize.minTapHeight)
+        .inlyCard()
     }
 
     /// «Заявки»: принять или отклонить; пусто — раздела нет.

@@ -2,8 +2,8 @@
 //  ContactChatHeader.swift
 //  Inly · Экран контакта · Подвью
 //
-//  Что делает: шапка экрана контакта в панели навигации — маленький аватар, имя и подпись («Говорит на: …»); касание
-//  открывает «Инфо», как в мессенджерах.
+//  Что делает: шапка экрана контакта в панели навигации — маленький аватар, имя (у включённого таймера исчезающих —
+//  со значком ⏱) и подпись («Говорит на: …»); касание открывает «Инфо», как в мессенджерах.
 //  Зачем: экран контакта «как в WhatsApp» (владелец 12.10).
 //  Связи: InlyAvatar, ContactChatScreen.
 //
@@ -23,8 +23,14 @@ struct ContactChatHeader: View {
     let subtitle: String?
     /// Подсказка VoiceOver («Инфо»).
     let infoLabel: String
+    /// Таймер исчезающих включён — у имени значок ⏱ (C-0068).
+    var disappearing: Bool = false
     /// Касание — «Инфо».
     let onTap: () -> Void
+
+    /// Значок таймера: имени в ките (`InlySymbol`) пока нет, поэтому держим строку здесь, а не во вью (R3);
+    /// в ленте тот же символ — `ChatMessageRow.timerSymbol`.
+    static let timerSymbol = "timer"
 
     /// Аватар и две строки.
     var body: some View {
@@ -32,7 +38,15 @@ struct ContactChatHeader: View {
             HStack(spacing: InlySpacing.s) {
                 InlyAvatar(initials: initials, size: InlySize.avatarSmall, image: image)
                 VStack(alignment: .leading, spacing: InlySpacing.xxxs) {
-                    Text(name).inlyFont(.subheadlineEmphasized).lineLimit(1)
+                    HStack(spacing: InlySpacing.xxs) {
+                        Text(name).inlyFont(.subheadlineEmphasized).lineLimit(1)
+                        if disappearing {
+                            Image(systemName: Self.timerSymbol)
+                                .inlyFont(.caption2)
+                                .foregroundStyle(InlyColor.textSecondary)
+                                .accessibilityLabel(L10n.Chat.disappearTitle)
+                        }
+                    }
                     if let subtitle {
                         // Длинное название языка («Говорит на: Испанский») переносится, а не обрезается многоточием (ERR-0292).
                         // Место под подпись занимает одна строка, вторая свисает вниз: имя остаётся там же, где при одной строке.

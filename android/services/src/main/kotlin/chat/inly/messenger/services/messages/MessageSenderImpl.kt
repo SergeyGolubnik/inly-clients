@@ -88,6 +88,18 @@ internal class MessageSenderImpl(
         return deliver(clientId, contactId)
     }
 
+    /** Таймер чата: группа — открытое `disappear_s`, личный — последняя строка `svc: "dt"` (C-0068). */
+    override fun disappearTimer(contactId: String): Int =
+        core.parts.store.chatTimer(contactId, core.parts.env.groupTimer)
+
+    /** Сервисное «таймер изменён» личного чата: строка сразу в ленте, отправка — как у обычного. */
+    override suspend fun setDisappearTimer(contactId: String, seconds: Int): MessageFailure? {
+        if (GroupChat.isGroup(contactId) || seconds < 0 || seconds == disappearTimer(contactId)) return null
+        val message = outgoing(contactId, null, null, null, false).copy(disappearS = null, disappearSet = seconds)
+        core.parts.store.insert(message)
+        return deliver(message.id, contactId)
+    }
+
     /** Идёт проход очереди «не отправлено» (второй параллельный не начинается). */
     private val resending = AtomicBoolean(false)
 
@@ -137,13 +149,16 @@ internal class MessageSenderImpl(
             createdAt = core.now(),
             delivery = MessageDelivery.SENDING,
             attachment = attachment,
+            // Срок — таймер чата в момент написания (ADR-075); пересланное получает таймер этого чата.
+            disappearS = disappearTimer(contactId).takeIf { it > 0 },
         )
     }
 
     /** Отправляет на сервер своё сообщение из истории; вложение сначала уходит файлом частями. */
     private suspend fun deliver(clientId: String, contactId: String): MessageFailure? {
         // Сообщение из истории и итог загрузки его файла (без вложения — пустой).
-        val message = core.parts.store.message(contactId, clientId)?.takeIf { it.text != null || it.attachment != null }
+        val message = core.parts.store.message(contactId, clientId)
+            ?.takeIf { it.text != null || it.attachment != null || it.isService }
             ?: return null
         val upload = if (message.attachment == null) {
             MessageOutcome.Ok<String?>(null)
@@ -174,6 +189,8 @@ internal class MessageSenderImpl(
             mentionIds = mentionIds(message),
             linkPreview = message.displayLinkPreview,
             videoNote = message.attachment?.videoNote == true,
+            disappearS = message.disappearS,
+            disappearSet = message.disappearSet,
         )
         return when (val reply = core.parts.backend.send(request)) {
             is BackendResult.Failure -> failed(message, MessageFailure.from(reply.error))
@@ -205,6 +222,8 @@ internal class MessageSenderImpl(
                 targetLanguage = sent.targetLanguage ?: it.targetLanguage,
                 delivery = MessageDelivery.SENT,
                 failureCode = null,
+                // Отсчёт исчезающего — от времени сервера; старый сервер без `created_at` — от времени телефона.
+                expiresAt = it.disappearS?.takeIf { dt -> dt > 0 }?.let { dt -> (sent.createdAt ?: it.createdAt) + dt },
             )
         }
         // Вид вложения для журнала.

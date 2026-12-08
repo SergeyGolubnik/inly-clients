@@ -47,8 +47,11 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
     /** id группы по ключу чата `g:<id>`; `null` — личный чат. */
     private val groupId: String? = GroupChat.groupId(contactId)
 
-    /** Состояние чата по входам [inputs]. */
-    fun build(inputs: ChatInputs): ChatUiState {
+    /**
+     * Состояние чата по входам [inputs]; [disappearTimer] — таймер личного чата из истории (C-0068),
+     * [disappearSheet] — открыт лист выбора таймера.
+     */
+    fun build(inputs: ChatInputs, disappearTimer: Int = 0, disappearSheet: Boolean = false): ChatUiState {
         // Контакт и его метка; сообщения чата.
         val contact = inputs.contacts.contacts.firstOrNull { it.id == contactId }
         val label = inputs.labels.label(contactId)
@@ -61,6 +64,9 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         val canCall = groupId == null && contact != null && !contact.blocked && !contact.deleted
         val messagesEnabled = env.messagesEnabled()
         val canWrite = messagesEnabled && if (groupId == null) canCall else group != null
+        // Таймер исчезающих (C-0068) чата и право его менять.
+        val timer = timerOf(group, disappearTimer)
+        val canChangeTimer = canChangeTimer(group)
         return ChatUiState(
             isFound = groupId != null || !inputs.contacts.isLoaded || contact != null,
             header = ChatUiState.Header(
@@ -68,6 +74,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
                 if (groupId != null) initialsOf(groupName) else initialsOf(label),
                 inputs.photo.takeIf { groupId == null },
                 subtitle(contact, inputs, group),
+                disappearing = timer > 0,
             ),
             entries = entries(messages, inputs, rowContext(inputs, peerName)),
             emptyText = emptyText(inputs.local.searchText, messagesEnabled, groupId != null),
@@ -91,8 +98,19 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             hidesComposer = groupId != null && group == null,
             linkPreviewBar = linkPreviewBar(inputs.local),
             videoNote = videoNote(inputs),
+            disappearTimer = timer,
+            canChangeTimer = canChangeTimer,
+            disappearSheet = disappearSheet,
         )
     }
+
+    /** Таймер исчезающих (C-0068): личный — из истории [personal], группа — её открытое поле `disappear_s`. */
+    private fun timerOf(group: GroupEntry?, personal: Int): Int =
+        if (groupId == null) personal else group?.group?.disappearS ?: 0
+
+    /** Менять таймер: в личном чате любой из двоих, в группе — владелец и админ. */
+    private fun canChangeTimer(group: GroupEntry?): Boolean =
+        if (groupId == null) true else group?.group?.myRole?.canManage == true
 
     /**
      * Круг предпросмотра записи видеокружка (C-0054): пока идёт сеанс — прогресс до предела записи и время словами.

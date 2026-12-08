@@ -37,6 +37,16 @@ internal fun newMessage(item: MessageFeedItem, contactId: String): ChatMessage =
         linkPreview = item.linkPreview,
     ).merged(item)
 
+/**
+ * Срок исчезающего после слияния с [item] (C-0068): правка `dt` не меняет и не переносит (e2e.md) — известный срок
+ * остаётся, новый берётся только у сообщения без срока (своё с другого устройства, вылеченная заглушка).
+ */
+private fun ChatMessage.withTimer(item: MessageFeedItem): ChatMessage = copy(
+    disappearS = disappearS ?: item.disappearS,
+    expiresAt = expiresAt ?: item.expiresAt ?: disappearS?.takeIf { it > 0 }?.let { item.createdAt + it },
+    disappearSet = disappearSet ?: item.disappearSet,
+)
+
 /** Сообщение после слияния с записью ленты [item]. */
 internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
     // Общие поля: id, курсор, состояние отправки; чужое упорядочено по времени сервера, своё — по времени телефона.
@@ -62,7 +72,7 @@ internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
         senderMemberId = item.senderMemberId ?: senderMemberId,
         senderName = item.senderName ?: senderName,
         memberReactions = item.memberReactions,
-    )
+    ).withTimer(item)
 }
 
 /**
@@ -120,5 +130,8 @@ internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
         linkPreview = copy.linkPreview,
         senderName = senderName ?: copy.senderName,
         memberReactions = memberReactions.ifEmpty { copy.memberReactions },
+        disappearS = disappearS ?: copy.disappearS,
+        expiresAt = expiresAt ?: copy.expiresAt,
+        disappearSet = disappearSet ?: copy.disappearSet,
     )
 }

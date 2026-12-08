@@ -28,6 +28,8 @@ final class GroupsService {
     @ObservationIgnored private let fileURL: URL?
     /// id для `client_id`.
     @ObservationIgnored private let newID: () -> String
+    /// Таймер исчезающих группы сменился (C-0068): контейнер пишет строку в ленту группы.
+    @ObservationIgnored var onTimerChanged: ((GroupTimerChange) -> Void)?
 
     /// Запоминает сервер, движок и файл снимка; снимок читается сразу.
     init(backend: GroupsBackend, engine: E2eEngine?, fileURL: URL?, newID: @escaping () -> String = { UUID().uuidString.lowercased() }) {
@@ -71,6 +73,9 @@ final class GroupsService {
     /// Группа в памяти.
     func find(_ groupID: String) -> GroupEntry? { groups.first { $0.group.id == groupID } }
 
+    /// Таймер исчезающих группы из памяти, секунды; группы нет — `0` (C-0068).
+    func timer(_ groupID: String) -> Int { find(groupID)?.group.disappearTimer ?? 0 }
+
     // MARK: - Список
 
     /// Перечитать все группы с сервера.
@@ -107,6 +112,9 @@ final class GroupsService {
 
     /// Вступление по ссылке — с одобрением или нет.
     func setJoinApproval(_ groupID: String, _ approval: Bool) async throws { try await patch(groupID, ["join_approval": approval]) }
+
+    /// Таймер исчезающих сообщений (C-0068; владелец и админ): `0`, 86400, 604800, 2592000 секунд.
+    func setDisappear(_ groupID: String, seconds: Int) async throws { try await patch(groupID, ["disappear_s": seconds]) }
 
     /// «Без звука» для меня.
     func setMuted(_ groupID: String, _ muted: Bool) async throws { try await patch(groupID, ["muted": muted]) }
@@ -245,9 +253,15 @@ final class GroupsService {
         try? await refresh(groupID)
     }
 
-    /// Новый список — в память и на диск.
+    /// Новый список — в память и на диск. Таймер исчезающих сменился (C-0068) — `onTimerChanged`: строка в ленте
+    /// группы; группа, которую я ещё не знал, — только если таймер включён.
     private func publish(_ entries: [GroupEntry]) {
+        let before = Dictionary(groups.map { ($0.group.id, $0.group.disappearTimer) }, uniquingKeysWith: { a, _ in a })
         groups = entries.sorted { $0.group.createdAt < $1.group.createdAt }
+        for group in groups.map(\.group) where group.disappearTimer != (before[group.id] ?? 0) {
+            let mine = group.disappearBy != nil && group.disappearBy == group.myMemberID
+            onTimerChanged?(GroupTimerChange(groupID: group.id, seconds: group.disappearTimer, byMemberID: group.disappearBy, mine: mine))
+        }
         guard let fileURL, let data = try? JSONEncoder().encode(groups) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

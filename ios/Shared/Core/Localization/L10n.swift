@@ -424,6 +424,19 @@ enum L10n {
         "chat.message.metaEdited",
         "chat.message.forwarded",
         "chat.message.unreadable",
+        "chat.disappear.title",
+        "chat.disappear.off",
+        "chat.disappear.day",
+        "chat.disappear.week",
+        "chat.disappear.month",
+        "chat.disappear.hint",
+        "chat.disappear.onYou",
+        "chat.disappear.offYou",
+        "chat.disappear.onPeer",
+        "chat.disappear.offPeer",
+        "chat.disappear.onUnknown",
+        "chat.disappear.offUnknown",
+        "chat.message.vanished",
         "chat.status.sending",
         "chat.status.sent",
         "chat.status.delivered",
@@ -958,6 +971,30 @@ enum L10n {
         static var deleteForMe: String { Localizer.string("chat.delete.forMe") }
         /// Чат: вопрос удаления сообщения (en: «Delete message?»)
         static var deleteTitle: String { Localizer.string("chat.delete.title") }
+        /// Чат: срок исчезающих — 1 день (en: «1 day»)
+        static var disappearDay: String { Localizer.string("chat.disappear.day") }
+        /// Чат: подпись листа выбора таймера исчезающих (ADR-075: работает только у свежих версий) (en: «New messages in this chat will disappear for everyone after the chosen time. Works if t…»)
+        static var disappearHint: String { Localizer.string("chat.disappear.hint") }
+        /// Чат: срок исчезающих — 30 дней (en: «30 days»)
+        static var disappearMonth: String { Localizer.string("chat.disappear.month") }
+        /// Чат: срок исчезающих — выключено (en: «Off»)
+        static var disappearOff: String { Localizer.string("chat.disappear.off") }
+        /// Чат: строка в ленте — собеседник/участник выключил таймер; аргумент — имя (en: «%1$@ turned off disappearing messages»)
+        static func disappearOffPeer(_ arg1: String) -> String { Localizer.format("chat.disappear.offPeer", arg1) }
+        /// Чат: строка в ленте — таймер выключен, автор неизвестен (en: «Disappearing messages are off»)
+        static var disappearOffUnknown: String { Localizer.string("chat.disappear.offUnknown") }
+        /// Чат: строка в ленте — я выключил таймер (en: «You turned off disappearing messages»)
+        static var disappearOffYou: String { Localizer.string("chat.disappear.offYou") }
+        /// Чат: строка в ленте — собеседник/участник включил таймер; аргументы — имя и срок (en: «%1$@ turned on disappearing messages: %2$@»)
+        static func disappearOnPeer(_ arg1: String, _ arg2: String) -> String { Localizer.format("chat.disappear.onPeer", arg1, arg2) }
+        /// Чат: строка в ленте — таймер включён, автор неизвестен; аргумент — срок (en: «Disappearing messages: %1$@»)
+        static func disappearOnUnknown(_ arg1: String) -> String { Localizer.format("chat.disappear.onUnknown", arg1) }
+        /// Чат: строка в ленте — я включил таймер; аргумент — срок (en: «You turned on disappearing messages: %1$@»)
+        static func disappearOnYou(_ arg1: String) -> String { Localizer.format("chat.disappear.onYou", arg1) }
+        /// Чат (C-0068): пункт меню чата, строка инфо группы и заголовок листа выбора таймера исчезающих (en: «Disappearing messages»)
+        static var disappearTitle: String { Localizer.string("chat.disappear.title") }
+        /// Чат: срок исчезающих — 7 дней (en: «7 days»)
+        static var disappearWeek: String { Localizer.string("chat.disappear.week") }
         /// Чат: пустая лента, когда сообщения включены (en: «No messages yet — write or call, and the history will appear here»)
         static var empty: String { Localizer.string("chat.empty") }
         /// Чат: не отправлено — контакт у меня в блоке (en: «Not sent — unblock this contact to write»)
@@ -992,22 +1029,6 @@ enum L10n {
         static var linkPreviewLoading: String { Localizer.string("chat.linkPreview.loading") }
         /// Чат: превью ссылки — VoiceOver касания карточки в пузыре: открыть ссылку (C-0053) (en: «Open link»)
         static var linkPreviewOpen: String { Localizer.string("chat.linkPreview.open") }
-        /// Чат: видеокружок — кнопка записи в режиме кружка и подсказка после переключения (C-0054) (en: «Hold to record a video message»)
-        static var videoNoteRecord: String { Localizer.string("chat.videoNote.record") }
-        /// Чат: видеокружок — VoiceOver кнопки записи в режиме голоса (C-0054) (en: «Tap to switch to video message»)
-        static var videoNoteSwitchToVideo: String { Localizer.string("chat.videoNote.switchToVideo") }
-        /// Чат: видеокружок — VoiceOver кнопки записи в режиме кружка (C-0054) (en: «Tap to switch to voice message»)
-        static var videoNoteSwitchToVoice: String { Localizer.string("chat.videoNote.switchToVoice") }
-        /// Чат: видеокружок — кнопка смены камеры во время записи (C-0054) (en: «Switch camera»)
-        static var videoNoteFlipCamera: String { Localizer.string("chat.videoNote.flipCamera") }
-        /// Чат: видеокружок — нет доступа к камере или микрофону (C-0054) (en: «Inly needs access to the camera and microphone to record a video message»)
-        static var videoNoteCameraDenied: String { Localizer.string("chat.videoNote.cameraDenied") }
-        /// Чат: видеокружок — подпись вида в списке чатов, цитате, закрепе (C-0054) (en: «Video message»)
-        static var videoNoteLabel: String { Localizer.string("chat.videoNote.label") }
-        /// Чат: видеокружок — VoiceOver кружка: воспроизвести (C-0054) (en: «Play video message»)
-        static var videoNotePlay: String { Localizer.string("chat.videoNote.play") }
-        /// Чат: видеокружок — VoiceOver кружка: пауза (C-0054) (en: «Pause video message»)
-        static var videoNotePause: String { Localizer.string("chat.videoNote.pause") }
         /// Чат: свайп — убрать в архив (en: «Archive»)
         static var listArchive: String { Localizer.string("chat.list.archive") }
         /// Список чатов: раздел «Архив» (en: «Archived»)
@@ -1070,6 +1091,8 @@ enum L10n {
         static func messageMetaEdited(_ arg1: String) -> String { Localizer.format("chat.message.metaEdited", arg1) }
         /// Чат: вместо текста, если конверт сообщения не расшифровался (SealedMessagesBackend) (en: «🔒 Couldn't decrypt this message»)
         static var messageUnreadable: String { Localizer.string("chat.message.unreadable") }
+        /// Чат: цитата ответа на исчезнувшее сообщение (C-0068) (en: «Message disappeared»)
+        static var messageVanished: String { Localizer.string("chat.message.vanished") }
         /// Чат: разделитель перед первым непрочитанным (en: «New messages»)
         static var newMessages: String { Localizer.string("chat.newMessages") }
         /// Чат: кнопка плашки и заголовок листа со всеми закреплёнными (C-0056) (en: «Pinned messages»)
@@ -1100,6 +1123,22 @@ enum L10n {
         static var statusSending: String { Localizer.string("chat.status.sending") }
         /// Чат: VoiceOver — отправлено (en: «Sent»)
         static var statusSent: String { Localizer.string("chat.status.sent") }
+        /// Текст (en: «Inly needs access to the camera and microphone to record a video message»).
+        static var videoNoteCameraDenied: String { Localizer.string("chat.videoNote.cameraDenied") }
+        /// Текст (en: «Switch camera»).
+        static var videoNoteFlipCamera: String { Localizer.string("chat.videoNote.flipCamera") }
+        /// Текст (en: «Video message»).
+        static var videoNoteLabel: String { Localizer.string("chat.videoNote.label") }
+        /// Текст (en: «Pause video message»).
+        static var videoNotePause: String { Localizer.string("chat.videoNote.pause") }
+        /// Текст (en: «Play video message»).
+        static var videoNotePlay: String { Localizer.string("chat.videoNote.play") }
+        /// Текст (en: «Hold to record a video message»).
+        static var videoNoteRecord: String { Localizer.string("chat.videoNote.record") }
+        /// Текст (en: «Tap to switch to video message»).
+        static var videoNoteSwitchToVideo: String { Localizer.string("chat.videoNote.switchToVideo") }
+        /// Текст (en: «Tap to switch to voice message»).
+        static var videoNoteSwitchToVoice: String { Localizer.string("chat.videoNote.switchToVoice") }
         /// Во время разговора или звонка голосовое не записать и не прослушать (en: «Voice messages can't be recorded or played during a conversation or call»)
         static var voiceBusy: String { Localizer.string("chat.voice.busy") }
         /// Запись голосового: замок — без удержания (VoiceOver) (en: «Record hands-free»)
