@@ -21,6 +21,7 @@ extension ChatMessage {
         attachment = item.attachment?.attachment
         mentions = item.mentions
         linkPreview = item.linkPreview
+        poll = item.poll
         apply(item)
     }
 
@@ -76,6 +77,8 @@ extension ChatMessage {
         if let member = item.senderMemberID { senderMemberID = member }
         if let name = item.senderName { senderName = name }
         memberReactions = item.memberReactions.isEmpty ? nil : item.memberReactions
+        // Опрос (C-0070): определение — из содержимого один раз, голоса копит MessagesStore; удалённое — без опроса.
+        if item.deleted { poll = nil } else if poll == nil { poll = item.poll }
         applyTimer(item)
     }
 
@@ -110,6 +113,7 @@ extension ChatMessage {
         if result.disappearS == nil { result.disappearS = copy.disappearS }
         if result.expiresAt == nil { result.expiresAt = copy.expiresAt }
         if result.disappearSet == nil { result.disappearSet = copy.disappearSet }
+        if result.poll == nil { result.poll = copy.poll }
         return result
     }
 }

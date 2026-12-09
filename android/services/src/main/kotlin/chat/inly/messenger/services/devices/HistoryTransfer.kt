@@ -18,7 +18,9 @@ import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.models.messages.PollBallot
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.BackendJson
@@ -610,6 +612,49 @@ internal data class ChatFrame(
     val messages: List<HistoryMessage>,
 )
 
+/**
+ * Опрос группы в пакете истории (C-0070): итог на момент сборки — голоса номерами вариантов по `member_id`.
+ *
+ * @property q вопрос.
+ * @property o варианты.
+ * @property multi можно несколько.
+ * @property anon анонимный.
+ * @property votes голоса по `member_id`.
+ * @property closed закрыт автором.
+ */
+@Serializable
+internal data class HistoryPoll(
+    val q: String,
+    val o: List<String>,
+    val multi: Boolean = false,
+    val anon: Boolean = false,
+    val votes: Map<String, List<Int>> = emptyMap(),
+    val closed: Boolean = false,
+) {
+    /** Модель: голоса без времени — любой живой голос новее них. */
+    fun model(): ChatPoll? = ChatPoll(
+        question = q,
+        options = o,
+        multi = multi,
+        anon = anon,
+        ballots = votes.mapValues { (_, c) -> PollBallot(c, 0, 0) },
+        closed = closed,
+    ).takeIf { o.size in ChatPoll.MIN_OPTIONS..ChatPoll.MAX_OPTIONS }
+
+    /** Преобразование из модели. */
+    companion object {
+        /** Запись по опросу [poll]; отозванные голоса не пишутся. */
+        fun of(poll: ChatPoll): HistoryPoll = HistoryPoll(
+            q = poll.question,
+            o = poll.options,
+            multi = poll.multi,
+            anon = poll.anon,
+            votes = poll.ballots.filterValues { it.choices.isNotEmpty() }.mapValues { (_, b) -> b.choices },
+            closed = poll.closed,
+        )
+    }
+}
+
 /** Сообщение в пакете истории (protocol/history-package.md). */
 @Serializable
 internal data class HistoryMessage(
@@ -635,6 +680,7 @@ internal data class HistoryMessage(
     @SerialName("expires_at") val expiresAt: Long? = null,
     val service: String? = null,
     @SerialName("disappear_s") val disappearS: Int? = null,
+    val poll: HistoryPoll? = null,
 ) {
     fun toModel(contactId: String): ChatMessage? {
         if (id.isBlank()) return null
@@ -664,6 +710,7 @@ internal data class HistoryMessage(
             memberReactions = memberReactions.orEmpty().mapKeys { it.key.lowercase() },
             mentions = mentions.orEmpty().map { it.model() },
             linkPreview = linkPreview?.model(),
+            poll = poll?.model(),
             // Срок исчезающего — `expires_at` (`dt` в пакете не пишется); строка таймера — `disappear_s`.
             disappearS = expiresAt?.let { (it - createdAt).toInt() }?.takeIf { it > 0 },
             expiresAt = expiresAt,
@@ -692,6 +739,7 @@ internal data class HistoryMessage(
             memberReactions = message.memberReactions.takeIf { it.isNotEmpty() },
             mentions = chat.inly.messenger.services.e2e.MentionDto.of(message.mentions),
             linkPreview = message.linkPreview?.let(chat.inly.messenger.services.e2e.LinkPreviewDto::of),
+            poll = message.poll?.let(HistoryPoll::of),
             expiresAt = message.expiresAt,
             service = SERVICE_TIMER.takeIf { message.isService },
             disappearS = message.disappearSet,

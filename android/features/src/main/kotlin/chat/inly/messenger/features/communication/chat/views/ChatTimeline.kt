@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,6 +35,7 @@ import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.chat.ChatPolls
 import chat.inly.messenger.features.communication.chat.ChatUiState
 import chat.inly.messenger.features.communication.chat.model.ChatEntry
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
@@ -53,6 +56,7 @@ internal fun ChatTimeline(
     fileOf: (String) -> File?,
     onScrollHandled: () -> Unit,
     modifier: Modifier = Modifier,
+    polls: ChatPolls.Intents = ChatPolls.Intents(),
 ) {
     // Строки снизу вверх: у ленты `reverseLayout` новое сообщение — первый элемент.
     val reversed = state.entries.asReversed()
@@ -65,8 +69,13 @@ internal fun ChatTimeline(
         if (index >= 0) list.animateScrollToItem(index)
         onScrollHandled()
     }
+    // Прежняя нижняя строка: новое сообщение дня приходит вместе с плашкой даты, сверху встают
+    // две строки, и лента, держа якорь, сдвигается дальше чем на одну (C-0070).
+    val lastTop = remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reversed.firstOrNull()?.id) {
-        if (list.firstVisibleItemIndex <= 1) list.animateScrollToItem(0)
+        val added = reversed.indexOfFirst { it.id == lastTop.value }.coerceAtLeast(0)
+        lastTop.value = reversed.firstOrNull()?.id
+        if (list.firstVisibleItemIndex <= 1 + added) list.animateScrollToItem(0)
     }
     Box(modifier = modifier.fillMaxSize()) {
         if (reversed.isEmpty()) {
@@ -100,6 +109,7 @@ internal fun ChatTimeline(
                         playback = state.playback,
                         fileOf = fileOf,
                         actions = actions,
+                        polls = polls,
                     )
                 }
             }

@@ -6,6 +6,8 @@
 //  копировать, изменить, отправить ещё раз, пожаловаться (группа), удалить; касание «не отправлено» — повтор отправки.
 //  Видеокружок (C-0054) — кругом без фона пузыря: проигрывание на месте, время и галочки под ним.
 //  Свайп вправо — «Ответить», влево — «Переслать»; касание цитаты — к исходному; «Закрепить» в меню (приёмка 15.10).
+//  Опрос группы (C-0070) — карточкой под заголовком пузыря; у него нет правки и пересылки, зато есть голос, отмена
+//  голоса и закрытие своего опроса (пункты меню).
 //  В группе «@Имя» в тексте подсвечено акцентом кита, упоминание меня — ещё и подложкой (C-0052).
 //  Зачем: 2.0-B, Ф9 (владелец 12.10); пункты меню зависят от `ChatMessageRow` (что можно), действие уходит одним
 //  замыканием.
@@ -61,7 +63,7 @@ struct ChatMessageView: View {
                           rightToLeft: row.rightToLeft, highlighted: row.highlighted, showsTail: row.showsTail,
                           onQuoteTap: row.replyToID == nil ? nil : { onAction(.openQuote) }, attachment: row.attachment,
                           onAttachmentTap: { onAction(.openAttachment) }, onVoicePlay: { onAction(.playVoice) },
-                          onVoiceSpeed: { onAction(.voiceSpeed) }, attributedText: mentionText, linkCard: linkCard)
+                          onVoiceSpeed: { onAction(.voiceSpeed) }, attributedText: mentionText, linkCard: card)
     }
 
     /// Видеокружок: круг без фона пузыря; «Переслано» — над ним, время и галочки — под ним, как у фото без подписи.
@@ -140,6 +142,14 @@ struct ChatMessageView: View {
         }
         out += AttributedString(ns.substring(from: cursor))
         return out
+    }
+
+    /// Карточка под текстом пузыря: опрос (C-0070) или превью ссылки (C-0053); nil — карточки нет.
+    /// У опроса текста в пузыре нет — карточка и есть содержимое; касания уходят одним замыканием пузыря.
+    private var card: AnyView? {
+        guard let poll = row.poll else { return linkCard }
+        return AnyView(ChatPollCard(poll: poll, onVote: { onAction(.votePoll($0)) },
+                                    onVoters: { onAction(.showPollVoters) }))
     }
 
     /// Карточка превью ссылки под текстом (C-0053); nil — превью нет.
@@ -229,7 +239,7 @@ struct ChatMessageView: View {
 
     /// Палец двигается: вправо — только если можно ответить, влево — если можно переслать; дальше порога — туго.
     private func dragged(_ offset: CGFloat) {
-        guard !row.isDeleted, offset > 0 ? row.canReply : row.canReact else { swipe = 0; return }
+        guard !row.isDeleted, offset > 0 ? row.canReply : row.canForward else { swipe = 0; return }
         // Сдвиг с «резинкой» за порогом.
         let limit = InlySpacing.messageSwipeThreshold
         let distance = abs(offset)
@@ -260,9 +270,16 @@ struct ChatMessageView: View {
         if row.canPin {
             Button { onAction(.pin) } label: { Label(row.isPinned ? L10n.Chat.listUnpin : L10n.Chat.listPin, sova: InlySymbol.pinMessage) }
         }
-        if row.canReact { Button { onAction(.forward) } label: { Label(L10n.Chat.menuForward, sova: InlySymbol.forward) } }
+        if row.canForward { Button { onAction(.forward) } label: { Label(L10n.Chat.menuForward, sova: InlySymbol.forward) } }
         if row.copyText != nil { Button { onAction(.copy) } label: { Label(L10n.Chat.menuCopy, sova: InlySymbol.copy) } }
         if row.canEdit { Button { onAction(.edit) } label: { Label(L10n.Chat.menuEdit, sova: InlySymbol.edit) } }
+        // Опрос (C-0070): автор закрывает свой открытый, проголосовавший отзывает свой голос.
+        if row.poll?.canClose == true {
+            Button { onAction(.closePoll) } label: { Label(L10n.Chat.pollClose, sova: InlySymbol.stop) }
+        }
+        if row.poll?.canVote == true, row.poll?.options.contains(where: \.mine) == true {
+            Button { onAction(.retractVote) } label: { Label(L10n.Chat.pollRetract, sova: InlySymbol.removeItem) }
+        }
         if row.canRetry { Button { onAction(.retry) } label: { Label(L10n.Chat.menuRetry, sova: InlySymbol.refresh) } }
         if row.canReport { Button { onAction(.report) } label: { Label(L10n.Chat.menuReport, sova: InlySymbol.errorTriangle) } }
         Button(role: .destructive) { onAction(.delete) } label: { Label(L10n.Chat.menuDelete, sova: InlySymbol.delete) }

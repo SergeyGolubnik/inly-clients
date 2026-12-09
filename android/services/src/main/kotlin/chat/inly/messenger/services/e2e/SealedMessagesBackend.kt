@@ -16,6 +16,8 @@ import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.LinkPreview
+import chat.inly.messenger.models.messages.PollAction
+import chat.inly.messenger.models.messages.PollBallot
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -57,7 +59,26 @@ internal class SealedMessagesBackend(
         return BackendResult.Success(page.value.copy(items = items))
     }
 
-    override suspend fun send(message: OutgoingMessage): BackendResult<SentMessage> {
+    override suspend fun send(message: OutgoingMessage): BackendResult<SentMessage> =
+        if (message.pollId != null) sendPollAction(message) else sendContent(message)
+
+    /**
+     * Голос или закрытие опроса группы (C-0070): сервисное `vote`/`poll_close` без текста, только шифрованное;
+     * `silent` уходит открыто — sync без пуша.
+     */
+    private suspend fun sendPollAction(message: OutgoingMessage): BackendResult<SentMessage> {
+        val groupId = GroupChat.groupId(message.contactId) ?: return BackendResult.Failure(OUTDATED)
+        val action = E2eContent(
+            g = groupId,
+            svc = if (message.choices == null) SVC_POLL_CLOSE else SVC_VOTE,
+            p = message.pollId,
+            c = message.choices,
+        )
+        return withGroupEnvelopes(groupId, action) { inner.send(message.copy(envelopes = it)) }
+    }
+
+    /** Сообщение с содержимым: текст, вложение, сервисное таймера, опрос. */
+    private suspend fun sendContent(message: OutgoingMessage): BackendResult<SentMessage> {
         val text = message.text.takeIf { it.isNotEmpty() }
         // Ключ шифрованного вложения (SealedAttachmentsBackend) — внутри конверта.
         val attachment = message.attachmentId?.let { keys?.get(it) }
@@ -76,6 +97,7 @@ internal class SealedMessagesBackend(
                 lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
                 vn = videoNote(message, attachment),
                 dt = message.disappearS?.takeIf { it > 0 },
+                poll = message.poll?.let(PollContentDto::of),
             )
             val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
             if (result is BackendResult.Success) {
@@ -242,12 +264,15 @@ internal class SealedMessagesBackend(
         }
         // Сервисное (C-0068): `dt` — смена таймера личного чата; неизвестный `svc` — мимо ленты (e2e.md).
         if (content.svc != null) {
+            // Голос или закрытие опроса группы (C-0070): мимо ленты, применяется к опросу в MessagesStore.
+            val action = pollAction(content, item, groupId)
             val timer = content.dt?.takeIf { content.svc == SVC_TIMER && groupId == null && it >= 0 }
             return item.copy(
                 text = null,
                 attachment = null,
                 envelope = null,
                 disappearSet = timer,
+                pollAction = action,
                 skipped = timer == null,
             )
         }
@@ -265,7 +290,20 @@ internal class SealedMessagesBackend(
             mentions = mentions,
             linkPreview = content.lp?.received(content.text, attachment != null),
             disappearS = content.dt?.takeIf { it > 0 },
+            poll = content.poll?.takeIf { groupId != null }?.model(),
         )
+    }
+
+    /** Голос (`vote`) или закрытие (`poll_close`) опроса группы из содержимого; иначе `null`. */
+    private fun pollAction(content: E2eContent, item: MessageFeedItem, groupId: String?): PollAction? {
+        val pollId = content.p?.lowercase() ?: return null
+        val member = item.senderMemberId ?: return null
+        if (groupId == null) return null
+        return when (content.svc) {
+            SVC_VOTE -> PollAction(pollId, member, PollBallot(content.c.orEmpty(), item.createdAt, item.seq))
+            SVC_POLL_CLOSE -> PollAction(pollId, member, null)
+            else -> null
+        }
     }
 
     /** Вложение после расшифровки: тип, имя и размер из ключа [key]; [note] у квадратного видео — кружок (C-0054). */
@@ -296,6 +334,12 @@ internal class SealedMessagesBackend(
 
         /** Сервисное «таймер исчезающих» (`svc`, e2e.md § «Исчезающие сообщения»). */
         const val SVC_TIMER = "dt"
+
+        /** Сервисное «голос в опросе» (C-0070). */
+        const val SVC_VOTE = "vote"
+
+        /** Сервисное «опрос закрыт» (C-0070). */
+        const val SVC_POLL_CLOSE = "poll_close"
         private val OUTDATED = BackendError.Http(409, BackendErrorCode.PEER_OUTDATED, "peer_outdated")
 
         private val JSON = Json {
@@ -318,7 +362,10 @@ internal class SealedMessagesBackend(
  * @property lp превью ссылки (C-0053, ADR-073).
  * @property vn видеокружок (C-0054, ADR-074): вложение — квадратное видео, показывается кругом.
  * @property dt срок исчезающего, секунды (C-0068, ADR-075); у сервисного — новый таймер чата.
- * @property svc сервисное сообщение (`dt` — смена таймера личного чата); неизвестное — пропускается.
+ * @property svc сервисное сообщение: `dt` — таймер личного чата, `vote`/`poll_close` — опрос группы; иное — мимо.
+ * @property poll опрос группы (C-0070, ADR-077).
+ * @property p голос/закрытие: id опроса.
+ * @property c голос: номера вариантов (пусто — отозвать).
  */
 @Serializable
 internal data class E2eContent(
@@ -332,6 +379,9 @@ internal data class E2eContent(
     val vn: Boolean? = null,
     val dt: Int? = null,
     val svc: String? = null,
+    val poll: PollContentDto? = null,
+    val p: String? = null,
+    val c: List<Int>? = null,
 )
 
 /**

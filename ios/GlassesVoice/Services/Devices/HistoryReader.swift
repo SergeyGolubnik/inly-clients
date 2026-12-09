@@ -113,6 +113,16 @@ enum HistoryReader {
            let data = try? JSONSerialization.data(withJSONObject: preview) {
             message.linkPreview = try? JSONDecoder().decode(LinkPreview.self, from: data)
         }
+        // Опрос группы (C-0070): итог на момент сборки — голоса без времени, любой живой голос новее.
+        if let poll = object["poll"] as? [String: Any], let q = poll["q"] as? String, let o = poll["o"] as? [String],
+           ChatPoll.optionsRange.contains(o.count) {
+            let votes = (poll["votes"] as? [String: [Int]]) ?? [:]
+            message.poll = ChatPoll(question: q, options: o, multi: poll["multi"] as? Bool ?? false, anon: poll["anon"] as? Bool ?? false,
+                                    ballots: Dictionary(votes.map {
+                                        ($0.key.lowercased(), PollBallot(choices: $0.value, at: .distantPast, seq: 0))
+                                    }, uniquingKeysWith: { a, _ in a }),
+                                    closed: poll["closed"] as? Bool ?? false)
+        }
         return message
     }
 

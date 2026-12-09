@@ -249,6 +249,40 @@ object DesktopStrings {
     val scheduledAlready: String
         get() = pick("Сообщение уже отправлено.", "The message has already been sent.", "Die Nachricht wurde bereits gesendet.")
 
+    /** Подпись опроса (C-0070): «Опрос» / «Анонимный опрос», с пометками «· Несколько ответов» и «· Опрос закрыт». */
+    fun pollKind(anon: Boolean, closed: Boolean, multi: Boolean = false): String {
+        val kind = if (anon) pick("Анонимный опрос", "Anonymous poll", "Anonyme Umfrage") else pick("Опрос", "Poll", "Umfrage")
+        val many = if (multi) " · ${pick("Несколько ответов", "Multiple answers", "Mehrere Antworten")}" else ""
+        return kind + many + if (closed) " · ${pick("Опрос закрыт", "Poll closed", "Umfrage beendet")}" else ""
+    }
+
+    /** Число голосов опроса (`chat_poll_votes`); ноль — «Пока никто не голосовал». */
+    fun pollVotes(count: Int): String = when {
+        count == 0 -> pick("Пока никто не голосовал", "No votes yet", "Noch keine Stimmen")
+        language == "ru" -> "$count ${russianVotes(count)}"
+        language == "de" -> if (count == ONE_MEMBER) "$count Stimme" else "$count Stimmen"
+        else -> if (count == ONE_MEMBER) "$count vote" else "$count votes"
+    }
+
+    /** Отправить отмеченные варианты (`chat_poll_vote`). */
+    val pollVote: String get() = pick("Голосовать", "Vote", "Abstimmen")
+
+    /** Отозвать свой голос (`chat_poll_retract`). */
+    val pollRetract: String get() = pick("Отменить голос", "Retract vote", "Stimme zurückziehen")
+
+    /** Закрыть свой опрос (`chat_poll_close`). */
+    val pollClose: String get() = pick("Закрыть опрос", "Stop poll", "Umfrage beenden")
+
+    /** Форма слова «голос» для числа [count]: 1 голос, 2 голоса, 5 голосов. */
+    private fun russianVotes(count: Int): String {
+        if (count % HUNDRED in TEENS) return "голосов"
+        return when (count % TEN) {
+            ONE_MEMBER -> "голос"
+            in FEW -> "голоса"
+            else -> "голосов"
+        }
+    }
+
     /** Вложение без подписи: в списке вместо текста. */
     val attachment: String get() = pick("Вложение", "Attachment", "Anhang")
 

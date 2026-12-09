@@ -12,4 +12,4 @@
 package chat.inly.messenger.services.messages
 
 /** Сообщения «Общения». */
-public interface MessagesService : MessagesSession, MessageSender, MessageActions, AttachmentTransfers
+public interface MessagesService : MessagesSession, MessageSender, PollSender, MessageActions, AttachmentTransfers

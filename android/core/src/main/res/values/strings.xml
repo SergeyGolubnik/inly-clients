@@ -1050,4 +1050,24 @@
     <string name="chat_disappear_onUnknown">Disappearing messages: %1$s</string>
     <string name="chat_disappear_offUnknown">Disappearing messages are off</string>
     <string name="chat_message_vanished">Message disappeared</string>
+    <string name="chat_attach_poll">Poll</string>
+    <string name="chat_poll_create_title">New poll</string>
+    <string name="chat_poll_question">Question</string>
+    <string name="chat_poll_question_hint">Ask a question</string>
+    <string name="chat_poll_options">Options</string>
+    <string name="chat_poll_option_hint">Option %1$d</string>
+    <string name="chat_poll_add_option">Add option</string>
+    <string name="chat_poll_multi">Multiple answers</string>
+    <string name="chat_poll_anon">Anonymous poll</string>
+    <string name="chat_poll_anon_hint">No one will see who voted for what</string>
+    <string name="chat_poll_send">Create poll</string>
+    <string name="chat_poll_kind_public">Poll</string>
+    <string name="chat_poll_kind_anon">Anonymous poll</string>
+    <string name="chat_poll_no_votes">No votes yet</string>
+    <string name="chat_poll_vote">Vote</string>
+    <string name="chat_poll_retract">Retract vote</string>
+    <string name="chat_poll_close">Stop poll</string>
+    <string name="chat_poll_close_confirm">Stop the poll? No one will be able to vote anymore.</string>
+    <string name="chat_poll_closed">Poll closed</string>
+    <string name="chat_poll_voters_title">Votes</string>
 </resources>

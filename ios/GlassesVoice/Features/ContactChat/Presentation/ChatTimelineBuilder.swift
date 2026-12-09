@@ -33,6 +33,8 @@ enum ChatTimelineBuilder {
                 return (message.createdAt, .service(id: message.id, text: text))
             }
             let replied = message.replyTo.flatMap { byID[$0] }
+            // Опрос (C-0070): карточку `poll` строке собирает сам `ChatMessageRow` (как превью ссылки) — здесь
+            // достаточно передать мой `member_id`: по нему видны итог, мой выбор и права закрыть.
             let row = ChatMessageRow(message: message, peerName: peerName, replied: replied, isGroup: isGroup,
                                      canManage: canManage, senderTitle: senderTitle, myMemberID: myMemberID)
             return (message.createdAt, .message(row))

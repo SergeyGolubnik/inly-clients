@@ -45,6 +45,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Сервисное «таймер исчезающих» (`svc`, e2e.md § «Исчезающие сообщения»).
     static let svcTimer = "dt"
+    /// Сервисное «голос в опросе» (C-0070).
+    static let svcVote = "vote"
+    /// Сервисное «опрос закрыт» (C-0070).
+    static let svcPollClose = "poll_close"
 
     /// `lp` отправляемого: годное для `text`; `img` — только если вложение `key` и правда уходит (ADR-073).
     private static func sent(_ preview: LinkPreview?, _ text: String, _ key: E2eAttachmentKey?) -> LinkPreview? {
@@ -55,6 +59,7 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Отправляет сообщение: текст и ключ вложения — конвертами, без ключей собеседника — открыто.
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
+        if message.pollID != nil { return try await sendPollAction(message) }
         let key = message.attachmentID.flatMap(attachmentKey)
         // Срок исчезающего (C-0068): в каждое новое сообщение; сервисное — только в личном чате.
         let isGroup = GroupChat.groupID(message.contactID) != nil
@@ -64,7 +69,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         if let groupID = GroupChat.groupID(message.contactID) {
             let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName(),
                                      mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key),
-                                     videoNote: message.videoNote && key != nil ? true : nil, dt: dt)
+                                     videoNote: message.videoNote && key != nil ? true : nil, dt: dt,
+                                     poll: message.poll.map(PollContent.init))
             let sent = try await sealedGroup(groupID, content) { envelopes in
                 var copy = message
                 copy.envelopes = envelopes
@@ -85,6 +91,30 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([message.clientID, sent.id], bytes) }
         return sent
+    }
+
+    /// Голос или закрытие опроса группы (C-0070): сервисное `vote`/`poll_close` без текста, только шифрованное.
+    private func sendPollAction(_ message: OutgoingMessage) async throws -> SentMessage {
+        guard let groupID = GroupChat.groupID(message.contactID) else { throw MessageFailure.peerOutdated }
+        let content = E2eContent(group: groupID, svc: message.choices == nil ? Self.svcPollClose : Self.svcVote,
+                                 pollID: message.pollID, choices: message.choices)
+        return try await sealedGroup(groupID, content) { envelopes in
+            var copy = message
+            copy.envelopes = envelopes
+            return try await self.inner.send(copy)
+        }
+    }
+
+    /// Голос (`vote`) или закрытие (`poll_close`) опроса группы из содержимого; иначе nil.
+    private static func pollAction(_ content: E2eContent, _ item: MessageFeedItem, isGroup: Bool) -> PollAction? {
+        guard isGroup, let pollID = content.pollID?.lowercased(), let member = item.senderMemberID else { return nil }
+        switch content.svc {
+        case svcVote:
+            return PollAction(pollID: pollID, memberID: member,
+                              ballot: PollBallot(choices: content.choices ?? [], at: item.createdAt, seq: item.seq))
+        case svcPollClose: return PollAction(pollID: pollID, memberID: member, ballot: nil)
+        default: return nil
+        }
     }
 
     /// Правит сообщение: новый текст — конвертами, без ключей собеседника — открыто.
@@ -235,12 +265,15 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             out.text = nil
             out.attachment = nil
             out.disappearSet = timer
+            // Голос или закрытие опроса (C-0070): мимо ленты, применяется к опросу в MessagesStore.
+            out.pollAction = Self.pollAction(content, item, isGroup: groupID != nil)
             out.skipped = timer == nil
             return out
         }
         out.text = content.text
         out.senderName = content.name
         out.disappearS = content.dt.flatMap { $0 > 0 ? $0 : nil }
+        if groupID != nil { out.poll = content.poll?.model }
         // Превью ссылки — только годное для текста; «картинка» — только если вложение есть (ADR-073).
         out.linkPreview = content.linkPreview?.received(text: content.text, hasAttachment: item.attachment != nil)
         if groupID != nil {

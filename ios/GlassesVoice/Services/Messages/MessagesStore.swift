@@ -117,6 +117,9 @@ final class MessagesStore {
         scheduleSave()
     }
 
+    /// Голоса, пришедшие раньше своего опроса, по чатам (C-0070).
+    private var waitingVotes: [String: [PollAction]] = [:]
+
     /// Меняет сообщение по id или `client_id`; false — такого нет.
     @discardableResult
     func update(id: String, contactID: String, _ change: (inout ChatMessage) -> Void) -> Bool {
@@ -145,8 +148,15 @@ final class MessagesStore {
                dropped: inout [String]) -> [ChatMessage] {
         // Новые чужие сообщения этой порции.
         var fresh: [ChatMessage] = []
+        // Голоса и закрытия опросов (C-0070) строк не дают — применяются к опросам после слияния.
+        var votes: [String: [PollAction]] = [:]
         for item in items {
             guard let contactID = item.contactID else { continue }
+            if let action = item.pollAction {
+                votes[contactID, default: []].append(action)
+                dropped.append(item.id)
+                continue
+            }
             // Своё ищется по client_id (до ответа сервера его id — client_id), чужое — по id.
             let match = archive.chats[contactID]?.firstIndex { $0.id == item.id || (item.clientID != nil && $0.clientID == item.clientID) }
             if let match {
@@ -170,10 +180,45 @@ final class MessagesStore {
         }
         for contactID in Set(items.compactMap(\.contactID)) {
             archive.chats[contactID]?.sort { $0.createdAt < $1.createdAt }
+            applyPolls(contactID, votes[contactID] ?? [])
         }
         archive.cursor = max(archive.cursor, next)
         scheduleSave()
         return fresh
+    }
+
+    /// Свой голос или закрытие (C-0070) — сразу в опрос чата, не дожидаясь ленты.
+    func applyPoll(contactID: String, _ action: PollAction) {
+        applyPolls(contactID, [action])
+        scheduleSave()
+    }
+
+    /// Голоса чата `contactID` и ждавшие своего опроса (не расшифрован, ещё не в ленте; живут до перезапуска)
+    /// (groups.md § «Опросы»): голос — последний по времени сервера; закрыть может только автор опроса; закрытый,
+    /// удалённый и отложенный не меняются.
+    private func applyPolls(_ contactID: String, _ actions: [PollAction]) {
+        let queue = (waitingVotes.removeValue(forKey: contactID) ?? []) + actions
+        guard !queue.isEmpty else { return }
+        var waiting: [PollAction] = []
+        for action in queue {
+            guard let index = archive.chats[contactID]?.firstIndex(where: { $0.id == action.pollID }) else {
+                waiting.append(action)
+                continue
+            }
+            let target = archive.chats[contactID]![index]
+            guard let poll = target.poll else {
+                if !target.deleted { waiting.append(action) }
+                continue
+            }
+            guard !target.deleted, !target.isUnsent else { continue }
+            if let ballot = action.ballot {
+                archive.chats[contactID]![index].poll = poll.voted(action.memberID, ballot)
+            } else if action.memberID == target.senderMemberID || (target.senderMemberID == nil && target.outgoing) {
+                // Закрыть может только автор; свой опрос до ленты — ещё без `sender_member_id`.
+                archive.chats[contactID]![index].poll?.closed = true
+            }
+        }
+        if !waiting.isEmpty { waitingVotes[contactID] = waiting }
     }
 
     /// Удаляет сообщение только у себя.

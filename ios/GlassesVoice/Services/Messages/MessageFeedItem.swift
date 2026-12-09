@@ -67,6 +67,10 @@ struct MessageFeedItem: Equatable {
     var skipped = false
     /// Своё отложенное, ещё не отправленное (C-0069); nil — отправлено.
     var deliverAt: Date?
+    /// Опрос группы из содержимого (`poll`, C-0070); голосов в нём нет.
+    var poll: ChatPoll?
+    /// Голос или закрытие опроса (`svc: "vote"`/`"poll_close"`): не в ленту, а в опрос.
+    var pollAction: PollAction?
 
     /// Когда исчезает: `created_at` сервера + срок (ADR-075); nil — не исчезает. Отложенное (C-0069) до доставки не
     /// исчезает: срок пойдёт от `created_at` доставки.

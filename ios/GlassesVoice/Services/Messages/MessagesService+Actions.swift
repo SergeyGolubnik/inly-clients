@@ -128,6 +128,7 @@ extension MessagesService {
         outgoing.videoNote = message.attachment?.isVideoNote == true
         outgoing.disappearS = message.disappearS
         outgoing.disappearSet = message.disappearSet
+        outgoing.poll = message.poll.map { ChatPoll(question: $0.question, options: $0.options, multi: $0.multi, anon: $0.anon) }
         // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
         outgoing.deliverAt = message.deliverAt.flatMap { $0 >= now().addingTimeInterval(Self.scheduleLeadSeconds) ? $0 : nil }
         do {
@@ -188,6 +189,68 @@ extension MessagesService {
         message.disappearSet = seconds
         store.insert(message)
         return await deliver(clientID: clientID, contactID: contactID)
+    }
+
+    /// Опрос в группе (C-0070, ADR-077): `question` и 2–10 вариантов; `multi` — можно несколько, `anon` — без имён
+    /// проголосовавших; `deliverAt` — отложить. Сообщение с запасным текстом «📊 вопрос» и `poll`, дальше — как текст.
+    @discardableResult
+    func sendPoll(question: String, options: [String], multi: Bool, anon: Bool, to contactID: String,
+                  deliverAt: Date? = nil) async -> MessageFailure? {
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let o = options.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard GroupChat.groupID(contactID) != nil, ChatPoll.isValid(q, o) else { return nil }
+        let clientID = UUID().uuidString.lowercased()
+        var message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
+                                  text: ChatPoll.textPrefix + q, createdAt: now(), delivery: .sending)
+        message.poll = ChatPoll(question: q, options: o, multi: multi, anon: anon)
+        message.disappearS = timerForNew(contactID)
+        message.deliverAt = deliverAt
+        store.insert(message)
+        return await deliver(clientID: clientID, contactID: contactID)
+    }
+
+    /// Голос в опросе `pollID` (пусто — отозвать); `myMemberID` — мой участник группы. Тихое сервисное: без пуша и без
+    /// строки в ленте; итог меняется после ответа сервера.
+    @discardableResult
+    func vote(contactID: String, pollID: String, choices: [Int], myMemberID: String) async -> MessageFailure? {
+        guard let target = openPoll(contactID, pollID), let poll = target.poll else { return nil }
+        let clean = poll.valid(choices)
+        return await sendPollAction(target, choices: clean) { at, seq in
+            PollAction(pollID: target.id, memberID: myMemberID, ballot: PollBallot(choices: clean, at: at, seq: seq))
+        }
+    }
+
+    /// Закрывает свой опрос `pollID`: голоса больше не принимаются ни на одном устройстве.
+    @discardableResult
+    func closePoll(contactID: String, pollID: String, myMemberID: String) async -> MessageFailure? {
+        guard let target = openPoll(contactID, pollID), target.outgoing else { return nil }
+        return await sendPollAction(target, choices: nil) { _, _ in
+            PollAction(pollID: target.id, memberID: target.senderMemberID ?? myMemberID, ballot: nil)
+        }
+    }
+
+    /// Опрос, который ещё принимает голоса: не закрыт, не удалён, уже доставлен; иначе nil.
+    private func openPoll(_ contactID: String, _ pollID: String) -> ChatMessage? {
+        guard let target = store.message(id: pollID, contactID: contactID), target.poll?.closed == false,
+              !target.deleted, !target.isUnsent else { return nil }
+        return target
+    }
+
+    /// Шлёт голос (`choices`) или закрытие (nil) опроса `target` с `silent`; итог `action` от времени и курсора сервера.
+    private func sendPollAction(_ target: ChatMessage, choices: [Int]?,
+                                action: (Date, Int) -> PollAction) async -> MessageFailure? {
+        var outgoing = OutgoingMessage(clientID: UUID().uuidString.lowercased(), contactID: target.contactID, text: "")
+        outgoing.pollID = target.id
+        outgoing.choices = choices
+        do {
+            let sent = try await backend.send(outgoing)
+            store.applyPoll(contactID: target.contactID, action(sent.createdAt, sent.seq ?? 0))
+            return nil
+        } catch {
+            let failure = MessageFailure(error)
+            log.note(.talk, "опрос: не отправлено (\(failure.code))")
+            return failure
+        }
     }
 
     /// Открытый список `mentions` (ADR-072): упомянутые и автор сообщения, на которое ответ (если не моё), — им пуш

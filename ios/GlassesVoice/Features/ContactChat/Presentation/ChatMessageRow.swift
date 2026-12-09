@@ -6,7 +6,8 @@
 //  галочки с подписью VoiceOver, «Переслано», имя отправителя группы, цитата ответа, реакции (в группе — сводка
 //  участников), упоминания «@Имя» в тексте (C-0052), подпись ошибки; что можно сделать (ответить, копировать, изменить,
 //  удалить у всех, пожаловаться, повторить); исчезающее (C-0068) — значок таймера у времени и «Сообщение исчезло»
-//  в цитате ответа на исчезнувшее.
+//  в цитате ответа на исчезнувшее; опрос группы (C-0070) — карточка с вариантами, долями и правами закрыть или
+//  отменить голос вместо текста (пересылки и правки у опроса нет).
 //  Зачем: 2.0-B, Ф9 — форматирование и правила «что можно» — не во вью (ADR-0009), проверяются тестом.
 //  Связи: ChatMessage, MessageFailure+Display, ChatTimelineBuilder, ContactChatScreen, ChatMessageView.
 //
@@ -75,6 +76,10 @@ struct ChatMessageRow: Identifiable, Equatable {
     var canRetry: Bool
     /// Можно поставить реакцию и переслать.
     var canReact: Bool
+    /// Можно переслать; у опроса пересылки нет — она потеряла бы голоса (C-0070, ADR-077 п.7).
+    var canForward: Bool
+    /// Карточка опроса (C-0070); nil — не опрос.
+    var poll: ChatPollUi?
     /// Вложение для пузыря (Ф9b); миниатюру и проигрывание добавляет модель экрана.
     var attachment: InlyAttachmentModel?
     /// Превью ссылки для карточки под текстом (C-0053); nil — превью нет.
@@ -105,9 +110,11 @@ struct ChatMessageRow: Identifiable, Equatable {
         isMine = message.outgoing
         isDeleted = message.deleted
         disappearing = (message.disappearS ?? 0) > 0
-        // Текст: удалено или сам текст.
+        // Опрос (C-0070): в пузыре вместо текста — карточка; текст «📊 вопрос» остаётся для поиска и списка чатов.
+        poll = ChatPollUi.card(of: message, myMemberID: myMemberID)
+        // Текст: удалено или сам текст; у опроса текста в пузыре нет — его место занимает карточка.
         let shown = message.displayText
-        text = message.deleted ? L10n.Chat.messageDeleted : (shown ?? "")
+        text = message.deleted ? L10n.Chat.messageDeleted : (poll == nil ? (shown ?? "") : "")
         // Время и «изменено».
         let time = message.createdAt.formatted(date: .omitted, time: .shortened)
         meta = message.editedAt != nil && !message.deleted ? L10n.Chat.messageMetaEdited(time) : time
@@ -135,7 +142,8 @@ struct ChatMessageRow: Identifiable, Equatable {
             : [message.reactionPeer, message.reactionMine].compactMap { $0 }.joined().nilIfEmpty
         // Направление письма — по самому тексту (правило Unicode P2): языка сообщения сервер не отдаёт (ADR-025).
         rightToLeft = ScriptDirection.isRightToLeft(shown ?? "")
-        copyText = message.deleted ? nil : shown
+        // Копировать опрос нечего: текст «📊 вопрос» — служебный (C-0070).
+        copyText = message.deleted || poll != nil ? nil : shown
         // Состояние своего.
         let status = message.outgoing ? ChatMessageRow.status(of: message) : nil
         statusSymbol = status?.symbol
@@ -162,7 +170,10 @@ struct ChatMessageRow: Identifiable, Equatable {
         let sent = message.delivery == .sent && !message.deleted
         canReply = sent
         canReact = sent
-        canEdit = message.outgoing && sent && (message.text != nil || message.attachment == nil)
+        // Правка опроса не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7).
+        canEdit = message.outgoing && sent && poll == nil && (message.text != nil || message.attachment == nil)
+        // Пересылка опроса потеряла бы голоса — её нет (ADR-077 п.7).
+        canForward = sent && poll == nil
         canRetry = message.outgoing && message.delivery == .failed && MessageFailure.from(status: 0, code: message.failureCode).isRetryable
         canDeleteForEveryone = sent && (message.outgoing || (isGroup && canManage))
         canPin = !isGroup || canManage

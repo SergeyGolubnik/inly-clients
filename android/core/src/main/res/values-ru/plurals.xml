@@ -21,4 +21,10 @@
         <item quantity="many">%1$d участников</item>
         <item quantity="other">%1$d участника</item>
     </plurals>
+    <plurals name="chat_poll_votes">
+        <item quantity="one">%1$d голос</item>
+        <item quantity="few">%1$d голоса</item>
+        <item quantity="many">%1$d голосов</item>
+        <item quantity="other">%1$d голоса</item>
+    </plurals>
 </resources>

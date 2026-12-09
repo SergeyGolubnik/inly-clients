@@ -687,4 +687,24 @@
     <string name="chat_disappear_onUnknown">Verschwindende Nachrichten: %1$s</string>
     <string name="chat_disappear_offUnknown">Verschwindende Nachrichten sind aus</string>
     <string name="chat_message_vanished">Nachricht ist verschwunden</string>
+    <string name="chat_attach_poll">Umfrage</string>
+    <string name="chat_poll_create_title">Neue Umfrage</string>
+    <string name="chat_poll_question">Frage</string>
+    <string name="chat_poll_question_hint">Stell eine Frage</string>
+    <string name="chat_poll_options">Antworten</string>
+    <string name="chat_poll_option_hint">Antwort %1$d</string>
+    <string name="chat_poll_add_option">Antwort hinzufügen</string>
+    <string name="chat_poll_multi">Mehrere Antworten</string>
+    <string name="chat_poll_anon">Anonyme Umfrage</string>
+    <string name="chat_poll_anon_hint">Niemand sieht, wer wofür gestimmt hat</string>
+    <string name="chat_poll_send">Umfrage erstellen</string>
+    <string name="chat_poll_kind_public">Umfrage</string>
+    <string name="chat_poll_kind_anon">Anonyme Umfrage</string>
+    <string name="chat_poll_no_votes">Noch keine Stimmen</string>
+    <string name="chat_poll_vote">Abstimmen</string>
+    <string name="chat_poll_retract">Stimme zurückziehen</string>
+    <string name="chat_poll_close">Umfrage beenden</string>
+    <string name="chat_poll_close_confirm">Umfrage beenden? Danach kann niemand mehr abstimmen.</string>
+    <string name="chat_poll_closed">Umfrage beendet</string>
+    <string name="chat_poll_voters_title">Stimmen</string>
 </resources>

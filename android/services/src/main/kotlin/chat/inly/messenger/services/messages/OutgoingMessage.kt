@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 
@@ -29,6 +30,9 @@ import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
  * @property disappearS срок исчезающего (`dt`, C-0068) — таймер чата в момент написания; `null` — не исчезает.
  * @property disappearSet сервисное `svc: "dt"` личного чата: новый таймер (`0` — выключить); `null` — обычное.
  * @property deliverAt отложенное (C-0069, ADR-076): открытое время доставки, секунды Unix; `null` — сразу.
+ * @property poll новый опрос группы (C-0070, ADR-077).
+ * @property pollId голос или закрытие опроса с этим id: сервисное, без строки в ленте, `silent`.
+ * @property choices голос: номера вариантов (пусто — отозвать); `null` при [pollId] — закрытие.
  */
 internal data class OutgoingMessage(
     val clientId: String,
@@ -46,4 +50,10 @@ internal data class OutgoingMessage(
     val disappearS: Int? = null,
     val disappearSet: Int? = null,
     val deliverAt: Long? = null,
-)
+    val poll: ChatPoll? = null,
+    val pollId: String? = null,
+    val choices: List<Int>? = null,
+) {
+    /** Тихое сервисное (голос, закрытие): сервер шлёт sync без пуша. */
+    val silent: Boolean get() = pollId != null
+}

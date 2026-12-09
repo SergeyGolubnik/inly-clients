@@ -13,7 +13,10 @@ package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.LinkPreview
+import chat.inly.messenger.models.messages.PollAction
+import chat.inly.messenger.models.messages.PollBallot
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -241,6 +244,36 @@ class GroupSealedTest {
         val atBob = opened(bobServer, bob, bobDir)
         assertEquals(text, atBob.text)
         assertEquals(listOf(ChatMention(BOB_M, 0, 5)), atBob.mentions)
+    }
+
+    @Test
+    fun `опрос (C-0070) — poll в содержимом, голос и закрытие — сервисные silent мимо ленты`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", all, contacts = mapOf("c-bob" to "bob"))) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", all, contacts = mapOf("c-alice" to "alice"))) { 1_000L }
+        for (e in listOf(alice, bob)) assertTrue(e.ready())
+        val aliceDir = GroupDirectory(Groups { view(ALICE_M, mapOf(BOB_M to "c-bob")) }, alice, null)
+        val aliceServer = FakeMessagesBackend()
+        val sealed = SealedMessagesBackend(aliceServer, alice, groups = aliceDir)
+        val chat = GroupChat.key(GROUP)
+        val poll = ChatPoll("Куда?", listOf("Море", "Горы"), multi = true, anon = true)
+        sealed.send(OutgoingMessage("k1", chat, "📊 Куда?", null, null, false, null, poll = poll))
+        sealed.send(OutgoingMessage("k2", chat, "", null, null, false, null, pollId = "P1", choices = listOf(0, 1)))
+        sealed.send(OutgoingMessage("k3", chat, "", null, null, false, null, pollId = "p1"))
+        assertTrue(aliceServer.sent.drop(1).all { it.silent && it.envelopes != null })
+        val toBob = aliceServer.sent.map { m -> checkNotNull(m.envelopes).first { it.memberId == BOB_M } }
+
+        val bobDir = GroupDirectory(Groups { view(BOB_M, mapOf(ALICE_M to "c-alice")) }, bob, null)
+        val bobServer = FakeMessagesBackend()
+        bobServer.pages += MessageFeedPage(toBob.mapIndexed { i, e -> item("m$i", ALICE_M, e) }, 3, false)
+        val bobSealed = SealedMessagesBackend(bobServer, bob, groups = bobDir)
+        val got = (bobSealed.feed(0, 50) as BackendResult.Success).value.items
+        assertEquals(poll, got[0].poll)
+        assertEquals("📊 Куда?", got[0].text)
+        val ballot = PollBallot(listOf(0, 1), got[1].createdAt, got[1].seq)
+        assertEquals(PollAction("p1", ALICE_M, ballot), got[1].pollAction)
+        assertTrue(got[1].skipped)
+        assertEquals(PollAction("p1", ALICE_M, null), got[2].pollAction)
     }
 
     @Test

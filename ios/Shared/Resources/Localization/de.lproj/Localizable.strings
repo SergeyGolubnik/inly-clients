@@ -739,3 +739,25 @@
 "chat.scheduled.changeTime" = "Zeit ändern";
 "chat.scheduled.delete" = "Löschen";
 "chat.scheduled.already" = "Die Nachricht wurde bereits gesendet.";
+
+/* Опросы в группах (C-0070) */
+"chat.attach.poll" = "Umfrage";
+"chat.poll.createTitle" = "Neue Umfrage";
+"chat.poll.question" = "Frage";
+"chat.poll.questionHint" = "Stell eine Frage";
+"chat.poll.options" = "Antworten";
+"chat.poll.optionHint" = "Antwort %lld";
+"chat.poll.addOption" = "Antwort hinzufügen";
+"chat.poll.multi" = "Mehrere Antworten";
+"chat.poll.anon" = "Anonyme Umfrage";
+"chat.poll.anonHint" = "Niemand sieht, wer wofür gestimmt hat";
+"chat.poll.send" = "Umfrage erstellen";
+"chat.poll.kindPublic" = "Umfrage";
+"chat.poll.kindAnon" = "Anonyme Umfrage";
+"chat.poll.noVotes" = "Noch keine Stimmen";
+"chat.poll.vote" = "Abstimmen";
+"chat.poll.retract" = "Stimme zurückziehen";
+"chat.poll.close" = "Umfrage beenden";
+"chat.poll.closeConfirm" = "Umfrage beenden? Danach kann niemand mehr abstimmen.";
+"chat.poll.closed" = "Umfrage beendet";
+"chat.poll.votersTitle" = "Stimmen";

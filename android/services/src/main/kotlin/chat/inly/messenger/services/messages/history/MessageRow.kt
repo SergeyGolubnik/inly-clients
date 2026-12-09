@@ -16,6 +16,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import chat.inly.messenger.services.e2e.LinkPreviewDto
 import chat.inly.messenger.services.e2e.MentionDto
+import chat.inly.messenger.services.e2e.StoredPollDto
 import chat.inly.messenger.services.messages.StoredAttachment
 import chat.inly.messenger.services.messages.StoredMessage
 import kotlinx.serialization.builtins.ListSerializer
@@ -63,6 +64,7 @@ import kotlinx.serialization.json.Json
  * @property expiresAt когда исчезает, секунды Unix; по нему чистильщик стирает строку.
  * @property disappearSet сервисная строка «таймер изменён»: новый срок; `null` — обычное сообщение.
  * @property deliverAt отложенное своё (C-0069): время доставки; `null` — отправлено.
+ * @property poll опрос группы с голосами (C-0070) — JSON `{q, o, multi, anon, votes, closed}`.
  */
 @Entity(tableName = "messages", primaryKeys = ["contact_id", "id"], indices = [Index("contact_id", "created_at")])
 internal data class MessageRow(
@@ -108,6 +110,7 @@ internal data class MessageRow(
     @ColumnInfo(name = "expires_at") val expiresAt: Long? = null,
     @ColumnInfo(name = "disappear_set") val disappearSet: Int? = null,
     @ColumnInfo(name = "deliver_at") val deliverAt: Long? = null,
+    @ColumnInfo(name = "poll") val poll: String? = null,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -142,6 +145,7 @@ internal data class MessageRow(
         expiresAt = expiresAt,
         disappearSet = disappearSet,
         deliverAt = deliverAt,
+        poll = poll?.let(::decodePoll),
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -213,6 +217,7 @@ internal data class MessageRow(
                 expiresAt = message.expiresAt,
                 disappearSet = message.disappearSet,
                 deliverAt = message.deliverAt,
+                poll = message.poll?.let(::encodePoll),
             )
         }
     }
@@ -240,3 +245,11 @@ private fun encodeLinkPreview(preview: LinkPreviewDto): String =
 
 private fun decodeLinkPreview(text: String): LinkPreviewDto? =
     runCatching { Json.decodeFromString(LinkPreviewDto.serializer(), text) }.getOrNull()
+
+/** Опрос в колонке `poll` — JSON с голосами (C-0070). */
+private val POLL_JSON = Json { ignoreUnknownKeys = true }
+
+private fun encodePoll(poll: StoredPollDto): String = POLL_JSON.encodeToString(StoredPollDto.serializer(), poll)
+
+private fun decodePoll(text: String): StoredPollDto? =
+    runCatching { POLL_JSON.decodeFromString(StoredPollDto.serializer(), text) }.getOrNull()

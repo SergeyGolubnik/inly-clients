@@ -46,6 +46,7 @@ package chat.inly.messenger.models.messages
  * @property disappearSet сервисное сообщение «таймер изменён» (`svc: "dt"`, в группе — локальная строка по
  *   `disappear_s`): новый срок, `0` — выключено; `null` — обычное сообщение.
  * @property deliverAt отложенное своё (C-0069, ADR-076): сервер отправит в это время, секунды Unix; `null` — уже
+ * @property poll опрос группы (C-0070, ADR-077) с голосами; `null` — не опрос.
  *   отправлено или обычное.
  */
 public data class ChatMessage(
@@ -78,6 +79,7 @@ public data class ChatMessage(
     val expiresAt: Long? = null,
     val disappearSet: Int? = null,
     val deliverAt: Long? = null,
+    val poll: ChatPoll? = null,
 ) {
     /** Отложенное своё, ещё не отправленное сервером (C-0069): не в ленте чата, а в списке «Запланировано». */
     public val isScheduled: Boolean get() = deliverAt != null && !deleted

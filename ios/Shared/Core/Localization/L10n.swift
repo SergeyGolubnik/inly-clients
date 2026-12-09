@@ -696,10 +696,30 @@ enum L10n {
         "chat.scheduled.changeTime",
         "chat.scheduled.delete",
         "chat.scheduled.already",
+        "chat.attach.poll",
+        "chat.poll.createTitle",
+        "chat.poll.question",
+        "chat.poll.questionHint",
+        "chat.poll.options",
+        "chat.poll.optionHint",
+        "chat.poll.addOption",
+        "chat.poll.multi",
+        "chat.poll.anon",
+        "chat.poll.anonHint",
+        "chat.poll.send",
+        "chat.poll.kindPublic",
+        "chat.poll.kindAnon",
+        "chat.poll.noVotes",
+        "chat.poll.vote",
+        "chat.poll.retract",
+        "chat.poll.close",
+        "chat.poll.closeConfirm",
+        "chat.poll.closed",
+        "chat.poll.votersTitle",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
-    static let pluralKeys: [String] = ["groups.memberCount"]
+    static let pluralKeys: [String] = ["chat.poll.votes", "groups.memberCount"]
 
     /// Аудио: маршруты, устройства, ошибки звука.
     enum Audio {
@@ -963,6 +983,8 @@ enum L10n {
         static var attachOpenSettings: String { Localizer.string("chat.attach.openSettings") }
         /// Меню скрепки: фото и видео из галереи (en: «Photos and videos»)
         static var attachPhotos: String { Localizer.string("chat.attach.photos") }
+        /// Опросы в группах (C-0070) (en: «Poll»)
+        static var attachPoll: String { Localizer.string("chat.attach.poll") }
         /// Чат: вместо композера — контакт в блоке (en: «You blocked this contact. Unblock them in Info to write.»)
         static var composerBlocked: String { Localizer.string("chat.composer.blocked") }
         /// Чат: полоска над композером — изменение сообщения (en: «Editing message»)
@@ -1117,6 +1139,46 @@ enum L10n {
         static var pinnedTitle: String { Localizer.string("chat.pinned.title") }
         /// Чат: лист закреплённых — снять все закрепы чата (C-0056) (en: «Unpin all»)
         static var pinnedUnpinAll: String { Localizer.string("chat.pinned.unpinAll") }
+        /// Текст (en: «Add option»).
+        static var pollAddOption: String { Localizer.string("chat.poll.addOption") }
+        /// Текст (en: «Anonymous poll»).
+        static var pollAnon: String { Localizer.string("chat.poll.anon") }
+        /// Текст (en: «No one will see who voted for what»).
+        static var pollAnonHint: String { Localizer.string("chat.poll.anonHint") }
+        /// Текст (en: «Stop poll»).
+        static var pollClose: String { Localizer.string("chat.poll.close") }
+        /// Текст (en: «Stop the poll? No one will be able to vote anymore.»).
+        static var pollCloseConfirm: String { Localizer.string("chat.poll.closeConfirm") }
+        /// Текст (en: «Poll closed»).
+        static var pollClosed: String { Localizer.string("chat.poll.closed") }
+        /// Текст (en: «New poll»).
+        static var pollCreateTitle: String { Localizer.string("chat.poll.createTitle") }
+        /// Текст (en: «Anonymous poll»).
+        static var pollKindAnon: String { Localizer.string("chat.poll.kindAnon") }
+        /// Текст (en: «Poll»).
+        static var pollKindPublic: String { Localizer.string("chat.poll.kindPublic") }
+        /// Текст (en: «Multiple answers»).
+        static var pollMulti: String { Localizer.string("chat.poll.multi") }
+        /// Текст (en: «No votes yet»).
+        static var pollNoVotes: String { Localizer.string("chat.poll.noVotes") }
+        /// Текст (en: «Option %lld»).
+        static func pollOptionHint(_ arg1: Int) -> String { Localizer.format("chat.poll.optionHint", arg1) }
+        /// Текст (en: «Options»).
+        static var pollOptions: String { Localizer.string("chat.poll.options") }
+        /// Текст (en: «Question»).
+        static var pollQuestion: String { Localizer.string("chat.poll.question") }
+        /// Текст (en: «Ask a question»).
+        static var pollQuestionHint: String { Localizer.string("chat.poll.questionHint") }
+        /// Текст (en: «Retract vote»).
+        static var pollRetract: String { Localizer.string("chat.poll.retract") }
+        /// Текст (en: «Create poll»).
+        static var pollSend: String { Localizer.string("chat.poll.send") }
+        /// Текст (en: «Vote»).
+        static var pollVote: String { Localizer.string("chat.poll.vote") }
+        /// Текст (en: «Votes»).
+        static var pollVotersTitle: String { Localizer.string("chat.poll.votersTitle") }
+        /// Множественное число (Localizable.stringsdict).
+        static func pollVotes(_ count: Int) -> String { Localizer.plural("chat.poll.votes", count) }
         /// Текст (en: «Draft: %@»).
         static func previewDraft(_ arg1: String) -> String { Localizer.format("chat.preview.draft", arg1) }
         /// Список чатов: превью своего сообщения; аргумент — начало текста (en: «You: %@»)

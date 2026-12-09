@@ -4,9 +4,10 @@
  *
  * Что делает: нижняя часть чата: круг предпросмотра записи видеокружка (C-0054), уведомление над полем (с кнопкой
  * «Открыть настройки» или «Баланс»), плашка превью ссылки, подсказки «@» в группе, поле ввода кита со скрепкой и
- * записью голосового или кружка, плашка «Запланировано: N» (C-0069); у недоступного собеседника вместо поля — причина.
+ * записью голосового или кружка, плашка «Запланировано: N» (C-0069); в группе в меню скрепки есть «Опрос» (C-0070);
+ * у недоступного собеседника вместо поля — причина.
  * Зачем: собирает поле из кита по ChatUiState; разрешения на микрофон и камеру проверяет здесь, а решает ViewModel.
- * Связи: ChatUiState, ChatComposerActions, ThumbnailDecoder; кит — InlyComposer, InlyVoiceControl,
+ * Связи: ChatUiState, ChatComposerActions, ChatPolls.Intents, ThumbnailDecoder; кит — InlyComposer, InlyVoiceControl,
  * InlyVideoNoteRecorderView, InlyInlineBanner, InlyCard, InlyProgressIndicator, InlyIconButton.
  */
 
@@ -57,6 +58,7 @@ import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.chat.ChatPolls
 import chat.inly.messenger.features.communication.chat.ChatUiState
 import chat.inly.messenger.features.communication.chat.model.ChatNotice
 import chat.inly.messenger.features.communication.presentation.initialsOf
@@ -64,13 +66,19 @@ import chat.inly.messenger.features.communication.preview.ChatPreviewData
 import chat.inly.messenger.services.messages.videonote.AndroidVideoNoteHost
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Нижняя часть чата по состоянию [state]; действия уходят в [actions]. */
+/** Нижняя часть чата по состоянию [state]; действия уходят в [actions], опросы — в [polls] (C-0070). */
 @Composable
-internal fun ChatComposerView(state: ChatUiState, actions: ChatComposerActions, modifier: Modifier = Modifier) {
+internal fun ChatComposerView(
+    state: ChatUiState,
+    actions: ChatComposerActions,
+    modifier: Modifier = Modifier,
+    polls: ChatPolls.Intents = ChatPolls.Intents(),
+) {
     Column(modifier = modifier.fillMaxWidth()) {
         // Круг записи кружка: над всем остальным, по центру.
         state.videoNote?.let { note -> VideoNotePreview(note, actions) }
@@ -82,7 +90,7 @@ internal fun ChatComposerView(state: ChatUiState, actions: ChatComposerActions, 
             }
             state.linkPreviewBar?.let { bar -> LinkPreviewBar(bar, actions) }
             MentionSuggestions(state.composer.mentions, actions)
-            Composer(state, actions)
+            Composer(state, actions, polls)
         } else {
             state.writeBlocked?.let { reason ->
                 InlyHintText(text = reason.resolve(), modifier = Modifier.padding(InlySpacing.l))
@@ -237,7 +245,7 @@ private fun NoticeBanner(notice: ChatNotice, actions: ChatComposerActions) {
 
 /** Поле ввода кита со скрепкой и записью голосового или кружка. */
 @Composable
-private fun Composer(state: ChatUiState, actions: ChatComposerActions) {
+private fun Composer(state: ChatUiState, actions: ChatComposerActions, polls: ChatPolls.Intents) {
     // Состояние композера: текст, ответ, вложения и кнопка записи.
     val composer = state.composer
     InlyComposer(
@@ -253,12 +261,7 @@ private fun Composer(state: ChatUiState, actions: ChatComposerActions) {
         onCancelAccessory = actions.onCancelAccessory,
         attachLabel = if (composer.canAttach) stringResource(R.string.chat_attach_menu) else null,
         attachMenu = if (composer.canAttach) {
-            persistentListOf(
-                InlyMenuItem(stringResource(R.string.chat_attach_photos), actions.onGallery),
-                InlyMenuItem(stringResource(R.string.chat_attach_camera), actions.onCamera),
-                InlyMenuItem(stringResource(R.string.chat_attach_videoAndroid), actions.onVideo),
-                InlyMenuItem(stringResource(R.string.chat_attach_document), actions.onDocument),
-            )
+            attachItems(actions = actions, polls = polls, canPoll = state.pollAvailable)
         } else {
             persistentListOf()
         },
@@ -266,6 +269,26 @@ private fun Composer(state: ChatUiState, actions: ChatComposerActions) {
         // Правка уходит сразу: «Отправить позже» ей не предлагается (C-0069).
         onSendLongPress = if (composer.editing) null else actions.onSendLater,
     )
+}
+
+/**
+ * Пункты меню скрепки: фото, камера, видео, документ и, в группе, опрос — личные чаты опросов не знают (ADR-077 п.1).
+ */
+@Composable
+private fun attachItems(
+    actions: ChatComposerActions,
+    polls: ChatPolls.Intents,
+    canPoll: Boolean,
+): ImmutableList<InlyMenuItem> {
+    // Обычные вложения.
+    val items = mutableListOf(
+        InlyMenuItem(stringResource(R.string.chat_attach_photos), actions.onGallery),
+        InlyMenuItem(stringResource(R.string.chat_attach_camera), actions.onCamera),
+        InlyMenuItem(stringResource(R.string.chat_attach_videoAndroid), actions.onVideo),
+        InlyMenuItem(stringResource(R.string.chat_attach_document), actions.onDocument),
+    )
+    if (canPoll) items += InlyMenuItem(stringResource(R.string.chat_attach_poll), polls.create)
+    return items.toImmutableList()
 }
 
 /** Кнопка записи: голосовое или кружок (C-0054); разрешения на микрофон и камеру проверяются в момент касания. */

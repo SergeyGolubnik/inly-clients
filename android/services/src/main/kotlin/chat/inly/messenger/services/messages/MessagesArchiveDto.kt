@@ -17,6 +17,7 @@ import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.e2e.LinkPreviewDto
 import chat.inly.messenger.services.e2e.MentionDto
+import chat.inly.messenger.services.e2e.StoredPollDto
 import kotlinx.serialization.Serializable
 
 /**
@@ -121,6 +122,7 @@ internal data class StoredAttachment(
  * @property expiresAt когда исчезает, секунды Unix.
  * @property disappearSet сервисная строка таймера: новый срок.
  * @property deliverAt отложенное своё (C-0069): время доставки.
+ * @property poll опрос группы с голосами (C-0070).
  */
 @Serializable
 internal data class StoredMessage(
@@ -155,6 +157,7 @@ internal data class StoredMessage(
     val expiresAt: Long? = null,
     val disappearSet: Int? = null,
     val deliverAt: Long? = null,
+    val poll: StoredPollDto? = null,
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -190,6 +193,7 @@ internal data class StoredMessage(
         expiresAt = expiresAt,
         disappearSet = disappearSet,
         deliverAt = deliverAt,
+        poll = poll?.model(),
     )
 
     /** Запись сообщения из модели. */
@@ -234,6 +238,7 @@ internal data class StoredMessage(
             expiresAt = model.expiresAt,
             disappearSet = model.disappearSet,
             deliverAt = model.deliverAt,
+            poll = model.poll?.let(StoredPollDto::of),
         )
     }
 }

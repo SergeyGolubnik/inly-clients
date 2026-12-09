@@ -41,6 +41,9 @@ import chat.inly.messenger.features.communication.chat.views.ChatForwardSheet
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderActions
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderView
 import chat.inly.messenger.features.communication.chat.views.ChatMessageActions
+import chat.inly.messenger.features.communication.chat.views.ChatPollCloseSheet
+import chat.inly.messenger.features.communication.chat.views.ChatPollSheet
+import chat.inly.messenger.features.communication.chat.views.ChatPollVotersSheet
 import chat.inly.messenger.features.communication.chat.views.ChatReportSheet
 import chat.inly.messenger.features.communication.chat.views.ChatRequestEffect
 import chat.inly.messenger.features.communication.chat.views.ChatRequestResults
@@ -114,6 +117,7 @@ public fun ChatScreen(
         composer = composer,
         sheets = remember(viewModel) { ChatSheetActions.of(viewModel) },
         results = remember(viewModel) { ChatRequestResults.of(viewModel) },
+        polls = remember(viewModel) { viewModel.polls.intents() },
         onScrollHandled = viewModel.search::onScrollHandled,
         modifier = modifier,
     )
@@ -130,6 +134,7 @@ internal fun ChatContent(
     results: ChatRequestResults,
     onScrollHandled: () -> Unit,
     modifier: Modifier = Modifier,
+    polls: ChatPolls.Intents = ChatPolls.Intents(),
 ) {
     Column(
         modifier = modifier
@@ -144,11 +149,19 @@ internal fun ChatContent(
             fileOf = results.fileOf,
             onScrollHandled = onScrollHandled,
             modifier = Modifier.weight(1f),
+            polls = polls,
         )
         // Композера нет: меня удалили из группы, история только для чтения.
-        if (!state.hidesComposer) ChatComposerView(state = state, actions = composer)
+        if (!state.hidesComposer) ChatComposerView(state = state, actions = composer, polls = polls)
     }
-    ChatOverlays(state = state, sheets = sheets, results = results, header = header, composer = composer)
+    ChatOverlays(
+        state = state,
+        sheets = sheets,
+        results = results,
+        header = header,
+        composer = composer,
+        polls = polls,
+    )
 }
 
 /** Окна поверх чата: листы, просмотр и обработка просьб к системе. */
@@ -159,6 +172,7 @@ private fun ChatOverlays(
     results: ChatRequestResults,
     header: ChatHeaderActions,
     composer: ChatComposerActions,
+    polls: ChatPolls.Intents,
 ) {
     state.pending?.let { ChatSendSheet(pending = it, actions = sheets) }
     state.forward?.let { ChatForwardSheet(forward = it, actions = sheets) }
@@ -177,6 +191,12 @@ private fun ChatOverlays(
     }
     if (state.scheduleSheet) {
         ChatScheduleSheet(onPick = composer.onSchedulePick, onDismiss = composer.onScheduleDismiss)
+    }
+    // Опросы (C-0070): лист создания, список проголосовавших и подтверждение закрытия.
+    if (state.pollSheet) ChatPollSheet(onSend = polls.send, onDismiss = polls.dismissSheet)
+    state.pollVoters?.let { voters -> ChatPollVotersSheet(voters = voters, onDismiss = polls.dismissVoters) }
+    if (state.pollCloseConfirm != null) {
+        ChatPollCloseSheet(onConfirm = polls.confirmClose, onDismiss = polls.dismissClose)
     }
     state.viewer?.let { ChatViewerHost(viewer = it, fileOf = results.fileOf, onClose = sheets.onCloseViewer) }
     ChatRequestEffect(request = state.request, results = results)

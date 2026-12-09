@@ -19,6 +19,8 @@ package chat.inly.messenger.features.communication.chat.presentation
  * @property canRetry можно повторить отправку.
  * @property canReact можно поставить реакцию, переслать и закрепить.
  * @property canReport можно пожаловаться: чужое сообщение группы.
+ * @property canClosePoll можно закрыть свой опрос (C-0070).
+ * @property canRetractPoll можно отменить свой голос в открытом опросе (C-0070).
  */
 internal class RowRules(
     val canReply: Boolean = false,
@@ -27,4 +29,6 @@ internal class RowRules(
     val canRetry: Boolean = false,
     val canReact: Boolean = false,
     val canReport: Boolean = false,
+    val canClosePoll: Boolean = false,
+    val canRetractPoll: Boolean = false,
 )

@@ -150,6 +150,48 @@ final class GroupSealedTests: XCTestCase {
         XCTAssertEqual(atBob.mentions, [ChatMention(memberID: bobM, offset: 0, length: 5)])
     }
 
+    /// Опрос (C-0070): `poll` в содержимом; голос и закрытие — сервисные `silent`, у получателя мимо ленты.
+    func testPollAndVotesTravelInsideEnvelope() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        let bob = Member(server, "bob")
+        bob.contacts = ["c-alice": "alice"]
+        for m in [alice, bob] { _ = await m.engine.ready() }
+        let aliceGroups = Groups()
+        aliceGroups.view = view(aliceM, [bobM: "c-bob"])
+        let aliceServer = FakeMessagesBackend()
+        let sealed = SealedMessagesBackend(inner: aliceServer, engine: alice.engine, secure: E2eEngineTests.Memory())
+        sealed.groups = GroupsService(backend: aliceGroups, engine: alice.engine, fileURL: nil)
+        let chat = GroupChat.key(group)
+        var poll = OutgoingMessage(clientID: "k1", contactID: chat, text: "📊 Куда?")
+        poll.poll = ChatPoll(question: "Куда?", options: ["Море", "Горы"], multi: true, anon: true)
+        _ = try await sealed.send(poll)
+        var vote = OutgoingMessage(clientID: "k2", contactID: chat, text: "")
+        vote.pollID = "P1"
+        vote.choices = [0, 1]
+        _ = try await sealed.send(vote)
+        var close = OutgoingMessage(clientID: "k3", contactID: chat, text: "")
+        close.pollID = "p1"
+        _ = try await sealed.send(close)
+        XCTAssertEqual(aliceServer.sent.map { $0.body["silent"] as? Bool }, [nil, true, true])
+        let toBob = try aliceServer.sent.map { m in try XCTUnwrap(m.envelopes?.first { $0.memberID == bobM }) }
+
+        let bobGroups = Groups()
+        bobGroups.view = view(bobM, [aliceM: "c-alice"])
+        let directory = GroupsService(backend: bobGroups, engine: bob.engine, fileURL: nil)
+        var got: [MessageFeedItem] = []
+        for (i, envelope) in toBob.enumerated() {
+            got.append(try await opened(try item("m\(i)", sender: aliceM, envelope), bob.engine, directory))
+        }
+        XCTAssertEqual(got[0].poll, ChatPoll(question: "Куда?", options: ["Море", "Горы"], multi: true, anon: true))
+        XCTAssertEqual(got[0].text, "📊 Куда?")
+        XCTAssertEqual(got[1].pollAction?.pollID, "p1")
+        XCTAssertEqual(got[1].pollAction?.ballot?.choices, [0, 1])
+        XCTAssertTrue(got[1].skipped)
+        XCTAssertEqual(got[2].pollAction, PollAction(pollID: "p1", memberID: aliceM, ballot: nil))
+    }
+
     /// Отправка группе: конверт каждому участнику; Боря и Вера читают, чужая группа — заглушка.
     func testGroupMessageSealedPerMemberAndOpenedWithName() async throws {
         let server = E2eEngineTests.KeyServer()

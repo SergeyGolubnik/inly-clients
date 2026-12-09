@@ -21,15 +21,18 @@ import kotlinx.coroutines.launch
  * @property sender отправка.
  * @property actions действия с сообщением.
  * @property transfers передача вложений.
+ * @property polls опросы групп (C-0070).
  */
 internal class BackendMessagesService(
     private val syncer: MessagesSyncer,
     private val sender: MessageSenderImpl,
     private val actions: MessageActionsImpl,
     private val transfers: AttachmentTransfersImpl,
+    private val polls: PollSenderImpl,
 ) : MessagesService,
     MessagesSession by syncer,
     MessageSender by sender,
+    PollSender by polls,
     MessageActions by actions,
     AttachmentTransfers by transfers {
     /** Сборка сервиса из зависимостей. */
@@ -63,6 +66,7 @@ internal class BackendMessagesService(
                 sender = sender,
                 actions = MessageActionsImpl(core),
                 transfers = transfers,
+                polls = PollSenderImpl(core, sender),
             )
         }
     }

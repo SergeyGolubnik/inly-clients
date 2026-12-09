@@ -74,6 +74,7 @@ internal class HttpMessagesBackend(
                 envelopes = message.envelopes,
                 mentions = message.mentionIds.takeIf { it.isNotEmpty() && GroupChat.isGroup(message.contactId) },
                 deliverAt = message.deliverAt,
+                silent = true.takeIf { message.silent },
             ),
         )
         return gateway.call(POST, BackendEndpoint.MESSAGES, body, SendResponseDto.serializer()).map { it.toSent() }

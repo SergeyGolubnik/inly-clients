@@ -4,11 +4,11 @@
  *
  * Что делает: рисует одно сообщение ленты: имя отправителя группы, пузырь кита с цитатой, вложением, статусом,
  * подсветкой упоминаний (C-0052), карточкой превью ссылки (C-0053) и реакцией, сводку реакций участников группы;
- * видеокружок (C-0054) — кругом без фона пузыря, со временем и галочками под ним; долгое касание открывает меню
- * с реакциями и действиями по правам сообщения.
+ * видеокружок (C-0054) — кругом без фона пузыря, со временем и галочками под ним; опрос (C-0070) — карточкой вместо
+ * текста; долгое касание открывает меню с реакциями и действиями по правам сообщения.
  * Зачем: строка сообщения знает только свои данные и набор действий; лента и ViewModel ей не нужны.
- * Связи: ChatMessageRow, ChatMessageActions, ThumbnailDecoder; кит — InlyMessageBubble, InlyVideoNoteBubble,
- * InlyMessageMenu.
+ * Связи: ChatMessageRow, ChatMessageActions, ChatPolls.Intents, ChatPollCard, ThumbnailDecoder; кит —
+ * InlyMessageBubble, InlyVideoNoteBubble, InlyMessageMenu.
  */
 
 package chat.inly.messenger.features.communication.chat.views
@@ -70,6 +70,7 @@ import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTone
+import chat.inly.messenger.features.communication.chat.ChatPolls
 import chat.inly.messenger.features.communication.chat.model.ChatAttachmentUi
 import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
 import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
@@ -92,6 +93,7 @@ import java.io.File
  * @param playback проигрывание голосовых: у какого сообщения играет и с какой скоростью.
  * @param fileOf файл вложения по имени в папке вложений.
  * @param actions действия над сообщением.
+ * @param polls действия опроса: голос, отмена голоса, закрытие, список проголосовавших (C-0070).
  */
 @Composable
 internal fun ChatBubbleItem(
@@ -100,12 +102,10 @@ internal fun ChatBubbleItem(
     fileOf: (String) -> File?,
     actions: ChatMessageActions,
     modifier: Modifier = Modifier,
+    polls: ChatPolls.Intents = ChatPolls.Intents(),
 ) {
     // Меню открыто.
     var menuOpen by remember { mutableStateOf(false) }
-    // Текст пузыря и его упоминания: в группе «@Имя» подсвечивается (C-0052).
-    val text = row.text.resolve()
-    val annotated = if (row.mentions.isEmpty()) null else mentionText(text, row.mentions, row.mentionsMe, row.isMine)
     Box(modifier = modifier) {
         // Своё — у правого края, чужое — у левого: туда же ложатся имя отправителя и сводка реакций.
         Column(horizontalAlignment = if (row.isMine) Alignment.End else Alignment.Start) {
@@ -122,30 +122,13 @@ internal fun ChatBubbleItem(
                     onLongClick = { menuOpen = true },
                 )
             } else {
-                InlyMessageBubble(
-                    text = text,
-                    meta = row.meta.resolve(),
-                    isMine = row.isMine,
-                    showsTail = row.showsTail,
-                    status = row.status,
-                    statusLabel = row.statusLabel?.resolve(),
-                    header = row.header?.resolve(),
-                    quoteTitle = row.quoteTitle?.resolve(),
-                    quoteText = row.quoteText?.resolve(),
-                    onQuoteClick = if (row.replyToId != null) ({ actions.onQuote(row) }) else null,
-                    reaction = row.reaction,
-                    footnote = row.footnote?.resolve(),
-                    footnoteIsError = row.footnoteIsError,
-                    onFootnoteClick = if (row.canRetry) ({ actions.onRetry(row) }) else null,
-                    highlighted = row.highlighted,
-                    attachment = row.attachment?.let { rememberAttachmentModel(row, it, playback, fileOf) },
-                    onAttachmentClick = { actions.onAttachment(row) },
-                    onVoicePlay = { actions.onAttachment(row) },
-                    onVoiceSpeed = actions.onVoiceSpeed,
-                    markdown = row.rendersMarkdown,
+                MessageBubble(
+                    row = row,
+                    playback = playback,
+                    fileOf = fileOf,
+                    actions = actions,
+                    polls = polls,
                     onLongClick = { menuOpen = true },
-                    annotatedText = annotated,
-                    linkPreview = { LinkPreviewSlot(row, fileOf) },
                 )
             }
             if (row.reactions.isNotEmpty()) ReactionChips(row.reactions)
@@ -159,9 +142,62 @@ internal fun ChatBubbleItem(
                 menuOpen = false
                 actions.onReact(row, emoji)
             },
-            items = rowMenu(row, actions) { menuOpen = false },
+            items = rowMenu(row, actions, polls) { menuOpen = false },
         )
     }
+}
+
+/**
+ * Пузырь кита: текст или карточка опроса, вложение, цитата, подпись ошибки и превью ссылки; долгое касание открывает
+ * меню ([onLongClick]).
+ */
+@Composable
+private fun MessageBubble(
+    row: ChatMessageRow,
+    playback: VoicePlayback,
+    fileOf: (String) -> File?,
+    actions: ChatMessageActions,
+    polls: ChatPolls.Intents,
+    onLongClick: () -> Unit,
+) {
+    // Опрос строки: вместо текста пузыря рисуется карточка (C-0070).
+    val poll = row.poll
+    // Текст пузыря: у опроса его нет, карточка рисуется на месте превью ссылки.
+    val text = if (poll == null) row.text.resolve() else ""
+    // Упоминания «@Имя»: в группе подсвечиваются (C-0052); у опроса текста нет.
+    val annotated = if (row.mentions.isEmpty() || poll != null) {
+        null
+    } else {
+        mentionText(text, row.mentions, row.mentionsMe, row.isMine)
+    }
+    InlyMessageBubble(
+        text = text,
+        meta = row.meta.resolve(),
+        isMine = row.isMine,
+        showsTail = row.showsTail,
+        status = row.status,
+        statusLabel = row.statusLabel?.resolve(),
+        header = row.header?.resolve(),
+        quoteTitle = row.quoteTitle?.resolve(),
+        quoteText = row.quoteText?.resolve(),
+        onQuoteClick = if (row.replyToId != null) ({ actions.onQuote(row) }) else null,
+        reaction = row.reaction,
+        footnote = row.footnote?.resolve(),
+        footnoteIsError = row.footnoteIsError,
+        onFootnoteClick = if (row.canRetry) ({ actions.onRetry(row) }) else null,
+        highlighted = row.highlighted,
+        attachment = row.attachment?.let { rememberAttachmentModel(row, it, playback, fileOf) },
+        onAttachmentClick = { actions.onAttachment(row) },
+        onVoicePlay = { actions.onAttachment(row) },
+        onVoiceSpeed = actions.onVoiceSpeed,
+        markdown = row.rendersMarkdown,
+        onLongClick = onLongClick,
+        annotatedText = annotated,
+        linkPreview = {
+            // Опрос — карточкой вместо текста (C-0070), иначе — превью ссылки (C-0053).
+            if (poll == null) LinkPreviewSlot(row, fileOf) else ChatPollCard(row, polls)
+        },
+    )
 }
 
 /**
@@ -403,6 +439,7 @@ private fun LinkPreviewSlot(row: ChatMessageRow, fileOf: (String) -> File?) {
 private fun rowMenu(
     row: ChatMessageRow,
     actions: ChatMessageActions,
+    polls: ChatPolls.Intents,
     close: () -> Unit,
 ): ImmutableList<InlyMenuItem> {
     // Подписи пунктов.
@@ -416,6 +453,9 @@ private fun rowMenu(
     val readAloud = stringResource(
         if (row.isReadingAloud) R.string.chat_menu_stopReading else R.string.chat_menu_readAloud,
     )
+    // Подписи пунктов опроса: свой открытый закрывают, свой голос отзывают (C-0070).
+    val closePoll = stringResource(R.string.chat_poll_close)
+    val retractPoll = stringResource(R.string.chat_poll_retract)
     val delete = stringResource(R.string.chat_menu_delete)
     val report = stringResource(R.string.chat_menu_report)
     // Пункты по правам: лямбда сначала закрывает меню.
@@ -436,6 +476,8 @@ private fun rowMenu(
     add(!row.isDeleted && row.canForward, forward) { actions.onForward(row) }
     add(!row.isDeleted && row.canPin, pin) { actions.onTogglePin(row) }
     add(row.canRetry, retry) { actions.onRetry(row) }
+    add(row.canClosePoll, closePoll) { polls.close(row) }
+    add(row.canRetractPoll, retractPoll) { polls.retract(row) }
     add(row.canReport, report) { actions.onReport(row) }
     add(true, delete) { actions.onDelete(row) }
     return items.toImmutableList()

@@ -4753,6 +4753,10 @@ components:
           maxItems: 50
           uniqueItems: true
           items: {type: string, format: uuid}
+        silent:
+          type: boolean
+          description: 'Группа (C-0070, ADR-077): тихое сервисное сообщение (голос, закрытие опроса) — участникам sync, без пуша; не хранится.
+            Вместе с deliver_at — 400 bad_request'
         deliver_at:
           type: integer
           format: int64

@@ -265,6 +265,17 @@ final class ContactChatViewModel {
     /// Дальше этого сервер отложенное не принимает (30 дней, ADR-076 п.1).
     static let scheduleAheadLimit: TimeInterval = 30 * 24 * 60 * 60
 
+    // MARK: - Опросы (C-0070)
+
+    /// Лист «Новый опрос» открыт (пункт «Опрос» в меню скрепки группы).
+    var pollSheetShown = false
+
+    /// Голоса опроса для листа «Голоса»; nil — листа нет.
+    var pollVoters: ChatPollVoters?
+
+    /// Опрос, который спрашиваем закрыть (подтверждение необратимо); nil — вопроса нет.
+    var pollCloseID: String?
+
     /// Контакт (после удаления — `nil`: экран закрывается).
     var contact: ContactRecord? { service.contact(id: contactID) }
 

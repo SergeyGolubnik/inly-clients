@@ -292,6 +292,11 @@ extension ContactChatViewModel {
         case .openAttachment: await openAttachment(row)
         case .playVoice: playVoice(row)
         case .voiceSpeed: media?.player.cycleRate()
+        // Опрос (C-0070): голос, отмена голоса, закрытие своего и список проголосовавших.
+        case .votePoll(let choices): await votePoll(messageID: row.id, choices: choices)
+        case .retractVote: await retractVote(messageID: row.id)
+        case .closePoll: askClosePoll(messageID: row.id)
+        case .showPollVoters: showVoters(messageID: row.id)
         }
     }
 }

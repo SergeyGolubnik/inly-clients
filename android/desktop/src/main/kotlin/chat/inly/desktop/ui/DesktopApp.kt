@@ -187,6 +187,8 @@ fun DesktopApp(
                     onUnpinAll = state::unpinAll,
                     onSendScheduledNow = state::sendScheduledNow,
                     onDeleteScheduled = state::deleteScheduled,
+                    onPollVote = state::votePoll,
+                    onPollClose = state::closePoll,
                     focusMessageId = focusMessage,
                     onFocusHandled = { state.focusMessage.value = null },
                     mentionCandidates = state::mentionCandidates,

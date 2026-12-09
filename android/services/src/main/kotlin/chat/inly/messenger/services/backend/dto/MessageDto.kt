@@ -208,6 +208,7 @@ internal data class SendRequestDto(
     @SerialName("group_id") val groupId: String? = null,
     val mentions: List<String>? = null,
     @SerialName("deliver_at") val deliverAt: Long? = null,
+    val silent: Boolean? = null,
 )
 
 /**

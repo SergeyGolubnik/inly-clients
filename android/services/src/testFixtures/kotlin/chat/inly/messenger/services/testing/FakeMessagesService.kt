@@ -204,6 +204,36 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         return actionFailure
     }
 
+    /** Опрос (C-0070): `"sendPoll:<чат>:<вопрос>:<варианты через |>:<multi>:<anon>"`. */
+    override suspend fun sendPoll(
+        question: String,
+        options: List<String>,
+        multi: Boolean,
+        anon: Boolean,
+        contactId: String,
+        deliverAt: Long?,
+    ): MessageFailure? {
+        calls += "sendPoll:$contactId:$question:${options.joinToString("|")}:$multi:$anon"
+        return sendFailure
+    }
+
+    /** Голос (C-0070): `"vote:<опрос>:<номера через ,>"`. */
+    override suspend fun vote(
+        contactId: String,
+        pollId: String,
+        choices: List<Int>,
+        myMemberId: String,
+    ): MessageFailure? {
+        calls += "vote:$pollId:${choices.joinToString(",")}"
+        return actionFailure
+    }
+
+    /** Закрытие опроса (C-0070): `"closePoll:<опрос>"`. */
+    override suspend fun closePoll(contactId: String, pollId: String, myMemberId: String): MessageFailure? {
+        calls += "closePoll:$pollId"
+        return actionFailure
+    }
+
     /** Повтор. */
     override suspend fun retry(messageId: String, contactId: String): MessageFailure? {
         calls += "retry:$messageId"

@@ -167,6 +167,23 @@ class DesktopStringsTest {
         }
     }
 
+    /** Опрос (C-0070): «N голосов» — формы языка, ноль — «Пока никто не голосовал»; подпись закрытого. */
+    @Test
+    fun pollVotesUseLanguageForms() {
+        withLanguage("ru", region = null) {
+            assertEquals("Пока никто не голосовал", DesktopStrings.pollVotes(0))
+            assertEquals("1 голос", DesktopStrings.pollVotes(1))
+            assertEquals("3 голоса", DesktopStrings.pollVotes(3))
+            assertEquals("12 голосов", DesktopStrings.pollVotes(12))
+            assertEquals("Анонимный опрос · Опрос закрыт", DesktopStrings.pollKind(anon = true, closed = true))
+        }
+        withLanguage("en", region = null) {
+            assertEquals("1 vote", DesktopStrings.pollVotes(1))
+            assertEquals("Poll", DesktopStrings.pollKind(anon = false, closed = false))
+            assertEquals("Poll · Multiple answers", DesktopStrings.pollKind(anon = false, closed = false, multi = true))
+        }
+    }
+
     @Test
     fun englishIsSentenceCase() {
         for ((key, value) in texts("en")) {

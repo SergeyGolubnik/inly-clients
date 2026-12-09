@@ -695,4 +695,24 @@
     <string name="chat_disappear_onUnknown">Исчезающие сообщения: %1$s</string>
     <string name="chat_disappear_offUnknown">Исчезающие сообщения выключены</string>
     <string name="chat_message_vanished">Сообщение исчезло</string>
+    <string name="chat_attach_poll">Опрос</string>
+    <string name="chat_poll_create_title">Новый опрос</string>
+    <string name="chat_poll_question">Вопрос</string>
+    <string name="chat_poll_question_hint">Задай вопрос</string>
+    <string name="chat_poll_options">Варианты</string>
+    <string name="chat_poll_option_hint">Вариант %1$d</string>
+    <string name="chat_poll_add_option">Добавить вариант</string>
+    <string name="chat_poll_multi">Несколько ответов</string>
+    <string name="chat_poll_anon">Анонимный опрос</string>
+    <string name="chat_poll_anon_hint">Никто не увидит, кто как голосовал</string>
+    <string name="chat_poll_send">Создать опрос</string>
+    <string name="chat_poll_kind_public">Опрос</string>
+    <string name="chat_poll_kind_anon">Анонимный опрос</string>
+    <string name="chat_poll_no_votes">Пока никто не голосовал</string>
+    <string name="chat_poll_vote">Голосовать</string>
+    <string name="chat_poll_retract">Отменить голос</string>
+    <string name="chat_poll_close">Закрыть опрос</string>
+    <string name="chat_poll_close_confirm">Закрыть опрос? Голосовать больше будет нельзя.</string>
+    <string name="chat_poll_closed">Опрос закрыт</string>
+    <string name="chat_poll_voters_title">Голоса</string>
 </resources>

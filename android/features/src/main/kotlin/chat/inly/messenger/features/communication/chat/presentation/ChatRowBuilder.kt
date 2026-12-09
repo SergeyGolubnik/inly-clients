@@ -4,10 +4,12 @@
  *
  * Что делает: превращает сообщение в строку ленты: текст, время и «изменено», галочки, «Переслано», имя отправителя
  * группы, цитата ответа, реакции, подпись ошибки, вложение, упоминания участников и правила «что можно»; у исчезающего
- * (C-0068) — значок таймера у времени и цитата «Сообщение исчезло» на исчезнувший ответ.
+ * (C-0068) — значок таймера у времени и цитата «Сообщение исчезло» на исчезнувший ответ; у опроса (C-0070) — карточка
+ * с вариантами, долями и правами закрыть опрос или отменить голос.
  * Зачем: форматирование и правила — не в экране (ADR-0009 iOS), проверяются тестом; те же правила, что у iOS
  * (`ChatMessageRow.init`).
- * Связи: ChatMessage (:models), ChatMessageRow, ChatFormat, ChatFailureDisplay; пользуется ChatTimelineBuilder.
+ * Связи: ChatMessage (:models), ChatPollUi, ChatMessageRow, ChatFormat, ChatFailureDisplay; строку строит
+ * ChatTimelineBuilder.
  */
 
 package chat.inly.messenger.features.communication.chat.presentation
@@ -16,6 +18,7 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.designsystem.components.communication.InlyMessageStatus
 import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
+import chat.inly.messenger.features.communication.chat.model.ChatPollUi
 import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
@@ -24,6 +27,7 @@ import chat.inly.messenger.services.messages.MessageFailure
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlin.math.roundToInt
 
 /** Начало текста для цитаты и превью: одна строка, не длиннее [MessagesTuning.QUOTE_LENGTH]. */
 internal fun snippet(text: String): String {
@@ -55,7 +59,7 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         footnote = footnote(MessageFailure.fromCode(failureCode), context.maxFileBytes),
         footnoteIsError = outgoing && delivery == MessageDelivery.FAILED,
         isDeleted = deleted,
-        copyText = if (deleted) null else shown,
+        copyText = if (deleted || poll != null) null else shown,
         attachment = picture.takeUnless { attachmentIsLinkImage },
         canReply = rules.canReply,
         canEdit = rules.canEdit,
@@ -74,6 +78,11 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         mentionsMe = mentions(context.myMemberId),
         linkPreview = linkCard(),
         linkImage = picture.takeIf { attachmentIsLinkImage },
+        poll = pollCard(context),
+        canClosePoll = rules.canClosePoll,
+        canRetractPoll = rules.canRetractPoll,
+        // Опрос не пересылается: пересылка потеряла бы голоса (ADR-077 п.7).
+        canForward = poll == null,
     )
 }
 
@@ -93,6 +102,46 @@ private fun ChatMessage.linkCard(): ChatMessageRow.ChatLinkPreviewUi? {
 /** Хост ссылки [url] без схемы, пути и запроса: «example.org» (карточка и плашка превью, C-0053). */
 internal fun hostOf(url: String): String =
     url.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
+
+/**
+ * Карточка опроса (C-0070): доли считаются от числа проголосовавших, итог показывается после своего голоса, после
+ * закрытия и автору — всегда (ADR-077 п.5). Удалённого и отложенного опроса карточки нет, голосовать в них нельзя.
+ */
+private fun ChatMessage.pollCard(context: RowContext): ChatPollUi? {
+    // Удалённый опрос карточки не имеет: пузырь показывает «Сообщение удалено».
+    if (deleted) return null
+    // Опрос сообщения; сообщение без опроса — карточки нет.
+    val source = poll ?: return null
+    // Число голосов за каждый вариант и сколько участников проголосовало.
+    val counts = source.counts
+    val voters = source.voters
+    // Мой выбор: свои варианты отмечены в карточке.
+    val mine = source.choicesOf(context.myMemberId).toSet()
+    return ChatPollUi(
+        question = source.question,
+        options = source.options.mapIndexed { index, text ->
+            ChatPollUi.Option(
+                text = text,
+                count = counts[index],
+                percent = percentOf(counts[index], voters),
+                mine = index in mine,
+            )
+        }.toImmutableList(),
+        multi = source.multi,
+        anon = source.anon,
+        closed = source.closed,
+        votersCount = voters,
+        showResults = source.showsResults(context.myMemberId, outgoing),
+        // Голосовать нельзя в закрытом, удалённом и ещё не доставленном (отложенном) опросе.
+        canVote = !source.closed && !deleted && deliverAt == null,
+        // Закрыть может только автор опроса (groups.md § «Опросы»).
+        canClose = outgoing && !source.closed,
+    )
+}
+
+/** Доля голосов [count] от [voters] целыми процентами; голосов нет — `0`. */
+private fun percentOf(count: Int, voters: Int): Int =
+    if (voters == 0) 0 else (count * PERCENT / voters.toFloat()).roundToInt()
 
 /** Сводка реакций группы: по эмодзи — сколько участников и моя ли; в личном чате пусто. */
 private fun ChatMessage.chips(context: RowContext): ImmutableList<ChatReactionChip> {
@@ -136,14 +185,26 @@ private fun ChatMessage.quoteOf(replied: ChatMessage?, context: RowContext): Row
 private fun ChatMessage.rules(context: RowContext): RowRules {
     // Принято сервером и не удалено.
     val sent = delivery == MessageDelivery.SENT && !deleted
+    // Права опроса: закрыть свой открытый, отозвать свой голос (C-0070).
+    val (canClosePoll, canRetractPoll) = pollRules(context, sent)
     return RowRules(
         canReply = sent,
-        canEdit = outgoing && sent && (text != null || attachment == null),
+        // Правка опроса не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7).
+        canEdit = outgoing && sent && poll == null && (text != null || attachment == null),
         canDeleteForEveryone = sent && (outgoing || context.isGroup && context.canManage),
         canRetry = outgoing && delivery == MessageDelivery.FAILED && MessageFailure.fromCode(failureCode).isRetryable,
         canReact = sent,
         canReport = !outgoing && sent && context.isGroup,
+        canClosePoll = canClosePoll,
+        canRetractPoll = canRetractPoll,
     )
+}
+
+/** Правила опроса: автор закрывает свой открытый, проголосовавший отзывает свой голос. */
+private fun ChatMessage.pollRules(context: RowContext, sent: Boolean): Pair<Boolean, Boolean> {
+    // Открытый опрос: закрытый голосов больше не принимает.
+    val active = poll?.takeIf { !it.closed } ?: return false to false
+    return (sent && outgoing) to (sent && active.choicesOf(context.myMemberId).isNotEmpty())
 }
 
 /** Цитата сообщения: начало текста, название вложения или «Сообщение удалено». */
@@ -189,3 +250,6 @@ private fun ChatMessage.pairReaction(context: RowContext): String? {
 
 /** Значок таймера перед временем исчезающего сообщения (C-0068): символ, а не строка интерфейса. */
 private const val TIMER_MARK = "⏱ "
+
+/** Процентов в целом: доля варианта опроса считается в процентах (C-0070). */
+private const val PERCENT = 100

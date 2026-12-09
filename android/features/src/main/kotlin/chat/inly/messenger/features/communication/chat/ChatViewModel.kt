@@ -86,6 +86,12 @@ public class ChatViewModel(
     /** Поиск, переходы и закрытие уведомлений. */
     public val search: ChatSearch = ChatSearch(ctx)
 
+    /** Листы опросов (C-0070): создание, список проголосовавших, подтверждение закрытия. */
+    private val pollState = MutableStateFlow(ChatUiState.Polls())
+
+    /** Опросы групп (C-0070): создать, проголосовать, отозвать голос, закрыть, список проголосовавших. */
+    public val polls: ChatPolls = ChatPolls(ctx, pollState)
+
     /** Построитель состояния. */
     private val builder = ChatStateBuilder(contactId, env)
 
@@ -151,6 +157,15 @@ public class ChatViewModel(
     /** Состояние чата. */
     public val uiState: StateFlow<ChatUiState> = inputsWithTimer
         .combine(disappearSheet) { (inputs, timer), open -> builder.build(inputs, timer, open) }
+        // Листы опросов и «в группе опрос можно создать» — поверх состояния (C-0070).
+        .combine(pollState) { state, pollSheets ->
+            state.copy(
+                pollSheet = pollSheets.sheet,
+                pollVoters = pollSheets.voters,
+                pollCloseConfirm = pollSheets.closeConfirm,
+                pollAvailable = groupId != null,
+            )
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     // Запись кружка дошла до предела записи: она уходит сама, один раз — дальше ChatVideoNote.onFinish держит

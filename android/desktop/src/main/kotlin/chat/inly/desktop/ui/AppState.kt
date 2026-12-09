@@ -517,6 +517,25 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         scope.launch { scheduledFailure(graph.chat.messages.deleteForEveryone(messageId, contactId)) }
     }
 
+    /** Голос в опросе [messageId] открытой группы (C-0070): номера вариантов, пусто — отозвать. */
+    fun votePoll(messageId: String, choices: List<Int>) {
+        val contactId = selected.value ?: return
+        val me = selectedGroup.value?.group?.myMemberId ?: return
+        scope.launch { pollFailure(graph.chat.messages.vote(contactId, messageId, choices, me)) }
+    }
+
+    /** Закрыть свой опрос [messageId] (C-0070): голоса больше не принимаются. */
+    fun closePoll(messageId: String) {
+        val contactId = selected.value ?: return
+        val me = selectedGroup.value?.group?.myMemberId ?: return
+        scope.launch { pollFailure(graph.chat.messages.closePoll(contactId, messageId, me)) }
+    }
+
+    /** Отказ голоса или закрытия: полоса «нет сети». */
+    private fun pollFailure(failure: MessageFailure?) {
+        if (failure != null) notify(DesktopStrings.offline)
+    }
+
     /** Отказ действия с отложенным: уже ушло — своя подпись, без сети — полоса «нет сети», прочее — тоже она. */
     private fun scheduledFailure(failure: MessageFailure?) {
         when (failure) {

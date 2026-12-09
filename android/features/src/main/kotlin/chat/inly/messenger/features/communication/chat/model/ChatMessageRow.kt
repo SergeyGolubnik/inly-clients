@@ -61,6 +61,9 @@ import kotlinx.collections.immutable.persistentListOf
  * @property mentionsMe в тексте упомянут я: отрезки подсвечиваются сильнее (C-0052).
  * @property linkPreview превью ссылки для карточки под текстом (C-0053); `null` — карточки нет.
  * @property linkImage картинка превью: вложение сообщения, нарисованное карточкой, а не фотографией (C-0053).
+ * @property poll опрос в пузыре (C-0070): вместо текста рисуется карточка; `null` — сообщение не опрос.
+ * @property canClosePoll можно закрыть опрос: свой и открытый (C-0070).
+ * @property canRetractPoll можно отменить свой голос: опрос открыт и я голосовал (C-0070).
  */
 @Immutable
 public data class ChatMessageRow(
@@ -102,6 +105,9 @@ public data class ChatMessageRow(
     val mentionsMe: Boolean = false,
     val linkPreview: ChatLinkPreviewUi? = null,
     val linkImage: ChatAttachmentUi? = null,
+    val poll: ChatPollUi? = null,
+    val canClosePoll: Boolean = false,
+    val canRetractPoll: Boolean = false,
 ) {
     /**
      * Карточка превью ссылки в пузыре (C-0053).

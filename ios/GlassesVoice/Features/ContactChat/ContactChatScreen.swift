@@ -87,6 +87,22 @@ struct ContactChatScreen: View {
                 ChatScheduleSheet { date in Task { await viewModel.schedulePick(date) } }
             }
             .sheet(isPresented: $viewModel.scheduledListSheet) { scheduledListSheet }
+            // Опросы группы (C-0070): лист «Новый опрос», лист «Голоса» и вопрос о закрытии опроса.
+            .sheet(isPresented: $viewModel.pollSheetShown) {
+                ChatPollSheet { question, options, multi, anon in
+                    Task { await viewModel.sendPoll(question: question, options: options, multi: multi, anon: anon) }
+                }
+            }
+            .sheet(item: $viewModel.pollVoters) { voters in
+                ChatPollVotersSheet(voters: voters)
+            }
+            .confirmationDialog(L10n.Chat.pollClose, isPresented: pollCloseShown, titleVisibility: .visible,
+                                presenting: viewModel.pollCloseID) { id in
+                Button(L10n.Chat.pollClose, role: .destructive) { Task { await viewModel.closePoll(messageID: id) } }
+                Button(L10n.Common.actionCancel, role: .cancel) { viewModel.cancelClosePoll() }
+            } message: { _ in
+                Text(L10n.Chat.pollCloseConfirm)
+            }
             .sheet(isPresented: $showsPinnedList) {
                 ChatPinnedListSheet(rows: viewModel.pinnedMessages, onSelect: { id in
                     viewModel.showMessage(id)
@@ -481,11 +497,21 @@ struct ContactChatScreen: View {
         }
     }
 
-    /// Меню «скрепки»: галерея, камера, документ (Ф9b).
+    /// Меню «скрепки»: галерея, камера, документ (Ф9b); в группе — ещё «Опрос» (C-0070).
     private var attachMenu: [InlyMenuItem] {
-        [InlyMenuItem(title: L10n.Chat.attachPhotos, symbol: InlySymbol.gallery, action: viewModel.chooseGallery),
-         InlyMenuItem(title: L10n.Chat.attachCamera, symbol: InlySymbol.camera, action: viewModel.chooseCamera),
-         InlyMenuItem(title: L10n.Chat.attachDocument, symbol: InlySymbol.document, action: viewModel.chooseDocument)]
+        var items = [InlyMenuItem(title: L10n.Chat.attachPhotos, symbol: InlySymbol.gallery, action: viewModel.chooseGallery),
+                     InlyMenuItem(title: L10n.Chat.attachCamera, symbol: InlySymbol.camera, action: viewModel.chooseCamera),
+                     InlyMenuItem(title: L10n.Chat.attachDocument, symbol: InlySymbol.document, action: viewModel.chooseDocument)]
+        // Опросы живут только в группах: личному чату они не нужны (ADR-077 п.1).
+        if viewModel.isGroup {
+            items.append(InlyMenuItem(title: L10n.Chat.attachPoll, symbol: InlySymbol.pinnedList, action: viewModel.openPollSheet))
+        }
+        return items
+    }
+
+    /// Вопрос «Закрыть опрос?» показан (закрытие необратимо, ADR-077 п.2).
+    private var pollCloseShown: Binding<Bool> {
+        Binding(get: { viewModel.pollCloseID != nil }, set: { shown in if !shown { viewModel.cancelClosePoll() } })
     }
 
     /// Вопрос «Удалить» показан.

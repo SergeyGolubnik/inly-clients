@@ -17,6 +17,7 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessagesTuning
+import chat.inly.messenger.models.messages.PollAction
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -103,16 +104,60 @@ internal class MessagesStore(
         val fresh = mutableListOf<ChatMessage>()
         synchronized(lock) {
             for ((contactId, group) in items.filter { it.contactId != null }.groupBy { it.contactId.orEmpty() }) {
+                // Голоса и закрытия опросов (C-0070) строк не дают — применяются к опросам после слияния.
+                val (votes, rest) = group.partition { it.pollAction != null }
+                votes.mapTo(dropped ?: mutableListOf(), MessageFeedItem::id)
                 val current = messages(contactId)
-                val (kept, gone) = group.partition { item -> current.any { it.isFor(item) } || !item.unwanted(now) }
+                val (kept, gone) = rest.partition { item -> current.any { it.isFor(item) } || !item.unwanted(now) }
                 gone.mapTo(dropped ?: mutableListOf(), MessageFeedItem::id)
-                put(contactId, mergeGroup(messages(contactId), kept, contactId, fresh, copies))
+                val merged = mergeGroup(messages(contactId), kept, contactId, fresh, copies)
+                put(contactId, withPolls(contactId, merged, votes.mapNotNull(MessageFeedItem::pollAction)))
             }
             cursor = maxOf(cursor, next)
         }
         scheduleSave()
         return fresh
     }
+
+    /** Свой голос или закрытие [action] (C-0070) — сразу в опрос чата [contactId], не дожидаясь ленты. */
+    fun applyPoll(contactId: String, action: PollAction) {
+        synchronized(lock) { put(contactId, withPolls(contactId, messages(contactId), listOf(action))) }
+        scheduleSave()
+    }
+
+    /** Голоса, пришедшие раньше своего опроса (не расшифрован, ещё не в ленте), по чатам; живут до перезапуска. */
+    private val waitingVotes = mutableMapOf<String, List<PollAction>>()
+
+    /**
+     * Список [list] чата [contactId] после голосов [actions] и ждавших своего опроса (groups.md § «Опросы»): голос —
+     * последний по времени сервера; закрыть может только автор опроса; закрытый, удалённый и отложенный не меняются.
+     */
+    private fun withPolls(contactId: String, list: List<ChatMessage>, actions: List<PollAction>): List<ChatMessage> {
+        val queue = waitingVotes.remove(contactId).orEmpty() + actions
+        if (queue.isEmpty()) return list
+        val result = list.toMutableList()
+        val waiting = mutableListOf<PollAction>()
+        for (action in queue) {
+            val index = result.indexOfFirst { it.id == action.pollId }
+            val target = result.getOrNull(index)
+            val poll = target?.poll
+            val ballot = action.ballot
+            when {
+                target == null || (poll == null && !target.deleted) -> waiting += action
+                poll == null || target.deleted || target.isUnsent -> Unit
+                ballot == null -> if (target.closableBy(action.memberId)) {
+                    result[index] = target.copy(poll = poll.copy(closed = true))
+                }
+                else -> result[index] = target.copy(poll = poll.voted(action.memberId, ballot))
+            }
+        }
+        if (waiting.isNotEmpty()) waitingVotes[contactId] = waiting
+        return result
+    }
+
+    /** Опрос закрывает автор [memberId]; свой опрос до ленты — ещё без `sender_member_id`. */
+    private fun ChatMessage.closableBy(memberId: String): Boolean =
+        memberId == senderMemberId || (senderMemberId == null && outgoing)
 
     /**
      * Перенесённая история (C-0042): сообщения, которых нет (по id и client_id), добавляются; уже пришедшие из ленты

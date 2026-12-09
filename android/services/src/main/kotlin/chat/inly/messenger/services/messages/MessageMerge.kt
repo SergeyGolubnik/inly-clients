@@ -35,6 +35,7 @@ internal fun newMessage(item: MessageFeedItem, contactId: String): ChatMessage =
         attachment = item.attachment,
         mentions = item.mentions,
         linkPreview = item.linkPreview,
+        poll = item.poll,
     ).merged(item)
 
 /**
@@ -80,8 +81,12 @@ internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
         senderMemberId = item.senderMemberId ?: senderMemberId,
         senderName = item.senderName ?: senderName,
         memberReactions = item.memberReactions,
-    ).withTimer(item)
+    ).withTimer(item).withPoll(item)
 }
+
+/** Опрос (C-0070): определение — из содержимого один раз, голоса копит MessagesStore; удалённое — без опроса. */
+private fun ChatMessage.withPoll(item: MessageFeedItem): ChatMessage =
+    copy(poll = if (item.deleted) null else poll ?: item.poll)
 
 /**
  * Тело сообщения после слияния: удалено у всех; вложение сервера; чужой текст изменён или пришёл впервые.
@@ -141,5 +146,6 @@ internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
         disappearS = disappearS ?: copy.disappearS,
         expiresAt = expiresAt ?: copy.expiresAt,
         disappearSet = disappearSet ?: copy.disappearSet,
+        poll = poll ?: copy.poll,
     )
 }

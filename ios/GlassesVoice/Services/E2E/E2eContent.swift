@@ -30,8 +30,14 @@ struct E2eContent: Codable, Equatable {
     var videoNote: Bool?
     /// Срок исчезающего (`dt`, C-0068, ADR-075), секунды; у сервисного — новый таймер чата; nil — не исчезает.
     var dt: Int?
-    /// Сервисное сообщение (`svc`): `dt` — смена таймера личного чата; неизвестное — мимо ленты.
+    /// Сервисное сообщение (`svc`): `dt` — таймер личного чата, `vote`/`poll_close` — опрос группы; иное — мимо ленты.
     var svc: String?
+    /// Опрос группы (`poll`, C-0070, ADR-077).
+    var poll: PollContent?
+    /// Голос/закрытие: id опроса (`p`).
+    var pollID: String?
+    /// Голос: номера вариантов (`c`, пусто — отозвать).
+    var choices: [Int]?
 
     /// Имена полей протокола (`g`, `n` — groups.md).
     enum CodingKeys: String, CodingKey {
@@ -48,13 +54,17 @@ struct E2eContent: Codable, Equatable {
         /// Видеокружок — `vn`.
         case videoNote = "vn"
         /// Срок исчезающего и сервисное — под своими именами.
-        case dt, svc
+        case dt, svc, poll
+        /// id опроса голоса — `p`.
+        case pollID = "p"
+        /// Номера вариантов — `c`.
+        case choices = "c"
     }
 
     /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
     init(text: String? = nil, attachment: E2eAttachmentKey? = nil, group: String? = nil, name: String? = nil,
          mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil,
-         dt: Int? = nil, svc: String? = nil) {
+         dt: Int? = nil, svc: String? = nil, poll: PollContent? = nil, pollID: String? = nil, choices: [Int]? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
@@ -64,6 +74,9 @@ struct E2eContent: Codable, Equatable {
         self.videoNote = videoNote
         self.dt = dt
         self.svc = svc
+        self.poll = poll
+        self.pollID = pollID
+        self.choices = choices
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -82,5 +95,9 @@ struct E2eContent: Codable, Equatable {
         // Кривой срок — сообщение без срока, а не потеря сообщения.
         dt = try? box.decodeIfPresent(Int.self, forKey: .dt)
         svc = try? box.decodeIfPresent(String.self, forKey: .svc)
+        // Кривой опрос — сообщение остаётся текстом «📊 вопрос».
+        poll = try? box.decodeIfPresent(PollContent.self, forKey: .poll)
+        pollID = try? box.decodeIfPresent(String.self, forKey: .pollID)
+        choices = try? box.decodeIfPresent([Int].self, forKey: .choices)
     }
 }

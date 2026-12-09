@@ -40,6 +40,15 @@ struct OutgoingMessage: Equatable {
     var disappearSet: Int?
     /// Отложенное (C-0069, ADR-076): открытое время доставки; nil — сразу.
     var deliverAt: Date?
+    /// Новый опрос группы (C-0070, ADR-077).
+    var poll: ChatPoll?
+    /// Голос или закрытие опроса с этим id: сервисное, без строки в ленте, `silent`.
+    var pollID: String?
+    /// Голос: номера вариантов (пусто — отозвать); nil при `pollID` — закрытие.
+    var choices: [Int]?
+
+    /// Тихое сервисное (голос, закрытие): сервер шлёт sync без пуша.
+    var silent: Bool { pollID != nil }
 
     /// JSON-тело запроса.
     var body: [String: Any] {
@@ -56,6 +65,7 @@ struct OutgoingMessage: Equatable {
         if let replyTo { object["reply_to"] = replyTo }
         if GroupChat.groupID(contactID) != nil, !mentionIDs.isEmpty { object["mentions"] = mentionIDs }
         if let deliverAt { object["deliver_at"] = Int(deliverAt.timeIntervalSince1970) }
+        if silent { object["silent"] = true }
         return object
     }
 }

@@ -38,6 +38,8 @@ name|null, duration_ms|null, width|null, height|null, video_note|null` (`true` �
 `expires_at|null` (unix-с, C-0068) — срок исчезающего (`created_at + dt`); истёкшие к моменту сборки пакета не пишутся,
 получатель стирает пришедшие с `expires_at` в прошлом. Сервисное `svc: "dt"` личного чата переносится как
 `HistoryMessage` с `service: "dt"` и `disappear_s: <срок>` (без `text`) — строка в ленте сохраняется.
+Опрос группы (C-0070) — `HistoryMessage` с `text` и `poll: {q, o, multi, anon, votes: {member_id: [номера]}, closed}`
+(итог на момент сборки); голоса и закрытие отдельными сообщениями не переносятся.
 
 ## Снимок фото из книги (C-0043, ADR-057)
 Тот же шифр и порядок, `kind: "photos"` в `POST`; запрос — `photos_request`, готовность — `photos_ready`, список — `GET …?kind=photos`.

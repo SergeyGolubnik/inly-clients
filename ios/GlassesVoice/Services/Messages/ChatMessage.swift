@@ -78,6 +78,8 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var disappearSet: Int?
     /// Отложенное своё (C-0069, ADR-076): сервер отправит в это время; nil — уже отправлено или обычное.
     var deliverAt: Date?
+    /// Опрос группы (C-0070, ADR-077) с голосами; nil — не опрос.
+    var poll: ChatPoll?
 
     /// Отложенное своё, ещё не отправленное сервером (C-0069): не в ленте чата, а в списке «Запланировано».
     var isScheduled: Bool { deliverAt != nil && !deleted }

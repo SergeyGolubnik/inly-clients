@@ -57,6 +57,10 @@ import kotlinx.collections.immutable.persistentListOf
  * @property scheduleSheet открыт лист выбора времени отправки (C-0069).
  * @property scheduledList открыт лист списка отложенных (C-0069).
  * @property rescheduleId отложенное сообщение, которому меняют время; `null` — откладывается новое.
+ * @property pollSheet открыт лист «Новый опрос» (C-0070).
+ * @property pollVoters открыт лист «Голоса»: кто за какой вариант; `null` — листа нет.
+ * @property pollCloseConfirm опрос, который закрывают: id сообщения; `null` — вопроса нет (C-0070).
+ * @property pollAvailable опрос можно создать: чат группы (C-0070).
  */
 @Immutable
 public data class ChatUiState(
@@ -90,6 +94,10 @@ public data class ChatUiState(
     val scheduleSheet: Boolean = false,
     val scheduledList: Boolean = false,
     val rescheduleId: String? = null,
+    val pollSheet: Boolean = false,
+    val pollVoters: PollVotersUi? = null,
+    val pollCloseConfirm: String? = null,
+    val pollAvailable: Boolean = false,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -290,5 +298,43 @@ public data class ChatUiState(
         val site: String,
         val imageFile: String?,
         val loading: Boolean,
+    )
+
+    /**
+     * Опросы (C-0070) сейчас: их держит ViewModel, состояние только читает.
+     *
+     * @property sheet открыт лист «Новый опрос».
+     * @property voters открыт лист «Голоса»; `null` — листа нет.
+     * @property closeConfirm опрос, который закрывают: id сообщения; `null` — вопроса нет.
+     */
+    @Immutable
+    public data class Polls(
+        val sheet: Boolean = false,
+        val voters: PollVotersUi? = null,
+        val closeConfirm: String? = null,
+    )
+
+    /**
+     * Список проголосовавших (C-0070): вопрос и по каждому варианту имена; в анонимном опросе листа нет.
+     *
+     * @property question вопрос опроса.
+     * @property options варианты с проголосовавшими.
+     */
+    @Immutable
+    public data class PollVotersUi(
+        val question: String,
+        val options: ImmutableList<PollVotersOption> = persistentListOf(),
+    )
+
+    /**
+     * Вариант в списке проголосовавших.
+     *
+     * @property text текст варианта.
+     * @property names имена проголосовавших; пусто — за вариант не голосовали.
+     */
+    @Immutable
+    public data class PollVotersOption(
+        val text: String,
+        val names: ImmutableList<UiText> = persistentListOf(),
     )
 }

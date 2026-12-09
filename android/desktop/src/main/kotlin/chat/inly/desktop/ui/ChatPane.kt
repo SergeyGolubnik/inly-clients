@@ -149,6 +149,8 @@ fun ChatPane(
     onUnpinAll: () -> Unit = {},
     onSendScheduledNow: (String) -> Unit = {},
     onDeleteScheduled: (String) -> Unit = {},
+    onPollVote: (String, List<Int>) -> Unit = { _, _ -> },
+    onPollClose: (String) -> Unit = {},
     focusMessageId: String? = null,
     onFocusHandled: () -> Unit = {},
     mentionCandidates: (String) -> List<MentionCandidate> = { emptyList() },
@@ -277,6 +279,8 @@ fun ChatPane(
             peerName = title.takeUnless { isGroup },
             myMemberId = myMemberId,
             onOpenLink = onOpenLink,
+            onPollVote = onPollVote,
+            onPollClose = onPollClose,
             modifier = Modifier.weight(1f),
         )
         // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
@@ -369,6 +373,8 @@ private fun ChatFeed(
     peerName: String? = null,
     myMemberId: String? = null,
     onOpenLink: (String) -> Unit = {},
+    onPollVote: (String, List<Int>) -> Unit = { _, _ -> },
+    onPollClose: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Новое сообщение — лента уходит к нему вниз.
@@ -439,6 +445,8 @@ private fun ChatFeed(
                         reactions = reactions,
                         myMemberId = myMemberId,
                         onOpenLink = onOpenLink,
+                        onPollVote = { choices -> onPollVote(message.id, choices) },
+                        onPollClose = { onPollClose(message.id) },
                     )
                 }
             }
@@ -461,9 +469,13 @@ private fun MessageBubble(
     reactions: String? = null,
     myMemberId: String? = null,
     onOpenLink: (String) -> Unit = {},
+    onPollVote: (List<Int>) -> Unit = {},
+    onPollClose: () -> Unit = {},
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
+    // Опрос (C-0070): карточка вместо запасного текста «📊 вопрос».
+    val poll = message.poll?.takeUnless { message.deleted }
     // Превью ссылки (C-0053): картинка превью — вложение сообщения, она рисуется в карточке, а не фото.
     val linkPreview = message.displayLinkPreview
     // Вложение удалённого сообщения не показываем: файла у собеседников уже нет.
@@ -472,6 +484,7 @@ private fun MessageBubble(
     // (само вложение показывает строка «📎 имя · размер» ниже).
     val text = when {
         message.deleted -> DesktopStrings.deletedMessage
+        poll != null -> ""
         !message.displayText.isNullOrBlank() -> message.displayText.orEmpty()
         else -> ""
     }
@@ -533,6 +546,9 @@ private fun MessageBubble(
                         style = InlyDesktop.typography.style(InlyTextStyle.BODY),
                         color = if (message.outgoing) colors.onAccent else colors.textPrimary,
                     )
+                }
+                if (poll != null) {
+                    PollCard(message = message, poll = poll, myMemberId = myMemberId, onVote = onPollVote, onClose = onPollClose)
                 }
                 if (linkPreview != null) {
                     LinkPreviewCard(
