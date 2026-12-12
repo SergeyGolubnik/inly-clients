@@ -2,7 +2,8 @@
  * GroupChatViewModelTest.kt
  * Inly Android · Features · Тесты · Чат
  *
- * Что делает: проверяет чат группы (ключ `g:<id>`): шапка — название и число участников вместо «в сети» и звонков, имя
+ * Что делает: проверяет чат группы (ключ `g:<id>`): шапка — название и число участников вместо «в сети» и звонков, но
+ * с кнопками звонка в группе (C-0071) и плашкой «Идёт звонок» только когда я не в этом звонке; имя
  * отправителя над сообщением (метка контакта, его имя из содержимого, «Участник») и только у первого подряд,
  * «Удалить у всех» чужого — только админу, «Пожаловаться» зовёт report с причиной, удалённая группа остаётся
  * историей без композера, «@» показывает участников и отправляет упоминание (C-0052).
@@ -16,12 +17,15 @@ package chat.inly.messenger.features.communication.chat
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.features.communication.chat.model.ChatEntry
+import chat.inly.messenger.features.communication.groupcall.FakeGroupCalls
 import chat.inly.messenger.models.groups.Group
 import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.communication.CommunicationPrefs
+import chat.inly.messenger.services.groupcall.GroupCallInfo
+import chat.inly.messenger.services.groupcall.GroupCallState
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.MessagesState
@@ -52,6 +56,9 @@ class GroupChatViewModelTest {
     /** Группы: одна группа под проверкой. */
     private val groups = FakeChatGroups()
 
+    /** Групповые звонки: идущий звонок и мой звонок для плашки (C-0071). */
+    private val calls = FakeGroupCalls()
+
     /** Главный диспетчер — немедленный диспетчер теста. */
     @Before
     fun setUp() {
@@ -64,7 +71,7 @@ class GroupChatViewModelTest {
         Dispatchers.resetMain()
     }
 
-    /** В группе шапка — название и число участников, звонков нет, писать можно. */
+    /** В группе шапка — название и число участников, звонков 1:1 нет, но есть звонок в группе; писать можно. */
     @Test
     fun groupHeaderShowsMembersWithoutCalls() = runTest {
         // Дано: я участник группы из трёх человек.
@@ -74,12 +81,63 @@ class GroupChatViewModelTest {
         val model = model().also { collect(it) }
         val state = model.uiState.value
 
-        // Тогда: название, «3 участника», звонка нет, композер на месте.
+        // Тогда: название, «3 участника», звонка 1:1 нет, звонок в группе есть, композер на месте.
         assertEquals(UiText.Raw(GROUP_TITLE), state.header.name)
         assertEquals(UiText.Plural(R.plurals.groups_memberCount, MEMBERS), state.header.subtitle)
         assertFalse(state.canCall)
+        assertTrue(state.canGroupCall)
         assertTrue(state.canWrite)
         assertFalse(state.hidesComposer)
+    }
+
+    /** Идущий звонок группы — плашка «Идёт звонок · N» с «Войти» (C-0071). */
+    @Test
+    fun groupCallBannerShowsOngoingCall() = runTest {
+        // Дано: в группе идёт звонок, я не в нём.
+        groups.entry = entry(GroupRole.MEMBER)
+        calls.mutableActive.value = mapOf(GROUP to callInfo(participants = listOf("m2", "m3"), video = true))
+
+        // Когда: чат открыт.
+        val model = model().also { collect(it) }
+
+        // Тогда: плашка — звонок, двое в нём, видео.
+        assertEquals(
+            ChatUiState.GroupCallBanner(callId = CALL, count = 2, video = true),
+            model.uiState.value.groupCallBanner,
+        )
+    }
+
+    /** Я сам в этом звонке — плашки нет: входить некуда. */
+    @Test
+    fun groupCallBannerHiddenWhenImInTheCall() = runTest {
+        // Дано: тот же звонок идёт, я в комнате.
+        groups.entry = entry(GroupRole.MEMBER)
+        calls.mutableActive.value = mapOf(GROUP to callInfo(participants = listOf("m1", "m2")))
+        calls.mutableState.value = GroupCallState(
+            phase = GroupCallState.Phase.LIVE,
+            call = callInfo(participants = listOf("m1", "m2")),
+            identity = "m1:1",
+        )
+
+        // Когда: чат открыт.
+        val model = model().also { collect(it) }
+
+        // Тогда: плашки нет.
+        assertNull(model.uiState.value.groupCallBanner)
+    }
+
+    /** Личный чат: звонка в группе нет ни в шапке, ни плашкой, даже если в сборке звонки есть. */
+    @Test
+    fun personalChatHasNoGroupCall() = runTest {
+        // Дано: звонок идёт в группе, но открыт личный чат.
+        calls.mutableActive.value = mapOf(GROUP to callInfo(participants = listOf("m2")))
+
+        // Когда: чат с контактом открыт.
+        val model = personalModel().also { collect(it) }
+
+        // Тогда: кнопок звонка в группе и плашки нет.
+        assertFalse(model.uiState.value.canGroupCall)
+        assertNull(model.uiState.value.groupCallBanner)
     }
 
     /** Имя отправителя: метка моего контакта, иначе его имя из содержимого, иначе «Участник». */
@@ -320,8 +378,40 @@ class GroupChatViewModelTest {
                 player = rig.player,
                 groups = groups,
             ),
+            groupCalls = calls,
         ),
         env = rig.environment(),
+    )
+
+    /** Личный чат над теми же фейками: звонка в группе у него быть не может. */
+    private fun personalModel(): ChatViewModel = ChatViewModel(
+        contactId = ChatRig.CHAT,
+        deps = ChatDependencies(
+            communication = rig.communication,
+            preferences = rig.preferences,
+            avatars = FakeAvatarService(),
+            chat = ChatServices(
+                messages = rig.messages,
+                preferences = rig.chatPrefs,
+                preparer = rig.preparer,
+                recorder = rig.recorder,
+                player = rig.player,
+                groups = groups,
+            ),
+            groupCalls = calls,
+        ),
+        env = rig.environment(),
+    )
+
+    /** Идущий звонок группы [GROUP]: участники — `member_id`s из сервера. */
+    private fun callInfo(participants: List<String>, video: Boolean = false) = GroupCallInfo(
+        id = CALL,
+        groupId = GROUP,
+        video = video,
+        startedBy = "m2",
+        startedAt = CREATED_AT,
+        ended = false,
+        participants = participants,
     )
 
     /** Подписка на состояние чата: без неё `stateIn` не собирает ленту. */
@@ -376,6 +466,9 @@ class GroupChatViewModelTest {
     companion object {
         /** id группы в протоколе. */
         const val GROUP = "g1"
+
+        /** id идущего звонка группы. */
+        const val CALL = "c-1"
 
         /** Ключ чата группы в истории. */
         const val GROUP_CHAT = "g:g1"

@@ -29,6 +29,7 @@ import chat.inly.messenger.features.communication.chat.ChatViewModel
 import chat.inly.messenger.features.communication.chats.ChatsViewModel
 import chat.inly.messenger.features.communication.contact.BlockedViewModel
 import chat.inly.messenger.features.communication.contact.ContactViewModel
+import chat.inly.messenger.features.communication.groupcall.GroupCallViewModel
 import chat.inly.messenger.features.communication.groups.GroupCreateViewModel
 import chat.inly.messenger.features.communication.groups.GroupInfoViewModel
 import chat.inly.messenger.features.communication.groups.GroupJoinViewModel
@@ -80,6 +81,7 @@ internal object InlyViewModelFactory {
         settingsCommunicationViewModels(container)
         callSetupViewModel(container)
         initializer { callViewModel(container) }
+        initializer { groupCallViewModel(container) }
     }
 
     /** Имя аргумента маршрута «Контакт» (поле `id` у AppRoute.Contact). */
@@ -200,6 +202,7 @@ internal object InlyViewModelFactory {
                 preferences = services.communicationPrefs,
                 avatars = services.avatars,
                 chat = services.chat,
+                groupCalls = services.groupCalls,
             ),
             env = ChatEnvironment(audioBusy = { services.calls.state.value.phase.isLive }),
         )
@@ -212,6 +215,13 @@ internal object InlyViewModelFactory {
         preferences = container.services.communicationPrefs,
         avatars = container.services.avatars,
         clock = container.clock,
+    )
+
+    /** ViewModel группового звонка (C-0071): движок звонков группы, каталог групп и метки контактов. */
+    private fun groupCallViewModel(container: AppContainer): GroupCallViewModel = GroupCallViewModel(
+        calls = container.services.groupCalls,
+        groups = container.services.chat.groups,
+        preferences = container.services.communicationPrefs,
     )
 
     /** ViewModel Настроек: тема оформления, пуши и «Мои данные». */

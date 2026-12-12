@@ -2,9 +2,9 @@
  * ChatScreen.kt
  * Inly Android · Features · Общение · Чат
  *
- * Что делает: экран чата с контактом (и чат группы): шапка, закреп, лента сообщений, поле ввода; окна «Отправить»,
- * «Переслать», удаление, жалоба, выбор таймера исчезающих (C-0068), выбор времени отправки и список отложенных
- * (C-0069) и просмотр фото.
+ * Что делает: экран чата с контактом (и чат группы): шапка с кнопками звонка (у группы — голосом и видео, C-0071),
+ * плашка «Идёт звонок» с «Войти», закреп, лента сообщений, поле ввода; окна «Отправить», «Переслать», удаление, жалоба,
+ * выбор таймера исчезающих (C-0068), выбор времени отправки и список отложенных (C-0069) и просмотр фото.
  * Зачем: переписка с собеседником на языках без языкового барьера; сообщения хранятся только на телефоне.
  * Связи: ChatViewModel, пакет views; кит — Sova*; открывается по AppRoute.Chat из «Чатов», пуша и карточки контакта.
  * Аналог на iOS — ContactChatView.
@@ -56,6 +56,7 @@ import chat.inly.messenger.features.communication.chat.views.ChatViewerHost
 import chat.inly.messenger.features.communication.chat.views.openAppSettings
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
 import chat.inly.messenger.features.communication.preview.ChatPreviewServices
+import chat.inly.messenger.models.groups.GroupChat
 
 /**
  * Чат с контактом.
@@ -64,6 +65,8 @@ import chat.inly.messenger.features.communication.preview.ChatPreviewServices
  * @param onBack закрыть чат.
  * @param onOpenContact открыть карточку контакта.
  * @param onCall открыть набор звонка контакту.
+ * @param onGroupCall открыть звонок группы: id группы и `true` — видео (C-0071).
+ * @param onJoinGroupCall войти в идущий звонок группы по id звонка из плашки (C-0071).
  * @param shared содержимое, присланное другим приложением («Поделиться»): подставляется один раз.
  * @param scrollToMessageId сообщение из поиска по всем чатам (C-0045): лента прокручивается к нему один раз.
  */
@@ -76,6 +79,8 @@ public fun ChatScreen(
     modifier: Modifier = Modifier,
     shared: ChatShare = ChatShare(),
     scrollToMessageId: String? = null,
+    onGroupCall: (groupId: String, video: Boolean) -> Unit = { _, _ -> },
+    onJoinGroupCall: (callId: String) -> Unit = {},
 ) {
     // Состояние чата; сбор останавливается, когда экран не виден.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,7 +110,16 @@ public fun ChatScreen(
     BackHandler(enabled = state.isSearching) { viewModel.search.onClose() }
     // Действия экрана: собираются один раз на ViewModel.
     val header = remember(viewModel) {
-        ChatHeaderActions.of(viewModel, onBack, { onOpenContact(viewModel.contactId) }, { onCall(viewModel.contactId) })
+        // id группы чата: по нему открывается звонок группы (C-0071).
+        val groupId = GroupChat.groupId(viewModel.contactId)
+        ChatHeaderActions.of(
+            viewModel,
+            onBack,
+            { onOpenContact(viewModel.contactId) },
+            { onCall(viewModel.contactId) },
+            { video -> groupId?.let { onGroupCall(it, video) } },
+            onJoinGroupCall,
+        )
     }
     val composer = remember(viewModel) {
         ChatComposerActions.of(viewModel, onOpenSettings = { openAppSettings(context) })

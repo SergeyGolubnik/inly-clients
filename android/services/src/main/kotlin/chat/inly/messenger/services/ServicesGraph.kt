@@ -71,6 +71,9 @@ import chat.inly.messenger.services.devices.ContactNames
 import chat.inly.messenger.services.devices.HistoryTransferService
 import chat.inly.messenger.services.devices.LinkedDevicesService
 import chat.inly.messenger.services.devices.PhotosPackage
+import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
+import chat.inly.messenger.services.groupcall.GroupCallManager
+import chat.inly.messenger.services.groupcall.HttpGroupCallsBackend
 import chat.inly.messenger.services.lock.AppLock
 import chat.inly.messenger.services.lock.LocalAppLock
 import chat.inly.messenger.services.lock.PreferencesAppLockStore
@@ -247,8 +250,23 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
         StoredCallJournal(settingsStore, config.scope, config.dispatchers.io)
     }
 
+    /** Ключи кадров групповых звонков (C-0071): между шифрованием сообщений и звонком; объявлен до `chat`. */
+    internal val groupCallKeys: GroupCallKeyChannel = GroupCallKeyChannel()
+
     /** Чаты «Общения» (блок H): сообщения, вложения, голосовые; собираются при первом обращении. */
     public val chat: ChatServices by lazy { MessagesGraph(this, config).services }
+
+    /** Групповые звонки (C-0071, ADR-078): LiveKit, ключи кадров — через шифрование сообщений группы. */
+    public val groupCalls: GroupCallManager by lazy {
+        chat // отправка ключей собирается вместе с сообщениями
+        GroupCallManager(
+            appContext,
+            HttpGroupCallsBackend(httpBackend.gateway),
+            groupCallKeys,
+            config.scope,
+            journal = callJournal,
+        )
+    }
 
     /** Связанные устройства (C-0040, ADR-055): привязка десктопа по QR, список, отвязка; метки — привязанным. */
     public val linkedDevices: LinkedDevicesService by lazy {
@@ -322,12 +340,23 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
         )
     }
 
+    /** Кадры звонков (1:1 отвечен на другом устройстве, групповые C-0071); `true` — кадр про звонок. */
+    private fun onCallEvent(event: DeviceChannelEvent): Boolean {
+        when (event) {
+            is DeviceChannelEvent.CallAnsweredElsewhere -> {
+                calls.answeredElsewhere(event.callId)
+                groupCalls.onAnsweredElsewhere(event.callId)
+            }
+            is DeviceChannelEvent.GroupCall -> groupCalls.onCall(event.call)
+            is DeviceChannelEvent.GroupCallEnded -> groupCalls.onEnded(event.groupId, event.callId)
+            else -> return false
+        }
+        return true
+    }
+
     /** Кадры учётной записи из канала телефона: устройство привязали или отвязали — новый список и метки. */
     internal fun onAccountEvent(event: DeviceChannelEvent) {
-        if (event is DeviceChannelEvent.CallAnsweredElsewhere) {
-            calls.answeredElsewhere(event.callId)
-            return
-        }
+        if (onCallEvent(event)) return
         if (event == DeviceChannelEvent.ContactsChanged) {
             config.scope.launch { communication.refresh() }
             return

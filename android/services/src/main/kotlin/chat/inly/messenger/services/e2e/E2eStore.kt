@@ -195,6 +195,11 @@ internal class E2eStore(
     /** Расшифрованное содержимое конверта `digest` (повтор ленты до квитанции не расшифровать второй раз). */
     fun plain(digest: String): String? = secure.get("$PLAIN$digest")
 
+    /** Стирает расшифрованное (индекс почистится вытеснением). */
+    fun forgetPlain(digest: String) {
+        secure.set("$PLAIN$digest", null)
+    }
+
     /** Запоминает расшифрованное; старше [PLAIN_KEEP] записей — стираются. */
     fun keepPlain(digest: String, value: String) {
         secure.set("$PLAIN$digest", value)

@@ -974,6 +974,50 @@
     "GET|POST /v1/groups/join/{code}"
    ],
    "description_ru": "Ссылка группы неверна или отозвана"
+  },
+  {
+   "code": "group_call_not_found",
+   "http": 404,
+   "where": [
+    "POST /v1/group-calls/{id}/join|decline|leave"
+   ],
+   "description_ru": "Звонка нет или он не в моей группе"
+  },
+  {
+   "code": "group_call_ended",
+   "http": 410,
+   "where": [
+    "POST /v1/group-calls/{id}/join"
+   ],
+   "description_ru": "Групповой звонок уже закончился"
+  },
+  {
+   "code": "group_call_full",
+   "http": 409,
+   "where": [
+    "POST /v1/groups/{id}/calls",
+    "POST /v1/group-calls/{id}/join"
+   ],
+   "description_ru": "В звонке уже 6 участников"
+  },
+  {
+   "code": "group_call_forbidden",
+   "http": 403,
+   "where": [
+    "POST /v1/groups/{id}/calls",
+    "POST /v1/group-calls/{id}/join"
+   ],
+   "description_ru": "С этого устройства (десктоп) войти в групповой звонок нельзя — ответьте с телефона"
+  },
+  {
+   "code": "group_calls_off",
+   "http": 503,
+   "where": [
+    "POST /v1/groups/{id}/calls",
+    "GET /v1/groups/{id}/calls/active",
+    "POST /v1/group-calls/*"
+   ],
+   "description_ru": "Групповые звонки временно выключены (GROUP_CALLS_ENABLED)"
   }
  ]
 }

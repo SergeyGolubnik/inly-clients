@@ -13,6 +13,7 @@ package chat.inly.messenger.features.communication.chat
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationService
+import chat.inly.messenger.services.groupcall.GroupCalls
 import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatPreferences
@@ -29,12 +30,14 @@ import chat.inly.messenger.services.messages.voice.VoiceRecorder
  * @property preferences метки контактов.
  * @property avatars фото профилей.
  * @property chat сервисы чатов: сообщения, локальные данные, вложения, голосовые.
+ * @property groupCalls групповые звонки (C-0071); `null` — сборка без них (тесты, просмотр).
  */
 public class ChatDependencies(
     public val communication: CommunicationService,
     public val preferences: CommunicationPreferences,
     public val avatars: AvatarService,
     public val chat: ChatServices,
+    public val groupCalls: GroupCalls? = null,
 ) {
     /** Сообщения. */
     internal val messages: MessagesService get() = chat.messages

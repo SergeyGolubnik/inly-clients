@@ -1,0 +1,273 @@
+/*
+ * GroupCallRinger.kt
+ * Inly Android · App · Групповые звонки
+ *
+ * Что делает: звон группового звонка (C-0071): пуш FCM `group_call` → самоуправляемый вызов Telecom и уведомление
+ * «Звонок в группе» с «Ответить»/«Отклонить»; «Ответить» открывает окно звонка (GroupCallActivity) и отвечает в нём,
+ * где микрофон просится у видимого окна; `group_call_missed`, конец звонка, ответ на другом устройстве или 45 с — звон
+ * гаснет. Идущий звонок держит foreground-сервис и вызов Telecom «идёт»; «Завершить» — выход из звонка.
+ * Зачем: групповой звонок живёт рядом с 1:1 через ту же службу Telecom, но со своими ключами `gc:<id>`.
+ * Связи: GroupCallManager (services), GroupCallIntents и GroupCallActivity (окно), TelecomCallSystem/TelecomBridge,
+ * CallForegroundService, CallActionReceiver.
+ */
+
+package chat.inly.messenger.app.call
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import chat.inly.messenger.app.session.NotificationChannels
+import chat.inly.messenger.core.R
+import chat.inly.messenger.core.constants.NotificationIds
+import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.designsystem.tokens.InlyIcon
+import chat.inly.messenger.models.call.CallEndReason
+import chat.inly.messenger.models.call.CallJournalEntry
+import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.call.CallJournal
+import chat.inly.messenger.services.call.CallService
+import chat.inly.messenger.services.call.CallSystemListener
+import chat.inly.messenger.services.groupcall.GroupCallManager
+import chat.inly.messenger.services.groupcall.GroupCallState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Звон и системный вызов групповых звонков.
+ *
+ * @property groupTitle название группы по id (`null` — не знаем: «Звонок в группе»).
+ */
+class GroupCallRinger(
+    private val context: Context,
+    private val calls: CallService,
+    private val groupCalls: () -> GroupCallManager,
+    private val callSystem: TelecomCallSystem,
+    private val groupTitle: (String) -> String?,
+    private val scope: CoroutineScope,
+    private val journal: CallJournal? = null,
+) {
+    /** Звонящий звонок: группа, видео и таймер «пропущен». */
+    private class Ring(val groupId: String, val video: Boolean, val timeout: Job)
+
+    private val ringing = ConcurrentHashMap<String, Ring>()
+
+    /** Ключ Telecom идущего группового звонка; `null` — не идёт. */
+    @Volatile
+    private var liveKey: String? = null
+    private var serviceRunning = false
+    private var started = false
+
+    /** Групповой звонок идёт (кнопка «Завершить» уведомления — ему). */
+    val isLive: Boolean get() = liveKey != null || groupCalls().state.value.busy
+
+    /** Начинает слушать менеджер и системные кнопки. Вызывать с главного потока. */
+    fun start() {
+        if (started) return
+        started = true
+        val manager = groupCalls()
+        manager.onRingStop = { id -> scope.launch { stopRing(id, CallEndReason.ANSWERED_ELSEWHERE) } }
+        TelecomBridge.groupListener = object : CallSystemListener {
+            override fun onAnswer(key: String) = answer(key.removePrefix(TelecomBridge.GROUP_PREFIX))
+            override fun onDisconnect(key: String) {
+                val id = key.removePrefix(TelecomBridge.GROUP_PREFIX)
+                if (ringing.containsKey(id)) decline(id) else hangUp()
+            }
+            override fun onHold(key: String, onHold: Boolean) = Unit
+        }
+        scope.launch { manager.state.collect(::handle) }
+    }
+
+    /** Пуш FCM: `true` — это пуш группового звонка и он обработан. */
+    fun onData(data: Map<String, String>): Boolean {
+        val kind = data[FIELD_KIND] ?: return false
+        if (kind != KIND_CALL && kind != KIND_MISSED) return false
+        val callId = data[FIELD_CALL_ID]?.lowercase()?.takeIf { it.length == UUID_LENGTH } ?: return true
+        val groupId = data[FIELD_GROUP_ID]?.lowercase() ?: return true
+        start()
+        if (kind == KIND_MISSED) {
+            scope.launch {
+                stopRing(callId, CallEndReason.RING_TIMEOUT)
+                showMissed()
+            }
+        } else {
+            scope.launch { onIncoming(callId, groupId, data[FIELD_VIDEO] == "1" || data[FIELD_VIDEO] == "true") }
+        }
+        return true
+    }
+
+    /** Ответ: звон гаснет, вход в комнату (экран звонка — Ф4). */
+    fun answer(callId: String) {
+        val ring = ringing.remove(callId) ?: return
+        ring.timeout.cancel()
+        cancelIncoming(callId)
+        liveKey = key(callId)
+        AppLog.note("звонок группы: ответ ${callId.take(ID_PREFIX)}")
+        scope.launch {
+            if (!groupCalls().join(callId, ring.video)) {
+                callSystem.reportEnded(key(callId), CallEndReason.ERROR, local = true)
+                liveKey = null
+            }
+        }
+    }
+
+    /** Отклонить звон. */
+    fun decline(callId: String) {
+        val ring = ringing.remove(callId) ?: return
+        ring.timeout.cancel()
+        cancelIncoming(callId)
+        callSystem.reportEnded(key(callId), CallEndReason.DECLINED, local = true)
+        scope.launch { groupCalls().decline(callId) }
+    }
+
+    /** Выйти из идущего звонка. */
+    fun hangUp() {
+        scope.launch { groupCalls().leave() }
+    }
+
+    private fun onIncoming(callId: String, groupId: String, video: Boolean) {
+        // Уже в звонке (своём или 1:1) или этот уже звонит — не звонить поверх.
+        if (ringing.containsKey(callId) || groupCalls().state.value.busy || calls.state.value.phase.isLive) return
+        val title = groupTitle(groupId) ?: context.getString(R.string.groupCall_incomingAndroid)
+        AppLog.note("звонок группы: входящий ${callId.take(ID_PREFIX)}")
+        val timeout = scope.launch {
+            delay(RING_MS)
+            stopRing(callId, CallEndReason.RING_TIMEOUT)
+        }
+        ringing[callId] = Ring(groupId, video, timeout)
+        callSystem.reportIncoming(key(callId), title, video)
+        showIncoming(callId, title, video)
+    }
+
+    private fun stopRing(callId: String, reason: CallEndReason) {
+        val ring = ringing.remove(callId) ?: return
+        ring.timeout.cancel()
+        cancelIncoming(callId)
+        callSystem.reportEnded(key(callId), reason, local = false)
+        // Звонили, не вошёл: «Пропущенный звонок» в ленте группы (кроме ответа на другом устройстве).
+        if (reason != CallEndReason.ANSWERED_ELSEWHERE) {
+            val now = System.currentTimeMillis() / MILLIS
+            journal?.record(CallJournalEntry(callId, GroupChat.key(ring.groupId), false, now, null))
+        }
+    }
+
+    /** Состояние звонка → Telecom и foreground-сервис. */
+    private fun handle(state: GroupCallState) {
+        val call = state.call
+        when {
+            state.phase == GroupCallState.Phase.LIVE && call != null -> {
+                val key = key(call.id)
+                if (liveKey != key) {
+                    // Начат из чата (баннер, кнопка): Telecom узнаёт об исходящем.
+                    liveKey = key
+                    callSystem.reportOutgoing(key, title(call.groupId))
+                }
+                callSystem.reportActive(key)
+                if (!serviceRunning) serviceRunning = CallForegroundService.start(context, title(call.groupId))
+            }
+            state.phase == GroupCallState.Phase.ENDED || state.phase == GroupCallState.Phase.IDLE -> {
+                liveKey?.let { callSystem.reportEnded(it, CallEndReason.HANGUP_CALLER, local = true) }
+                liveKey = null
+                if (serviceRunning) {
+                    CallForegroundService.stop(context)
+                    serviceRunning = false
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun title(groupId: String): String =
+        groupTitle(groupId) ?: context.getString(R.string.groupCall_ongoingAndroid)
+
+    private fun showIncoming(callId: String, title: String, video: Boolean) {
+        NotificationChannels.ensure(context)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return
+        val text = context.getString(
+            if (video) R.string.groupCall_incomingVideoAndroid else R.string.groupCall_incomingAndroid,
+        )
+        // «Ответить» открывает окно звонка: микрофон просится у видимого окна, а не в фоне (п.4 ТЗ H-0096).
+        val answer = GroupCallIntents.answer(context, callId)
+        val decline = action(callId, ACTION_DECLINE)
+        val builder = Notification.Builder(context, NotificationIds.CALLS_CHANNEL)
+            .setSmallIcon(InlyIcon.CALL.resId)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setOngoing(true)
+            .setTimeoutAfter(RING_MS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val person = Person.Builder().setName(title).setImportant(true).build()
+            builder.setStyle(Notification.CallStyle.forIncomingCall(person, decline, answer))
+        } else {
+            builder.addAction(button(R.string.call_incoming_decline, decline))
+            builder.addAction(button(R.string.call_incoming_answer, answer))
+        }
+        manager.notify(callId, NotificationIds.GROUP_CALL_INCOMING_NOTIFICATION, builder.build())
+    }
+
+    private fun cancelIncoming(callId: String) {
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(callId, NotificationIds.GROUP_CALL_INCOMING_NOTIFICATION)
+    }
+
+    private fun showMissed() {
+        NotificationChannels.ensure(context)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return
+        val notification = Notification.Builder(context, NotificationIds.CALLS_CHANNEL)
+            .setSmallIcon(InlyIcon.CALL.resId)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.groupCall_missedAndroid))
+            .setCategory(Notification.CATEGORY_MISSED_CALL)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(NotificationIds.GROUP_CALL_MISSED_NOTIFICATION, notification)
+    }
+
+    /** Кнопка уведомления без иконки. */
+    private fun button(title: Int, intent: PendingIntent): Notification.Action =
+        Notification.Action.Builder(null, context.getString(title), intent).build()
+
+    /** Кнопка уведомления: интент приёмнику с id звонка. */
+    private fun action(callId: String, action: String): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        (callId + action).hashCode(),
+        Intent(context, CallActionReceiver::class.java).setAction(action).putExtra(EXTRA_CALL_ID, callId),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** Поля пуша и действия. */
+    companion object {
+        /** «Ответить» на групповой звонок (кнопка уведомления). */
+        const val ACTION_ANSWER = "chat.inly.messenger.app.call.GROUP_ANSWER"
+
+        /** «Отклонить» групповой звонок. */
+        const val ACTION_DECLINE = "chat.inly.messenger.app.call.GROUP_DECLINE"
+
+        /** id звонка в интенте. */
+        const val EXTRA_CALL_ID = "inly_group_call_id"
+
+        private const val FIELD_KIND = "inly_kind"
+        private const val FIELD_CALL_ID = "inly_call_id"
+        private const val FIELD_GROUP_ID = "inly_group_id"
+        private const val FIELD_VIDEO = "inly_video"
+        private const val KIND_CALL = "group_call"
+        private const val KIND_MISSED = "group_call_missed"
+        private const val UUID_LENGTH = 36
+        private const val ID_PREFIX = 8
+
+        /** Звон гаснет сам (`GROUP_CALL_RING_S` сервера). */
+        private const val RING_MS = 45_000L
+        private const val MILLIS = 1_000L
+
+        private fun key(callId: String): String = TelecomBridge.GROUP_PREFIX + callId
+    }
+}

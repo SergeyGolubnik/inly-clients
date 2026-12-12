@@ -24,5 +24,8 @@
  "recovery.set.request": "RecoverySetRequest",
  "recovery.status.response": "RecoveryStatus",
  "account.transfer.request": "AccountTransferRequest",
- "auth.transfer.claim.request": "AuthTransferClaimRequest"
+ "auth.transfer.claim.request": "AuthTransferClaimRequest",
+ "group_calls.request": "GroupCallCreateRequest",
+ "group_calls.join.response": "GroupCallJoin",
+ "group_calls.active.response": "GroupCallActive"
 }

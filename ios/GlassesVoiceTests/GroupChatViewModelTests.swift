@@ -2,14 +2,17 @@
 //  GroupChatViewModelTests.swift
 //  Inly · Тесты экрана контакта
 //
-//  Что делает: чат группы (ключ `g:<id>`, C-0051 Ф5в) без сети — в шапке название и «N участников», звонков нет;
+//  Что делает: чат группы (ключ `g:<id>`, C-0051 Ф5в) без сети — в шапке название и «N участников», звонков 1:1 нет;
+//  звонки группы (C-0071) — кнопки в шапке, плашка «Идёт звонок · N · Войти» по кадрам и строки журнала в ленте
+//  («Звонок в группе» / «Пропущенный звонок в группе»);
 //  имя отправителя над входящими (метка контакта, его имя из содержимого, «Участник») и только у первого подряд;
 //  «Удалить у всех» чужого — только владельцу и админам; «Пожаловаться» зовёт `POST v1/groups/<id>/reports` с причиной;
 //  меня удалили — композера нет, подпись «Вы больше не участник», история остаётся.
 //  Упоминания (C-0052): подсказки «@» в группе (кроме меня, имя контакта), выбор вставляет «@Имя », отправка несёт
 //  смещения в UTF-16, входящее с упоминанием меня помечается `mentionsMe`.
 //  Зачем: правила группы — в модели, а не во вью (ADR-0009); поведение — как GroupChatViewModelTest.kt на Android.
-//  Связи: ContactChatViewModel(+Messages), GroupsService, ChatTimelineBuilder, ChatMessageRow; фейки ниже.
+//  Связи: ContactChatViewModel(+Messages), GroupsService, GroupCallRinger (фейк сервера звонков — GroupCallTests),
+//  ChatTimelineBuilder, ChatMessageRow; фейки ниже.
 //
 
 import XCTest
@@ -26,6 +29,8 @@ final class GroupChatViewModelTests: XCTestCase {
     private let bobMember = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
     /// Вера — участник, не мой контакт.
     private let veraMember = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+    /// id звонка группы теста.
+    private let callID = "55555555-5555-5555-5555-555555555555"
     /// Сервер «Общения».
     private var backend: FakeCommunicationBackend!
     /// Сервис «Общения» (метки контактов, закрепы).
@@ -88,6 +93,13 @@ final class GroupChatViewModelTests: XCTestCase {
         return feedItem
     }
 
+    /// Ринг групповых звонков без LiveKit и CallKit: сервер — фейк `GroupCallTests.FakeBackend`, системного звонка нет.
+    private func ringer() -> GroupCallRinger {
+        let callsBackend = GroupCallTests.FakeBackend()
+        return GroupCallRinger(manager: GroupCallManager(backend: callsBackend, keys: GroupCallKeyChannel()),
+                               backend: callsBackend, callKit: { nil })
+    }
+
     /// Строки сообщений ленты.
     private func rows(_ model: ContactChatViewModel) -> [ChatMessageRow] {
         model.entries.compactMap { entry -> ChatMessageRow? in
@@ -96,21 +108,90 @@ final class GroupChatViewModelTests: XCTestCase {
         }
     }
 
-    /// В группе нет звонков, в шапке — название и «N участников», звонить нельзя, писать можно.
-    func testGroupHeaderHasNoCalls() async {
-        service.record(RecentCall(id: "call", outgoing: true, viaLink: false, contactID: GroupChat.key(group), createdAt: Date()))
+    /// В группе нет звонков 1:1: кнопок «Позвонить» нет, а журнал группового звонка стоит в ленте как «Звонок в группе»
+    /// (C-0071: групповые звонки пишутся в тот же журнал, ключ чата `g:<id>`).
+    func testGroupHeaderHasNoDirectCalls() async {
+        let started = Date(timeIntervalSince1970: 1_760_500_100)
+        service.record(RecentCall(id: "call", outgoing: true, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: started, answeredAt: started, endedAt: started.addingTimeInterval(42)))
         let (model, _) = chat()
         await model.onAppear()
         XCTAssertTrue(model.isGroup)
         XCTAssertEqual(model.name, "Family")
         XCTAssertEqual(model.initials, InlyAvatar.initials(of: "Family"), "initials come from the group title")
         XCTAssertEqual(model.subtitle, L10n.Groups.memberCount(3))
-        XCTAssertFalse(model.canCall)
+        XCTAssertFalse(model.canCall, "1:1 call buttons stay off in a group")
         XCTAssertFalse(model.canVideoCall)
         XCTAssertTrue(model.canWrite)
-        XCTAssertFalse(model.entries.contains { entry in
-            if case .call = entry { return true } else { return false }
-        }, "calls of the chat key never reach a group timeline")
+        let items = model.entries.compactMap { entry -> ChatTimelineItem? in
+            if case .call(let item) = entry { return item }
+            return nil
+        }
+        XCTAssertEqual(items.map(\.id), ["call"], "the group call journal reaches the group timeline")
+        XCTAssertEqual(items.first?.title, L10n.GroupCall.chatCall)
+        XCTAssertEqual(items.first?.detail,
+                       L10n.Communication.recentDetail(started.shortStamp(), RecentCallRowModel.duration(42)))
+    }
+
+    /// Кнопки звонка в группе — только у группы и только с рингом: без него (тесты, превью) их нет, личному чату они не нужны.
+    func testGroupCallButtonsNeedGroupAndRinger() async {
+        let (withoutRinger, _) = chat()
+        await withoutRinger.onAppear()
+        XCTAssertFalse(withoutRinger.canGroupCall, "a build without group calls shows no buttons")
+
+        let (model, _) = chat()
+        model.groupCalls = ringer()
+        await model.onAppear()
+        XCTAssertTrue(model.canGroupCall)
+
+        // Личный чат: кнопки группового звонка ему не принадлежат, даже если ринг есть.
+        let personal = ContactChatViewModel(contactID: "c-bob", service: service)
+        personal.groupCalls = ringer()
+        XCTAssertFalse(personal.canGroupCall)
+    }
+
+    /// Плашка «Идёт звонок · N · Войти»: есть по кадру `group_call` с составом, пропадает по `group_call_ended`;
+    /// у личного чата плашки не бывает.
+    func testGroupCallBannerFollowsActiveCall() async {
+        let (model, _) = chat()
+        let calls = ringer()
+        model.groupCalls = calls
+        await model.onAppear()
+        XCTAssertNil(model.groupCallBanner, "no call — no banner")
+
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, startedBy: bobMember,
+                                           startedAt: Date(timeIntervalSince1970: 1_760_500_000),
+                                           participants: [bobMember, veraMember]))
+        XCTAssertEqual(model.groupCallBanner, GroupCallBanner(callID: callID, count: 2, video: false))
+
+        calls.manager.onEnded(groupID: group, callID: callID)
+        XCTAssertNil(model.groupCallBanner, "the call is over — the banner goes away")
+
+        // Видеозвонок с одним участником: сколько в комнате и видео ли это.
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, video: true, startedBy: bobMember,
+                                           participants: [bobMember]))
+        XCTAssertEqual(model.groupCallBanner, GroupCallBanner(callID: callID, count: 1, video: true))
+
+        // Личный чат: плашки нет даже при идущем звонке группы.
+        let personal = ContactChatViewModel(contactID: "c-bob", service: service)
+        personal.groupCalls = calls
+        XCTAssertNil(personal.groupCallBanner)
+    }
+
+    /// Строки журнала группы: «Звонок в группе», если я был в нём, и «Пропущенный звонок в группе», если не вошёл.
+    func testGroupCallRowsShowAttendedAndMissed() async {
+        let start = Date(timeIntervalSince1970: 1_760_500_200)
+        service.record(RecentCall(id: "joined", outgoing: true, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: start, answeredAt: start, endedAt: start.addingTimeInterval(61)))
+        service.record(RecentCall(id: "missed", outgoing: false, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: start.addingTimeInterval(600), endedAt: start.addingTimeInterval(645),
+                                  endReason: .ringTimeout))
+        let (model, _) = chat()
+        await model.onAppear()
+        let titles = model.entries.compactMap { entry -> String? in
+            if case .call(let item) = entry { return "\(item.id)=\(item.title)" } else { return nil }
+        }
+        XCTAssertEqual(titles, ["joined=\(L10n.GroupCall.chatCall)", "missed=\(L10n.GroupCall.chatMissed)"])
     }
 
     /// Имя отправителя: метка контакта, его имя из содержимого, «Участник»; у второго подряд — nil.

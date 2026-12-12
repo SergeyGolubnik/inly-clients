@@ -18,6 +18,8 @@ import PushKit
 final class VoIPPushService: NSObject {
     /// Входящий звонок (nil — пуш без звонка): получатель обязан сообщить CallKit и вызвать завершение.
     var onIncoming: ((CallIncomingPush?, @escaping () -> Void) -> Void)?
+    /// Групповой звонок (C-0071): true — пуш принят им (сообщит CallKit и вызовет завершение сам).
+    var onGroupIncoming: (([AnyHashable: Any], @escaping () -> Void) -> Bool)?
     /// Токен PushKit в hex (nil — iOS его отозвала).
     var onToken: ((String?) -> Void)?
     /// Токен PushKit в hex, выданный iOS при этом запуске (nil — ещё нет или отозван).
@@ -78,6 +80,7 @@ extension VoIPPushService: PKPushRegistryDelegate {
         // Тело пуша.
         let fields = payload.dictionaryPayload
         MainActor.assumeIsolated {
+            if let onGroupIncoming, onGroupIncoming(fields, completion) { return }
             // Звонок из пуша.
             let push = CallIncomingPush.parse(fields)
             AppLog.shared.note(.talk, "звонки: VoIP-пуш \(push.map { "звонка \($0.callID.prefix(8))" } ?? "без звонка")")

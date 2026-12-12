@@ -24,6 +24,8 @@ import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 import chat.inly.messenger.services.backend.dto.FeedResponseDto
+import chat.inly.messenger.services.groupcall.GroupCallKey
+import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.GroupDto
 import chat.inly.messenger.services.groups.GroupInviteDto
@@ -40,6 +42,8 @@ import chat.inly.messenger.services.messages.MessageFeedItem
 import chat.inly.messenger.services.messages.MessageFeedPage
 import chat.inly.messenger.services.messages.OutgoingMessage
 import chat.inly.messenger.services.storage.SecureStore
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -321,6 +325,47 @@ class GroupSealedTest {
         assertEquals(GROUP, GroupChat.groupId(item.contactId))
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `ключ кадров звонка (C-0071) — адресно и тихо, у получателя мимо ленты`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", all, contacts = mapOf("c-bob" to "bob"))) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", all, contacts = mapOf("c-alice" to "alice"))) { 1_000L }
+        for (e in listOf(alice, bob)) assertTrue(e.ready())
+        val aliceDir = GroupDirectory(Groups { view(ALICE_M, mapOf(BOB_M to "c-bob")) }, alice, null)
+        val aliceServer = FakeMessagesBackend()
+        val aliceKeys = GroupCallKeyChannel()
+        SealedMessagesBackend(aliceServer, alice, groups = aliceDir, callKeys = aliceKeys)
+        val key = GroupCallKey(GROUP, CALL, ALICE_M, "$ALICE_M:1", ByteArray(32) { it.toByte() }, 3)
+        assertTrue(aliceKeys.send(key, listOf(BOB_M)))
+        val sent = aliceServer.sent.single()
+        assertEquals(listOf(BOB_M), sent.only)
+        assertTrue(sent.silent)
+        val envelopes = checkNotNull(sent.envelopes)
+        assertEquals(listOf(BOB_M), envelopes.map { it.memberId }) // ни Вере, ни себе
+
+        val bobDir = GroupDirectory(Groups { view(BOB_M, mapOf(ALICE_M to "c-alice")) }, bob, null)
+        val bobServer = FakeMessagesBackend()
+        val bobKeys = GroupCallKeyChannel()
+        val got = mutableListOf<GroupCallKey>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { bobKeys.incoming.collect { got += it } }
+        bobServer.pages += MessageFeedPage(listOf(item("m1", ALICE_M, envelopes.single())), 1, false)
+        val bobSealed = SealedMessagesBackend(bobServer, bob, groups = bobDir, callKeys = bobKeys)
+        val atBob = (bobSealed.feed(0, 50) as BackendResult.Success).value.items.single()
+        assertTrue(atBob.skipped)
+        assertNull(atBob.text)
+        assertEquals(listOf(key), got)
+
+        // identity не того, кто прислал конверт, — ключ не принимается.
+        val forged = key.copy(identity = "$VERA_M:1")
+        aliceServer.sent.clear()
+        aliceKeys.send(forged, listOf(BOB_M))
+        val forgedEnvelope = checkNotNull(aliceServer.sent.single().envelopes).single()
+        bobServer.pages += MessageFeedPage(listOf(item("m2", ALICE_M, forgedEnvelope)), 2, false)
+        bobSealed.feed(1, 50)
+        assertEquals(1, got.size)
+    }
+
     @Test
     fun `каталог — снимок переживает перезапуск, 404 убирает группу`() = runTest {
         var current: GroupViewDto? = view(BOB_M, mapOf(ALICE_M to "c-alice"))
@@ -343,5 +388,6 @@ class GroupSealedTest {
         const val BOB_M = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
         const val VERA_M = "cccccccc-cccc-cccc-cccc-cccccccccccc"
         const val LOTS = 100
+        const val CALL = "dddddddd-dddd-dddd-dddd-dddddddddddd"
     }
 }

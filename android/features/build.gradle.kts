@@ -24,6 +24,9 @@ dependencies {
     // Списки в UiState — ImmutableList; тип стоит в публичном состоянии экранов.
     api(libs.kotlinx.collections.immutable)
 
+    // Групповые звонки (C-0071): рендерер видео LiveKit в GroupCallVideo; дорожки — от GroupCalls.
+    implementation(libs.livekit.android)
+
     // Окно камеры кружка (C-0054): поверхность предпросмотра в сигнатуре кита и AndroidVideoNoteHost.
     implementation(libs.androidx.camera.core)
 

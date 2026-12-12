@@ -36,6 +36,9 @@ struct PushProfile: Equatable {
     /// уходит `null`, сервер забывает прежний и звонит обычным пушем). Фаза 5.
     var voipToken: String? = nil
 
+    /// Что умеет сборка (`caps`, C-0071): звон группового звонка — только тем, кто его поймёт (VoIP-пуш группы).
+    static let caps = ["group_call"]
+
     /// Тело `POST /v1/push/register`.
     var body: [String: Any] {
         // Поля профиля.
@@ -48,6 +51,7 @@ struct PushProfile: Equatable {
         if let language = languages.first { fields["language"] = language }
         if let region { fields["region"] = region }
         fields["voip_token"] = voipToken ?? NSNull()
+        fields["caps"] = Self.caps
         return fields
     }
 
@@ -55,7 +59,7 @@ struct PushProfile: Equatable {
     var fingerprint: String {
         [token ?? "-", environment.rawValue, authorized ? "1" : "0", marketing ? "1" : "0", consentVersion.map(String.init) ?? "-",
          languages.prefix(5).joined(separator: ","), region ?? "-", timeZone,
-         app.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&"), voipToken ?? "-"].joined(separator: "|")
+         app.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&"), voipToken ?? "-", Self.caps.joined(separator: ",")].joined(separator: "|")
     }
 
     /// Токен APNs в hex (как его ждёт сервер).

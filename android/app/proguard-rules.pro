@@ -16,3 +16,6 @@
 -keep class * implements org.signal.libsignal.protocol.state.SignedPreKeyStore { *; }
 -keep class * implements org.signal.libsignal.protocol.state.KyberPreKeyStore { *; }
 -dontwarn org.signal.libsignal.**
+
+# LiveKit (C-0071): смена индекса ключа кадров у идущих дорожек — через поле frameCryptors (GroupCallManager.switchIndex).
+-keepclassmembers class io.livekit.android.e2ee.E2EEManager { java.util.Map frameCryptors; }

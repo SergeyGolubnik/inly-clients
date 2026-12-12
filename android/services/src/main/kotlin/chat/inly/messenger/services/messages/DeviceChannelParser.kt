@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.groupcall.GroupCallDto
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,6 +25,9 @@ import kotlinx.serialization.json.longOrNull
 
 /** Разбор кадров канала устройства. */
 internal object DeviceChannelParser {
+    /** Разбор вложенного объекта звонка: лишние поля сервера — не ошибка. */
+    private val LENIENT = Json { ignoreUnknownKeys = true }
+
     /** Событие по тексту кадра [text]; `null` — кадр не нужен приложению или не разобрать. */
     fun parse(text: String): DeviceChannelEvent? {
         // Объект кадра.
@@ -72,6 +76,9 @@ internal object DeviceChannelParser {
         val groupId = frame.string("group_id")?.lowercase() ?: return null
         return when (frame.string("type")) {
             "group_changed" -> DeviceChannelEvent.GroupChanged(groupId)
+            "group_call" -> groupCallOf(frame["call"])
+            "group_call_ended" ->
+                frame.string("call_id")?.lowercase()?.let { DeviceChannelEvent.GroupCallEnded(groupId, it) }
             "typing" -> DeviceChannelEvent.Typing(GroupChat.key(groupId), frame.bool("on") ?: false)
             else -> null
         }
@@ -86,6 +93,13 @@ internal object DeviceChannelParser {
             "profile" -> DeviceChannelEvent.Profile(id, frame.int("avatar_version"))
             else -> null
         }
+    }
+
+    /** Звонок группы из кадра `group_call` (C-0071); не разобран — мимо. */
+    private fun groupCallOf(element: JsonElement?): DeviceChannelEvent.GroupCall? {
+        val call = element as? JsonObject ?: return null
+        return runCatching { LENIENT.decodeFromJsonElement(GroupCallDto.serializer(), call).model() }
+            .getOrNull()?.let(DeviceChannelEvent::GroupCall)
     }
 
     /** Звонок отвечен на другом устройстве; без `call_id` — мимо. */

@@ -61,4 +61,21 @@
     <string name="contacts_messageAndroid">Message in Inly</string>
     <string name="contacts_callAndroid">Call in Inly</string>
     <string name="contacts_videoAndroid">Video in Inly</string>
+    <!-- Групповой звонок (C-0071, Ф3): звон, пропущенный, идущий — уведомления Android -->
+    <string name="groupCall_incomingAndroid">Group call</string>
+    <string name="groupCall_incomingVideoAndroid">Group video call</string>
+    <string name="groupCall_missedAndroid">Missed group call in Inly.</string>
+    <string name="groupCall_ongoingAndroid">Group call in progress</string>
+    <!-- Групповой звонок (C-0071, Ф4): плашка «Идёт звонок · N» в шапке чата группы и кнопка «Войти» -->
+    <string name="groupCall_bannerAndroid">Call in progress · %1$d</string>
+    <string name="groupCall_joinAndroid">Join</string>
+    <!-- Групповой звонок (C-0071, Ф4): экран-сетка — моя плитка, кнопки и отказы -->
+    <string name="groupCall_youAndroid">You</string>
+    <string name="groupCall_micAndroid">Microphone</string>
+    <string name="groupCall_cameraAndroid">Camera</string>
+    <string name="groupCall_switchCameraAndroid">Switch camera</string>
+    <string name="groupCall_leaveAndroid">Leave</string>
+    <string name="groupCall_connectingMemberAndroid">Connecting…</string>
+    <string name="groupCall_fullAndroid">The call already has 6 people</string>
+    <string name="groupCall_failedAndroid">Could not connect to the call</string>
 </resources>

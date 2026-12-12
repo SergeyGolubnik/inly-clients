@@ -41,6 +41,9 @@ enum LaunchArgument: String, CaseIterable {
     /// Принять приглашение по коду (`-inviteRedeem XXXXXXXX`) — пробник `Scripts/call-contact-probe.mjs` становится
     /// контактом и звонит этому iPhone как второй iPhone.
     case inviteRedeem = "-inviteRedeem"
+    /// Групповой звонок сразу после запуска (`-groupCallProbe <group_id>`, `new` — новая группа без участников): вход в
+    /// комнату LiveKit, 20 с в звонке, выход; итог — в журнал (C-0071 Ф5, проверка ядра без экранов).
+    case groupCallProbe = "-groupCallProbe"
     /// Чат с контактом «Anna» с демо-перепиской без сервера (2.0-B, Ф9): вкладка «Общение» и открытый чат —
     /// приёмка экрана чата в симуляторе и кадр магазина (`-demo -demoChat -stubBackend`).
     case demoChat = "-demoChat"

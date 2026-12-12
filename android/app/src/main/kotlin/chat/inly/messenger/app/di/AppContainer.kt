@@ -18,6 +18,7 @@ import chat.inly.messenger.app.call.TelecomCallSystem
 import chat.inly.messenger.app.lock.BiometricGate
 import chat.inly.messenger.app.messages.ChatOpenInbox
 import chat.inly.messenger.app.messages.MessagePushHandler
+import chat.inly.messenger.app.messages.MessagesPresence
 import chat.inly.messenger.app.share.ShareInbox
 import chat.inly.messenger.core.contracts.LaunchOption
 import chat.inly.messenger.core.contracts.LaunchOptions
@@ -30,6 +31,8 @@ import chat.inly.messenger.services.ServicesConfig
 import chat.inly.messenger.services.ServicesGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 
@@ -84,6 +87,17 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
         scope = callScope,
     )
 
+    /** Звон и системный вызов групповых звонков (C-0071). */
+    val groupCallRinger: chat.inly.messenger.app.call.GroupCallRinger = chat.inly.messenger.app.call.GroupCallRinger(
+        context = context.applicationContext,
+        calls = services.calls,
+        groupCalls = { services.groupCalls },
+        callSystem = callSystem,
+        groupTitle = { id -> services.chat.groups?.groups?.value?.firstOrNull { it.group.id == id }?.group?.title },
+        scope = callScope,
+        journal = services.chat.calls,
+    )
+
     /** Присланное другими приложениями («Поделиться») до выбора получателя. */
     val shareInbox: ShareInbox = ShareInbox()
 
@@ -105,6 +119,15 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
     /** Приложение на виду (между `onStart` и `onStop` окна): пуш сообщения тогда не показывает уведомление. */
     @Volatile
     var inForeground: Boolean = false
+
+    /**
+     * Канал устройства и лента (ERR-0123): пока на экране окно приложения или идёт групповой звонок. Окна сообщают о
+     * себе из `onStart`/`onStop` (главный поток), звонок — подпиской ниже.
+     */
+    val messagesPresence: MessagesPresence = MessagesPresence(
+        activate = { services.chat.messages.activate() },
+        deactivate = { services.chat.messages.deactivate() },
+    )
 
     /** Пуши сообщений: забирают ленту, а при скрытом приложении показывают уведомление (группе — с её названием). */
     val messagePush: MessagePushHandler = MessagePushHandler(
@@ -132,6 +155,15 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
         if (mode == AppMode.STUBBED_BACKEND) AppLog.note("режим: сервер-заглушка, боевой сервер не используется")
         // Звонки: окно, сервис и уведомления идут за состоянием звонка.
         callCoordinator.start()
+        // Групповые звонки (C-0071): системный вызов и сервис идут за состоянием звонка.
+        groupCallRinger.start()
+        // Свёрнутый групповой звонок держит канал: ключи новичков и кадры состава идут по нему (ERR-0123).
+        callScope.launch {
+            services.groupCalls.state
+                .map { it.busy }
+                .distinctUntilChanged()
+                .collect(messagesPresence::groupCall)
+        }
         // Пуши: согласие и разрешение с диска, адрес FCM и профиль на сервер (Фаза 6).
         services.push.start()
     }

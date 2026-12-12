@@ -226,6 +226,19 @@ enum L10n {
         "call.failure.callEnded",
         "call.failure.network",
         "call.failure.generic",
+        "groupCall.mic",
+        "groupCall.camera",
+        "groupCall.switchCamera",
+        "groupCall.speaker",
+        "groupCall.leave",
+        "groupCall.connectingMember",
+        "groupCall.full",
+        "groupCall.failed",
+        "groupCall.banner",
+        "groupCall.join",
+        "groupCall.chatCall",
+        "groupCall.chatMissed",
+        "groupCall.videoCallGroup",
         "invite.title",
         "invite.tab.myQR",
         "invite.tab.scan",
@@ -412,6 +425,8 @@ enum L10n {
         "web.page.description",
         "push.call.incoming",
         "push.call.missed",
+        "push.group_call.incoming",
+        "push.group_call.missed",
         "push.call.linkOpened",
         "push.call.peerBack",
         "call.holdResume",
@@ -1435,6 +1450,36 @@ enum L10n {
         static var chatPeerLine2: String { Localizer.string("demo.chat.peerLine2") }
     }
 
+    /// Групповой звонок до 6 человек: экран-сетка, кнопки, отказы (C-0071, ADR-078).
+    enum GroupCall {
+        /// Плашка под шапкой группы: идёт звонок, меня в нём нет — «Идёт звонок · N» (ChatGroupCallBanner) (en: «Call in progress · %lld»)
+        static func banner(_ arg1: Int) -> String { Localizer.format("groupCall.banner", arg1) }
+        /// Кнопка «Камера» — включить или выключить свою камеру (en: «Camera»)
+        static var camera: String { Localizer.string("groupCall.camera") }
+        /// Кнопка звонка в шапке группы и строка ленты: звонок в группе, я в нём был (en: «Group call»)
+        static var chatCall: String { Localizer.string("groupCall.chatCall") }
+        /// Строка ленты группы: звонили, я не вошёл (en: «Missed group call»)
+        static var chatMissed: String { Localizer.string("groupCall.chatMissed") }
+        /// Плитка участника до прихода его ключа кадров — GroupCallTileView (en: «Connecting…»)
+        static var connectingMember: String { Localizer.string("groupCall.connectingMember") }
+        /// Отказ входа: комната не подключилась или другая ошибка сервера (en: «Couldn't connect to the call»)
+        static var failed: String { Localizer.string("groupCall.failed") }
+        /// Отказ входа: в комнате уже предел участников (409 group_call_full) (en: «The call already has 6 people»)
+        static var full: String { Localizer.string("groupCall.full") }
+        /// Кнопка плашки — войти в идущий звонок группы (en: «Join»)
+        static var join: String { Localizer.string("groupCall.join") }
+        /// Красная кнопка «Выйти» — выйти из звонка (en: «Leave»)
+        static var leave: String { Localizer.string("groupCall.leave") }
+        /// Кнопка «Микрофон» — GroupCallScreen (en: «Microphone»)
+        static var mic: String { Localizer.string("groupCall.mic") }
+        /// Кнопка «Динамик» — звук в динамик или в трубку (en: «Speaker»)
+        static var speaker: String { Localizer.string("groupCall.speaker") }
+        /// Кнопка «Сменить камеру» — передняя ↔ задняя, только при включённой камере (en: «Flip camera»)
+        static var switchCamera: String { Localizer.string("groupCall.switchCamera") }
+        /// Кнопка видеозвонка в шапке группы (en: «Group video call»)
+        static var videoCallGroup: String { Localizer.string("groupCall.videoCallGroup") }
+    }
+
     /// Группы: строки в списке чатов, «Новая группа», вступление по ссылке (C-0051, ADR-071).
     enum Groups {
         /// Действие «Добавить участников» (en: «Add members»)
@@ -1801,6 +1846,10 @@ enum L10n {
         static var consentPointTips: String { Localizer.string("push.consent.point.tips") }
         /// Заголовок листа согласия на уведомления (26.09, ADR-0018) — PushConsentScreen (en: «Let Inly keep you posted»)
         static var consentTitle: String { Localizer.string("push.consent.title") }
+        /// Текст (en: «Someone is calling the group in Inly — open the app to join.»).
+        static var group_callIncoming: String { Localizer.string("push.group_call.incoming") }
+        /// Текст (en: «Missed group call in Inly.»).
+        static var group_callMissed: String { Localizer.string("push.group_call.missed") }
         /// Текст (en: «You were mentioned in a group»).
         static var mentionNew: String { Localizer.string("push.mention.new") }
         /// Пуш сервера «Новое сообщение» (loc-key, без имени и текста) (en: «New message in Inly»)

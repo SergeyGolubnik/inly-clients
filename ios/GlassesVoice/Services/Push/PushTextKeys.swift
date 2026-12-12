@@ -14,7 +14,8 @@ import Foundation
 /// Ключи текстов серверных пушей (`loc-key`).
 enum PushTextKeys {
     /// Звонковые пуши сервера: входящий без CallKit, пропущенный, собеседник открыл ссылку, снова на связи.
-    static let call = ["push.call.incoming", "push.call.missed", "push.call.linkOpened", "push.call.peerBack"]
+    static let call = ["push.call.incoming", "push.call.missed", "push.call.linkOpened", "push.call.peerBack",
+                       "push.group_call.incoming", "push.group_call.missed"]
     /// Пуш «Новое сообщение» (2.0-B, backend/lib/message-service.mjs `MESSAGE_PUSH_KEY`): без имени и текста.
     static let message = ["push.message.new"]
     /// Все ключи серверных пушей.

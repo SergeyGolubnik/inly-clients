@@ -180,6 +180,11 @@ final class E2eStore: IdentityKeyStore, PreKeyStore, SignedPreKeyStore, KyberPre
     /// Расшифрованное содержимое конверта `digest` (повтор ленты до квитанции).
     func plain(_ digest: String) -> Data? { load(Key.plain + digest) }
 
+    /// Стирает расшифрованное (индекс почистится вытеснением).
+    func forgetPlain(_ digest: String) {
+        secure.set("", for: Key.plain + digest)
+    }
+
     /// Запоминает расшифрованное; помнит последние `plainKeep`.
     func keepPlain(_ digest: String, _ value: Data) {
         store(value, Key.plain + digest)

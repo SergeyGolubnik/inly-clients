@@ -28,6 +28,8 @@ class InlyMessagingService : FirebaseMessagingService() {
         val container = (application as InlyApplication).container
         AppLog.note("пуши: получен ${message.data["type"] ?: message.data.keys.joinToString(",")}")
         if (container.callPush.onData(message.data)) return
+        // Звон группового звонка (C-0071).
+        if (container.groupCallRinger.onData(message.data)) return
         // Пуш сообщения: лента забирается, уведомление — если приложение скрыто; прочее — не наш пуш.
         container.messagePush.onData(message.data)
     }

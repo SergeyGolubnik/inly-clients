@@ -122,6 +122,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
                     HttpMessagesBackend(graph.httpBackend.gateway, config.wallClock),
                     groups = groups,
                     myName = { graph.communicationPrefs.prefs.value.trimmedName },
+                    callKeys = graph.groupCallKeys,
                 ),
                 attachments = e2e.sealed(HttpAttachmentsBackend(graph.httpBackend.gateway)),
                 prefs = preferences,

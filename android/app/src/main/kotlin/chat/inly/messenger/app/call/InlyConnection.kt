@@ -63,7 +63,7 @@ internal class InlyConnection(val key: String) : Connection() {
 
     /** «Ответить» в системе. */
     override fun onAnswer() {
-        TelecomBridge.listener?.onAnswer(key)
+        TelecomBridge.listenerFor(key)?.onAnswer(key)
     }
 
     /** «Ответить» с видео — тот же ответ: камеру включает движок звонка по `incoming.video` (этап G). */
@@ -73,23 +73,23 @@ internal class InlyConnection(val key: String) : Connection() {
 
     /** «Отклонить» входящий. */
     override fun onReject() {
-        TelecomBridge.listener?.onDisconnect(key)
+        TelecomBridge.listenerFor(key)?.onDisconnect(key)
     }
 
     /** «Завершить» (гарнитура, Bluetooth-кнопка). */
     override fun onDisconnect() {
-        TelecomBridge.listener?.onDisconnect(key)
+        TelecomBridge.listenerFor(key)?.onDisconnect(key)
     }
 
     /** Система поставила звонок на удержание (входящий сотовый). */
     override fun onHold() {
         setOnHold()
-        TelecomBridge.listener?.onHold(key, true)
+        TelecomBridge.listenerFor(key)?.onHold(key, true)
     }
 
     /** Система сняла звонок с удержания. */
     override fun onUnhold() {
         setActive()
-        TelecomBridge.listener?.onHold(key, false)
+        TelecomBridge.listenerFor(key)?.onHold(key, false)
     }
 }

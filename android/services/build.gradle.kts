@@ -58,6 +58,8 @@ dependencies {
     implementation(libs.androidx.camera.video)
     // Видеозвонки (блок G, ADR-A47): peer connection, рендер кадров; камера — CameraX, кадры в кодек реле — MediaCodec.
     implementation(libs.webrtc)
+    // Групповые звонки (C-0071, ADR-078): LiveKit SFU + E2EE кадров.
+    implementation(libs.livekit.android)
     // Firebase (Фаза 6): токен FCM; версии — из BOM. Задачи Google Play services — через `await()`.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)

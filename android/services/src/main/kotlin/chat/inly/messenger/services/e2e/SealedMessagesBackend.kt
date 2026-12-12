@@ -22,6 +22,9 @@ import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.RetryTargetDto
+import chat.inly.messenger.services.groupcall.GroupCallKey
+import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
+import chat.inly.messenger.services.groupcall.memberOf
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.messages.MessageFeedItem
 import chat.inly.messenger.services.messages.MessageFeedPage
@@ -44,7 +47,12 @@ internal class SealedMessagesBackend(
     private val keys: AttachmentKeys? = null,
     private val groups: GroupDirectory? = null,
     private val myName: () -> String? = { null },
+    private val callKeys: GroupCallKeyChannel? = null,
 ) : MessagesBackend by inner {
+
+    init {
+        callKeys?.sender = ::sendCallKey
+    }
 
     override suspend fun feed(since: Long, limit: Int): BackendResult<MessageFeedPage> {
         // Ключи публикуются до ленты: устройство, которое ещё не писало, тоже получает шифрованное (ERR-0066).
@@ -75,6 +83,36 @@ internal class SealedMessagesBackend(
             c = message.choices,
         )
         return withGroupEnvelopes(groupId, action) { inner.send(message.copy(envelopes = it)) }
+    }
+
+    /**
+     * Ключ кадров группового звонка (C-0071, ADR-078): сервисное `call_key`, тихое и адресное — конверты только
+     * устройствам участников [members], без своих устройств; ни в ленту, ни в историю.
+     */
+    private suspend fun sendCallKey(key: GroupCallKey, members: List<String>): Boolean {
+        val content = E2eContent(
+            g = key.groupId,
+            svc = SVC_CALL_KEY,
+            call = key.callId,
+            id = key.identity,
+            k = java.util.Base64.getEncoder().encodeToString(key.key),
+            i = key.index,
+        )
+        val message = OutgoingMessage(
+            clientId = java.util.UUID.randomUUID().toString(),
+            contactId = GroupChat.key(key.groupId),
+            text = "",
+            language = null,
+            replyTo = null,
+            forwarded = false,
+            attachmentId = null,
+            only = members,
+        )
+        val result = withGroupEnvelopes(key.groupId, content, only = members.toSet()) {
+            inner.send(message.copy(envelopes = it))
+        }
+        if (result is BackendResult.Failure) AppLog.note("звонок группы: ключ не ушёл (${result.error})")
+        return result is BackendResult.Success
     }
 
     /** Сообщение с содержимым: текст, вложение, сервисное таймера, опрос. */
@@ -200,13 +238,16 @@ internal class SealedMessagesBackend(
     private suspend fun <T> withGroupEnvelopes(
         groupId: String,
         content: E2eContent,
+        only: Set<String>? = null,
         send: suspend (List<chat.inly.messenger.services.backend.dto.EnvelopeOutDto>) -> BackendResult<T>,
     ): BackendResult<T> {
         val directory = groups ?: return BackendResult.Failure(BackendError.Network)
         val bytes = encoded(content)
         repeat(2) { attempt ->
-            val recipients = directory.recipients(groupId) ?: return BackendResult.Failure(BackendError.Network)
-            val envelopes = engine.sealGroup(groupId, recipients, bytes)
+            val all = directory.recipients(groupId) ?: return BackendResult.Failure(BackendError.Network)
+            // Адресное (`only`, C-0071): только эти участники и без своих устройств.
+            val recipients = if (only == null) all else all.filter { it.memberId in only }
+            val envelopes = engine.sealGroup(groupId, recipients, bytes, self = only == null)
                 ?: return BackendResult.Failure(BackendError.Network)
             val result = send(envelopes)
             val code = (result as? BackendResult.Failure)?.error.let { it as? BackendError.Http }?.code
@@ -262,20 +303,8 @@ internal class SealedMessagesBackend(
                 envelope = null,
             )
         }
-        // Сервисное (C-0068): `dt` — смена таймера личного чата; неизвестный `svc` — мимо ленты (e2e.md).
-        if (content.svc != null) {
-            // Голос или закрытие опроса группы (C-0070): мимо ленты, применяется к опросу в MessagesStore.
-            val action = pollAction(content, item, groupId)
-            val timer = content.dt?.takeIf { content.svc == SVC_TIMER && groupId == null && it >= 0 }
-            return item.copy(
-                text = null,
-                attachment = null,
-                envelope = null,
-                disappearSet = timer,
-                pollAction = action,
-                skipped = timer == null,
-            )
-        }
+        // Сервисное (C-0068, C-0070, C-0071): мимо ленты.
+        if (content.svc != null) return serviceItem(content, item, groupId)
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }
@@ -292,6 +321,37 @@ internal class SealedMessagesBackend(
             disappearS = content.dt?.takeIf { it > 0 },
             poll = content.poll?.takeIf { groupId != null }?.model(),
         )
+    }
+
+    /**
+     * Сервисное: `dt` — смена таймера личного чата, голос или закрытие опроса группы (применяется к опросу в
+     * MessagesStore), ключ кадров звонка (в звонок; расшифрованное не храним — только память); неизвестный `svc` —
+     * мимо ленты (e2e.md).
+     */
+    private suspend fun serviceItem(content: E2eContent, item: MessageFeedItem, groupId: String?): MessageFeedItem {
+        val bare = item.copy(text = null, attachment = null, envelope = null)
+        if (content.svc == SVC_CALL_KEY) {
+            callKey(content, item, groupId)?.let { callKeys?.receive(it) }
+            item.envelope?.let { engine.forgetOpened(it) }
+            return bare.copy(skipped = true)
+        }
+        val timer = content.dt?.takeIf { content.svc == SVC_TIMER && groupId == null && it >= 0 }
+        return bare.copy(disappearSet = timer, pollAction = pollAction(content, item, groupId), skipped = timer == null)
+    }
+
+    /**
+     * Ключ кадров из `call_key`: только из группы, от своего участника (identity начинается с его member_id),
+     * 32 байта, индекс 0…15; иначе `null` (group-calls.md).
+     */
+    private fun callKey(content: E2eContent, item: MessageFeedItem, groupId: String?): GroupCallKey? {
+        val group = groupId ?: return null
+        val member = item.senderMemberId?.lowercase() ?: return null
+        val identity = content.id?.lowercase()?.takeIf { memberOf(it) == member } ?: return null
+        val call = content.call?.lowercase() ?: return null
+        val index = content.i?.takeIf { it in 0 until CALL_KEY_RING } ?: return null
+        val bytes = content.k?.let { runCatching { java.util.Base64.getDecoder().decode(it) }.getOrNull() }
+            ?.takeIf { it.size == CALL_KEY_BYTES } ?: return null
+        return GroupCallKey(group, call, member, identity, bytes, index)
     }
 
     /** Голос (`vote`) или закрытие (`poll_close`) опроса группы из содержимого; иначе `null`. */
@@ -340,6 +400,11 @@ internal class SealedMessagesBackend(
 
         /** Сервисное «опрос закрыт» (C-0070). */
         const val SVC_POLL_CLOSE = "poll_close"
+
+        /** Сервисное «ключ кадров группового звонка» (C-0071). */
+        const val SVC_CALL_KEY = "call_key"
+        private const val CALL_KEY_RING = 16
+        private const val CALL_KEY_BYTES = 32
         private val OUTDATED = BackendError.Http(409, BackendErrorCode.PEER_OUTDATED, "peer_outdated")
 
         private val JSON = Json {
@@ -382,6 +447,10 @@ internal data class E2eContent(
     val poll: PollContentDto? = null,
     val p: String? = null,
     val c: List<Int>? = null,
+    val call: String? = null,
+    val id: String? = null,
+    val k: String? = null,
+    val i: Int? = null,
 )
 
 /**

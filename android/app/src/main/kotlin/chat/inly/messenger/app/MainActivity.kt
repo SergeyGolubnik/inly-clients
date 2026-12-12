@@ -118,9 +118,10 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         (application as InlyApplication).container.apply {
-            inForeground = true
             services.appLock.movedToForeground()
-            services.chat.messages.activate()
+            // Канал и лента — пока на экране хоть одно окно приложения или идёт групповой звонок (ERR-0123).
+            messagesPresence.windowShown()
+            inForeground = messagesPresence.anyWindowShown
             // Связанные устройства (C-0040): список и метки привязанным — при каждом открытии.
             lifecycleScope.launch {
                 // Канал устройства должен успеть открыться, иначе кадр меток пропадёт.
@@ -136,9 +137,9 @@ class MainActivity : FragmentActivity() {
     /** Приложение скрыто: канал закрыт, история записана на диск. */
     override fun onStop() {
         (application as InlyApplication).container.apply {
-            inForeground = false
             services.appLock.movedToBackground()
-            services.chat.messages.deactivate()
+            messagesPresence.windowHidden()
+            inForeground = messagesPresence.anyWindowShown
             // Копия переписки раз в сутки (C-0065): после того как история записана на диск.
             services.backupInBackground()
         }

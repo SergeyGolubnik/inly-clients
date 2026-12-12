@@ -22,6 +22,16 @@ internal object TelecomBridge {
     @Volatile
     var listener: CallSystemListener? = null
 
+    /** Слушатель групповых звонков (C-0071): ключи с [GROUP_PREFIX]. */
+    @Volatile
+    var groupListener: CallSystemListener? = null
+
+    /** Начало ключа группового звонка в Telecom. */
+    const val GROUP_PREFIX = "gc:"
+
+    /** Слушатель вызова [key]: групповой — свой, остальные — движку 1:1. */
+    fun listenerFor(key: String): CallSystemListener? = if (key.startsWith(GROUP_PREFIX)) groupListener else listener
+
     /** Живые соединения по ключу звонка. */
     val connections: MutableMap<String, InlyConnection> = ConcurrentHashMap()
 

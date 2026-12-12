@@ -494,6 +494,13 @@ object DesktopStrings {
     val quit: String get() = pick("Выйти", "Quit", "Beenden")
 
     /** Подпись под названием группы (C-0051): «1 участник», «2 участника», «5 участников» — формы языка. */
+    /** Плашка идущего звонка группы (C-0071 Ф7): войти можно только с телефона. */
+    fun groupCallBar(count: Int): String = pick(
+        "Идёт звонок · $count — ответь с телефона",
+        "Call in progress · $count — answer on your phone",
+        "Anruf läuft · $count — nimm ihn am Handy an",
+    )
+
     fun members(count: Int): String = when (language) {
         "ru" -> "$count ${russianMembers(count)}"
         "de" -> if (count == ONE_MEMBER) "$count Mitglied" else "$count Mitglieder"

@@ -2,6 +2,9 @@
 # CHANGELOG протокола Inly
 Формат: `версия · дата · что`, новые сверху. Дата — из `date`.
 
+## v0 · 2026-12-11 · C-0071 — групповые звонки
+- v0 · 2026-12-11 · ADR-078: `group-calls.md`; `POST /v1/groups/{id}/calls`, `GET /v1/groups/{id}/calls/active`, `POST /v1/group-calls/{id}/join|decline|leave` (схемы `GroupCall`, `GroupCallJoin`, `GroupCallActive`, `GroupCallCreateRequest`, `GroupCallOk`), кадры `group_call` / `group_call_ended` в `/v1/ws`, пуш `group_call` (VoIP / FCM) и `group_call_missed`, необязательные `only` в `POST /v1/messages` (только с `silent`) и `caps` в `POST /v1/push/register`, сервисное `svc: "call_key"` (`call`, `id`, `k`, `i`; id звонка в `call`, не в `c` — `c` занят голосом), коды `group_call_not_found`, `group_call_ended`, `group_call_full`, `group_call_forbidden`, `group_calls_off`, флаг `features.group_calls` в `/v1/config`, alert `push.group_call.incoming` без VoIP. Старые сборки: звон не получают (нет `caps`), `call_key` пропускают как неизвестный `svc`, кадры — как неизвестный `type`
+
 ## v0 · 2026-12-09 · C-0070 — опросы в группах
 - v0 · 2026-12-09 · ADR-077: поле `poll` и сервисные `svc: "vote"` / `"poll_close"` в содержимом группы (`groups.md` § «Опросы»), необязательное `silent` в `POST /v1/messages` (sync без пуша; с `deliver_at` — 400), `poll` с `votes`/`closed` в `HistoryMessage`. Старые сборки видят опрос текстом «📊 вопрос», голоса пропускают как неизвестный `svc`
 

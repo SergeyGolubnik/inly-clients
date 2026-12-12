@@ -33,6 +33,7 @@ import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
  * @property poll новый опрос группы (C-0070, ADR-077).
  * @property pollId голос или закрытие опроса с этим id: сервисное, без строки в ленте, `silent`.
  * @property choices голос: номера вариантов (пусто — отозвать); `null` при [pollId] — закрытие.
+ * @property only адресное тихое (C-0071, ключ кадров звонка): member_id получателей; `null` — вся группа.
  */
 internal data class OutgoingMessage(
     val clientId: String,
@@ -53,7 +54,8 @@ internal data class OutgoingMessage(
     val poll: ChatPoll? = null,
     val pollId: String? = null,
     val choices: List<Int>? = null,
+    val only: List<String>? = null,
 ) {
-    /** Тихое сервисное (голос, закрытие): сервер шлёт sync без пуша. */
-    val silent: Boolean get() = pollId != null
+    /** Тихое сервисное (голос, закрытие, ключ звонка): сервер шлёт sync без пуша. */
+    val silent: Boolean get() = pollId != null || only != null
 }

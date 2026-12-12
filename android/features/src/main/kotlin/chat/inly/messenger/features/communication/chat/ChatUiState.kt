@@ -61,6 +61,8 @@ import kotlinx.collections.immutable.persistentListOf
  * @property pollVoters открыт лист «Голоса»: кто за какой вариант; `null` — листа нет.
  * @property pollCloseConfirm опрос, который закрывают: id сообщения; `null` — вопроса нет (C-0070).
  * @property pollAvailable опрос можно создать: чат группы (C-0070).
+ * @property canGroupCall в шапке кнопки звонка в группе: чат группы и звонки в сборке (C-0071).
+ * @property groupCallBanner звонок в группе идёт, я не в нём: плашка «Идёт звонок · N» (C-0071); `null` — плашки нет.
  */
 @Immutable
 public data class ChatUiState(
@@ -98,6 +100,8 @@ public data class ChatUiState(
     val pollVoters: PollVotersUi? = null,
     val pollCloseConfirm: String? = null,
     val pollAvailable: Boolean = false,
+    val canGroupCall: Boolean = false,
+    val groupCallBanner: GroupCallBanner? = null,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -337,4 +341,14 @@ public data class ChatUiState(
         val text: String,
         val names: ImmutableList<UiText> = persistentListOf(),
     )
+
+    /**
+     * Плашка «Идёт звонок · N · Войти» под шапкой чата группы (C-0071, ADR-078 п.7).
+     *
+     * @property callId звонок: по нему вход.
+     * @property count сколько человек уже в звонке.
+     * @property video звонок видео — значок камеры вместо трубки.
+     */
+    @Immutable
+    public data class GroupCallBanner(val callId: String, val count: Int, val video: Boolean)
 }

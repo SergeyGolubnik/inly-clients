@@ -27,12 +27,18 @@ struct ChatTimelineItem: Identifiable, Equatable {
     /// Хвостик пузыря: первое событие подряд с этой стороны (ChatTimelineBuilder, 16.10).
     var showsTail = true
 
-    /// Событие из недавнего звонка.
-    init(call: RecentCall) {
+    /// Событие из недавнего звонка; `isGroup` — звонок в группе: заголовок «Звонок в группе» (был в звонке) или
+    /// «Пропущенный звонок в группе» (звонили, не вошёл), C-0071.
+    init(call: RecentCall, isGroup: Bool = false) {
         id = call.id
         isMine = call.outgoing
         symbol = call.outgoing ? InlySymbol.callOutgoing : InlySymbol.callIncoming
-        title = call.outgoing ? L10n.Communication.chatCallOutgoing : L10n.Communication.chatCallIncoming
+        if isGroup {
+            // В группе направление «исходящий/входящий» ничего не говорит: важно, был я в звонке или пропустил его.
+            title = call.answeredAt != nil ? L10n.GroupCall.chatCall : L10n.GroupCall.chatMissed
+        } else {
+            title = call.outgoing ? L10n.Communication.chatCallOutgoing : L10n.Communication.chatCallIncoming
+        }
         date = call.createdAt ?? call.endedAt
         // Когда и сколько.
         let when = date.map { $0.shortStamp() } ?? ""

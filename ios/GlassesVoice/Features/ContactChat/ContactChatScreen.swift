@@ -9,7 +9,8 @@
 //  «Переслать», причины жалобы; вопрос «Удалить у меня / у всех»; поиск по чату (меню «Поиск» — поле над лентой, найденное
 //  касанием показывается в чате; Ф9c); клавиатура: лента поднимается к последней строке, касание ленты её убирает (приёмка 15.10);
 //  запись видеокружка — круг предпросмотра над композером (C-0054); отложенные сообщения — плашка «Запланировано»
-//  над полем ввода и список (C-0069).
+//  над полем ввода и список (C-0069); в чате группы — кнопки «Звонок»/«Видеозвонок» в шапке и плашка «Идёт звонок · N ·
+//  Войти» под шапкой (C-0071).
 //  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с переводом.
 //  Связи: ContactChatViewModel(+Messages), ContactChatHeader, ChatMessageView, InlyComposer, InlyDaySeparator,
 //  InlyEventBubble, CallSetupSheet, ContactDetailSheet, ChatForwardSheet, ChatReportSheet, GroupInfoSheet; CommunicationScreen.
@@ -51,6 +52,7 @@ struct ContactChatScreen: View {
                 VStack(spacing: 0) {
                     searchBar
                     pinnedBar
+                    groupCallBar
                 }
             }
             .safeAreaInset(edge: .bottom) { if !viewModel.isSearching { bottomBar } }
@@ -281,6 +283,14 @@ struct ContactChatScreen: View {
         }
     }
 
+    /// Плашка идущего звонка группы под шапкой (не при поиске): «Идёт звонок · N» и «Войти» (C-0071).
+    @ViewBuilder
+    private var groupCallBar: some View {
+        if !viewModel.isSearching, let banner = viewModel.groupCallBanner {
+            ChatGroupCallBanner(banner: banner, joinLabel: L10n.GroupCall.join, onJoin: viewModel.joinGroupCall)
+        }
+    }
+
     /// Низ экрана: уведомление, композер или подпись; без сообщений — «Позвонить».
     @ViewBuilder
     private var bottomBar: some View {
@@ -458,6 +468,15 @@ struct ContactChatScreen: View {
                               onTap: viewModel.openInfo)
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
+            // Группа: «Звонок в группе» и «Видеозвонок в группе» — системный звонок и комнату ведёт GroupCallRinger (C-0071).
+            if viewModel.canGroupCall {
+                InlyIconButton(symbol: InlySymbol.video, accessibilityLabel: L10n.GroupCall.videoCallGroup) {
+                    viewModel.groupCall(video: true)
+                }
+                InlyIconButton(symbol: InlySymbol.call, accessibilityLabel: L10n.GroupCall.chatCall) {
+                    viewModel.groupCall(video: false)
+                }
+            }
             if viewModel.canVideoCall {
                 InlyIconButton(symbol: InlySymbol.video, accessibilityLabel: L10n.Communication.chatVideoLabel, action: viewModel.videoCall)
                     .accessibilityIdentifier(AccessibilityID.contactChatVideoCall)

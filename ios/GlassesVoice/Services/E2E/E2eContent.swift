@@ -38,6 +38,14 @@ struct E2eContent: Codable, Equatable {
     var pollID: String?
     /// Голос: номера вариантов (`c`, пусто — отозвать).
     var choices: [Int]?
+    /// Ключ кадров группового звонка (`svc: "call_key"`, C-0071): id звонка (`call`).
+    var call: String?
+    /// Ключ кадров: identity участника комнаты `<member_id>:<device_no>` (`id`).
+    var callIdentity: String?
+    /// Ключ кадров: 32 байта в base64 (`k`).
+    var callKey: String?
+    /// Ключ кадров: индекс в кольце 0…15 (`i`).
+    var callKeyIndex: Int?
 
     /// Имена полей протокола (`g`, `n` — groups.md).
     enum CodingKeys: String, CodingKey {
@@ -59,12 +67,21 @@ struct E2eContent: Codable, Equatable {
         case pollID = "p"
         /// Номера вариантов — `c`.
         case choices = "c"
+        /// Звонок ключа кадров — `call`.
+        case call
+        /// Identity участника — `id`.
+        case callIdentity = "id"
+        /// Ключ кадров — `k`.
+        case callKey = "k"
+        /// Индекс ключа — `i`.
+        case callKeyIndex = "i"
     }
 
     /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
     init(text: String? = nil, attachment: E2eAttachmentKey? = nil, group: String? = nil, name: String? = nil,
          mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil,
-         dt: Int? = nil, svc: String? = nil, poll: PollContent? = nil, pollID: String? = nil, choices: [Int]? = nil) {
+         dt: Int? = nil, svc: String? = nil, poll: PollContent? = nil, pollID: String? = nil, choices: [Int]? = nil,
+         call: String? = nil, callIdentity: String? = nil, callKey: String? = nil, callKeyIndex: Int? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
@@ -77,6 +94,10 @@ struct E2eContent: Codable, Equatable {
         self.poll = poll
         self.pollID = pollID
         self.choices = choices
+        self.call = call
+        self.callIdentity = callIdentity
+        self.callKey = callKey
+        self.callKeyIndex = callKeyIndex
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -99,5 +120,9 @@ struct E2eContent: Codable, Equatable {
         poll = try? box.decodeIfPresent(PollContent.self, forKey: .poll)
         pollID = try? box.decodeIfPresent(String.self, forKey: .pollID)
         choices = try? box.decodeIfPresent([Int].self, forKey: .choices)
+        call = try? box.decodeIfPresent(String.self, forKey: .call)
+        callIdentity = try? box.decodeIfPresent(String.self, forKey: .callIdentity)
+        callKey = try? box.decodeIfPresent(String.self, forKey: .callKey)
+        callKeyIndex = try? box.decodeIfPresent(Int.self, forKey: .callKeyIndex)
     }
 }

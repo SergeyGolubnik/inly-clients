@@ -3801,6 +3801,221 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off]}}}]}
+  /v1/groups/{id}/calls:
+    post:
+      operationId: startGroupCall
+      tags: [groups]
+      summary: Начать групповой звонок или войти в идущий (C-0071, ADR-078)
+      description: 'group-calls.md. 201 — новый звонок (звон участникам, кадр group_call), 200 — в группе уже идёт звонок
+        (это вход, kind не меняется) или повтор по client_id. Десктоп — 403 group_call_forbidden.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCallCreateRequest'
+      responses:
+        '201':
+          description: Новый звонок, я в нём
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCallJoin'
+        '200':
+          description: Вход в идущий звонок (или повтор по client_id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCallJoin'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden | group_call_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden, group_call_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '409':
+          description: group_call_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_full]}}}]}
+        '503':
+          description: groups_off | group_calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off, group_calls_off]}}}]}
+  /v1/groups/{id}/calls/active:
+    get:
+      operationId: getActiveGroupCall
+      tags: [groups]
+      summary: Идущий звонок группы — для баннера «Идёт звонок» (C-0071)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группы
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Идущий звонок или null
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCallActive'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: groups_off | group_calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [groups_off, group_calls_off]}}}]}
+  /v1/group-calls/{id}/join:
+    post:
+      operationId: joinGroupCall
+      tags: [groups]
+      summary: Войти в групповой звонок по пушу или баннеру (C-0071)
+      description: 'Гасит звон на моих других устройствах (call_answered_elsewhere).'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группового звонка
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Токен комнаты и ICE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCallJoin'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_call_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_forbidden]}}}]}
+        '404':
+          description: group_call_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_not_found]}}}]}
+        '409':
+          description: group_call_full
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_full]}}}]}
+        '410':
+          description: group_call_ended
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_ended]}}}]}
+        '503':
+          description: group_calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_calls_off]}}}]}
+  /v1/group-calls/{id}/decline:
+    post:
+      operationId: declineGroupCall
+      tags: [groups]
+      summary: Не пойду — погасить звон на всех моих устройствах (C-0071)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группового звонка
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Звон погашен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCallOk'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: group_call_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_not_found]}}}]}
+        '503':
+          description: group_calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_calls_off]}}}]}
+  /v1/group-calls/{id}/leave:
+    post:
+      operationId: leaveGroupCall
+      tags: [groups]
+      summary: Вышел из группового звонка — сразу, не дожидаясь вебхука LiveKit; повтор тоже 200 (C-0071)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id группового звонка
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Вышел
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCallOk'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: group_call_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_not_found]}}}]}
+        '503':
+          description: group_calls_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_calls_off]}}}]}
   /v1/keys/groups/{id}/members/{member_id}:
     get:
       operationId: getGroupMemberBundles
@@ -4034,6 +4249,9 @@ components:
             groups:
               type: boolean
               description: GROUPS_ENABLED — группы (C-0051, protocol/groups.md), только вместе с e2e; нет поля — false
+            group_calls:
+              type: boolean
+              description: 'GROUP_CALLS_ENABLED и настроенный LiveKit — групповые звонки (C-0071, protocol/group-calls.md), только вместе с groups; нет поля — false (кнопки звонка в группе скрыть)'
             e2e_only:
               type: boolean
               description: E2E_ONLY — порог перехода (e2e.md), открытое отклоняется (e2e_required / peer_outdated); нет поля — false
@@ -4757,6 +4975,14 @@ components:
           type: boolean
           description: 'Группа (C-0070, ADR-077): тихое сервисное сообщение (голос, закрытие опроса) — участникам sync, без пуша; не хранится.
             Вместе с deliver_at — 400 bad_request'
+        only:
+          type: array
+          description: 'Группа (C-0071, ADR-078): адресное тихое сервисное сообщение (ключ кадров звонка svc call_key) — только этим участникам;
+            конверты — ровно их устройствам, без to=self. Только вместе с silent: true, иначе 400 bad_request; чужой member_id — 400'
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items: {type: string, format: uuid}
         deliver_at:
           type: integer
           format: int64
@@ -5139,6 +5365,11 @@ components:
         authorized:
           type: boolean
           description: Система разрешает показ уведомлений. Нет поля = false → сервер не шлёт ни сообщений, ни обычных пушей звонков
+        caps:
+          type: array
+          description: 'Возможности сборки (C-0071): group_call — понимает пуш группового звонка (иначе звон не шлётся). Нет поля — не менять; неизвестные значения пропускаются'
+          maxItems: 16
+          items: {type: string, maxLength: 32}
         marketing:
           type: boolean
           deprecated: true
@@ -5636,6 +5867,62 @@ components:
       required: [receipts]
       properties:
         receipts: {type: array, items: {$ref: '#/components/schemas/GroupReceipt'}}
+      additionalProperties: false
+    GroupCall:
+      type: object
+      description: Групповой звонок (C-0071, ADR-078; protocol/group-calls.md)
+      required: [id, group_id, kind, started_by, started_at, ended_at, participants, max_participants]
+      properties:
+        id: {type: string, format: uuid, description: 'Id звонка = имя комнаты LiveKit'}
+        group_id: {type: string, format: uuid}
+        kind: {type: string, enum: [audio, video], description: 'С чего начали; камеру можно включить в любом'}
+        started_by: {type: string, format: uuid, description: member_id начавшего}
+        started_at: {type: integer, format: int64, description: Unix-секунды}
+        ended_at: {type: [integer, 'null'], format: int64, description: 'Unix-секунды; null — идёт'}
+        participants:
+          type: array
+          description: member_id тех, кто сейчас в комнате
+          maxItems: 6
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        max_participants: {type: integer, description: 'Предел комнаты (GROUP_CALL_MAX = 6)'}
+      additionalProperties: false
+    GroupCallCreateRequest:
+      type: object
+      required: [client_id, kind]
+      properties:
+        client_id: {type: string, format: uuid, description: Идемпотентность — повтор возвращает тот же звонок}
+        kind: {type: string, enum: [audio, video]}
+      additionalProperties: false
+    GroupCallJoin:
+      type: object
+      description: 'Вход в комнату LiveKit: lk_url + token, ICE-серверы класть в rtcConfig (group-calls.md § Маршруты)'
+      required: [call, lk_url, token, identity, ice_servers, ttl_s]
+      properties:
+        call: {$ref: '#/components/schemas/GroupCall'}
+        lk_url: {type: string, description: 'wss://inly.chat/lk (LIVEKIT_URL)'}
+        token: {type: string, description: 'JWT LiveKit на 1 ч: комната = call.id, публиковать и подписываться'}
+        identity: {type: string, pattern: '^[0-9a-f-]{36}:[0-9]+$', description: 'Моя identity в комнате — <member_id>:<device_no>; она же participantId ключа E2EE'}
+        ice_servers:
+          type: array
+          description: 'Наш coturn с кредами TURN, как IceServers.ice_servers у 1:1'
+          items: {$ref: '#/components/schemas/IceServer'}
+        ttl_s: {type: integer, description: Срок кредов TURN}
+      additionalProperties: false
+    GroupCallActive:
+      type: object
+      required: [call]
+      properties:
+        call:
+          oneOf:
+          - {$ref: '#/components/schemas/GroupCall'}
+          - {type: 'null'}
+      additionalProperties: false
+    GroupCallOk:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean, const: true}
       additionalProperties: false
     GroupEnvelope:
       type: object

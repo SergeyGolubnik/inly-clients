@@ -148,6 +148,21 @@ public enum class BackendErrorCode(public val raw: String) {
     /** Порог C-0049 Ф6 (E2E_ONLY): у собеседника есть ключи — открытое не принимается, зашифровать и повторить. */
     E2E_REQUIRED("e2e_required"),
 
+    /** Групповой звонок не найден (C-0071). */
+    GROUP_CALL_NOT_FOUND("group_call_not_found"),
+
+    /** Групповой звонок уже закончился. */
+    GROUP_CALL_ENDED("group_call_ended"),
+
+    /** В звонке уже предел участников. */
+    GROUP_CALL_FULL("group_call_full"),
+
+    /** Нельзя в этот звонок (не участник, десктоп). */
+    GROUP_CALL_FORBIDDEN("group_call_forbidden"),
+
+    /** Групповые звонки выключены на сервере. */
+    GROUP_CALLS_OFF("group_calls_off"),
+
     /** Сквозное шифрование выключено на сервере (C-0049): слать открыто. */
     E2E_OFF("e2e_off"),
 

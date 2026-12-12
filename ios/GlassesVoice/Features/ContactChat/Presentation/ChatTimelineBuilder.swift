@@ -40,7 +40,8 @@ enum ChatTimelineBuilder {
             return (message.createdAt, .message(row))
         }
         for call in calls {
-            let item = ChatTimelineItem(call: call)
+            // В группе звонок подписывается как групповой (C-0071), в личном — исходящий/входящий.
+            let item = ChatTimelineItem(call: call, isGroup: isGroup)
             events.append((item.date ?? .distantPast, .call(item)))
         }
         events.sort { $0.date < $1.date }

@@ -89,11 +89,14 @@ class CallActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         visible = true
+        // Канал устройства не гаснет, пока на экране окно звонка: чат в звонке и кадры (ERR-0123).
+        (application as InlyApplication).container.messagesPresence.windowShown()
     }
 
     /** Окно ушло с экрана. */
     override fun onStop() {
         visible = false
+        (application as InlyApplication).container.messagesPresence.windowHidden()
         ringer.stop()
         // Ушли с окна, а звонок ещё звонит: ответить можно из уведомления.
         if (calls().state.value.phase == CallPhase.Incoming) CallNotifications.restoreIncoming(this)

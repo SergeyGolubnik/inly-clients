@@ -73,6 +73,7 @@ fun DesktopApp(
     val selected by state.selected.collectAsState()
     // Группа выбранного чата (C-0051): `null` — личный чат, чат не выбран или меня в группе больше нет.
     val selectedGroup by state.selectedGroup.collectAsState()
+    val selectedGroupCall by state.selectedGroupCall.collectAsState()
     val invite by state.invite.collectAsState()
     val codeRejected by state.codeRejected.collectAsState()
     val offline by state.offline.collectAsState()
@@ -180,6 +181,7 @@ fun DesktopApp(
                     subtitle = subtitle,
                     disappearing = selected?.let { id -> state.disappearTimer(id) > 0 } == true,
                     canWrite = !isGroup || selectedGroup != null,
+                    groupCall = selectedGroupCall,
                     senderTitle = state::senderTitle,
                     onLeave = state::leaveGroup,
                     pinnedIds = selected?.let { id -> pinnedMessages[id] }.orEmpty(),

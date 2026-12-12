@@ -129,6 +129,12 @@
         },
         {
           "$ref": "#/$defs/ServerPrekeysLow"
+        },
+        {
+          "$ref": "#/$defs/ServerGroupCall"
+        },
+        {
+          "$ref": "#/$defs/ServerGroupCallEnded"
         }
       ]
     },
@@ -456,7 +462,7 @@
     },
     "ServerCallAnsweredElsewhere": {
       "type": "object",
-      "description": "Входящий учётной записи принят на другом её устройстве: погасить звонок (CallKit/Telecom — закрыть как answered elsewhere)",
+      "description": "Входящий учётной записи принят на другом её устройстве: погасить звонок (CallKit/Telecom — закрыть как answered elsewhere) Тот же кадр гасит звон группового звонка (call_id группового, C-0071).",
       "properties": {
         "type": {
           "const": "call_answered_elsewhere"
@@ -830,6 +836,63 @@
       "required": [
         "type",
         "group_id"
+      ],
+      "additionalProperties": true
+    },
+    "ServerGroupCall": {
+      "type": "object",
+      "description": "Групповой звонок начался или изменился состав (C-0071, ADR-078; group-calls.md): обновить баннер; кто сам в звонке — разослать ключ кадров новичкам (svc call_key).",
+      "properties": {
+        "type": {
+          "const": "group_call"
+        },
+        "group_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "call": {
+          "type": "object",
+          "description": "GroupCall из openapi.yaml",
+          "required": [
+            "id",
+            "group_id",
+            "kind",
+            "started_by",
+            "started_at",
+            "ended_at",
+            "participants",
+            "max_participants"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "type",
+        "group_id",
+        "call"
+      ],
+      "additionalProperties": true
+    },
+    "ServerGroupCallEnded": {
+      "type": "object",
+      "description": "Групповой звонок закончился (C-0071): убрать баннер, погасить звон, выйти из комнаты, записать строку журнала в ленту группы.",
+      "properties": {
+        "type": {
+          "const": "group_call_ended"
+        },
+        "group_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "call_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "group_id",
+        "call_id"
       ],
       "additionalProperties": true
     }

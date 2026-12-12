@@ -117,6 +117,7 @@ internal class E2eEngine(
         groupId: String,
         recipients: List<GroupRecipient>,
         plaintext: ByteArray,
+        self: Boolean = true,
     ): List<EnvelopeOutDto>? =
         lock.withLock {
             if (!readyLocked()) return@withLock null
@@ -126,7 +127,7 @@ internal class E2eEngine(
                 val nos = devicesOf(name) ?: return@withLock null
                 for (no in nos) out += envelope(MEMBER, name, no, plaintext).copy(memberId = r.memberId)
             }
-            for (no in devicesOf(SELF).orEmpty()) out += envelope(TO_SELF, SELF, no, plaintext)
+            if (self) for (no in devicesOf(SELF).orEmpty()) out += envelope(TO_SELF, SELF, no, plaintext)
             out
         }
 
@@ -170,6 +171,9 @@ internal class E2eEngine(
         store.keepPlain(digest, b64(plain))
         plain
     }
+
+    /** Забывает расшифрованное [envelope] (ключ кадров звонка не хранится — group-calls.md). */
+    suspend fun forgetOpened(envelope: EnvelopeInDto) = lock.withLock { store.forgetPlain(digest(envelope.body)) }
 
     /**
      * Самовосстановление (ADR-068): с устройством [deviceNo] ([toSelf] — моё другое, иначе собеседника [contactId])

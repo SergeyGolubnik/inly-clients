@@ -56,6 +56,8 @@ import chat.inly.messenger.services.devices.HistoryTransferService
 import chat.inly.messenger.services.devices.LABELS_KEY
 import chat.inly.messenger.services.devices.LinkedDevicesService
 import chat.inly.messenger.services.e2e.E2eWiring
+import chat.inly.messenger.services.groupcall.GroupCallWatch
+import chat.inly.messenger.services.groupcall.HttpGroupCallsBackend
 import chat.inly.messenger.services.groups.FileGroupSnapshot
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.HttpGroupsBackend
@@ -175,6 +177,9 @@ public class DesktopGraph(
     private val files = FileAttachmentFiles(File(dataDir, "attachments"))
 
     private val chatPrefs: ChatPreferences = StoredChatPreferences(settingsStore, config.scope, config.dispatchers.io)
+
+    /** Идущие звонки групп (C-0071 Ф7): десктоп в звонок не входит, только показывает плашку «ответьте с телефона». */
+    internal val groupCallWatch: GroupCallWatch by lazy { GroupCallWatch(HttpGroupCallsBackend(httpBackend.gateway)) }
 
     /** Группы (C-0051): каталог групп и участников, снимок — в папке данных; тот же, что у телефона (MessagesGraph). */
     private val groups: GroupDirectory by lazy {
@@ -411,6 +416,8 @@ public class DesktopGraph(
                     if (labels.keys.any { it !in known }) communication.refresh()
                 }
                 is DeviceChannelEvent.CallAnsweredElsewhere -> calls.answeredElsewhere(event.callId)
+                is DeviceChannelEvent.GroupCall -> groupCallWatch.onCall(event.call)
+                is DeviceChannelEvent.GroupCallEnded -> groupCallWatch.onEnded(event.groupId, event.callId)
                 is DeviceChannelEvent.HistoryReady -> importHistory(HistoryReady(event.id, event.parts, event.box))
                 is DeviceChannelEvent.PhotosReady -> importPhotos(HistoryReady(event.id, event.parts, event.box))
                 DeviceChannelEvent.ContactsChanged -> communication.refresh()

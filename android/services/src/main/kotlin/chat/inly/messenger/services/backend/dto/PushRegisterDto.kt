@@ -31,6 +31,7 @@ import kotlinx.serialization.Serializable
  * @property region регион устройства (ISO 3166-1 alpha-2).
  * @property timezone часовой пояс IANA.
  * @property app версия, сборка, вариант, ОС и модель.
+ * @property caps что умеет сборка (C-0071: `group_call` — звон групповых звонков).
  */
 @Serializable
 internal data class PushRegisterRequest(
@@ -44,6 +45,7 @@ internal data class PushRegisterRequest(
     val region: String? = null,
     val timezone: String,
     val app: PushAppDto,
+    val caps: List<String>? = null,
 )
 
 /**

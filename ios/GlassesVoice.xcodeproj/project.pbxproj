@@ -14,6 +14,7 @@
 		8B151FCD813C982FBEA39148 /* InlyNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D044EF6CD33A904719D1FECC /* InlyNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A7E0000000000000000000B3 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = A7E0000000000000000000B2 /* WebRTC */; };
 		A7E0000000000000000000C3 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A7E0000000000000000000C2 /* GRDB */; };
+		A7E0000000000000000000D3 /* LiveKit in Frameworks */ = {isa = PBXBuildFile; productRef = A7E0000000000000000000D2 /* LiveKit */; };
 		D4C863A0FBAF8A6AD5872AB9 /* NotificationNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67725E7198D9B2F31B3C95AB /* NotificationNames.swift */; };
 /* End PBXBuildFile section */
 
@@ -200,6 +201,7 @@
 			files = (
 				A7E0000000000000000000B3 /* WebRTC in Frameworks */,
 				A7E0000000000000000000C3 /* GRDB in Frameworks */,
+				A7E0000000000000000000D3 /* LiveKit in Frameworks */,
 				5EC1521BE78C3CF33FDD3123 /* LibSignalClient in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -378,6 +380,7 @@
 			packageProductDependencies = (
 				A7E0000000000000000000B2 /* WebRTC */,
 				A7E0000000000000000000C2 /* GRDB */,
+				A7E0000000000000000000D2 /* LiveKit */,
 				7F608582F8A08E8DA151C33A /* LibSignalClient */,
 			);
 			productName = GlassesVoice;
@@ -454,6 +457,7 @@
 			packageReferences = (
 				A7E0000000000000000000B1 /* XCRemoteSwiftPackageReference "WebRTC" */,
 				A7E0000000000000000000C1 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
+				A7E0000000000000000000D1 /* XCRemoteSwiftPackageReference "client-sdk-swift" */,
 				CA58473290082F0315FA79E2 /* XCLocalSwiftPackageReference "LibSignalClient" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -921,6 +925,14 @@
 				minimumVersion = 7.0.0;
 			};
 		};
+		A7E0000000000000000000D1 /* XCRemoteSwiftPackageReference "client-sdk-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/livekit/client-sdk-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.21.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -938,6 +950,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A7E0000000000000000000C1 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
 			productName = GRDB;
+		};
+		A7E0000000000000000000D2 /* LiveKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A7E0000000000000000000D1 /* XCRemoteSwiftPackageReference "client-sdk-swift" */;
+			productName = LiveKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

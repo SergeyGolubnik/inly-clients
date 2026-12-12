@@ -19,8 +19,11 @@ extension CallKitBridge: CXProviderDelegate {
     nonisolated func providerDidReset(_ provider: CXProvider) {
         MainActor.assumeIsolated {
             log.note(.talk, "звонок: CallKit сбросил звонки")
+            let hadGroup = !groupCalls.isEmpty
             for id in calls { forget(id) }
+            groupAudio = false
             delegate?.systemReset()
+            if hadGroup { groupDelegate?.groupReset() }
         }
     }
 
@@ -37,6 +40,14 @@ extension CallKitBridge: CXProviderDelegate {
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         MainActor.assumeIsolated {
             prepareAudioSession()
+            if groupCalls.contains(action.callUUID) {
+                // Групповой (C-0071): вход в комнату — у менеджера групповых звонков.
+                let group = groupDelegate
+                Task { @MainActor in
+                    if await group?.groupAnswer(id: action.callUUID) == true { action.fulfill() } else { action.fail() }
+                }
+                return
+            }
             // Движок, которому передаётся ответ.
             let delegate = self.delegate
             Task { @MainActor in
@@ -50,8 +61,9 @@ extension CallKitBridge: CXProviderDelegate {
         MainActor.assumeIsolated {
             // Звонок завершает приложение само (`requestEnd`) — движок уже знает.
             let fromApp = ending.contains(action.callUUID)
+            let isGroup = groupCalls.contains(action.callUUID)
             forget(action.callUUID)
-            if !fromApp { delegate?.systemEnd(id: action.callUUID) }
+            if !fromApp { if isGroup { groupDelegate?.groupEnd(id: action.callUUID) } else { delegate?.systemEnd(id: action.callUUID) } }
             action.fulfill()
         }
     }
@@ -59,7 +71,11 @@ extension CallKitBridge: CXProviderDelegate {
     /// Микрофон на системном экране.
     nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
         MainActor.assumeIsolated {
-            delegate?.systemMute(id: action.callUUID, muted: action.isMuted)
+            if groupCalls.contains(action.callUUID) {
+                groupDelegate?.groupMute(id: action.callUUID, muted: action.isMuted)
+            } else {
+                delegate?.systemMute(id: action.callUUID, muted: action.isMuted)
+            }
             action.fulfill()
         }
     }
@@ -67,7 +83,7 @@ extension CallKitBridge: CXProviderDelegate {
     /// Удержание: входящий сотовый (или «Удержать» на системном экране) и возврат.
     nonisolated func provider(_ provider: CXProvider, perform action: CXSetHeldCallAction) {
         MainActor.assumeIsolated {
-            delegate?.systemHold(id: action.callUUID, onHold: action.isOnHold)
+            if !groupCalls.contains(action.callUUID) { delegate?.systemHold(id: action.callUUID, onHold: action.isOnHold) }
             action.fulfill()
         }
     }
@@ -83,7 +99,9 @@ extension CallKitBridge: CXProviderDelegate {
     nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
         MainActor.assumeIsolated {
             log.note(.audio, "звонок: CallKit включил звук")
-            delegate?.systemAudioActivated()
+            // Групповой звонок (C-0071) — звук LiveKit; иначе — движок 1:1.
+            groupAudio = !groupCalls.isEmpty
+            if groupAudio { groupDelegate?.groupAudioActivated() } else { delegate?.systemAudioActivated() }
         }
     }
 
@@ -91,7 +109,8 @@ extension CallKitBridge: CXProviderDelegate {
     nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
         MainActor.assumeIsolated {
             log.note(.audio, "звонок: CallKit выключил звук")
-            delegate?.systemAudioDeactivated()
+            if groupAudio { groupDelegate?.groupAudioDeactivated() } else { delegate?.systemAudioDeactivated() }
+            groupAudio = false
         }
     }
 }

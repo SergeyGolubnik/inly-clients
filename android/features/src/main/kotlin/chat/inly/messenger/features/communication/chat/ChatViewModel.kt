@@ -22,6 +22,8 @@ import chat.inly.messenger.features.communication.groups.text
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.groupcall.GroupCallInfo
+import chat.inly.messenger.services.groupcall.GroupCallState
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.messages.videonote.VideoNoteRecordingState
@@ -124,6 +126,14 @@ public class ChatViewModel(
         .map { deps.messages.disappearTimer(contactId) }
         .distinctUntilChanged()
 
+    /**
+     * Плашка «Идёт звонок» в чате группы (C-0071): звонок группы идёт, а я не в нём. Без групповых звонков в сборке —
+     * плашки нет.
+     */
+    private val groupCallBanner: Flow<ChatUiState.GroupCallBanner?> = deps.groupCalls?.let { calls ->
+        combine(calls.state, calls.active) { mine, active -> bannerOf(mine, active) }.distinctUntilChanged()
+    } ?: flowOf(null)
+
     /** Всё, из чего строится состояние, кроме записи, проигрывания и фото. */
     private val sources: Flow<ChatInputs> = combine(
         deps.communication.state,
@@ -166,6 +176,10 @@ public class ChatViewModel(
                 pollAvailable = groupId != null,
             )
         }
+        // Кнопки звонка в шапке группы и плашка «Идёт звонок» — поверх состояния (C-0071).
+        .combine(groupCallBanner) { state, banner ->
+            state.copy(canGroupCall = groupId != null && deps.groupCalls != null, groupCallBanner = banner)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     // Запись кружка дошла до предела записи: она уходит сама, один раз — дальше ChatVideoNote.onFinish держит
@@ -181,6 +195,19 @@ public class ChatViewModel(
     /** Кнопка записи пишет кружок, а не голосовое: так запомнил человек (C-0054). */
     public fun isVideoNoteMode(): Boolean = deps.videoNotes != null && deps.chatPrefs.prefs.value.videoNoteMode
 
+    /**
+     * Плашка звонка группы (C-0071): идущий звонок этой группы и я не в нём. В личном чате плашки нет; я в этом
+     * звонке — вход не нужен.
+     */
+    private fun bannerOf(mine: GroupCallState, active: Map<String, GroupCallInfo>): ChatUiState.GroupCallBanner? {
+        // Группа чата: только у неё бывает плашка.
+        val id = groupId ?: return null
+        // Идущий звонок группы.
+        val call = active[id] ?: return null
+        if (mine.busy && mine.call?.id == call.id) return null
+        return ChatUiState.GroupCallBanner(call.id, call.participants.size, call.video)
+    }
+
     /** Экран появился: «Новые сообщения», черновик, чат открыт (входящие прочитаны), свежие контакты и лента. */
     public fun onAppear() {
         // Сообщения чата на момент открытия.
@@ -193,8 +220,11 @@ public class ChatViewModel(
         viewModelScope.launch {
             deps.communication.refresh()
             deps.messages.sync()
-            // Группа: состав, название и «меня удалили» — свежие с сервера.
-            groupId?.let { id -> deps.groups?.refresh(id) }
+            // Группа: состав, название и «меня удалили» — свежие с сервера; идущий звонок — раз на открытие (C-0071).
+            groupId?.let { id ->
+                deps.groups?.refresh(id)
+                deps.groupCalls?.refreshActive(id)
+            }
         }
     }
 

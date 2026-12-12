@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Тип «камера»: ассистент «смотрит» и с выключенным экраном; сервис берёт тип, только если камера разрешена. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- LiveKit добавляет демонстрацию экрана; её нет (C-0071 «Не входит»), иначе Play требует декларацию mediaProjection. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
     <!-- Микрофон повторён здесь, хотя его уже объявляет :services: Android Lint проверяет пару «тип сервиса —
          разрешение» по манифесту модуля, где объявлен сервис, а не по слитому. Запрашивается экраном. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -61,6 +63,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Inly"
         tools:targetApi="33">
+        <service android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService" tools:node="remove" />
 
         <!-- Файлы чата другим приложениям: открыть документ вложения и снимок камеры (блок H). Адрес временный и только
              на чтение или запись одного файла; доступ к остальным файлам приложения не открывается. -->
@@ -139,6 +142,14 @@
              звонка нет. singleTop — уведомление и «Ответить» приходят в onNewIntent, а не во второе окно. -->
         <activity
             android:name=".call.CallActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+        <!-- Окно группового звонка (C-0071): сетка участников; открывается из чата группы и по «Ответить» уведомления,
+             поверх экрана блокировки. singleTop — новый интент приходит в onNewIntent, а не во второе окно. -->
+        <activity
+            android:name=".call.GroupCallActivity"
             android:exported="false"
             android:launchMode="singleTop"
             android:showWhenLocked="true"

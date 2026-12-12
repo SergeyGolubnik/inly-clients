@@ -72,6 +72,8 @@ final class AppContainer {
     let callKit: CallKitBridge?
     /// VoIP-пуши входящих звонков (PushKit).
     let voip: VoIPPushService
+    /// Групповые звонки (C-0071): менеджер LiveKit — `groupCalls.manager`, звон и системный звонок — сам `groupCalls`.
+    let groupCalls: GroupCallRinger
     /// Пуш-уведомления: согласие, токен APNs, профиль на сервере, касания (26.09, ADR-0018).
     let push: PushService
     /// Делегат центра уведомлений: баннер сообщения, касание, ответ из уведомления.
@@ -168,7 +170,9 @@ final class AppContainer {
             features.isPinned = true
         }
         #endif
-        messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication)
+        // Ключи кадров групповых звонков ходят через шифрованные сообщения группы (C-0071).
+        let groupCallKeys = GroupCallKeyChannel()
+        messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication, callKeys: groupCallKeys)
         let backupKeys = BackupKeyStore()
         // Имена контактов для переноса и копии (ERR-0091): свои метки нового телефона не затираются.
         let contactNames = ContactNames(
@@ -231,6 +235,11 @@ final class AppContainer {
             previousLabelsChange?()
             linkedDevices?.publishLabels(names())
         }
+        // Групповые звонки (C-0071): сервер, менеджер LiveKit, журнал; звон и CallKit — ниже, с мостом.
+        let groupCallsBackend = BackendGroupCalls(client: { [clients] in clients.makeBackendClient() })
+        let groupCallManager = GroupCallManager(backend: groupCallsBackend, keys: groupCallKeys)
+        groupCallManager.onJournal = { [weak communication] call in communication?.record(call) }
+        weak var groupCalls: GroupCallRinger?
         messages.onAccount = { [weak linkedDevices, weak communication, weak messages, weak phonePhotos, clients, calls] event in
             switch event {
             case .deviceLinked, .deviceUnlinked, .labelsRequest:
@@ -240,6 +249,11 @@ final class AppContainer {
                 }
             case .callAnsweredElsewhere(let callID):
                 calls.endAnsweredElsewhere(callID: callID)
+                groupCalls?.manager.onAnsweredElsewhere(callID: callID)
+            case .groupCall(let call):
+                groupCalls?.manager.onCall(call)
+            case .groupCallEnded(let groupID, let callID):
+                groupCalls?.manager.onEnded(groupID: groupID, callID: callID)
             case .labelsSet(_, let iv, let ct):
                 // Метка, данная на десктопе (C-0042): применить здесь и разослать привязанным.
                 guard let (contactID, label) = linkedDevices?.openLabel(iv: iv, ct: ct) else { return }
@@ -281,6 +295,25 @@ final class AppContainer {
         self.voip = voip
         AppContainer.wireCalls(calls, store: contactsStore, live: hasDevice)
         if let callKit { calls.attachSystemUI(callKit, enabled: { callPolicy.isEnabled }) }
+        // Звон групповых звонков: VoIP-пуш группы → CallKit; исходящий и вход по баннеру — тоже системный звонок.
+        // На симуляторе CallKit сам завершает исходящий через ~1 с (нет микрофона и аудиосессии звонка) — групповой
+        // звонок там идёт без системного звонка, LiveKit ведёт звук сам.
+        #if targetEnvironment(simulator)
+        let groupCallKit: () -> CallKitBridge? = { nil }
+        #else
+        let groupCallKit: () -> CallKitBridge? = { [weak callKit] in callPolicy.isEnabled ? callKit : nil }
+        #endif
+        let ringer = GroupCallRinger(manager: groupCallManager, backend: groupCallsBackend, callKit: groupCallKit)
+        ringer.onJournal = { [weak communication] call in communication?.record(call) }
+        ringer.groupTitle = { [weak messages] id in messages?.groups?.groups.first { $0.id == id }?.group.title }
+        callKit?.groupDelegate = ringer
+        voip.onGroupIncoming = { [weak ringer] fields, completion in
+            guard let ringer, let push = GroupCallIncomingPush.parse(fields) else { return false }
+            ringer.incoming(push, completion: completion)
+            return true
+        }
+        groupCalls = ringer
+        self.groupCalls = ringer
         voip.onIncoming = { [calls] call, completion in calls.receiveVoIP(call, completion: completion) }
         voip.onToken = { [weak push] _ in Task { await push?.sync(force: true) } }
         // Токен VoIP — без согласия, как токен APNs (владелец 12.10, ERR-0204).
@@ -301,7 +334,7 @@ final class AppContainer {
     /// Сообщения (2.0-B, Ф9): история — файл только у живого приложения (тесты и превью — в памяти), канал
     /// устройства — только у живого приложения; `-stubBackend` — без сети. Удалённый контакт уносит свой чат.
     private static func makeMessages(mode: Mode, clients: any SessionClientMaking,
-                                     communication: CommunicationService) -> MessagesService {
+                                     communication: CommunicationService, callKeys: GroupCallKeyChannel) -> MessagesService {
         // Сервер сообщений.
         var backend: any MessagesBackendProviding = BackendMessagesService(client: { [clients] in clients.makeBackendClient() })
         #if DEBUG
@@ -320,6 +353,7 @@ final class AppContainer {
                                           engine: engine, fileURL: GroupsService.defaultFileURL())
             let sealed = SealedMessagesBackend(inner: backend, engine: engine, secure: secure)
             sealed.groups = directory
+            sealed.callKeys = callKeys
             sealed.myName = { [weak communication] in
                 communication.map { $0.store.displayName.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
             }

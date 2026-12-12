@@ -1,0 +1,19 @@
+{
+  "call": {
+    "id": "5f2d7c1a-0b3e-4e8f-9a61-3c2b1d0e9f77",
+    "group_id": "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f60",
+    "kind": "video",
+    "started_by": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+    "started_at": 1797066000,
+    "ended_at": null,
+    "participants": ["a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"],
+    "max_participants": 6
+  },
+  "lk_url": "wss://inly.chat/lk",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.c2lnbmF0dXJl",
+  "identity": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e:1",
+  "ice_servers": [
+    {"urls": ["turns:turn.inly.chat:443?transport=tcp"], "username": "1797069600:5f2d7c1a", "credential": "cmVkYWN0ZWQ="}
+  ],
+  "ttl_s": 3600
+}

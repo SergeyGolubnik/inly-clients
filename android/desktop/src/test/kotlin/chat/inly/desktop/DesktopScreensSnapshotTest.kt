@@ -305,6 +305,21 @@ class DesktopScreensSnapshotTest {
                     onLeave = {},
                 )
             }
+            // Идёт звонок группы (C-0071 Ф7): плашка «ответь с телефона» под шапкой.
+            render(File(out, "chat-group-call-$theme.png"), 660, 680, dark) {
+                ChatPane(
+                    title = "Дача",
+                    messages = groupMessages,
+                    onSend = {},
+                    isGroup = true,
+                    subtitle = "3 участника",
+                    senderTitle = { message -> if (message.outgoing) null else groupNames[message.senderMemberId] },
+                    groupCall = chat.inly.messenger.services.groupcall.GroupCallInfo(
+                        id = "c1", groupId = "g1", video = false, startedBy = "m1", startedAt = 0L, ended = false,
+                        participants = listOf("m1", "m2"),
+                    ),
+                )
+            }
             render(File(out, "chat-group-left-$theme.png"), 660, 680, dark) {
                 ChatPane(
                     title = "Дача",

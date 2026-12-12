@@ -2,8 +2,9 @@
  * ChatHeaderView.kt
  * Inly Android · Features · Общение · Чат · Вид
  *
- * Что делает: шапка чата с кнопками «позвонить» и «ещё» (поиск, «Исчезающие сообщения» — C-0068); при поиске — поле
- * поиска вместо кнопок; у имени — значок таймера исчезающих; под шапкой — плашка закреплённых сообщений (C-0056).
+ * Что делает: шапка чата с кнопками «позвонить» (у группы — звонок и видеозвонок, C-0071) и «ещё» (поиск,
+ * «Исчезающие сообщения» — C-0068); при поиске — поле поиска вместо кнопок; у имени — значок таймера исчезающих;
+ * под шапкой — плашка «Идёт звонок» (C-0071) и плашка закреплённых сообщений (C-0056).
  * Зачем: собирает шапку из кита по ChatUiState; решений не принимает.
  * Связи: ChatUiState, ChatHeaderActions; кит — InlyChatTopBar, InlySearchField, InlyPinnedMessageBar, InlyDropdownMenu.
  */
@@ -55,7 +56,19 @@ internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modi
                 subtitle = state.header.subtitle?.resolve(),
                 photo = state.header.photo,
                 actions = {
-                    if (state.canCall) {
+                    // Группа: звонок голосом и видео (C-0071); личный чат — одна кнопка, как раньше.
+                    if (state.canGroupCall) {
+                        InlyIconButton(
+                            icon = InlyIcon.CALL,
+                            contentDescription = stringResource(R.string.groupCall_incomingAndroid),
+                            onClick = { actions.onGroupCall(false) },
+                        )
+                        InlyIconButton(
+                            icon = InlyIcon.VIDEO,
+                            contentDescription = stringResource(R.string.groupCall_incomingVideoAndroid),
+                            onClick = { actions.onGroupCall(true) },
+                        )
+                    } else if (state.canCall) {
                         InlyIconButton(
                             icon = InlyIcon.CALL,
                             contentDescription = stringResource(R.string.communication_chat_callLabel),
@@ -66,6 +79,8 @@ internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modi
                 },
             )
         }
+        // Звонок в группе идёт: плашка «Идёт звонок · N» с «Войти» (C-0071).
+        state.groupCallBanner?.let { banner -> ChatGroupCallBanner(banner = banner, onJoin = actions.onJoinGroupCall) }
         if (state.pinned.isNotEmpty()) ChatPinnedBar(state.pinned, actions)
     }
 }

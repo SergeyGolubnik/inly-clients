@@ -20,6 +20,12 @@ import UIKit
 final class CallKitBridge: NSObject, CallSystemUI {
     /// Получатель действий системы (движок звонков).
     weak var delegate: (any CallSystemUIDelegate)?
+    /// Получатель действий по групповым звонкам (C-0071): их UUID — в `groupCalls`.
+    weak var groupDelegate: (any GroupCallSystemDelegate)?
+    /// Групповые звонки среди `calls` (UUID = id звонка на сервере).
+    private(set) var groupCalls: Set<UUID> = []
+    /// Аудиосессия сейчас включена для группового звонка (выключение — тому же получателю).
+    var groupAudio = false
 
     /// Провайдер звонков приложения.
     let provider: CXProvider
@@ -161,6 +167,12 @@ final class CallKitBridge: NSObject, CallSystemUI {
     func forget(_ id: UUID) {
         calls.remove(id)
         ending.remove(id)
+        groupCalls.remove(id)
+    }
+
+    /// Звонок `id` — групповой: действия системы по нему уходят `groupDelegate`.
+    func markGroup(_ id: UUID) {
+        groupCalls.insert(id)
     }
 
     /// Описание звонка для системы: имя, без видео, удержание можно (входящий сотовый), без DTMF и групп.

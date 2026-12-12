@@ -6,7 +6,8 @@
 //  (`-callAutoAnswer N`, запоминается на 2 ч и срабатывает, когда приложение разбудит VoIP-пуш; потом выключается
 //  сам — ERR-0259), звонок по ссылке для гостя в Chrome
 //  (`-callLinkTest N`; ссылка — в журнал), приглашение пробника (`-inviteRedeem КОД`); видео (план 2026-10-17-video-calls):
-//  ответ на ссылку по коду (`-callLinkAnswer КОД`), камера с начала (`-callVideo`), сразу реле (`-videoForceRelay`).
+//  ответ на ссылку по коду (`-callLinkAnswer КОД`), камера с начала (`-callVideo`), сразу реле (`-videoForceRelay`);
+//  групповой звонок без экранов (`-groupCallProbe <group_id|new>`, C-0071).
 //  Зачем: владелец 12.10 — «сначала на телефоне», фаза 5 проверяется полностью перед закрытием; итог читается в журнале
 //  (`devicectl … copy from … Documents/journal.log`), второй iPhone заменяет `Scripts/call-contact-probe.mjs`.
 //  Связи: AppContainer (`launch`), CallEngine, CallKitBridge, VoIPPushService, CommunicationService, LaunchArgument,
@@ -16,6 +17,7 @@
 #if DEBUG
 import CallKit
 import Foundation
+import LiveKit
 
 /// Проверки звонков на устройстве (DEBUG).
 @MainActor
@@ -46,6 +48,31 @@ enum CallDeviceChecks {
         if let seconds = LaunchArgument.callLinkTest.value.flatMap(UInt64.init) { linkTest(calls, seconds: seconds) }
         if let code = LaunchArgument.inviteRedeem.value { redeem(code, container: container) }
         if let code = LaunchArgument.callLinkAnswer.value { linkAnswer(code, container: container) }
+        if let group = LaunchArgument.groupCallProbe.value { groupCallProbe(group, container: container) }
+    }
+
+    /// Групповой звонок без экранов (C-0071 Ф5): вход, 20 с в комнате, выход; фазы и участники — в журнал.
+    private static func groupCallProbe(_ value: String, container: AppContainer) {
+        Task { [ringer = container.groupCalls, groups = container.messages.groups] in
+            try? await Task.sleep(for: .seconds(3))
+            var groupID = value.lowercased()
+            if groupID == "new" {
+                do { groupID = try await groups?.create(title: String("C0071 iOS probe"), contactIDs: []) ?? "" } catch {
+                    return AppLog.shared.note(.error, "проверка: группа не создана — \(error.localizedDescription)")
+                }
+            }
+            LiveKitSDK.setLogLevel(.debug)
+            let manager = ringer.manager
+            let ok = await ringer.start(groupID: groupID, video: false)
+            AppLog.shared.note(.talk, "проверка: звонок группы \(groupID.prefix(8)) — \(ok ? "в комнате" : "нет (\(manager.error ?? "?"))")")
+            guard ok else { return }
+            for second in stride(from: 5, through: 20, by: 5) {
+                try? await Task.sleep(for: .seconds(5))
+                AppLog.shared.note(.talk, "проверка: \(second) с, фаза \(manager.phase), микрофон \(manager.micOn), участников \(manager.participants.count)")
+            }
+            await manager.leave()
+            AppLog.shared.note(.talk, "проверка: звонок группы — вышел, фаза \(manager.phase)")
+        }
     }
 
     /// Ответ на ссылку-звонок по коду как приложение (`callee-by-link`); с `-callVideo` — камера после ответа.

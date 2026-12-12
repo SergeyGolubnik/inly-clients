@@ -237,6 +237,34 @@
 "call.failure.network" = "Keine Verbindung zu Inly. Prüfe deine Internetverbindung.";
 "call.failure.generic" = "Etwas ist schiefgelaufen. Versuch es noch einmal.";
 
+/* ═══ groupCall — Групповой звонок до 6 человек: экран-сетка, кнопки, отказы (C-0071, ADR-078) ═══ */
+/* Кнопка «Микрофон» — GroupCallScreen */
+"groupCall.mic" = "Mikrofon";
+/* Кнопка «Камера» — включить или выключить свою камеру */
+"groupCall.camera" = "Kamera";
+/* Кнопка «Сменить камеру» — передняя ↔ задняя, только при включённой камере */
+"groupCall.switchCamera" = "Kamera wechseln";
+/* Кнопка «Динамик» — звук в динамик или в трубку */
+"groupCall.speaker" = "Lautsprecher";
+/* Красная кнопка «Выйти» — выйти из звонка */
+"groupCall.leave" = "Verlassen";
+/* Плитка участника до прихода его ключа кадров — GroupCallTileView */
+"groupCall.connectingMember" = "Verbindet…";
+/* Отказ входа: в комнате уже предел участников (409 group_call_full) */
+"groupCall.full" = "Im Anruf sind schon 6 Personen";
+/* Отказ входа: комната не подключилась или другая ошибка сервера */
+"groupCall.failed" = "Verbindung zum Anruf fehlgeschlagen";
+/* Плашка под шапкой группы: идёт звонок, меня в нём нет — «Идёт звонок · N» (ChatGroupCallBanner) */
+"groupCall.banner" = "Anruf läuft · %lld";
+/* Кнопка плашки — войти в идущий звонок группы */
+"groupCall.join" = "Beitreten";
+/* Кнопка звонка в шапке группы и строка ленты: звонок в группе, я в нём был */
+"groupCall.chatCall" = "Gruppenanruf";
+/* Строка ленты группы: звонили, я не вошёл */
+"groupCall.chatMissed" = "Verpasster Gruppenanruf";
+/* Кнопка видеозвонка в шапке группы */
+"groupCall.videoCallGroup" = "Gruppen-Videoanruf";
+
 /* ═══ invite — Приглашение в контакты: «Мой QR», сканер, ручной код, текст для отправки (2.0) ═══ */
 "invite.title" = "Kontakt hinzufügen";
 "invite.tab.myQR" = "Mein QR";
@@ -434,6 +462,8 @@
 /* Пуш входящего звонка без CallKit (сервер, loc-key) — call-push.mjs */
 "push.call.incoming" = "Jemand ruft dich in Inly an — öffne die App zum Antworten.";
 "push.call.missed" = "Verpasster Anruf in Inly.";
+"push.group_call.incoming" = "In der Gruppe läuft ein Anruf in Inly — öffne die App zum Beitreten.";
+"push.group_call.missed" = "Verpasster Gruppenanruf in Inly.";
 "push.call.linkOpened" = "Die Person hat deinen Anruf-Link geöffnet — jetzt anrufen?";
 "push.call.peerBack" = "Dein Kontakt ist wieder online — zurückrufen?";
 "call.holdResume" = "Fortsetzen";

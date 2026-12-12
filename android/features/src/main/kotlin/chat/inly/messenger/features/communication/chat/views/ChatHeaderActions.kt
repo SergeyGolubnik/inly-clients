@@ -2,8 +2,9 @@
  * ChatHeaderActions.kt
  * Inly Android · Features · Общение · Чат · Вид
  *
- * Что делает: действия шапки чата одним набором: назад, карточка, звонок, поиск, закреп, таймер исчезающих (C-0068).
- * Зачем: шапка и плашка закрепа получают один параметр, а превью — набор-пустышку.
+ * Что делает: действия шапки чата одним набором: назад, карточка, звонок, звонок в группе и вход в идущий (C-0071),
+ * поиск, закреп, таймер исчезающих (C-0068).
+ * Зачем: шапка и плашки получают один параметр, а превью — набор-пустышку.
  * Связи: строится из ChatViewModel; пользуются ChatHeaderView и ChatContent.
  */
 
@@ -18,6 +19,8 @@ import chat.inly.messenger.features.communication.chat.ChatViewModel
  * @property onBack «назад».
  * @property onOpenContact карточка собеседника.
  * @property onCall позвонить.
+ * @property onGroupCall начать звонок в группе (`true` — видео), C-0071.
+ * @property onJoinGroupCall войти в идущий звонок группы: id звонка из плашки, C-0071.
  * @property onSearchOpen открыть поиск.
  * @property onSearchClose закрыть поиск.
  * @property onSearchText текст поиска изменился.
@@ -33,6 +36,8 @@ internal class ChatHeaderActions(
     val onBack: () -> Unit = {},
     val onOpenContact: () -> Unit = {},
     val onCall: () -> Unit = {},
+    val onGroupCall: (Boolean) -> Unit = {},
+    val onJoinGroupCall: (String) -> Unit = {},
     val onSearchOpen: () -> Unit = {},
     val onSearchClose: () -> Unit = {},
     val onSearchText: (String) -> Unit = {},
@@ -46,20 +51,28 @@ internal class ChatHeaderActions(
     /** Наборы действий. */
     companion object {
         /** Действия, привязанные к ViewModel [model]; навигация приходит снаружи. */
-        fun of(model: ChatViewModel, onBack: () -> Unit, onOpenContact: () -> Unit, onCall: () -> Unit) =
-            ChatHeaderActions(
-                onBack = onBack,
-                onOpenContact = onOpenContact,
-                onCall = onCall,
-                onSearchOpen = model.search::onOpen,
-                onSearchClose = model.search::onClose,
-                onSearchText = model.search::onTextChange,
-                onShowPinned = model.search::onShowMessage,
-                onUnpin = model.menu::onUnpin,
-                onUnpinAll = model.menu::onUnpinAll,
-                onDisappear = model::onDisappearOpen,
-                onDisappearPick = model::onDisappearPick,
-                onDisappearDismiss = model::onDisappearDismiss,
-            )
+        fun of(
+            model: ChatViewModel,
+            onBack: () -> Unit,
+            onOpenContact: () -> Unit,
+            onCall: () -> Unit,
+            onGroupCall: (Boolean) -> Unit = {},
+            onJoinGroupCall: (String) -> Unit = {},
+        ) = ChatHeaderActions(
+            onBack = onBack,
+            onOpenContact = onOpenContact,
+            onCall = onCall,
+            onGroupCall = onGroupCall,
+            onJoinGroupCall = onJoinGroupCall,
+            onSearchOpen = model.search::onOpen,
+            onSearchClose = model.search::onClose,
+            onSearchText = model.search::onTextChange,
+            onShowPinned = model.search::onShowMessage,
+            onUnpin = model.menu::onUnpin,
+            onUnpinAll = model.menu::onUnpinAll,
+            onDisappear = model::onDisappearOpen,
+            onDisappearPick = model::onDisappearPick,
+            onDisappearDismiss = model::onDisappearDismiss,
+        )
     }
 }

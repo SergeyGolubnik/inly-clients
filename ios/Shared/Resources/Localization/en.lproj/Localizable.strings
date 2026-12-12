@@ -460,6 +460,34 @@
 /* Ошибка: прочее */
 "call.failure.generic" = "Something went wrong. Please try again.";
 
+/* ═══ groupCall — Групповой звонок до 6 человек: экран-сетка, кнопки, отказы (C-0071, ADR-078) ═══ */
+/* Кнопка «Микрофон» — GroupCallScreen */
+"groupCall.mic" = "Microphone";
+/* Кнопка «Камера» — включить или выключить свою камеру */
+"groupCall.camera" = "Camera";
+/* Кнопка «Сменить камеру» — передняя ↔ задняя, только при включённой камере */
+"groupCall.switchCamera" = "Flip camera";
+/* Кнопка «Динамик» — звук в динамик или в трубку */
+"groupCall.speaker" = "Speaker";
+/* Красная кнопка «Выйти» — выйти из звонка */
+"groupCall.leave" = "Leave";
+/* Плитка участника до прихода его ключа кадров — GroupCallTileView */
+"groupCall.connectingMember" = "Connecting…";
+/* Отказ входа: в комнате уже предел участников (409 group_call_full) */
+"groupCall.full" = "The call already has 6 people";
+/* Отказ входа: комната не подключилась или другая ошибка сервера */
+"groupCall.failed" = "Couldn't connect to the call";
+/* Плашка под шапкой группы: идёт звонок, меня в нём нет — «Идёт звонок · N» (ChatGroupCallBanner) */
+"groupCall.banner" = "Call in progress · %lld";
+/* Кнопка плашки — войти в идущий звонок группы */
+"groupCall.join" = "Join";
+/* Кнопка звонка в шапке группы и строка ленты: звонок в группе, я в нём был */
+"groupCall.chatCall" = "Group call";
+/* Строка ленты группы: звонили, я не вошёл */
+"groupCall.chatMissed" = "Missed group call";
+/* Кнопка видеозвонка в шапке группы */
+"groupCall.videoCallGroup" = "Group video call";
+
 /* ═══ invite — Приглашение в контакты: «Мой QR», сканер, ручной код, текст для отправки (2.0) ═══ */
 /* Заголовок листа «Добавить контакт» — InviteSheet */
 "invite.title" = "Add a contact";
@@ -853,6 +881,8 @@
 "push.call.incoming" = "Someone is calling you in Inly — open the app to answer.";
 /* Пуш пропущенного звонка (сервер, loc-key; ERR-0207) — call-push.mjs */
 "push.call.missed" = "Missed call in Inly.";
+"push.group_call.incoming" = "Someone is calling the group in Inly — open the app to join.";
+"push.group_call.missed" = "Missed group call in Inly.";
 /* Пуш звонящему: собеседник открыл ссылку звонка (сервер, loc-key; ERR-0207) — call-push.mjs */
 "push.call.linkOpened" = "The person opened your call link — call them now?";
 /* Пуш звонящему: собеседник снова на связи (сервер, loc-key; ERR-0207) — call-push.mjs */

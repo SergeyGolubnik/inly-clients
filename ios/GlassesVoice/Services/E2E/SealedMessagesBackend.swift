@@ -33,6 +33,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     var groups: GroupsService?
     /// Моё имя для содержимого сообщений группы (`n`); nil — не задано.
     var myName: () -> String? = { nil }
+    /// Канал ключей кадров групповых звонков (C-0071): входящие `call_key` — туда, исходящие — отсюда.
+    var callKeys: GroupCallKeyChannel? {
+        didSet { callKeys?.sender = { [weak self] key, members in await self?.sendCallKey(key, to: members) ?? false } }
+    }
 
     /// Запоминает оборачиваемый сервер, движок и хранилище ключей.
     init(inner: MessagesBackendProviding, engine: E2eEngine, secure: SecureStoring) {
@@ -49,6 +53,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     static let svcVote = "vote"
     /// Сервисное «опрос закрыт» (C-0070).
     static let svcPollClose = "poll_close"
+    /// Сервисное «ключ кадров группового звонка» (C-0071).
+    static let svcCallKey = "call_key"
 
     /// `lp` отправляемого: годное для `text`; `img` — только если вложение `key` и правда уходит (ADR-073).
     private static func sent(_ preview: LinkPreview?, _ text: String, _ key: E2eAttachmentKey?) -> LinkPreview? {
@@ -103,6 +109,36 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             copy.envelopes = envelopes
             return try await self.inner.send(copy)
         }
+    }
+
+    /// Ключ кадров группового звонка (C-0071, ADR-078): сервисное `call_key`, тихое и адресное — конверты только
+    /// устройствам участников `members`, без моих устройств; ни в ленту, ни в историю. true — сервер принял.
+    func sendCallKey(_ key: GroupCallKey, to members: [String]) async -> Bool {
+        let content = E2eContent(group: key.groupID, svc: Self.svcCallKey, call: key.callID, callIdentity: key.identity,
+                                 callKey: key.key.base64EncodedString(), callKeyIndex: key.index)
+        var message = OutgoingMessage(clientID: UUID().uuidString.lowercased(), contactID: GroupChat.key(key.groupID), text: "")
+        message.only = members
+        do {
+            _ = try await sealedGroup(key.groupID, content, only: Set(members)) { envelopes in
+                var copy = message
+                copy.envelopes = envelopes
+                return try await self.inner.send(copy)
+            }
+            return true
+        } catch {
+            AppLog.shared.note(.talk, "звонок группы: ключ не ушёл (\(error))")
+            return false
+        }
+    }
+
+    /// Ключ кадров из `call_key`: только из группы, от своего участника (identity начинается с его member_id),
+    /// 32 байта, индекс 0…15; иначе nil (group-calls.md § E2EE).
+    static func callKey(_ content: E2eContent, _ item: MessageFeedItem, groupID: String?) -> GroupCallKey? {
+        guard let groupID, let member = item.senderMemberID?.lowercased(), let identity = content.callIdentity?.lowercased(),
+              groupCallMember(identity) == member, let call = content.call?.lowercased(),
+              let index = content.callKeyIndex, (0..<GroupCallKeyRing.ring).contains(index),
+              let raw = content.callKey, let bytes = Data(base64Encoded: raw), bytes.count == GroupCallKeyRing.keyBytes else { return nil }
+        return GroupCallKey(groupID: groupID, callID: call, fromMember: member, identity: identity, key: bytes, index: index)
     }
 
     /// Голос (`vote`) или закрытие (`poll_close`) опроса группы из содержимого; иначе nil.
@@ -217,12 +253,16 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     /// Группа (C-0051): шифрует всем участникам и моим другим устройствам; devices_mismatch — состав группы и связки
     /// заново, один повтор. Открыто группы не пишут: не вышло — ошибка сети.
     @discardableResult
-    private func sealedGroup<T>(_ groupID: String, _ content: E2eContent,
+    private func sealedGroup<T>(_ groupID: String, _ content: E2eContent, only: Set<String>? = nil,
                                 _ send: ([E2eEnvelopeOut]) async throws -> T) async throws -> T {
         let bytes = try JSONEncoder().encode(content)
         for attempt in 0..<2 {
-            guard let groups, let recipients = await groups.recipients(groupID),
-                  let envelopes = await engine.sealGroup(groupID: groupID, recipients, bytes) else { throw MessageFailure.network("group seal") }
+            guard let groups, let all = await groups.recipients(groupID) else { throw MessageFailure.network("group seal") }
+            // Адресное (`only`, C-0071): только эти участники и без моих устройств.
+            let recipients = only.map { set in all.filter { set.contains($0.memberID.lowercased()) } } ?? all
+            guard let envelopes = await engine.sealGroup(groupID: groupID, recipients, bytes, toSelf: only == nil) else {
+                throw MessageFailure.network("group seal")
+            }
             do {
                 return try await send(envelopes)
             } catch MessageFailure.server(let code, _) where code == "devices_mismatch" && attempt == 0 {
@@ -261,6 +301,15 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         // Сервисное (C-0068): `dt` — смена таймера личного чата; неизвестный `svc` — мимо ленты (e2e.md).
         if let svc = content.svc {
+            if svc == Self.svcCallKey {
+                // Ключ кадров звонка (C-0071): в звонок; расшифрованное не храним — только память менеджера.
+                if let key = Self.callKey(content, item, groupID: groupID) { callKeys?.receive(key) }
+                engine.forgetOpened(envelope)
+                out.text = nil
+                out.attachment = nil
+                out.skipped = true
+                return out
+            }
             let timer = svc == Self.svcTimer && groupID == nil ? content.dt.flatMap { $0 >= 0 ? $0 : nil } : nil
             out.text = nil
             out.attachment = nil

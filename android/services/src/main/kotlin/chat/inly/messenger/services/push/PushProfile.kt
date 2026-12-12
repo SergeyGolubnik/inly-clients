@@ -53,6 +53,7 @@ internal data class PushProfile(
         region = region,
         timezone = timeZone,
         app = app,
+        caps = CAPS,
     )
 
     /** Отпечаток профиля: меняется, когда меняется хоть одно поле, которое уходит на сервер. */
@@ -66,11 +67,15 @@ internal data class PushProfile(
             region ?: NONE,
             timeZone,
             listOf(app.version, app.build, app.variant, app.os, app.model).joinToString("&"),
+            CAPS.joinToString(","),
         ).joinToString("|")
 
     /** Постоянные значения профиля. */
     private companion object {
         /** Пустое поле в отпечатке. */
         const val NONE = "-"
+
+        /** Что умеет сборка (`caps`): звон групповых звонков (C-0071) — старым сборкам сервер его не шлёт. */
+        val CAPS = listOf("group_call")
     }
 }

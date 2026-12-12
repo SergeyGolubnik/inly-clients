@@ -21,8 +21,18 @@ class CallActionReceiver : BroadcastReceiver() {
     /** «Отклонить» и «Завершить» — одно движение: положить трубку. */
     override fun onReceive(context: Context, intent: Intent) {
         AppLog.note("уведомление звонка: ${intent.action}")
-        if (intent.action == CallIntents.ACTION_DECLINE || intent.action == CallIntents.ACTION_HANG_UP) {
-            (context.applicationContext as InlyApplication).container.services.calls.hangUp()
+        val container = (context.applicationContext as InlyApplication).container
+        val groupCallId = intent.getStringExtra(GroupCallRinger.EXTRA_CALL_ID)
+        when {
+            intent.action == GroupCallRinger.ACTION_ANSWER && groupCallId != null ->
+                container.groupCallRinger.answer(groupCallId)
+            intent.action == GroupCallRinger.ACTION_DECLINE && groupCallId != null ->
+                container.groupCallRinger.decline(groupCallId)
+            // «Завершить» идущего: групповой звонок, если идёт он (сервис звонка у них общий).
+            intent.action == CallIntents.ACTION_HANG_UP && container.groupCallRinger.isLive ->
+                container.groupCallRinger.hangUp()
+            intent.action == CallIntents.ACTION_DECLINE || intent.action == CallIntents.ACTION_HANG_UP ->
+                container.services.calls.hangUp()
         }
     }
 }

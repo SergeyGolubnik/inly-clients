@@ -47,8 +47,11 @@ struct OutgoingMessage: Equatable {
     /// Голос: номера вариантов (пусто — отозвать); nil при `pollID` — закрытие.
     var choices: [Int]?
 
-    /// Тихое сервисное (голос, закрытие): сервер шлёт sync без пуша.
-    var silent: Bool { pollID != nil }
+    /// Адресное сервисное группы (`only`, C-0071): конверты и строка — только этим участникам; только с `silent`.
+    var only: [String]?
+
+    /// Тихое сервисное (голос, закрытие, ключ звонка): сервер шлёт sync без пуша.
+    var silent: Bool { pollID != nil || only != nil }
 
     /// JSON-тело запроса.
     var body: [String: Any] {
@@ -66,6 +69,7 @@ struct OutgoingMessage: Equatable {
         if GroupChat.groupID(contactID) != nil, !mentionIDs.isEmpty { object["mentions"] = mentionIDs }
         if let deliverAt { object["deliver_at"] = Int(deliverAt.timeIntervalSince1970) }
         if silent { object["silent"] = true }
+        if let only, GroupChat.groupID(contactID) != nil { object["only"] = only }
         return object
     }
 }

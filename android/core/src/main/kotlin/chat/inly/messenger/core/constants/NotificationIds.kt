@@ -40,4 +40,10 @@ public object NotificationIds {
 
     /** Номер уведомления «Новое сообщение»; у каждого контакта своя метка, поэтому они не затирают друг друга. */
     public const val MESSAGE_NOTIFICATION: Int = 2007
+
+    /** Номер уведомления «Звонок в группе» (C-0071); у каждого звонка своя метка. */
+    public const val GROUP_CALL_INCOMING_NOTIFICATION: Int = 2008
+
+    /** Номер уведомления «Пропущенный звонок в группе». */
+    public const val GROUP_CALL_MISSED_NOTIFICATION: Int = 2009
 }

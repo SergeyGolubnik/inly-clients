@@ -115,6 +115,21 @@ FCM — `{inly_kind: "group_message", inly_message_id, inly_group_id, inly_link:
 и пуш уходит даже при `muted`; остальным с `muted` пуша нет.
 iOS: в APNs для упоминания `loc-key` остаётся `push.message.new` (старые сборки), текст меняет расширение уведомлений по `mention`.
 
+### Групповой звонок (C-0071, ADR-078; `group-calls.md` § «Звон»)
+Только устройствам с `caps` ∋ `group_call` в профиле пушей, не «без звука», кроме начавшего.
+APNs VoIP (заголовки как п. 2) — приложение обязано сразу сообщить CallKit:
+```json
+{ "aps": {}, "inly": { "kind": "group_call", "call_id": "<uuid>", "group_id": "<uuid>", "video": false, "started_by": "<member_id>" } }
+```
+FCM — data HIGH, ttl 45 с, `collapse_key: gcall-<call_id>`:
+```json
+{ "inly_kind": "group_call", "inly_call_id": "<uuid>", "inly_group_id": "<uuid>", "inly_video": "0 | 1", "inly_started_by": "<member_id>", "inly_link": "communication" }
+```
+Без VoIP (нет `voip_token` или CallKit выключен) — alert `loc-key: push.group_call.incoming`, `inly: {link: "communication", kind: "group_call", call_id, group_id}`, `collapse-id: gcall-<call_id>`.
+Пропущенный (звон истёк, не вошёл): FCM `{inly_kind: "group_call_missed", inly_call_id, inly_group_id}`; APNs — alert
+`loc-key: push.group_call.missed`, `inly: {kind: "group_call_missed", call_id, group_id}`, `thread-id: g:<group_id>`.
+Конец звонка во время звона на iOS — по кадру `group_call_ended` или при следующем входе в приложение (CallKit `reportCall(endedAt:)`).
+
 Вид `call` у alert-пуша тоже есть в таблице кода, но Android-входящий всегда уходит data-пушем из п. 1.
 
 ## Удалено (C-0007-srv)

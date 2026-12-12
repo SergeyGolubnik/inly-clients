@@ -19,11 +19,16 @@ struct MainTabView: View {
     @State private var call: CallViewModel
     /// Окно экрана звонка над листами приложения (ERR-0206).
     @State private var callWindow = CallWindowPresenter()
+    /// Модель экрана группового звонка: окно поверх вкладок, пока идёт звонок группы (C-0071).
+    @State private var groupCall: GroupCallViewModel
+    /// Окно группового звонка — своё, чтобы 1:1 и группа не гасили друг друга.
+    @State private var groupCallWindow = CallWindowPresenter()
 
     /// Вкладки над контейнером приложения.
     init(container: AppContainer) {
         self.container = container
         _call = State(initialValue: CallViewModel(container: container))
+        _groupCall = State(initialValue: GroupCallViewModel(container: container))
     }
 
     /// Плашка свёрнутого звонка, вкладки под ней и экран звонка поверх всего.
@@ -49,6 +54,19 @@ struct MainTabView: View {
         .onChange(of: call.isPresented, initial: true) { _, presented in
             if presented { callWindow.show(callScreen) } else { callWindow.hide() }
         }
+        // Групповой звонок — тем же приёмом и в своём окне: 1:1 и группа друг друга не закрывают (C-0071 Ф6).
+        .onChange(of: groupCall.isPresented, initial: true) { _, presented in
+            if presented { groupCallWindow.show(groupCallScreen) } else { groupCallWindow.hide() }
+        }
+    }
+
+    /// Экран группового звонка для окна звонка: окружение и тема — как у вкладок.
+    private var groupCallScreen: some View {
+        GroupCallScreen(viewModel: groupCall)
+            .ignoresSafeArea(.container, edges: .bottom)
+            .environment(container)
+            .tint(InlyColor.accent)
+            .preferredColorScheme(.dark)
     }
 
     /// Экран звонка для окна звонка: окружение и тема — как у вкладок.

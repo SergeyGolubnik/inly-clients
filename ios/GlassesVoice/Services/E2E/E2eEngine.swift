@@ -105,9 +105,9 @@ final class E2eEngine {
     }
 
     /// Шифрует `plaintext` для группы (C-0051, ADR-071): конверт на каждое устройство каждого участника (`to: member`)
-    /// и каждое моё другое. Адрес участника — `GroupRecipient.address`. nil — сервер не отдал связки (повторить позже);
-    /// у участника без ключей конвертов нет.
-    func sealGroup(groupID: String, _ recipients: [GroupRecipient], _ plaintext: Data) async -> [E2eEnvelopeOut]? {
+    /// и каждое моё другое (`toSelf: false` — без моих, адресное `only`, C-0071). Адрес участника — `GroupRecipient.address`.
+    /// nil — сервер не отдал связки (повторить позже); у участника без ключей конвертов нет.
+    func sealGroup(groupID: String, _ recipients: [GroupRecipient], _ plaintext: Data, toSelf: Bool = true) async -> [E2eEnvelopeOut]? {
         guard await ready() else { return nil }
         var out: [E2eEnvelopeOut] = []
         do {
@@ -120,12 +120,19 @@ final class E2eEngine {
                     out.append(envelope)
                 }
             }
-            for no in (await devicesOf(Self.selfName) ?? []).sorted() { out.append(try envelope("self", Self.selfName, no, plaintext)) }
+            if toSelf {
+                for no in (await devicesOf(Self.selfName) ?? []).sorted() { out.append(try envelope("self", Self.selfName, no, plaintext)) }
+            }
         } catch {
             AppLog.shared.note(.talk, "e2e: группа не зашифрована (\(type(of: error)))")
             return nil
         }
         return out
+    }
+
+    /// Забывает расшифрованное конверта (ключ кадров звонка не хранится — group-calls.md § E2EE).
+    func forgetOpened(_ envelope: E2eEnvelopeIn) {
+        store.forgetPlain(Self.digest(envelope.body))
     }
 
     /// Расшифровывает конверт; nil — не удалось. Повтор того же конверта отдаёт запомненное.

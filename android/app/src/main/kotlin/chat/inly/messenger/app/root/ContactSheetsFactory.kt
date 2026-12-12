@@ -9,9 +9,12 @@
 
 package chat.inly.messenger.app.root
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import chat.inly.messenger.app.call.GroupCallIntents
 import chat.inly.messenger.app.contacts.rememberPhoneContactActions
 import chat.inly.messenger.app.navigation.ContactSheets
 import chat.inly.messenger.app.share.ShareRequestsViewModel
@@ -19,6 +22,7 @@ import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.features.communication.callsetup.CallSetupScreen
 import chat.inly.messenger.features.communication.callsetup.CallSetupViewModel
 import chat.inly.messenger.features.communication.chat.ChatScreen
+import chat.inly.messenger.features.communication.chat.ChatShare
 import chat.inly.messenger.features.communication.chat.ChatViewModel
 import chat.inly.messenger.features.communication.chats.ChatsViewModel
 import chat.inly.messenger.features.communication.contact.BlockedScreen
@@ -62,14 +66,7 @@ internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = 
         )
     },
     chat = { onBack, onOpenContact, onCall, shared, scrollToMessageId ->
-        ChatScreen(
-            viewModel = viewModel<ChatViewModel>(factory = factory),
-            onBack = onBack,
-            onOpenContact = onOpenContact,
-            onCall = onCall,
-            shared = shared,
-            scrollToMessageId = scrollToMessageId,
-        )
+        ChatSheet(factory, onBack, onOpenContact, onCall, shared, scrollToMessageId)
     },
     share = { onClose, onChoose ->
         // Присланное содержимое: уходит выбранному контакту или пропадает при закрытии.
@@ -105,6 +102,33 @@ internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = 
         IncomingLinkScreen(viewModel = viewModel<IncomingLinkViewModel>(factory = factory), onClose = onClose)
     },
 ).withGroupSheets(factory)
+
+/**
+ * Чат с контактом (и чат группы): звонок 1:1 открывается навигацией пришёдшим колбэком, звонок в группе —
+ * отдельным окном GroupCallActivity (C-0071).
+ */
+@Composable
+private fun ChatSheet(
+    factory: ViewModelProvider.Factory,
+    onBack: () -> Unit,
+    onOpenContact: (String) -> Unit,
+    onCall: (String) -> Unit,
+    shared: ChatShare,
+    scrollToMessageId: String?,
+) {
+    // Окно группового звонка открывается там же, где набор звонка 1:1: отдельной activity поверх экрана.
+    val context = LocalContext.current
+    ChatScreen(
+        viewModel = viewModel<ChatViewModel>(factory = factory),
+        onBack = onBack,
+        onOpenContact = onOpenContact,
+        onCall = onCall,
+        shared = shared,
+        scrollToMessageId = scrollToMessageId,
+        onGroupCall = { groupId, video -> context.startActivity(GroupCallIntents.start(context, groupId, video)) },
+        onJoinGroupCall = { callId -> context.startActivity(GroupCallIntents.join(context, callId)) },
+    )
+}
 
 /** Экраны групп (C-0051) поверх остальных: создание, «Инфо о группе», вступление по ссылке. */
 private fun ContactSheets.withGroupSheets(factory: ViewModelProvider.Factory): ContactSheets = copy(

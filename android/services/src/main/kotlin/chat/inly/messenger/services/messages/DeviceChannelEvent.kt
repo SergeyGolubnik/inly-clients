@@ -146,4 +146,10 @@ internal sealed interface DeviceChannelEvent {
 
     /** Группа [groupId] изменилась (C-0051): состав, роли, название, ссылка, заявки или жалобы. */
     data class GroupChanged(val groupId: String) : DeviceChannelEvent
+
+    /** Групповой звонок группы начался или сменился состав (C-0071, кадр `group_call`). */
+    data class GroupCall(val call: chat.inly.messenger.services.groupcall.GroupCallInfo) : DeviceChannelEvent
+
+    /** Групповой звонок [callId] группы [groupId] закончился (кадр `group_call_ended`). */
+    data class GroupCallEnded(val groupId: String, val callId: String) : DeviceChannelEvent
 }

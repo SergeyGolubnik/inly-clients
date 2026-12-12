@@ -21,6 +21,7 @@ import chat.inly.messenger.models.call.CallTarget
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.groupcall.GroupCallInfo
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.call.CallControl
@@ -131,6 +132,11 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         groupId?.let { wanted -> entries.firstOrNull { entry -> entry.group.id.equals(wanted, ignoreCase = true) } }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Идущий звонок группы выбранного чата (C-0071 Ф7): плашка «Идёт звонок — ответьте с телефона»; `null` — нет. */
+    val selectedGroupCall: StateFlow<GroupCallInfo?> = combine(selected, graph.groupCallWatch.active) { id, active ->
+        GroupChat.groupId(id)?.lowercase()?.let(active::get)
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
     /** Ссылка приглашения для диалога «Пригласить». */
     val invite = MutableStateFlow<String?>(null)
 
@@ -160,6 +166,10 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     val photos = MutableStateFlow<Map<String, AvatarPhoto>>(emptyMap())
 
     init {
+        // Открыт чат группы — спросить сервер, идёт ли в ней звонок (дальше состав обновляют кадры `group_call`).
+        scope.launch {
+            selected.collect { id -> GroupChat.groupId(id)?.let { groupId -> graph.groupCallWatch.refresh(groupId) } }
+        }
         scope.launch {
             // Фото из книги телефона (C-0043) пришли новым снимком — тоже пересчитать.
             combine(contacts, graph.avatars.phoneBookPhotos) { list, _ -> list }.collect { list ->

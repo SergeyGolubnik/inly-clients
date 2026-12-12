@@ -5,7 +5,8 @@
 //  Что делает: сообщение группы шифруется каждому участнику (`to: member` с member_id): контакту — по сеансу личного
 //  чата, не контакту — по адресу `g:<группа>:<участник>` со связками участника; получатели расшифровывают по
 //  sender_member_id, имя — из содержимого; конверт из чужой группы не принимается; лента с group_id — ключ `g:<id>`;
-//  отправка уходит с group_id; каталог переживает перезапуск снимком и убирает группу на group_not_found.
+//  отправка уходит с group_id; каталог переживает перезапуск снимком и убирает группу на group_not_found; ключ кадров
+//  звонка (`call_key`, C-0071) — адресно и мимо ленты.
 //  Зачем: C-0051, ADR-071 — шифрование групп проверяется без сети; поведение — как GroupSealedTest.kt на Android.
 //  Связи: E2eEngine, GroupRecipient, SealedMessagesBackend, GroupsService, MessageFeedItem; фейки ниже и E2eEngineTests.
 //
@@ -190,6 +191,57 @@ final class GroupSealedTests: XCTestCase {
         XCTAssertEqual(got[1].pollAction?.ballot?.choices, [0, 1])
         XCTAssertTrue(got[1].skipped)
         XCTAssertEqual(got[2].pollAction, PollAction(pollID: "p1", memberID: aliceM, ballot: nil))
+    }
+
+    /// Ключ кадров звонка (C-0071): тихое адресное `call_key` — конверты только участникам из `only`, без моих устройств;
+    /// у получателя — в канал ключей, мимо ленты; чужая identity в ключе не принимается.
+    func testCallKeyGoesOnlyToNamedMembersAndSkipsFeed() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        alice.members = [veraM: "vera"]
+        let bob = Member(server, "bob")
+        bob.contacts = ["c-alice": "alice"]
+        for m in [alice, bob, Member(server, "vera")] { _ = await m.engine.ready() }
+        let aliceGroups = Groups()
+        aliceGroups.view = view(aliceM, [bobM: "c-bob"])
+        let aliceServer = FakeMessagesBackend()
+        let sealed = SealedMessagesBackend(inner: aliceServer, engine: alice.engine, secure: E2eEngineTests.Memory())
+        sealed.groups = GroupsService(backend: aliceGroups, engine: alice.engine, fileURL: nil)
+        let bytes = Data((0..<32).map { UInt8($0) })
+        let key = GroupCallKey(groupID: group, callID: "call-1", fromMember: aliceM, identity: "\(aliceM):1", key: bytes, index: 2)
+        let sent = await sealed.sendCallKey(key, to: [bobM])
+        XCTAssertTrue(sent)
+        let message = try XCTUnwrap(aliceServer.sent.last)
+        XCTAssertEqual(message.body["only"] as? [String], [bobM])
+        XCTAssertEqual(message.body["silent"] as? Bool, true)
+        XCTAssertEqual(message.envelopes?.map(\.memberID), [bobM])
+        let toBob = try XCTUnwrap(message.envelopes?.first)
+
+        let bobGroups = Groups()
+        bobGroups.view = view(bobM, [aliceM: "c-alice"])
+        let feed = FakeMessagesBackend()
+        feed.pages = [MessageFeedPage(items: [try item("k1", sender: aliceM, toBob)], next: 1, more: false)]
+        let atBob = SealedMessagesBackend(inner: feed, engine: bob.engine, secure: E2eEngineTests.Memory())
+        atBob.groups = GroupsService(backend: bobGroups, engine: bob.engine, fileURL: nil)
+        let channel = GroupCallKeyChannel()
+        var got: [GroupCallKey] = []
+        channel.onKey = { got.append($0) }
+        atBob.callKeys = channel
+        let opened = try await atBob.feed(since: 0, limit: 50).items[0]
+        XCTAssertTrue(opened.skipped)
+        XCTAssertNil(opened.text)
+        XCTAssertEqual(got, [GroupCallKey(groupID: group, callID: "call-1", fromMember: aliceM, identity: "\(aliceM):1", key: bytes, index: 2)])
+
+        // Аня не может выдать ключ за Веру; кривые длина и индекс — тоже мимо.
+        let entry = try item("k2", sender: aliceM, toBob)
+        let forged = E2eContent(group: group, svc: "call_key", call: "c", callIdentity: "\(veraM):1", callKey: bytes.base64EncodedString(), callKeyIndex: 0)
+        XCTAssertNil(SealedMessagesBackend.callKey(forged, entry, groupID: group))
+        let short = E2eContent(group: group, svc: "call_key", call: "c", callIdentity: "\(aliceM):1", callKey: "AAAA", callKeyIndex: 0)
+        XCTAssertNil(SealedMessagesBackend.callKey(short, entry, groupID: group))
+        let index = E2eContent(group: group, svc: "call_key", call: "c", callIdentity: "\(aliceM):1", callKey: bytes.base64EncodedString(), callKeyIndex: 16)
+        XCTAssertNil(SealedMessagesBackend.callKey(index, entry, groupID: group))
+        XCTAssertNil(SealedMessagesBackend.callKey(forged, entry, groupID: nil))
     }
 
     /// Отправка группе: конверт каждому участнику; Боря и Вера читают, чужая группа — заглушка.

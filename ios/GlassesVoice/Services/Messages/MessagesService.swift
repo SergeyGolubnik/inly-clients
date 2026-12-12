@@ -236,7 +236,8 @@ final class MessagesService {
             if !value.online { setTyping(false, contactID: contactID) }
         case .profile(let contactID, let version):
             onProfile?(contactID, version)
-        case .deviceLinked, .deviceUnlinked, .callAnsweredElsewhere, .labelsRequest, .labelsSet, .historyRequest, .photosRequest, .contactsChanged:
+        case .deviceLinked, .deviceUnlinked, .callAnsweredElsewhere, .labelsRequest, .labelsSet, .historyRequest, .photosRequest, .contactsChanged,
+             .groupCall, .groupCallEnded:
             onAccount?(event)
         case .keysChanged(let contactID):
             onKeysChanged?(contactID)

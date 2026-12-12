@@ -5,11 +5,13 @@
 //  Что делает: экран контакта = чат «как в WhatsApp» — шапка (аватар, имя; «печатает…», «в сети», «был(а) …»),
 //  лента сообщений и звонков с разделителями дней и «Новые сообщения», композер с черновиком, ответом и изменением,
 //  «Позвонить» (лист набора), «Инфо». Тот же экран — чат группы (ключ `g:<id>`, C-0051): название и «N участников»,
-//  без звонков и фото, «Инфо о группе», имена отправителей; в группе «@» подсказывает участников (C-0052).
-//  Действия с сообщениями — `ContactChatViewModel+Messages`.
+//  без фото, «Инфо о группе», имена отправителей; в группе «@» подсказывает участников (C-0052), в шапке — кнопки
+//  звонка группы, под шапкой — плашка «Идёт звонок · N · Войти», в ленте — строки журнала групповых звонков (C-0071).
+//  Действия с сообщениями — `ContactChatViewModel+Messages`; групповые звонки — `ContactChatViewModel+GroupCall`.
 //  Зачем: владелец 12.10 — сначала контакт, в нём всё; 2.0-B, Ф9 — переписка с контактом.
 //  Связи: CommunicationService (контакт, недавние, метки), MessagesService (история, отправка), GroupsService (группа,
-//  жалоба), ChatTimelineBuilder, CallSetupTarget, ContactDetailSheet, GroupInfoSheet, ContactChatScreen; ContactChatViewModelTests.
+//  жалоба), GroupCallRinger (звонок группы), ChatTimelineBuilder, CallSetupTarget, ContactDetailSheet, GroupInfoSheet,
+//  ContactChatScreen; ContactChatViewModelTests, GroupChatViewModelTests.
 //
 
 import Foundation
@@ -124,6 +126,9 @@ final class ContactChatViewModel {
     let messages: MessagesService?
     /// Вложения и голосовые (ставит `init(container:)`; nil — тесты и превью без них; Ф9b).
     @ObservationIgnored var media: ChatMediaContext?
+    /// Групповые звонки (C-0071): кнопки звонка в шапке, плашка «Идёт звонок» и вход — `ContactChatViewModel+GroupCall`;
+    /// nil — сборка без групповых звонков (тесты и превью, которые его не подставили).
+    @ObservationIgnored var groupCalls: GroupCallRinger?
     /// Галерея открыта.
     var photoPickerShown = false
     /// Выбранное в галерее (экран передаёт в `loadPicked`).
@@ -193,6 +198,8 @@ final class ContactChatViewModel {
                   videoAvailable: { [features = container.features] in VideoSupport.isCompiled && features.videoCallsAvailable })
         avatars = container.avatars
         pendingMessageID = messageID
+        // Кнопки звонка группы и плашка «Идёт звонок» — из контейнера (C-0071).
+        groupCalls = container.groupCalls
         media = ChatMediaContext(thumbnails: container.thumbnails, player: container.voicePlayer,
                                  attachmentsAvailable: { [features = container.features] in features.attachmentsAvailable },
                                  maxBytes: { [features = container.features] in features.attachmentMaxBytes },
@@ -350,8 +357,9 @@ final class ContactChatViewModel {
         return nil
     }
 
-    /// Звонки чата: в группе их нет; в личном — недавние с этим контактом.
-    private var calls: [RecentCall] { isGroup ? [] : service.recent.filter { $0.contactID == contactID } }
+    /// Звонки чата: недавние с этим контактом; у чата группы — её журнал (ключ `g:<id>`, C-0071): групповые звонки
+    /// пишутся туда же, и строки встают в ленту группы.
+    private var calls: [RecentCall] { service.recent.filter { $0.contactID == contactID } }
 
     /// Имя отправителя сообщения группы: метка моего контакта, его имя из содержимого (`n`) или «Участник»;
     /// nil — личный чат или меня в группе больше нет.
@@ -646,7 +654,12 @@ final class ContactChatViewModel {
     /// Появление: «Новые сообщения», черновик, открытый чат (входящие — прочитаны), свежие контакты и лента.
     func onAppear() async {
         // Группа: свежие название, состав и мои права (кадр group_changed мог прийти в списке).
-        if let groupID { try? await groups?.refresh(groupID) }
+        if let groupID {
+            try? await groups?.refresh(groupID)
+            // Идущий звонок группы — раз на открытие; дальше состав обновляют кадры `group_call` (C-0071). Ключ в `active` —
+            // id группы нижним регистром, как в кадрах и в журнале звонков.
+            await groupCalls?.manager.refreshActive(groupID: groupID.lowercased())
+        }
         if let messages {
             firstUnreadID = messages.store.messages(for: contactID).first(where: \.isUnread)?.id
             if composerText.isEmpty { composerText = messages.store.draft(for: contactID) }

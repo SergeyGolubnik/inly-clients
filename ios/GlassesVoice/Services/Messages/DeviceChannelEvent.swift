@@ -42,6 +42,10 @@ enum DeviceChannelEvent: Equatable {
     case keysChanged(contactID: String?)
     /// Группа изменилась (C-0051): состав, роли, название, ссылка, заявки или жалобы — перечитать её.
     case groupChanged(groupID: String)
+    /// Звонок группы начался или сменился состав (C-0071, `group_call`).
+    case groupCall(GroupCallInfo)
+    /// Звонок группы кончился (`group_call_ended`).
+    case groupCallEnded(groupID: String, callID: String)
 
     /// Разбор JSON; nil — неизвестный или служебный кадр (`pong`).
     static func parse(_ object: [String: Any]) -> DeviceChannelEvent? {
@@ -95,6 +99,12 @@ enum DeviceChannelEvent: Equatable {
             return .groupChanged(groupID: id)
         case "keys_changed", "prekeys_low":
             return .keysChanged(contactID: (object["contact_id"] as? String)?.lowercased())
+        case "group_call":
+            guard let object = object["call"] as? [String: Any], let call = GroupCallInfo(json: object) else { return nil }
+            return .groupCall(call)
+        case "group_call_ended":
+            guard let group = (object["group_id"] as? String)?.lowercased(), let call = (object["call_id"] as? String)?.lowercased() else { return nil }
+            return .groupCallEnded(groupID: group, callID: call)
         case "call_answered_elsewhere":
             guard let id = (object["call_id"] as? String)?.lowercased() else { return nil }
             return .callAnsweredElsewhere(callID: id)
