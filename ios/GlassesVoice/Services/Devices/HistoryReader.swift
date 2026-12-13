@@ -123,6 +123,10 @@ enum HistoryReader {
                                     }, uniquingKeysWith: { a, _ in a }),
                                     closed: poll["closed"] as? Bool ?? false)
         }
+        // Стикер (C-0072) — `{p, i, e}`, как `st` в e2e.md.
+        if let sticker = object["sticker"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: sticker) {
+            message.sticker = (try? JSONDecoder().decode(ChatSticker.self, from: data))?.normalized
+        }
         return message
     }
 

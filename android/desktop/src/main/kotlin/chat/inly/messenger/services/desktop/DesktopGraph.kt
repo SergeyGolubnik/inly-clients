@@ -1,6 +1,9 @@
 // Граф сервисов десктопа (C-0027 Ф2): то же, что ServicesGraph на Android, без пушей, звука и звонков (звонки — Ф4). Общие классы — исходники services/ (см. desktop/build.gradle.kts).
 package chat.inly.messenger.services.desktop
 
+import chat.inly.messenger.services.stickers.HttpStickerBackend
+import chat.inly.messenger.services.stickers.StickerService
+import chat.inly.messenger.services.stickers.StickerStore
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -201,6 +204,17 @@ public class DesktopGraph(
             calls = callJournal,
             groups = groups,
             linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, chatPrefs, files::remove),
+        )
+    }
+
+    /** Наборы стикеров (C-0072, ADR-079): базовый — ресурс `stickers/inly/` (из design/stickers/inly), загруженные — папка данных. */
+    public val stickers: StickerStore by lazy {
+        StickerService(
+            base = { name -> DesktopGraph::class.java.getResourceAsStream("/stickers/inly/$name") },
+            dir = File(dataDir, "stickers"),
+            backend = HttpStickerBackend(httpBackend.gateway),
+            scope = config.scope,
+            io = config.dispatchers.io,
         )
     }
 

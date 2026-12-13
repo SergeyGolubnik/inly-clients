@@ -1,0 +1,83 @@
+/*
+ * ChatStickers.kt
+ * Inly Android · Features · Общение · Чат
+ *
+ * Что делает: стикеры (C-0072): открыть лист выбора, закрыть его и отправить стикер — с ответом, если он набран.
+ * Зачем: стикер — ссылка на набор в содержимом (ADR-079), поэтому контроллер только зовёт сервис и помнит «недавние»
+ * на устройстве; картинки листа и ленты даёт StickerStore, а право на кнопку решает строка состояния.
+ * Связи: ChatContext, ChatUiState.Stickers, MessagesService (sendSticker), StickerStore; пользуется ChatViewModel;
+ * лист — ChatStickerSheet. Аналог на iOS — ContactChatViewModel+Stickers.
+ */
+
+package chat.inly.messenger.features.communication.chat
+
+import androidx.compose.runtime.Immutable
+import chat.inly.messenger.models.messages.ChatSticker
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Стикеры чата.
+ *
+ * @property ctx основа контроллеров.
+ * @property ui открыт ли лист выбора стикеров.
+ */
+public class ChatStickers internal constructor(
+    private val ctx: ChatContext,
+    private val ui: MutableStateFlow<Boolean>,
+) {
+    /** Кнопка-смайлик: открывается лист стикеров; набора на устройстве нет — листа тоже нет (C-0072). */
+    public fun onStickerOpen() {
+        // Хранилища нет в сборке — стикеров в чате нет.
+        val store = ctx.deps.stickers ?: return
+        // Правка сообщения стикером не заканчивается: кнопки в правке нет.
+        if (ctx.local.editingId != null) return
+        if (store.packs.value.isEmpty()) return
+        ui.value = true
+    }
+
+    /** Лист стикеров закрыт без отправки. */
+    public fun onStickerDismiss() {
+        ui.value = false
+    }
+
+    /**
+     * Стикер [sticker] выбран: лист закрывается, стикер уходит собеседнику ответом, если ответ набран (как у обычной
+     * отправки), и попадает в «недавние» этого устройства.
+     */
+    public fun onStickerSend(sticker: ChatSticker) {
+        // Хранилище стикеров: без него слать нечего.
+        val store = ctx.deps.stickers ?: return
+        // Кривой стикер сервер всё равно не примет: лист его не покажет, а вызов мимо листа не отправит.
+        if (!sticker.isValid) return
+        ui.value = false
+        // Ответ на сообщение берётся до сброса — как в ChatComposer.onSend.
+        val replyTo = ctx.local.replyingToId
+        ctx.update { it.copy(replyingToId = null) }
+        store.used(sticker)
+        ctx.scope.launch {
+            ctx.deps.messages.sendSticker(sticker, ctx.contactId, replyTo = replyTo)?.let(ctx::failed)
+        }
+    }
+
+    /** Набор действий стикеров для экрана: лямбды привязаны к этому контроллеру. */
+    public fun intents(): Intents = Intents(
+        open = ::onStickerOpen,
+        dismiss = ::onStickerDismiss,
+        send = ::onStickerSend,
+    )
+
+    /**
+     * Действия стикеров для экрана.
+     *
+     * @property open кнопка стикеров в композере: открыть лист.
+     * @property dismiss лист закрыт без отправки.
+     * @property send стикер выбран: отправить его в чат.
+     */
+    @Immutable
+    public class Intents(
+        public val open: () -> Unit = {},
+        public val dismiss: () -> Unit = {},
+        public val send: (ChatSticker) -> Unit = {},
+    )
+}

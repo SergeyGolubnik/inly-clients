@@ -12,6 +12,7 @@ package chat.inly.messenger.services.testing
 
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.messages.AttachmentFiles
 import chat.inly.messenger.services.messages.MessageFailure
@@ -214,6 +215,21 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         deliverAt: Long?,
     ): MessageFailure? {
         calls += "sendPoll:$contactId:$question:${options.joinToString("|")}:$multi:$anon"
+        return sendFailure
+    }
+
+    /**
+     * Стикер (C-0072): `"sendSticker:<набор>/<стикер>:<чат>:<ответ>:<переслано>"`; `deliverAt` — в записи, если задан.
+     */
+    override suspend fun sendSticker(
+        sticker: ChatSticker,
+        contactId: String,
+        replyTo: String?,
+        forwarded: Boolean,
+        deliverAt: Long?,
+    ): MessageFailure? {
+        calls += "sendSticker:${sticker.pack}/${sticker.id}:$contactId:$replyTo:$forwarded"
+        if (deliverAt != null) calls += "sendStickerAt:$deliverAt"
         return sendFailure
     }
 

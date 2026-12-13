@@ -39,6 +39,7 @@ import chat.inly.messenger.features.communication.chat.ChatPolls
 import chat.inly.messenger.features.communication.chat.ChatUiState
 import chat.inly.messenger.features.communication.chat.model.ChatEntry
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
+import chat.inly.messenger.services.stickers.StickerStore
 import java.io.File
 
 /**
@@ -48,6 +49,8 @@ import java.io.File
  * @param actions действия над сообщениями.
  * @param fileOf файл вложения по имени.
  * @param onScrollHandled просьба прокрутить выполнена.
+ * @param polls действия опросов (C-0070).
+ * @param stickerStore хранилище картинок стикеров (C-0072).
  */
 @Composable
 internal fun ChatTimeline(
@@ -57,6 +60,7 @@ internal fun ChatTimeline(
     onScrollHandled: () -> Unit,
     modifier: Modifier = Modifier,
     polls: ChatPolls.Intents = ChatPolls.Intents(),
+    stickerStore: StickerStore? = null,
 ) {
     // Строки снизу вверх: у ленты `reverseLayout` новое сообщение — первый элемент.
     val reversed = state.entries.asReversed()
@@ -110,6 +114,7 @@ internal fun ChatTimeline(
                         fileOf = fileOf,
                         actions = actions,
                         polls = polls,
+                        stickerStore = stickerStore,
                     )
                 }
             }

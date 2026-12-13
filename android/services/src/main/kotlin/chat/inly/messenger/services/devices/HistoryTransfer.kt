@@ -681,6 +681,7 @@ internal data class HistoryMessage(
     val service: String? = null,
     @SerialName("disappear_s") val disappearS: Int? = null,
     val poll: HistoryPoll? = null,
+    val sticker: chat.inly.messenger.services.e2e.StickerDto? = null,
 ) {
     fun toModel(contactId: String): ChatMessage? {
         if (id.isBlank()) return null
@@ -711,6 +712,7 @@ internal data class HistoryMessage(
             mentions = mentions.orEmpty().map { it.model() },
             linkPreview = linkPreview?.model(),
             poll = poll?.model(),
+            sticker = sticker?.model(),
             // Срок исчезающего — `expires_at` (`dt` в пакете не пишется); строка таймера — `disappear_s`.
             disappearS = expiresAt?.let { (it - createdAt).toInt() }?.takeIf { it > 0 },
             expiresAt = expiresAt,
@@ -740,6 +742,7 @@ internal data class HistoryMessage(
             mentions = chat.inly.messenger.services.e2e.MentionDto.of(message.mentions),
             linkPreview = message.linkPreview?.let(chat.inly.messenger.services.e2e.LinkPreviewDto::of),
             poll = message.poll?.let(HistoryPoll::of),
+            sticker = message.sticker?.let(chat.inly.messenger.services.e2e.StickerDto::of),
             expiresAt = message.expiresAt,
             service = SERVICE_TIMER.takeIf { message.isService },
             disappearS = message.disappearSet,

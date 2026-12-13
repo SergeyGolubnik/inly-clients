@@ -31,8 +31,8 @@ android {
         // Идентификатор как у iOS; после публикации его не поменять (ADR-A06).
         applicationId = "chat.inly.messenger"
         // Первая версия в магазине — сразу 1.1 (ADR-A12), затем 2.1 — метка iOS (паритет, блок L); versionCode растёт на 1 перед каждой загрузкой в Play.
-        versionCode = 43
-        versionName = "2.2.13"
+        versionCode = 44
+        versionName = "2.2.14"
         // Только для проверок на эмуляторе: `-Psova.abi=arm64-v8a` оставляет в APK один ABI — libwebrtc с четырьмя ABI
         // весит 108 МБ и не лезет на память эмулятора (блок G). Магазинные сборки без свойства — все ABI, Play режет сам.
         providers.gradleProperty("sova.abi").orNull?.let { abi -> ndk { abiFilters += abi } }
@@ -140,4 +140,31 @@ dependencies {
     androidTestImplementation(libs.androidx.test.uiautomator)
     // Спайк C-0071 Ф0: LiveKitSpikeTest (вход через TURN, E2EE по участнику).
     androidTestImplementation(libs.livekit.android)
+}
+
+// Базовый набор стикеров (C-0072, ADR-079): manifest.json и WebP из design/stickers/inly — в assets `stickers/inly/`
+// (StickerService читает их без сети). Источник один на Android, десктоп и iOS.
+abstract class StickerAssetsTask : DefaultTask() {
+    /** manifest.json и *.webp набора. */
+    @get:InputFiles
+    abstract val source: ConfigurableFileCollection
+
+    /** Корень assets: файлы ложатся в `stickers/inly/`. */
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val root = output.get().asFile
+        root.deleteRecursively()
+        val target = File(root, "stickers/inly").apply { mkdirs() }
+        source.files.filter { it.isFile }.forEach { it.copyTo(File(target, it.name), overwrite = true) }
+    }
+}
+
+val stickerAssets = tasks.register<StickerAssetsTask>("stickerAssets") {
+    source.from(rootProject.fileTree("../design/stickers/inly") { include("manifest.json", "*.webp") })
+}
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(stickerAssets, StickerAssetsTask::output)
 }

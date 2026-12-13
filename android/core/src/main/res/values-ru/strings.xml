@@ -337,6 +337,7 @@
     <string name="chat_forward_title">Переслать</string>
     <string name="chat_forward_empty">Других контактов пока нет</string>
     <string name="chat_preview_you">Ты: %1$s</string>
+    <string name="chat_preview_sticker">Стикер %1$s</string>
     <string name="chat_preview_draft">Черновик: %1$s</string>
     <string name="chats_mention_badge">Упоминание</string>
     <string name="chat_mention_suggestions">Участники группы</string>
@@ -714,5 +715,8 @@
     <string name="chat_poll_close">Закрыть опрос</string>
     <string name="chat_poll_close_confirm">Закрыть опрос? Голосовать больше будет нельзя.</string>
     <string name="chat_poll_closed">Опрос закрыт</string>
+    <string name="chat_sticker_button">Стикеры</string>
+    <string name="chat_sticker_recent">Недавние</string>
+    <string name="chat_sticker_sheet_title">Стикеры</string>
     <string name="chat_poll_voters_title">Голоса</string>
 </resources>

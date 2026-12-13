@@ -8,6 +8,8 @@
 //  Свайп вправо — «Ответить», влево — «Переслать»; касание цитаты — к исходному; «Закрепить» в меню (приёмка 15.10).
 //  Опрос группы (C-0070) — карточкой под заголовком пузыря; у него нет правки и пересылки, зато есть голос, отмена
 //  голоса и закрытие своего опроса (пункты меню).
+//  Стикер (C-0072) — картинка 160 pt без пузыря: цитата и «Переслано» над ней, время и галочки — плашкой поверх
+//  правого нижнего угла, реакции — капсулой под картинкой; правки и копирования у стикера нет.
 //  В группе «@Имя» в тексте подсвечено акцентом кита, упоминание меня — ещё и подложкой (C-0052).
 //  Зачем: 2.0-B, Ф9 (владелец 12.10); пункты меню зависят от `ChatMessageRow` (что можно), действие уходит одним
 //  замыканием.
@@ -22,6 +24,8 @@ struct ChatMessageView: View {
     let row: ChatMessageRow
     /// Файл видеокружка на телефоне для проигрывания на месте (C-0054); nil — файла нет.
     var videoNoteURL: URL?
+    /// Наборы стикеров на устройстве (картинка стикера в ленте, C-0072); nil — только эмодзи.
+    var stickers: StickerStore?
     /// Намерение.
     let onAction: (ChatMessageAction) -> Void
 
@@ -40,10 +44,14 @@ struct ChatMessageView: View {
             .sensoryFeedback(.impact(weight: .light), trigger: abs(swipe) >= InlySpacing.messageSwipeThreshold)
     }
 
-    /// Сообщение по виду: кружок кругом (C-0054), остальное — пузырём кита.
+    /// Сообщение по виду: стикер — картинкой без пузыря (C-0072), кружок кругом (C-0054), остальное — пузырём кита.
     @ViewBuilder
     private var content: some View {
-        if row.isVideoNote {
+        if row.sticker != nil {
+            stickerBubble
+                .contentShape(Rectangle())
+                .onTapGesture { onAction(.tap) }
+        } else if row.isVideoNote {
             videoNote
         } else {
             bubble
@@ -112,6 +120,115 @@ struct ChatMessageView: View {
                     .accessibilityLabel(row.statusLabel ?? "")
             }
         }
+    }
+
+    /// Сторона стикера в ленте (pt, как у Android).
+    private static let stickerSide: CGFloat = 160
+
+    /// Стикер (C-0072): картинка без фона пузыря; «Переслано», имя отправителя и цитата ответа — над ней (как у фото),
+    /// время и галочки — плашкой поверх правого нижнего угла (непрозрачный фон кита, ERR-0114), реакция — капсулой
+    /// под картинкой, как у фото.
+    private var stickerBubble: some View {
+        HStack {
+            if row.isMine { Spacer(minLength: InlySpacing.bubbleOppositeInset) }
+            VStack(alignment: row.isMine ? .trailing : .leading, spacing: InlySpacing.xxs) {
+                if let header = row.header {
+                    Label(header, sova: InlySymbol.forward)
+                        .inlyFont(.caption)
+                        .foregroundStyle(InlyColor.textSecondary)
+                }
+                if let sender = row.senderName {
+                    Text(sender)
+                        .inlyFont(.caption)
+                        .foregroundStyle(InlyColor.accent)
+                        .lineLimit(1)
+                }
+                if let quoteTitle = row.quoteTitle {
+                    if row.replyToID == nil {
+                        quote(title: quoteTitle)
+                    } else {
+                        quote(title: quoteTitle)
+                            .contentShape(Rectangle())
+                            .onTapGesture { onAction(.openQuote) }
+                            .accessibilityAddTraits(.isButton)
+                    }
+                }
+                stickerImage
+                    .overlay(alignment: .bottomTrailing) { stickerMeta.padding(InlySpacing.xxs) }
+                if let reaction = row.reaction {
+                    Text(reaction)
+                        .inlyFont(.footnote)
+                        .padding(.horizontal, InlySpacing.badgeHorizontal)
+                        .padding(.vertical, InlySpacing.badgeVertical)
+                        .background(InlyColor.surfaceCard, in: Capsule())
+                        .overlay(Capsule().stroke(InlyColor.surfaceCardStroke))
+                }
+                if let footnote = row.footnote {
+                    Text(footnote)
+                        .inlyFont(.caption)
+                        .foregroundStyle(row.footnoteIsError ? InlyColor.warning : InlyColor.textSecondary)
+                        .onTapGesture { if row.canRetry { onAction(.retry) } }
+                }
+            }
+            if !row.isMine { Spacer(minLength: InlySpacing.bubbleOppositeInset) }
+        }
+    }
+
+    /// Картинка стикера 160 pt; наборов нет (превью, тесты) — крупный эмодзи по центру.
+    @ViewBuilder
+    private var stickerImage: some View {
+        if let sticker = row.sticker {
+            if let store = stickers {
+                StickerImage(sticker: sticker, store: store, side: Self.stickerSide)
+            } else {
+                Text(sticker.emoji)
+                    .font(.system(size: Self.stickerSide * Self.stickerEmojiScale))
+                    .frame(width: Self.stickerSide, height: Self.stickerSide)
+                    .accessibilityLabel(sticker.emoji)
+            }
+        }
+    }
+
+    /// Доля стороны стикера для эмодзи-запасного.
+    private static let stickerEmojiScale: CGFloat = 0.6
+
+    /// Плашка поверх стикера: время, значок таймера и галочки. Фон непрозрачный (ERR-0114), радиус кита.
+    private var stickerMeta: some View {
+        HStack(spacing: InlySpacing.xxs) {
+            if row.disappearing {
+                Image(sova: ChatMessageRow.timerSymbol)
+                    .inlyFont(.caption2)
+                    .foregroundStyle(InlyColor.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            Text(row.meta)
+                .inlyFont(.caption2)
+                .foregroundStyle(InlyColor.textSecondary)
+            if let statusSymbol = row.statusSymbol {
+                Image(sova: statusSymbol)
+                    .inlyFont(.caption2)
+                    .foregroundStyle(row.statusHighlighted ? InlyColor.accent : InlyColor.textSecondary)
+                    .accessibilityLabel(row.statusLabel ?? "")
+            }
+        }
+        .padding(.horizontal, InlySpacing.xxs)
+        .padding(.vertical, InlySpacing.xxxs)
+        .background(InlyColor.surfaceCard, in: RoundedRectangle(cornerRadius: InlyRadius.cardCompact))
+        .overlay(RoundedRectangle(cornerRadius: InlyRadius.cardCompact).stroke(InlyColor.surfaceCardStroke))
+    }
+
+    /// Цитата ответа над стикером: полоска акцента, кому отвечали, начало текста — как у пузыря.
+    private func quote(title: String) -> some View {
+        HStack(spacing: InlySpacing.xs) {
+            Rectangle().fill(InlyColor.accent).frame(width: InlySize.quoteBar)
+            VStack(alignment: .leading, spacing: InlySpacing.xxxs) {
+                Text(title).inlyFont(.captionBold).foregroundStyle(InlyColor.accent)
+                if let quoteText = row.quoteText {
+                    Text(quoteText).inlyFont(.caption).foregroundStyle(InlyColor.textSecondary).lineLimit(2)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Текст пузыря с подсветкой упоминаний; nil — упоминаний нет (обычный текст).

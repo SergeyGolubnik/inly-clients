@@ -17,6 +17,7 @@ import androidx.compose.runtime.Immutable
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.designsystem.components.communication.InlyMessageStatus
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.ChatSticker
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -62,6 +63,7 @@ import kotlinx.collections.immutable.persistentListOf
  * @property linkPreview превью ссылки для карточки под текстом (C-0053); `null` — карточки нет.
  * @property linkImage картинка превью: вложение сообщения, нарисованное карточкой, а не фотографией (C-0053).
  * @property poll опрос в пузыре (C-0070): вместо текста рисуется карточка; `null` — сообщение не опрос.
+ * @property sticker стикер сообщения (C-0072): вместо пузыря рисуется картинка 160 dp; `null` — сообщение не стикер.
  * @property canClosePoll можно закрыть опрос: свой и открытый (C-0070).
  * @property canRetractPoll можно отменить свой голос: опрос открыт и я голосовал (C-0070).
  */
@@ -108,6 +110,7 @@ public data class ChatMessageRow(
     val poll: ChatPollUi? = null,
     val canClosePoll: Boolean = false,
     val canRetractPoll: Boolean = false,
+    val sticker: ChatSticker? = null,
 ) {
     /**
      * Карточка превью ссылки в пузыре (C-0053).

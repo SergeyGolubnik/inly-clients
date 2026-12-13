@@ -35,6 +35,8 @@ tags:
   description: Группы (C-0051, ADR-071; protocol/groups.md)
 - name: attachments
   description: Вложения
+- name: stickers
+  description: Наборы стикеров (C-0072, ADR-079; e2e.md § «Стикеры»)
 - name: push
   description: Пуши
 - name: calls
@@ -4016,6 +4018,57 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_calls_off]}}}]}
+  /v1/stickers:
+    get:
+      operationId: listStickerPacks
+      tags: [stickers]
+      summary: Каталог наборов стикеров (C-0072) — для загрузки набора, которого нет на устройстве
+      responses:
+        '200':
+          description: Наборы; пустой список — наборов на сервере нет
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StickerCatalog'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+  /v1/stickers/{pack}/{v}.zip:
+    get:
+      operationId: getStickerPack
+      tags: [stickers]
+      summary: Набор целиком — zip с manifest.json и <i>.webp в корне (неизменяемый, Cache-Control immutable)
+      parameters:
+      - name: pack
+        in: path
+        required: true
+        description: Id набора
+        schema: {type: string, pattern: '^[a-z0-9-]{1,32}$'}
+      - name: v
+        in: path
+        required: true
+        description: Версия набора из каталога
+        schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Архив набора
+          content:
+            application/zip:
+              schema:
+                type: string
+                contentMediaType: application/zip
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [not_found]}}}]}
   /v1/keys/groups/{id}/members/{member_id}:
     get:
       operationId: getGroupMemberBundles
@@ -5908,6 +5961,28 @@ components:
           description: 'Наш coturn с кредами TURN, как IceServers.ice_servers у 1:1'
           items: {$ref: '#/components/schemas/IceServer'}
         ttl_s: {type: integer, description: Срок кредов TURN}
+      additionalProperties: false
+    StickerCatalog:
+      type: object
+      required: [packs]
+      properties:
+        packs:
+          type: array
+          items: {$ref: '#/components/schemas/StickerPackInfo'}
+      additionalProperties: false
+    StickerPackInfo:
+      type: object
+      required: [id, v, title, cover, count, size]
+      properties:
+        id: {type: string, pattern: '^[a-z0-9-]{1,32}$', description: Id набора (st.p)}
+        v: {type: integer, minimum: 1, description: 'Версия набора; архив — /v1/stickers/{id}/{v}.zip'}
+        title:
+          type: object
+          description: Название по языкам (ru, en)
+          additionalProperties: {type: string}
+        cover: {type: string, description: Id стикера-обложки (st.i)}
+        count: {type: integer, minimum: 1, description: Стикеров в наборе}
+        size: {type: integer, minimum: 1, description: Размер zip в байтах}
       additionalProperties: false
     GroupCallActive:
       type: object

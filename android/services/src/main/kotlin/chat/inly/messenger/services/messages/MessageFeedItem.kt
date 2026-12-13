@@ -14,6 +14,7 @@ package chat.inly.messenger.services.messages
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatPoll
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.PollAction
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
@@ -49,6 +50,7 @@ import chat.inly.messenger.services.backend.dto.EnvelopeInDto
  * @property disappearSet сервисное `svc: "dt"`: новый таймер личного чата; `null` — обычное сообщение.
  * @property deliverAt своё отложенное, ещё не отправленное (C-0069); `null` — отправлено.
  * @property poll опрос группы из содержимого (`poll`, C-0070); голосов в нём нет.
+ * @property sticker стикер из содержимого (`st`, C-0072).
  * @property pollAction голос или закрытие опроса (`svc: "vote"`/`"poll_close"`): не в ленту, а в опрос.
  * @property skipped неизвестное сервисное (`svc`): в ленту не попадает, квитанция — как обычно.
  */
@@ -84,6 +86,7 @@ internal data class MessageFeedItem(
     val deliverAt: Long? = null,
     val poll: ChatPoll? = null,
     val pollAction: PollAction? = null,
+    val sticker: ChatSticker? = null,
 ) {
     /**
      * Когда исчезает: `created_at` сервера + срок (ADR-075); `null` — не исчезает. Отложенное (C-0069) до доставки не

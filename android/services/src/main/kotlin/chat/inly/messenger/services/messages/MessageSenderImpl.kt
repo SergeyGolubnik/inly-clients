@@ -19,6 +19,7 @@ import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.ChatPoll
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.backend.BackendResult
@@ -168,6 +169,19 @@ internal class MessageSenderImpl(
         return deliver(message.id, contactId)
     }
 
+    override suspend fun sendSticker(
+        sticker: ChatSticker,
+        contactId: String,
+        replyTo: String?,
+        forwarded: Boolean,
+        deliverAt: Long?,
+    ): MessageFailure? {
+        if (!sticker.isValid) return null
+        val message = outgoing(contactId, sticker.emoji, null, replyTo, forwarded).copy(sticker = sticker, deliverAt = deliverAt)
+        core.parts.store.insert(message)
+        return deliver(message.id, contactId)
+    }
+
     /**
      * Своё сообщение с текстом [text] и опросом [poll] (C-0070): в ленту сразу, затем на сервер — как текст;
      * [deliverAt] — отложить.
@@ -270,6 +284,7 @@ internal class MessageSenderImpl(
             disappearS = message.disappearS,
             disappearSet = message.disappearSet,
             poll = message.poll?.let { ChatPoll(it.question, it.options, it.multi, it.anon) },
+            sticker = message.sticker,
             // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
             deliverAt = message.deliverAt?.takeIf { it >= core.now() + MIN_LEAD_S },
         )

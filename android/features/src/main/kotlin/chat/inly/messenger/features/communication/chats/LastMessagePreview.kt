@@ -26,8 +26,11 @@ internal fun ChatMessage.previewText(): UiText {
     // Текст сообщения или название вложения.
     val text = displayText?.lineSequence()?.firstOrNull().orEmpty()
     val file = attachment
+    val sticker = displaySticker
     val body: UiText = when {
         deleted -> UiText.Res(R.string.chat_message_deleted)
+        // Стикер (C-0072): «Стикер 👋».
+        sticker != null -> UiText.Res(R.string.chat_preview_sticker, UiText.Raw(sticker.emoji))
         text.isNotBlank() -> UiText.Raw(text)
         file != null -> file.kindTitle()
         else -> UiText.Raw(text)

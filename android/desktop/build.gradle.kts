@@ -22,6 +22,8 @@ kotlin {
 // их loadXmlImageVector (DesktopIcons.kt) — те же значки, что у Android, без копий.
 tasks.named<ProcessResources>("processResources") {
     from("../designsystem/src/main/res/drawable") { into("kit") }
+    // Базовый набор стикеров (C-0072): те же файлы, что в assets Android, — ресурс `stickers/inly/`.
+    from("../../design/stickers/inly") { include("manifest.json", "*.webp"); into("stickers/inly") }
 }
 
 // Файлы с Android API и их зависимые десктоп не компилирует — вместо них свои реализации в services.desktop.

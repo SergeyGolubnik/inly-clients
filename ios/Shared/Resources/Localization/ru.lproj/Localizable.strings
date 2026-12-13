@@ -541,6 +541,7 @@
 "chat.forward.title" = "Переслать";
 "chat.forward.empty" = "Других контактов пока нет";
 "chat.preview.you" = "Ты: %@";
+"chat.preview.sticker" = "Стикер %@";
 "chat.preview.draft" = "Черновик: %@";
 "call.control.chat" = "Чат";
 "call.control.chatUnread" = "Чат (%lld)";
@@ -792,3 +793,5 @@
 "chat.poll.closeConfirm" = "Закрыть опрос? Голосовать больше будет нельзя.";
 "chat.poll.closed" = "Опрос закрыт";
 "chat.poll.votersTitle" = "Голоса";
+"chat.sticker.button" = "Стикеры";
+"chat.sticker.recent" = "Недавние";

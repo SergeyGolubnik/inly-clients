@@ -76,7 +76,7 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName(),
                                      mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key),
                                      videoNote: message.videoNote && key != nil ? true : nil, dt: dt,
-                                     poll: message.poll.map(PollContent.init))
+                                     poll: message.poll.map(PollContent.init), sticker: message.sticker)
             let sent = try await sealedGroup(groupID, content) { envelopes in
                 var copy = message
                 copy.envelopes = envelopes
@@ -87,7 +87,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key,
                                  linkPreview: Self.sent(message.linkPreview, message.text, key),
-                                 videoNote: message.videoNote && key != nil ? true : nil, dt: dt, svc: svc)
+                                 videoNote: message.videoNote && key != nil ? true : nil, dt: dt, svc: svc,
+                                 sticker: message.sticker)
         let sent = try await sealed(contactID: message.contactID, content) { envelopes in
             // Сервисное открыто не уходит: у собеседника старая сборка — пустое сообщение ему ни к чему.
             if envelopes == nil, svc != nil { throw MessageFailure.peerOutdated }
@@ -322,6 +323,13 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         out.text = content.text
         out.senderName = content.name
         out.disappearS = content.dt.flatMap { $0 > 0 ? $0 : nil }
+        // Стикер (C-0072): только стикер и эмодзи — вложение, превью, упоминания и опрос рядом с ним не берутся.
+        if let sticker = content.sticker {
+            out.text = sticker.emoji
+            out.attachment = nil
+            out.sticker = sticker
+            return out
+        }
         if groupID != nil { out.poll = content.poll?.model }
         // Превью ссылки — только годное для текста; «картинка» — только если вложение есть (ADR-073).
         out.linkPreview = content.linkPreview?.received(text: content.text, hasAttachment: item.attachment != nil)

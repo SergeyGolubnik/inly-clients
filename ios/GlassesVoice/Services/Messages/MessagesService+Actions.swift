@@ -129,6 +129,7 @@ extension MessagesService {
         outgoing.disappearS = message.disappearS
         outgoing.disappearSet = message.disappearSet
         outgoing.poll = message.poll.map { ChatPoll(question: $0.question, options: $0.options, multi: $0.multi, anon: $0.anon) }
+        outgoing.sticker = message.sticker
         // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
         outgoing.deliverAt = message.deliverAt.flatMap { $0 >= now().addingTimeInterval(Self.scheduleLeadSeconds) ? $0 : nil }
         do {
@@ -187,6 +188,23 @@ extension MessagesService {
         var message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true, createdAt: now(),
                                   delivery: .sending)
         message.disappearSet = seconds
+        store.insert(message)
+        return await deliver(clientID: clientID, contactID: contactID)
+    }
+
+    /// Стикер (C-0072, ADR-079): в содержимом ссылка `st`, текст — эмодзи (старые сборки видят эмодзи); `replyTo` —
+    /// ответ, `forwarded` — пересылка (ссылкой, без перезаливки), `deliverAt` — отложить (C-0069).
+    @discardableResult
+    func sendSticker(_ sticker: ChatSticker, to contactID: String, replyTo: String? = nil, forwarded: Bool = false,
+                     deliverAt: Date? = nil) async -> MessageFailure? {
+        guard sticker.isValid else { return nil }
+        let clientID = UUID().uuidString.lowercased()
+        var message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
+                                  text: sticker.emoji, replyTo: replyTo, forwarded: forwarded, createdAt: now(),
+                                  delivery: .sending)
+        message.sticker = sticker
+        message.disappearS = timerForNew(contactID)
+        message.deliverAt = deliverAt
         store.insert(message)
         return await deliver(clientID: clientID, contactID: contactID)
     }

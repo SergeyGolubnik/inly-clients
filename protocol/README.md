@@ -27,7 +27,7 @@ OpenAPI для REST, JSON Schema для WebSocket, отдельно — коды
 ## Карта файлов
 | Файл | Что |
 |---|---|
-| `openapi.yaml` | REST, OpenAPI 3.1: 103 операции (с 2 описаниями WebSocket-путей); модели в `components.schemas` (SignedConfig, ConfigPayload, Message, Attachment, Contact, Invite, LinkInfo, Profile, Call, Group, GroupMember, GroupEnvelope, IceServers, Error …), ошибки с реальными `code` у каждого маршрута |
+| `openapi.yaml` | REST, OpenAPI 3.1: 105 операций (с 2 описаниями WebSocket-путей); модели в `components.schemas` (SignedConfig, ConfigPayload, Message, Attachment, Contact, Invite, LinkInfo, Profile, Call, Group, GroupMember, GroupEnvelope, IceServers, Error …), ошибки с реальными `code` у каждого маршрута |
 | `ws/device.json` | JSON Schema 2020-12 кадров канала устройства `/v1/ws` (`inly-device-v1`): `$defs/ServerToClient`, `$defs/ClientToServer`, коды закрытия |
 | `ws/call.json` | то же для сокета звонка `/v1/calls/{id}/ws` (`inly-call-v1`), плюс таблица бинарных кадров |
 | `errors.json` | все `code`: `{code, http, where[], description_ru}`, deprecated — перевод/биллинг/гость/гео/модерация |

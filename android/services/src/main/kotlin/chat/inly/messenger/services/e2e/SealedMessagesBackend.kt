@@ -115,7 +115,7 @@ internal class SealedMessagesBackend(
         return result is BackendResult.Success
     }
 
-    /** Сообщение с содержимым: текст, вложение, сервисное таймера, опрос. */
+    /** Сообщение с содержимым: текст, вложение, сервисное таймера, опрос, стикер. */
     private suspend fun sendContent(message: OutgoingMessage): BackendResult<SentMessage> {
         val text = message.text.takeIf { it.isNotEmpty() }
         // Ключ шифрованного вложения (SealedAttachmentsBackend) — внутри конверта.
@@ -136,6 +136,7 @@ internal class SealedMessagesBackend(
                 vn = videoNote(message, attachment),
                 dt = message.disappearS?.takeIf { it > 0 },
                 poll = message.poll?.let(PollContentDto::of),
+                st = message.sticker?.let(StickerDto::of),
             )
             val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
             if (result is BackendResult.Success) {
@@ -150,6 +151,7 @@ internal class SealedMessagesBackend(
             vn = videoNote(message, attachment),
             dt = dt,
             svc = svc,
+            st = message.sticker?.let(StickerDto::of),
         )
         val result = withEnvelopes(message.contactId, content) { envelopes ->
             when {
@@ -306,6 +308,11 @@ internal class SealedMessagesBackend(
         // Сервисное (C-0068, C-0070, C-0071): мимо ленты.
         if (content.svc != null) return serviceItem(content, item, groupId)
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
+        // Стикер (C-0072): только стикер и эмодзи — вложение, превью, упоминания и опрос рядом с ним не берутся.
+        content.st?.model()?.let { sticker ->
+            return item.copy(text = sticker.emoji, attachment = null, envelope = null, senderName = content.n,
+                disappearS = content.dt?.takeIf { it > 0 }, sticker = sticker)
+        }
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }
         val attachment = openedAttachment(item.attachment, key, content.vn == true)
@@ -429,6 +436,7 @@ internal class SealedMessagesBackend(
  * @property dt срок исчезающего, секунды (C-0068, ADR-075); у сервисного — новый таймер чата.
  * @property svc сервисное сообщение: `dt` — таймер личного чата, `vote`/`poll_close` — опрос группы; иное — мимо.
  * @property poll опрос группы (C-0070, ADR-077).
+ * @property st стикер (C-0072, ADR-079): `text` — его эмодзи.
  * @property p голос/закрытие: id опроса.
  * @property c голос: номера вариантов (пусто — отозвать).
  */
@@ -451,6 +459,7 @@ internal data class E2eContent(
     val id: String? = null,
     val k: String? = null,
     val i: Int? = null,
+    val st: StickerDto? = null,
 )
 
 /**

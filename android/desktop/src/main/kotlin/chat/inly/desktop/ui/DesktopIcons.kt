@@ -52,6 +52,7 @@ enum class DesktopIcon(val file: String) {
     MIC_OFF("sova_ic_mic_off"),
     RENAME("sova_ic_edit"),
     ATTACH("sova_ic_attach_file"),
+    STICKER("sova_ic_emoji_emotions"),
     SEND("sova_ic_send"),
     FILE("sova_ic_insert_drive_file"),
     DOWNLOAD("sova_ic_download"),

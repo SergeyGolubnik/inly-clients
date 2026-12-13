@@ -10,8 +10,8 @@
  * Зачем: владелец 12.10 — сначала контакт, в нём всё. Открытый чат помечает входящие прочитанными, черновик
  * переживает выход.
  * Связи: ChatDependencies, ChatEnvironment, ChatStateBuilder, контроллеры ChatComposer, ChatMessageMenu,
- * ChatMessageDialogs, ChatAttachments, ChatVoice, ChatSearch; читает ChatScreen; аналог на iOS —
- * ContactChatViewModel.swift; тест — ChatViewModelTest.
+ * ChatMessageDialogs, ChatAttachments, ChatVoice, ChatSearch, ChatPolls, ChatStickers; читает ChatScreen; аналог на
+ * iOS — ContactChatViewModel.swift; тест — ChatViewModelTest.
  */
 
 package chat.inly.messenger.features.communication.chat
@@ -29,6 +29,7 @@ import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.messages.videonote.VideoNoteRecordingState
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
+import chat.inly.messenger.services.stickers.StickerStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,6 +94,22 @@ public class ChatViewModel(
 
     /** Опросы групп (C-0070): создать, проголосовать, отозвать голос, закрыть, список проголосовавших. */
     public val polls: ChatPolls = ChatPolls(ctx, pollState)
+
+    /** Лист стикеров открыт (C-0072). */
+    private val stickerSheet = MutableStateFlow(false)
+
+    /** Стикеры (C-0072): лист выбора и отправка стикера. */
+    public val stickers: ChatStickers = ChatStickers(ctx, stickerSheet)
+
+    /** Хранилище стикеров: картинки ленты и листа; `null` — сборка без стикеров (C-0072). */
+    public val stickerStore: StickerStore? get() = deps.stickers
+
+    /** Наборы, недавние и открытый лист стикеров: без хранилища — пусто (C-0072). */
+    private val stickersUi: Flow<ChatUiState.Stickers> = deps.stickers?.let { store ->
+        combine(stickerSheet, store.packs, store.recent) { open, packs, recent ->
+            ChatUiState.Stickers(sheet = open, packs = packs, recent = recent)
+        }
+    } ?: flowOf(ChatUiState.Stickers())
 
     /** Построитель состояния. */
     private val builder = ChatStateBuilder(contactId, env)
@@ -180,6 +197,8 @@ public class ChatViewModel(
         .combine(groupCallBanner) { state, banner ->
             state.copy(canGroupCall = groupId != null && deps.groupCalls != null, groupCallBanner = banner)
         }
+        // Стикеры: лист выбора, наборы и недавние — поверх состояния (C-0072).
+        .combine(stickersUi) { state, stickers -> state.copy(stickers = stickers) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     // Запись кружка дошла до предела записи: она уходит сама, один раз — дальше ChatVideoNote.onFinish держит

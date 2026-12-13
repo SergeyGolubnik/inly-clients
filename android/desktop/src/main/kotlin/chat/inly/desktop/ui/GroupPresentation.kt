@@ -25,6 +25,8 @@ internal fun chatPreview(message: ChatMessage?): String {
     val prefix = if (message.outgoing) DesktopStrings.you else ""
     val body = when {
         message.deleted -> DesktopStrings.deletedMessage
+        // Стикер (C-0072): «Стикер 👋».
+        message.displaySticker != null -> DesktopStrings.stickerPreview(message.displaySticker?.emoji.orEmpty())
         !message.displayText.isNullOrBlank() -> message.displayText.orEmpty().lineSequence().firstOrNull().orEmpty()
         message.attachment != null -> DesktopStrings.attachment
         else -> ""

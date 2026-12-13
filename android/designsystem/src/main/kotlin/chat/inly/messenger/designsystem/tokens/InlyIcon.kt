@@ -305,6 +305,9 @@ public enum class InlyIcon(@DrawableRes public val resId: Int) {
     /** Реакция на сообщение. */
     REACTION(R.drawable.sova_ic_emoji_emotions),
 
+    /** Кнопка стикеров в композере (C-0072). */
+    EMOJI(R.drawable.sova_ic_emoji_emotions),
+
     /** Раздел «Архив» в «Чатах». */
     ARCHIVE(R.drawable.sova_ic_archive),
 }

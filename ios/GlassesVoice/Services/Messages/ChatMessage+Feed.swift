@@ -22,6 +22,7 @@ extension ChatMessage {
         mentions = item.mentions
         linkPreview = item.linkPreview
         poll = item.poll
+        sticker = item.sticker
         apply(item)
     }
 
@@ -79,6 +80,8 @@ extension ChatMessage {
         memberReactions = item.memberReactions.isEmpty ? nil : item.memberReactions
         // Опрос (C-0070): определение — из содержимого один раз, голоса копит MessagesStore; удалённое — без опроса.
         if item.deleted { poll = nil } else if poll == nil { poll = item.poll }
+        // Стикер (C-0072): правки нет — берётся один раз; удалённое — без стикера.
+        if item.deleted { sticker = nil } else if sticker == nil { sticker = item.sticker }
         applyTimer(item)
     }
 
@@ -114,6 +117,7 @@ extension ChatMessage {
         if result.expiresAt == nil { result.expiresAt = copy.expiresAt }
         if result.disappearSet == nil { result.disappearSet = copy.disappearSet }
         if result.poll == nil { result.poll = copy.poll }
+        if result.sticker == nil { result.sticker = copy.sticker }
         return result
     }
 }

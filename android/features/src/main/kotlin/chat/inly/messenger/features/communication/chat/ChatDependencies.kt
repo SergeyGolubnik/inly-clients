@@ -3,9 +3,10 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: собирает сервисы, с которыми говорит чат: контакты, метки, фото профилей и сервисы чатов (сообщения,
- * локальные данные чатов, подготовка вложений, запись и проигрывание голосовых), группы.
+ * локальные данные чатов, подготовка вложений, запись и проигрывание голосовых), группы, наборы стикеров.
  * Зачем: конструктор ViewModel не растёт до десяти параметров (предел detekt); тесты подставляют фейки по одному.
- * Связи: создаёт InlyViewModelFactory; читают ChatViewModel и контроллеры; ChatServices — из ServicesGraph.chat.
+ * Связи: создаёт InlyViewModelFactory; читают ChatViewModel и контроллеры; ChatServices — из ServicesGraph.chat,
+ * стикеры — из ServicesGraph.stickers.
  */
 
 package chat.inly.messenger.features.communication.chat
@@ -22,6 +23,7 @@ import chat.inly.messenger.services.messages.MessagesService
 import chat.inly.messenger.services.messages.videonote.VideoNoteRecorder
 import chat.inly.messenger.services.messages.voice.VoicePlayer
 import chat.inly.messenger.services.messages.voice.VoiceRecorder
+import chat.inly.messenger.services.stickers.StickerStore
 
 /**
  * Сервисы чата.
@@ -31,6 +33,7 @@ import chat.inly.messenger.services.messages.voice.VoiceRecorder
  * @property avatars фото профилей.
  * @property chat сервисы чатов: сообщения, локальные данные, вложения, голосовые.
  * @property groupCalls групповые звонки (C-0071); `null` — сборка без них (тесты, просмотр).
+ * @property stickers наборы стикеров (C-0072): картинки ленты и листа; `null` — сборка без стикеров (просмотр).
  */
 public class ChatDependencies(
     public val communication: CommunicationService,
@@ -38,6 +41,7 @@ public class ChatDependencies(
     public val avatars: AvatarService,
     public val chat: ChatServices,
     public val groupCalls: GroupCalls? = null,
+    public val stickers: StickerStore? = null,
 ) {
     /** Сообщения. */
     internal val messages: MessagesService get() = chat.messages

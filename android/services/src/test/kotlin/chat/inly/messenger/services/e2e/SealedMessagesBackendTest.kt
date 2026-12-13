@@ -10,6 +10,7 @@ package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
@@ -240,6 +241,31 @@ class SealedMessagesBackendTest {
         val photo = wide.copy(kind = AttachmentKind.IMAGE, mime = "image/jpeg", height = 400)
         assertTrue(!wide.isSquareVideo)
         assertTrue(!photo.isSquareVideo)
+    }
+
+    @Test
+    fun `стикер — st едет в конверте, текст — эмодзи, кривой st остаётся текстом (C-0072)`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", "bob", all)) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        assertTrue(bob.ready())
+        val sticker = ChatSticker("inly", "hello", "👋")
+        val aliceServer = FakeMessagesBackend()
+        val sent = OutgoingMessage("k1", "c-bob", "👋", null, null, false, null, sticker = sticker)
+        SealedMessagesBackend(aliceServer, alice, AttachmentKeys(Memory())).send(sent)
+        val request = aliceServer.sent.single()
+        val envelope = checkNotNull(request.envelopes).single()
+
+        val bobServer = FakeMessagesBackend()
+        bobServer.pages += MessageFeedPage(listOf(item("m1", EnvelopeInDto(envelope.type, envelope.body, 1))), 1, false)
+        val got = ((SealedMessagesBackend(bobServer, bob, AttachmentKeys(Memory())).feed(0, 50)
+            as BackendResult.Success).value.items.single())
+        assertEquals(sticker, got.sticker)
+        assertEquals("👋", got.text)
+
+        // Кривой id набора — стикера нет, сообщение остаётся эмодзи-текстом.
+        assertNull(StickerDto("Bad Pack", "hello", "👋").model())
+        assertNull(StickerDto("inly", "hello", "").model())
     }
 
     @Test

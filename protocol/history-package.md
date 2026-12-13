@@ -40,6 +40,7 @@ name|null, duration_ms|null, width|null, height|null, video_note|null` (`true` �
 `HistoryMessage` с `service: "dt"` и `disappear_s: <срок>` (без `text`) — строка в ленте сохраняется.
 Опрос группы (C-0070) — `HistoryMessage` с `text` и `poll: {q, o, multi, anon, votes: {member_id: [номера]}, closed}`
 (итог на момент сборки); голоса и закрытие отдельными сообщениями не переносятся.
+Стикер (C-0072) — `HistoryMessage` с `text` (эмодзи) и `sticker: {p, i, e}` (как `st` в `e2e.md`).
 
 ## Снимок фото из книги (C-0043, ADR-057)
 Тот же шифр и порядок, `kind: "photos"` в `POST`; запрос — `photos_request`, готовность — `photos_ready`, список — `GET …?kind=photos`.

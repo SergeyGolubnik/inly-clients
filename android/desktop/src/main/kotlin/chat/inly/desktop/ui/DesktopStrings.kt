@@ -294,6 +294,11 @@ object DesktopStrings {
 
     /** Кнопка выбора файла у поля ввода: знак «+» с этой подписью для чтения с экрана. */
     val attach: String get() = pick("Прикрепить", "Attach", "Anhängen")
+    val stickers: String get() = pick("Стикеры", "Stickers", "Sticker")
+    val stickersRecent: String get() = pick("Недавние", "Recent", "Zuletzt")
+
+    /** «Стикер 👋» в списке чатов (C-0072). */
+    fun stickerPreview(emoji: String): String = pick("Стикер $emoji", "Sticker $emoji", "Sticker $emoji")
 
     /** Кнопка скачивания файла в пузыре. */
     val download: String get() = pick("Скачать", "Download", "Laden")

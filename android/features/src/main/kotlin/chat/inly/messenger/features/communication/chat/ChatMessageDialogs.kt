@@ -3,7 +3,7 @@
  * Inly Android · Features · Общение · Чат
  *
  * Что делает: действия сообщения с окном: «Удалить» (у меня или у всех) и «Переслать» (выбор контакта; вложение
- * пересылается копией файла).
+ * пересылается копией файла, стикер — ссылкой на набор, C-0072).
  * Зачем: вопросы живут в состоянии экрана (разовые события — поля, а не SharedFlow); закрытие вопроса не теряет
  * сообщение, пока кнопка не нажата (ERR-0229 iOS: вопрос обнулял кандидата раньше нажатия).
  * Связи: ChatContext, MessagesService, AttachmentFiles; пользуется ChatViewModel; аналог на iOS —
@@ -62,19 +62,21 @@ public class ChatMessageDialogs internal constructor(private val ctx: ChatContex
         ctx.update { it.copy(forwardTarget = null) }
     }
 
-    /** Пересылка выбранному контакту [targetId]: текст как есть, вложение — копией файла. */
+    /** Пересылка выбранному контакту [targetId]: текст как есть, вложение — копией файла, стикер — ссылкой (C-0072). */
     public fun onForward(targetId: String) {
         // Пересылаемое сообщение.
         val message = ctx.local.forwardTarget?.let(ctx::message) ?: return
         ctx.update { it.copy(forwardTarget = null) }
         ctx.scope.launch {
-            // Отказ пересылки: вложение или текст.
+            // Отказ пересылки: стикер, вложение или текст.
             // Картинка превью ссылки без файла на телефоне — пересылается текст с превью без картинки (C-0053).
             val linkImageMissing = message.attachmentIsLinkImage && message.attachment?.localFile == null
-            val failure = if (message.attachment != null && !linkImageMissing) {
-                forwardAttachment(message, targetId)
-            } else {
-                forwardText(message, targetId)
+            val sticker = message.displaySticker
+            val failure = when {
+                // Стикер пересылается ссылкой на набор: файл не перезаливается (ADR-079 п.4).
+                sticker != null -> ctx.deps.messages.sendSticker(sticker, targetId, forwarded = true)
+                message.attachment != null && !linkImageMissing -> forwardAttachment(message, targetId)
+                else -> forwardText(message, targetId)
             }
             failure?.let(ctx::failed)
         }

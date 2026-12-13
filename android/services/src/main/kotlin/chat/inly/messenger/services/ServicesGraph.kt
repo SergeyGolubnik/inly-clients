@@ -95,6 +95,9 @@ import chat.inly.messenger.services.settings.AppSettings
 import chat.inly.messenger.services.settings.AppearanceSettings
 import chat.inly.messenger.services.settings.DataStoreAppSettings
 import chat.inly.messenger.services.settings.StoredAppearanceSettings
+import chat.inly.messenger.services.stickers.HttpStickerBackend
+import chat.inly.messenger.services.stickers.StickerService
+import chat.inly.messenger.services.stickers.StickerStore
 import chat.inly.messenger.services.storage.DataStoreFactory
 import chat.inly.messenger.services.storage.KeystoreSecureStore
 import chat.inly.messenger.services.storage.SecureStore
@@ -227,6 +230,17 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
         scope = config.scope,
         io = config.dispatchers.io,
     )
+
+    /** Наборы стикеров (C-0072, ADR-079): базовый — assets `stickers/inly/`, загруженные — в папке приложения. */
+    public val stickers: StickerStore by lazy {
+        StickerService(
+            base = { name -> runCatching { appContext.assets.open("$STICKERS_ASSETS/$name") }.getOrNull() },
+            dir = File(appContext.filesDir, STICKERS_DIR),
+            backend = HttpStickerBackend(httpBackend.gateway),
+            scope = config.scope,
+            io = config.dispatchers.io,
+        )
+    }
 
     /** Код ссылки приглашения из интента, пока экран его не покажет. */
     public val incomingLinks: IncomingLinks = MemoryIncomingLinks()
@@ -525,6 +539,12 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
     private companion object {
         /** Папка фото профиля в папке файлов приложения. */
         const val AVATARS_DIR = "avatars"
+
+        /** Загруженные наборы стикеров и недавние (C-0072). */
+        const val STICKERS_DIR = "stickers"
+
+        /** Базовый набор стикеров в assets (собирает gradle из design/stickers/inly). */
+        const val STICKERS_ASSETS = "stickers/inly"
 
         /** Отпечаток последнего разосланного снимка фото из книги (C-0043). */
         const val PHOTOS_SENT = "inly.photos_sent"

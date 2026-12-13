@@ -5,7 +5,8 @@
  * Что делает: превращает сообщение в строку ленты: текст, время и «изменено», галочки, «Переслано», имя отправителя
  * группы, цитата ответа, реакции, подпись ошибки, вложение, упоминания участников и правила «что можно»; у исчезающего
  * (C-0068) — значок таймера у времени и цитата «Сообщение исчезло» на исчезнувший ответ; у опроса (C-0070) — карточка
- * с вариантами, долями и правами закрыть опрос или отменить голос.
+ * с вариантами, долями и правами закрыть опрос или отменить голос; у стикера (C-0072) — ссылка на набор и правила без
+ * «Изменить» и «Копировать».
  * Зачем: форматирование и правила — не в экране (ADR-0009 iOS), проверяются тестом; те же правила, что у iOS
  * (`ChatMessageRow.init`).
  * Связи: ChatMessage (:models), ChatPollUi, ChatMessageRow, ChatFormat, ChatFailureDisplay; строку строит
@@ -44,6 +45,8 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
     val rules = rules(context)
     // Вложение: удалённого нет; картинка превью ссылки рисуется карточкой, а не фотографией (C-0053).
     val picture = if (deleted) null else attachment?.toUi()
+    // Стикер: удалённого нет — пузырь показывает «Сообщение удалено» (C-0072).
+    val sticker = displaySticker
     return ChatMessageRow(
         id = id,
         isMine = outgoing,
@@ -59,7 +62,7 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         footnote = footnote(MessageFailure.fromCode(failureCode), context.maxFileBytes),
         footnoteIsError = outgoing && delivery == MessageDelivery.FAILED,
         isDeleted = deleted,
-        copyText = if (deleted || poll != null) null else shown,
+        copyText = if (deleted || poll != null || sticker != null) null else shown,
         attachment = picture.takeUnless { attachmentIsLinkImage },
         canReply = rules.canReply,
         canEdit = rules.canEdit,
@@ -81,8 +84,9 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         poll = pollCard(context),
         canClosePoll = rules.canClosePoll,
         canRetractPoll = rules.canRetractPoll,
-        // Опрос не пересылается: пересылка потеряла бы голоса (ADR-077 п.7).
+        // Стикер пересылается ссылкой на набор, без перезаливки (ADR-079 п.4).
         canForward = poll == null,
+        sticker = sticker,
     )
 }
 
@@ -189,8 +193,9 @@ private fun ChatMessage.rules(context: RowContext): RowRules {
     val (canClosePoll, canRetractPoll) = pollRules(context, sent)
     return RowRules(
         canReply = sent,
-        // Правка опроса не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7).
-        canEdit = outgoing && sent && poll == null && (text != null || attachment == null),
+        // Правка опроса не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7); стикер — тоже:
+        // у него нет подписи (ADR-079 п.4).
+        canEdit = outgoing && sent && poll == null && sticker == null && (text != null || attachment == null),
         canDeleteForEveryone = sent && (outgoing || context.isGroup && context.canManage),
         canRetry = outgoing && delivery == MessageDelivery.FAILED && MessageFailure.fromCode(failureCode).isRetryable,
         canReact = sent,

@@ -5,18 +5,21 @@
  * Что делает: рисует одно сообщение ленты: имя отправителя группы, пузырь кита с цитатой, вложением, статусом,
  * подсветкой упоминаний (C-0052), карточкой превью ссылки (C-0053) и реакцией, сводку реакций участников группы;
  * видеокружок (C-0054) — кругом без фона пузыря, со временем и галочками под ним; опрос (C-0070) — карточкой вместо
- * текста; долгое касание открывает меню с реакциями и действиями по правам сообщения.
+ * текста; стикер (C-0072) — картинкой без пузыря, со временем и галочками на плашке поверх неё; долгое касание
+ * открывает меню с реакциями и действиями по правам сообщения.
  * Зачем: строка сообщения знает только свои данные и набор действий; лента и ViewModel ей не нужны.
- * Связи: ChatMessageRow, ChatMessageActions, ChatPolls.Intents, ChatPollCard, ThumbnailDecoder; кит —
+ * Связи: ChatMessageRow, ChatMessageActions, ChatPolls.Intents, ChatPollCard, StickerImage, ThumbnailDecoder; кит —
  * InlyMessageBubble, InlyVideoNoteBubble, InlyMessageMenu.
  */
 
 package chat.inly.messenger.features.communication.chat.views
 
 import android.text.format.Formatter
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -77,8 +82,10 @@ import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
 import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.messages.voice.VoicePlayback
+import chat.inly.messenger.services.stickers.StickerStore
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -94,6 +101,7 @@ import java.io.File
  * @param fileOf файл вложения по имени в папке вложений.
  * @param actions действия над сообщением.
  * @param polls действия опроса: голос, отмена голоса, закрытие, список проголосовавших (C-0070).
+ * @param stickerStore хранилище картинок стикеров (C-0072); `null` — виден только эмодзи.
  */
 @Composable
 internal fun ChatBubbleItem(
@@ -103,6 +111,7 @@ internal fun ChatBubbleItem(
     actions: ChatMessageActions,
     modifier: Modifier = Modifier,
     polls: ChatPolls.Intents = ChatPolls.Intents(),
+    stickerStore: StickerStore? = null,
 ) {
     // Меню открыто.
     var menuOpen by remember { mutableStateOf(false) }
@@ -112,8 +121,17 @@ internal fun ChatBubbleItem(
             row.senderName?.let { name -> SenderName(name.resolve()) }
             // Видеокружок (C-0054): круг без фона пузыря вместо плитки видео.
             val note = row.attachment?.takeIf { it.videoNote }
-            if (note != null) {
-                VideoNoteItem(
+            // Стикер (C-0072): картинка без фона пузыря вместо текста.
+            val sticker = row.sticker
+            when {
+                sticker != null -> StickerItem(
+                    row = row,
+                    sticker = sticker,
+                    store = stickerStore,
+                    actions = actions,
+                    onLongClick = { menuOpen = true },
+                )
+                note != null -> VideoNoteItem(
                     row = row,
                     attachment = note,
                     fileOf = fileOf,
@@ -121,8 +139,7 @@ internal fun ChatBubbleItem(
                     onRetry = if (row.canRetry) ({ actions.onRetry(row) }) else null,
                     onLongClick = { menuOpen = true },
                 )
-            } else {
-                MessageBubble(
+                else -> MessageBubble(
                     row = row,
                     playback = playback,
                     fileOf = fileOf,
@@ -248,37 +265,143 @@ private fun VideoNoteItem(
     }
 }
 
+/**
+ * Стикер в ленте (C-0072): картинка [InlySize.sticker] без фона пузыря; «Переслано» и цитата ответа — над картинкой,
+ * время и галочки — плашкой поверх правого нижнего угла. Касание картинки открывает меню сообщения, как долгое.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StickerItem(
+    row: ChatMessageRow,
+    sticker: ChatSticker,
+    store: StickerStore?,
+    actions: ChatMessageActions,
+    onLongClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (row.isMine) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+    ) {
+        // «Переслано» над картинкой, как у остальных сообщений.
+        row.header?.let { label -> InlyHintText(text = label.resolve()) }
+        // Цитата ответа — над картинкой, как у фото.
+        if (row.quoteTitle != null || row.quoteText != null) StickerQuote(row, actions)
+        Box {
+            StickerImage(
+                sticker = sticker,
+                store = store,
+                size = InlySize.sticker,
+                modifier = Modifier.combinedClickable(
+                    role = Role.Button,
+                    onClick = onLongClick,
+                    onLongClick = onLongClick,
+                ),
+            )
+            // Время и галочки — плашкой поверх правого нижнего угла картинки.
+            StickerMetaPlate(row, modifier = Modifier.align(Alignment.BottomEnd).padding(InlySpacing.xs))
+        }
+        // Подпись ошибки отправки: касание повторяет отправку.
+        row.footnote?.let { note ->
+            InlyText(
+                text = note.resolve(),
+                modifier = if (row.canRetry) Modifier.clickable { actions.onRetry(row) } else Modifier,
+                style = InlyTheme.typography.caption,
+                color = if (row.footnoteIsError) InlyTheme.colors.warning else InlyTheme.colors.textSecondary,
+            )
+        }
+    }
+}
+
+/** Цитата ответа над картинкой стикера: полоска акцента, кому отвечали, начало текста; касание ведёт к оригиналу. */
+@Composable
+private fun StickerQuote(row: ChatMessageRow, actions: ChatMessageActions) {
+    // Палитра темы: акцент полоски и подписи, вторичный цвет начала текста.
+    val colors = InlyTheme.colors
+    Column(
+        modifier = Modifier
+            .width(InlySize.sticker)
+            .clickable(
+                enabled = row.replyToId != null,
+                role = Role.Button,
+                onClick = { actions.onQuote(row) },
+            )
+            .drawBehind { drawRect(colors.accent, size = Size(InlySize.quoteBar.toPx(), size.height)) }
+            .padding(start = InlySize.quoteBar + InlySpacing.xs, end = InlySpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs),
+    ) {
+        row.quoteTitle?.let { title ->
+            InlyText(
+                text = title.resolve(),
+                style = InlyTheme.typography.captionBold,
+                color = colors.accent,
+                maxLines = 1,
+            )
+        }
+        row.quoteText?.let { text ->
+            InlyText(
+                text = text.resolve(),
+                style = InlyTheme.typography.caption,
+                color = colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 /** Время и галочки доставки под кружком: мелким текстом, как у фото без подписи. */
 @Composable
 private fun VideoNoteMeta(row: ChatMessageRow) {
+    MetaRow(row = row, modifier = Modifier.padding(top = InlySpacing.xxs))
+}
+
+/** Время и галочки стикера на плашке поверх картинки: непрозрачный фон кита и его радиус (ERR-0114). */
+@Composable
+private fun StickerMetaPlate(row: ChatMessageRow, modifier: Modifier = Modifier) {
+    MetaRow(
+        row = row,
+        modifier = modifier
+            .clip(InlyRadius.capsule)
+            .background(InlyTheme.colors.surfaceCard)
+            .padding(horizontal = InlySpacing.xs, vertical = InlySpacing.xxxs),
+    )
+}
+
+/** Время сообщения и галочки доставки одной строкой: у чужого сообщения галочек нет. */
+@Composable
+private fun MetaRow(row: ChatMessageRow, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.padding(top = InlySpacing.xxs),
-        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         InlyHintText(text = row.meta.resolve(), kind = InlyHintKind.META)
-        videoNoteStatusIcon(row.status)?.let { icon ->
+        metaStatusIcon(row.status)?.let { icon ->
             InlyIconImage(
                 icon = icon,
                 contentDescription = row.statusLabel?.resolve(),
-                tint = when (row.status) {
-                    InlyMessageStatus.READ -> InlyTheme.colors.accent
-                    InlyMessageStatus.FAILED -> InlyTheme.colors.warning
-                    else -> InlyTheme.colors.textSecondary
-                },
+                tint = statusTint(row.status),
                 size = InlySize.iconSmall,
             )
         }
     }
 }
 
-/** Значок галочек под кружком; у чужого сообщения его нет. */
-private fun videoNoteStatusIcon(status: InlyMessageStatus): InlyIcon? = when (status) {
+/** Значок галочек по статусу; у чужого сообщения его нет. */
+private fun metaStatusIcon(status: InlyMessageStatus): InlyIcon? = when (status) {
     InlyMessageStatus.NONE -> null
     InlyMessageStatus.SENDING -> InlyIcon.RETENTION
     InlyMessageStatus.SENT -> InlyIcon.MESSAGE_SENT
     InlyMessageStatus.DELIVERED, InlyMessageStatus.READ -> InlyIcon.MESSAGE_DELIVERED
     InlyMessageStatus.FAILED -> InlyIcon.ERROR_CIRCLE
+}
+
+/** Цвет галочек кита: прочитано — акцентом, «не отправлено» — предупреждением, иначе вторичным. */
+@Composable
+private fun statusTint(status: InlyMessageStatus): Color = when (status) {
+    InlyMessageStatus.READ -> InlyTheme.colors.accent
+    InlyMessageStatus.FAILED -> InlyTheme.colors.warning
+    else -> InlyTheme.colors.textSecondary
 }
 
 /** Быстрые реакции меню. */

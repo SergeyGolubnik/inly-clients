@@ -1,0 +1,24 @@
+{
+  "id": "inly",
+  "v": 1,
+  "title": {"ru": "Inly", "en": "Inly"},
+  "cover": "hello",
+  "stickers": [
+    {"i": "hello", "e": "👋"},
+    {"i": "love", "e": "❤️"},
+    {"i": "laugh", "e": "😂"},
+    {"i": "ok", "e": "👍"},
+    {"i": "thanks", "e": "🙏"},
+    {"i": "sad", "e": "😢"},
+    {"i": "wow", "e": "😮"},
+    {"i": "think", "e": "🤔"},
+    {"i": "sleep", "e": "😴"},
+    {"i": "party", "e": "🎉"},
+    {"i": "coffee", "e": "☕"},
+    {"i": "run", "e": "🏃"},
+    {"i": "home", "e": "🏠"},
+    {"i": "call", "e": "📞"},
+    {"i": "kiss", "e": "😘"},
+    {"i": "hug", "e": "🤗"}
+  ]
+}

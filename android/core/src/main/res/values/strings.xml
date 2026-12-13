@@ -626,6 +626,7 @@
     <string name="chat_forward_empty">No other contacts yet</string>
     <!-- Список чатов: превью своего сообщения; аргумент — начало текста -->
     <string name="chat_preview_you">You: %1$s</string>
+    <string name="chat_preview_sticker">Sticker %1$s</string>
     <string name="chat_preview_draft">Draft: %1$s</string>
     <!-- Чат в списке: значок «@» у группы, где меня упомянули (озвучивается TalkBack) -->
     <string name="chats_mention_badge">Mention</string>
@@ -1069,5 +1070,8 @@
     <string name="chat_poll_close">Stop poll</string>
     <string name="chat_poll_close_confirm">Stop the poll? No one will be able to vote anymore.</string>
     <string name="chat_poll_closed">Poll closed</string>
+    <string name="chat_sticker_button">Stickers</string>
+    <string name="chat_sticker_recent">Recent</string>
+    <string name="chat_sticker_sheet_title">Stickers</string>
     <string name="chat_poll_voters_title">Votes</string>
 </resources>

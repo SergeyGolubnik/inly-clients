@@ -14,6 +14,8 @@
  */
 package chat.inly.desktop.ui
 
+import chat.inly.messenger.models.messages.ChatSticker
+import chat.inly.messenger.services.stickers.StickerStore
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.desktop.DesktopInstall
@@ -525,6 +527,16 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     fun deleteScheduled(messageId: String) {
         val contactId = selected.value ?: return
         scope.launch { scheduledFailure(graph.chat.messages.deleteForEveryone(messageId, contactId)) }
+    }
+
+    /** Наборы стикеров (C-0072). */
+    val stickers: StickerStore get() = graph.stickers
+
+    /** Отправить стикер [sticker] в открытый чат (C-0072): в «недавние», отказ — полоса «нет сети». */
+    fun sendSticker(sticker: ChatSticker) {
+        val contactId = selected.value ?: return
+        graph.stickers.used(sticker)
+        scope.launch { pollFailure(graph.chat.messages.sendSticker(sticker, contactId)) }
     }
 
     /** Голос в опросе [messageId] открытой группы (C-0070): номера вариантов, пусто — отозвать. */

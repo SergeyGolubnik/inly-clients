@@ -501,6 +501,7 @@ enum L10n {
         "chat.forward.title",
         "chat.forward.empty",
         "chat.preview.you",
+        "chat.preview.sticker",
         "chat.preview.draft",
         "call.control.chat",
         "call.control.chatUnread",
@@ -731,6 +732,8 @@ enum L10n {
         "chat.poll.closeConfirm",
         "chat.poll.closed",
         "chat.poll.votersTitle",
+        "chat.sticker.button",
+        "chat.sticker.recent",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -1196,6 +1199,8 @@ enum L10n {
         static func pollVotes(_ count: Int) -> String { Localizer.plural("chat.poll.votes", count) }
         /// Текст (en: «Draft: %@»).
         static func previewDraft(_ arg1: String) -> String { Localizer.format("chat.preview.draft", arg1) }
+        /// Текст (en: «Sticker %@»).
+        static func previewSticker(_ arg1: String) -> String { Localizer.format("chat.preview.sticker", arg1) }
         /// Список чатов: превью своего сообщения; аргумент — начало текста (en: «You: %@»)
         static func previewYou(_ arg1: String) -> String { Localizer.format("chat.preview.you", arg1) }
         /// Текст (en: «Pick a time from one minute to 30 days ahead.»).
@@ -1242,6 +1247,10 @@ enum L10n {
         static var statusSending: String { Localizer.string("chat.status.sending") }
         /// Чат: VoiceOver — отправлено (en: «Sent»)
         static var statusSent: String { Localizer.string("chat.status.sent") }
+        /// Текст (en: «Stickers»).
+        static var stickerButton: String { Localizer.string("chat.sticker.button") }
+        /// Текст (en: «Recent»).
+        static var stickerRecent: String { Localizer.string("chat.sticker.recent") }
         /// Текст (en: «Inly needs access to the camera and microphone to record a video message»).
         static var videoNoteCameraDenied: String { Localizer.string("chat.videoNote.cameraDenied") }
         /// Текст (en: «Switch camera»).

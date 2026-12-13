@@ -2,7 +2,8 @@
  * InlyComposer.kt
  * Inly Android · Кит «Sova» · Компоненты · Общение
  *
- * Что делает: нижняя панель чата — «скрепка» (меню вложений), многострочное поле, кнопка «Отправить», а при пустом
+ * Что делает: нижняя панель чата — «скрепка» (меню вложений), кнопка стикеров (C-0072), многострочное поле, кнопка
+ * «Отправить», а при пустом
  * поле — микрофон голосового: удержать — запись, влево — отмена, вверх — замок. Над полем — необязательная полоска
  * «Ответ <имени>» или «Изменение сообщения» с цитатой и крестиком; во время записи поле прячется под строкой записи
  * (таймер и подсказка), но остаётся в композиции — иначе теряется фокус и клавиатура уходит (ERR-0237 iOS).
@@ -68,7 +69,8 @@ import kotlinx.collections.immutable.persistentListOf
  * [canSend] — можно отправить; [onSend] — отправить.
  *
  * Необязательное: [accessoryTitle] и [accessoryText] — полоска «Ответ» или «Изменение» ([cancelLabel],
- * [onCancelAccessory] — её крестик); [attachLabel] и [attachMenu] — «скрепка» с меню; [voice] — микрофон голосового
+ * [onCancelAccessory] — её крестик); [attachLabel] и [attachMenu] — «скрепка» с меню; [stickerLabel] и [onSticker] —
+ * круглая кнопка стикеров между скрепкой и полем (C-0072); [voice] — микрофон голосового
  * вместо «Отправить» при пустом поле; [onSendLongPress] — долгое нажатие на круглую кнопку отправки («Отправить
  * позже», C-0069), `null` — обычное поведение.
  */
@@ -87,6 +89,8 @@ public fun InlyComposer(
     onCancelAccessory: () -> Unit = {},
     attachLabel: String? = null,
     attachMenu: ImmutableList<InlyMenuItem> = persistentListOf(),
+    stickerLabel: String? = null,
+    onSticker: (() -> Unit)? = null,
     voice: InlyVoiceControl? = null,
     onSendLongPress: (() -> Unit)? = null,
 ) {
@@ -102,6 +106,10 @@ public fun InlyComposer(
         accessoryTitle?.let { title -> Accessory(title, accessoryText, cancelLabel, onCancelAccessory) }
         Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s), verticalAlignment = Alignment.Bottom) {
             if (!recording && attachLabel != null && attachMenu.isNotEmpty()) AttachButton(attachLabel, attachMenu)
+            // Кнопка стикеров: слева от поля, сразу за скрепкой; во время записи её нет.
+            if (!recording && stickerLabel != null && onSticker != null) {
+                InlyIconButton(InlyIcon.EMOJI, stickerLabel, onClick = onSticker, style = InlyIconButtonStyle.MUTED)
+            }
             Box(modifier = Modifier.weight(1f)) {
                 Field(text, onTextChange, prompt, hidden = recording)
                 if (voice != null && recording) RecordingRow(voice)

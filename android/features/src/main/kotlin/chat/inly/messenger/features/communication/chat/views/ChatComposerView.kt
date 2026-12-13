@@ -3,12 +3,13 @@
  * Inly Android · Features · Общение · Чат · Вид
  *
  * Что делает: нижняя часть чата: круг предпросмотра записи видеокружка (C-0054), уведомление над полем (с кнопкой
- * «Открыть настройки» или «Баланс»), плашка превью ссылки, подсказки «@» в группе, поле ввода кита со скрепкой и
- * записью голосового или кружка, плашка «Запланировано: N» (C-0069); в группе в меню скрепки есть «Опрос» (C-0070);
- * у недоступного собеседника вместо поля — причина.
+ * «Открыть настройки» или «Баланс»), плашка превью ссылки, подсказки «@» в группе, поле ввода кита со скрепкой,
+ * кнопкой стикеров (C-0072) и записью голосового или кружка, плашка «Запланировано: N» (C-0069); в группе в меню
+ * скрепки есть «Опрос» (C-0070); у недоступного собеседника вместо поля — причина.
  * Зачем: собирает поле из кита по ChatUiState; разрешения на микрофон и камеру проверяет здесь, а решает ViewModel.
- * Связи: ChatUiState, ChatComposerActions, ChatPolls.Intents, ThumbnailDecoder; кит — InlyComposer, InlyVoiceControl,
- * InlyVideoNoteRecorderView, InlyInlineBanner, InlyCard, InlyProgressIndicator, InlyIconButton.
+ * Связи: ChatUiState, ChatComposerActions, ChatPolls.Intents, ChatStickers.Intents, ThumbnailDecoder; кит —
+ * InlyComposer, InlyVoiceControl, InlyVideoNoteRecorderView, InlyInlineBanner, InlyCard, InlyProgressIndicator,
+ * InlyIconButton.
  */
 
 package chat.inly.messenger.features.communication.chat.views
@@ -59,6 +60,7 @@ import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.features.communication.chat.ChatPolls
+import chat.inly.messenger.features.communication.chat.ChatStickers
 import chat.inly.messenger.features.communication.chat.ChatUiState
 import chat.inly.messenger.features.communication.chat.model.ChatNotice
 import chat.inly.messenger.features.communication.presentation.initialsOf
@@ -71,13 +73,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Нижняя часть чата по состоянию [state]; действия уходят в [actions], опросы — в [polls] (C-0070). */
+/** Нижняя часть чата по состоянию [state]; действия — в [actions], опросы — в [polls], стикеры — в [stickers]. */
 @Composable
 internal fun ChatComposerView(
     state: ChatUiState,
     actions: ChatComposerActions,
     modifier: Modifier = Modifier,
     polls: ChatPolls.Intents = ChatPolls.Intents(),
+    stickers: ChatStickers.Intents = ChatStickers.Intents(),
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         // Круг записи кружка: над всем остальным, по центру.
@@ -90,7 +93,7 @@ internal fun ChatComposerView(
             }
             state.linkPreviewBar?.let { bar -> LinkPreviewBar(bar, actions) }
             MentionSuggestions(state.composer.mentions, actions)
-            Composer(state, actions, polls)
+            Composer(state, actions, polls, stickers)
         } else {
             state.writeBlocked?.let { reason ->
                 InlyHintText(text = reason.resolve(), modifier = Modifier.padding(InlySpacing.l))
@@ -243,9 +246,14 @@ private fun NoticeBanner(notice: ChatNotice, actions: ChatComposerActions) {
     )
 }
 
-/** Поле ввода кита со скрепкой и записью голосового или кружка. */
+/** Поле ввода кита со скрепкой, кнопкой стикеров и записью голосового или кружка. */
 @Composable
-private fun Composer(state: ChatUiState, actions: ChatComposerActions, polls: ChatPolls.Intents) {
+private fun Composer(
+    state: ChatUiState,
+    actions: ChatComposerActions,
+    polls: ChatPolls.Intents,
+    stickers: ChatStickers.Intents,
+) {
     // Состояние композера: текст, ответ, вложения и кнопка записи.
     val composer = state.composer
     InlyComposer(
@@ -265,6 +273,9 @@ private fun Composer(state: ChatUiState, actions: ChatComposerActions, polls: Ch
         } else {
             persistentListOf()
         },
+        // Кнопка стикеров: наборы есть и сообщение не правится (C-0072).
+        stickerLabel = if (state.canSticker) stringResource(R.string.chat_sticker_button) else null,
+        onSticker = if (state.canSticker) stickers.open else null,
         voice = composer.voice?.let { voice -> ComposerVoice(voice, actions) },
         // Правка уходит сразу: «Отправить позже» ей не предлагается (C-0069).
         onSendLongPress = if (composer.editing) null else actions.onSendLater,

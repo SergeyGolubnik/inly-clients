@@ -42,6 +42,8 @@ struct OutgoingMessage: Equatable {
     var deliverAt: Date?
     /// Новый опрос группы (C-0070, ADR-077).
     var poll: ChatPoll?
+    /// Стикер (C-0072, ADR-079): в содержимое `st`, `text` — его эмодзи.
+    var sticker: ChatSticker?
     /// Голос или закрытие опроса с этим id: сервисное, без строки в ленте, `silent`.
     var pollID: String?
     /// Голос: номера вариантов (пусто — отозвать); nil при `pollID` — закрытие.

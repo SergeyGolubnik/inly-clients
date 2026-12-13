@@ -4,7 +4,8 @@
  *
  * Что делает: экран чата с контактом (и чат группы): шапка с кнопками звонка (у группы — голосом и видео, C-0071),
  * плашка «Идёт звонок» с «Войти», закреп, лента сообщений, поле ввода; окна «Отправить», «Переслать», удаление, жалоба,
- * выбор таймера исчезающих (C-0068), выбор времени отправки и список отложенных (C-0069) и просмотр фото.
+ * выбор таймера исчезающих (C-0068), выбор времени отправки и список отложенных (C-0069), опросы (C-0070), лист
+ * стикеров (C-0072) и просмотр фото.
  * Зачем: переписка с собеседником на языках без языкового барьера; сообщения хранятся только на телефоне.
  * Связи: ChatViewModel, пакет views; кит — Sova*; открывается по AppRoute.Chat из «Чатов», пуша и карточки контакта.
  * Аналог на iOS — ContactChatView.
@@ -51,12 +52,14 @@ import chat.inly.messenger.features.communication.chat.views.ChatScheduleSheet
 import chat.inly.messenger.features.communication.chat.views.ChatScheduledSheet
 import chat.inly.messenger.features.communication.chat.views.ChatSendSheet
 import chat.inly.messenger.features.communication.chat.views.ChatSheetActions
+import chat.inly.messenger.features.communication.chat.views.ChatStickerSheet
 import chat.inly.messenger.features.communication.chat.views.ChatTimeline
 import chat.inly.messenger.features.communication.chat.views.ChatViewerHost
 import chat.inly.messenger.features.communication.chat.views.openAppSettings
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
 import chat.inly.messenger.features.communication.preview.ChatPreviewServices
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.stickers.StickerStore
 
 /**
  * Чат с контактом.
@@ -132,12 +135,18 @@ public fun ChatScreen(
         sheets = remember(viewModel) { ChatSheetActions.of(viewModel) },
         results = remember(viewModel) { ChatRequestResults.of(viewModel) },
         polls = remember(viewModel) { viewModel.polls.intents() },
+        stickers = remember(viewModel) { viewModel.stickers.intents() },
+        stickerStore = viewModel.stickerStore,
         onScrollHandled = viewModel.search::onScrollHandled,
         modifier = modifier,
     )
 }
 
-/** Чат без ViewModel: состояние [state] и наборы действий; превьюится отдельно. */
+/**
+ * Чат без ViewModel: состояние [state] и наборы действий; превьюится отдельно.
+ *
+ * @param stickerStore хранилище картинок стикеров (C-0072); `null` — виден только эмодзи.
+ */
 @Composable
 internal fun ChatContent(
     state: ChatUiState,
@@ -149,6 +158,8 @@ internal fun ChatContent(
     onScrollHandled: () -> Unit,
     modifier: Modifier = Modifier,
     polls: ChatPolls.Intents = ChatPolls.Intents(),
+    stickers: ChatStickers.Intents = ChatStickers.Intents(),
+    stickerStore: StickerStore? = null,
 ) {
     Column(
         modifier = modifier
@@ -164,9 +175,12 @@ internal fun ChatContent(
             onScrollHandled = onScrollHandled,
             modifier = Modifier.weight(1f),
             polls = polls,
+            stickerStore = stickerStore,
         )
         // Композера нет: меня удалили из группы, история только для чтения.
-        if (!state.hidesComposer) ChatComposerView(state = state, actions = composer, polls = polls)
+        if (!state.hidesComposer) {
+            ChatComposerView(state = state, actions = composer, polls = polls, stickers = stickers)
+        }
     }
     ChatOverlays(
         state = state,
@@ -175,6 +189,8 @@ internal fun ChatContent(
         header = header,
         composer = composer,
         polls = polls,
+        stickers = stickers,
+        stickerStore = stickerStore,
     )
 }
 
@@ -187,6 +203,8 @@ private fun ChatOverlays(
     header: ChatHeaderActions,
     composer: ChatComposerActions,
     polls: ChatPolls.Intents,
+    stickers: ChatStickers.Intents,
+    stickerStore: StickerStore?,
 ) {
     state.pending?.let { ChatSendSheet(pending = it, actions = sheets) }
     state.forward?.let { ChatForwardSheet(forward = it, actions = sheets) }
@@ -211,6 +229,16 @@ private fun ChatOverlays(
     state.pollVoters?.let { voters -> ChatPollVotersSheet(voters = voters, onDismiss = polls.dismissVoters) }
     if (state.pollCloseConfirm != null) {
         ChatPollCloseSheet(onConfirm = polls.confirmClose, onDismiss = polls.dismissClose)
+    }
+    // Стикеры (C-0072): лист выбора — вкладки наборов и сетка стикеров.
+    if (state.stickers.sheet) {
+        ChatStickerSheet(
+            packs = state.stickers.packs,
+            recent = state.stickers.recent,
+            store = stickerStore,
+            onSend = stickers.send,
+            onDismiss = stickers.dismiss,
+        )
     }
     state.viewer?.let { ChatViewerHost(viewer = it, fileOf = results.fileOf, onClose = sheets.onCloseViewer) }
     ChatRequestEffect(request = state.request, results = results)

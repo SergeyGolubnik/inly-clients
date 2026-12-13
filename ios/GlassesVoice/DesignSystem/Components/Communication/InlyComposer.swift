@@ -6,7 +6,7 @@
 //  «Отправить», а при пустом поле — кнопка записи: микрофон голосового или камера видеокружка (C-0054); удержать —
 //  запись, влево — отмена, вверх — «замок», отпустить — отправить (Ф9b). Над полем — необязательная полоска
 //  «Ответ <имени>» / «Изменение сообщения» с цитатой и крестиком. Долгое нажатие на «Отправить» — «Отправить позже»
-//  (C-0069).
+//  (C-0069). Между «скрепкой» и полем — кнопка стикеров (C-0072).
 //  Зачем: 2.0-B, Ф9 (владелец 12.10: чат «как в WhatsApp»); тексты и подписи VoiceOver приходят готовыми (ADR-0009).
 //  Связи: ContactChatScreen (композер чата), CallChatSheet (чат с гостем), InlyVoiceControl, InlyIconButton, InlyColor,
 //  InlySymbol.
@@ -40,6 +40,10 @@ struct InlyComposer: View {
     var attachLabel: String?
     /// Меню «скрепки» (галерея, камера, документ) — открывается у кнопки.
     var attachMenu: [InlyMenuItem] = []
+    /// Кнопка стикеров слева (C-0072) — подпись VoiceOver; nil — кнопки нет (нет наборов или идёт правка).
+    var stickerLabel: String?
+    /// Кнопка стикеров нажата — лист выбора.
+    var onSticker: (() -> Void)?
     /// Голосовое: микрофон вместо «Отправить» при пустом поле; nil — без микрофона (Ф9b).
     var voice: InlyVoiceControl?
     /// Долгое нажатие на «Отправить» — «Отправить позже» (C-0069); nil — долгого нажатия нет.
@@ -84,6 +88,18 @@ struct InlyComposer: View {
                             .frame(minWidth: InlySize.minTapHeight, minHeight: InlySize.minTapHeight)
                     }
                     .accessibilityLabel(attachLabel)
+                }
+                // Стикеры (C-0072): круглая кнопка между «скрепкой» и полем, пока не идёт запись.
+                if voice?.isRecording != true, let stickerLabel, let onSticker {
+                    Button(action: onSticker) {
+                        Image(sova: InlySymbol.sticker)
+                            .inlyFont(.headline)
+                            .foregroundStyle(InlyColor.textSecondary)
+                            .frame(width: InlySize.avatar, height: InlySize.avatar)
+                            .background(InlyColor.surfaceCard, in: Circle())
+                            .frame(minWidth: InlySize.minTapHeight, minHeight: InlySize.minTapHeight)
+                    }
+                    .accessibilityLabel(stickerLabel)
                 }
                 // Поле не убирается на время записи — только прячется под строкой записи: иначе теряет фокус и клавиатура
                 // падает вместе с микрофоном под пальцем (ERR-0237, владелец 16.10).

@@ -168,6 +168,10 @@ enum HistoryUploader {
                               "votes": poll.ballots.filter { !$0.value.choices.isEmpty }.mapValues(\.choices),
                               "closed": poll.closed] as [String: Any]
         }
+        // Стикер (C-0072) — `{p, i, e}`.
+        if let sticker = message.sticker {
+            object["sticker"] = ["p": sticker.pack, "i": sticker.id, "e": sticker.emoji]
+        }
         if let a = message.attachment {
             var file: [String: Any] = ["kind": a.kind.rawValue, "mime": a.mime, "size": a.size, "name": a.name ?? NSNull(),
                                        "duration_ms": a.durationMs ?? NSNull(), "width": a.width ?? NSNull(), "height": a.height ?? NSNull()]

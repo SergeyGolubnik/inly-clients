@@ -200,6 +200,8 @@ fun DesktopApp(
                     linkLoading = linkLoading,
                     onDismissLinkPreview = state::dismissLinkPreview,
                     onOpenLink = state::openInBrowser,
+                    stickers = state.stickers,
+                    onSendSticker = state::sendSticker,
                     modifier = Modifier.weight(1f),
                 )
             }

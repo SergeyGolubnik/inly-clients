@@ -47,6 +47,7 @@ package chat.inly.messenger.models.messages
  *   `disappear_s`): новый срок, `0` — выключено; `null` — обычное сообщение.
  * @property deliverAt отложенное своё (C-0069, ADR-076): сервер отправит в это время, секунды Unix; `null` — уже
  * @property poll опрос группы (C-0070, ADR-077) с голосами; `null` — не опрос.
+ * @property sticker стикер (C-0072, ADR-079); `text` у него — эмодзи; `null` — не стикер.
  *   отправлено или обычное.
  */
 public data class ChatMessage(
@@ -80,6 +81,7 @@ public data class ChatMessage(
     val disappearSet: Int? = null,
     val deliverAt: Long? = null,
     val poll: ChatPoll? = null,
+    val sticker: ChatSticker? = null,
 ) {
     /** Отложенное своё, ещё не отправленное сервером (C-0069): не в ленте чата, а в списке «Запланировано». */
     public val isScheduled: Boolean get() = deliverAt != null && !deleted
@@ -98,6 +100,9 @@ public data class ChatMessage(
 
     /** Истекло к моменту [now] (секунды Unix): стирается целиком (ADR-075). */
     public fun isExpired(now: Long): Boolean = expiresAt?.let { it <= now } == true
+
+    /** Стикер для показа; удалённое у всех — `null`. */
+    public val displaySticker: ChatSticker? get() = if (deleted) null else sticker
 
     /** Текст для показа: текст сообщения; удалённое у всех — `null`. */
     public val displayText: String? get() = if (deleted) null else text

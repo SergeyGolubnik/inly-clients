@@ -203,6 +203,7 @@ internal object InlyViewModelFactory {
                 avatars = services.avatars,
                 chat = services.chat,
                 groupCalls = services.groupCalls,
+                stickers = services.stickers,
             ),
             env = ChatEnvironment(audioBusy = { services.calls.state.value.phase.isLive }),
         )

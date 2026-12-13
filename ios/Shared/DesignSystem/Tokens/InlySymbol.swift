@@ -236,6 +236,8 @@ enum InlySymbol {
     static let edit = "pencil"
     /// Реакция.
     static let reaction = "face.smiling"
+    /// Стикеры: кнопка выбора в композере чата (C-0072).
+    static let sticker = "face.smiling"
 
     /// Меню «Ещё» в шапке.
     static let more = "ellipsis.circle"

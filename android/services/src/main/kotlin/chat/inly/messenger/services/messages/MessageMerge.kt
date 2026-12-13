@@ -36,6 +36,7 @@ internal fun newMessage(item: MessageFeedItem, contactId: String): ChatMessage =
         mentions = item.mentions,
         linkPreview = item.linkPreview,
         poll = item.poll,
+        sticker = item.sticker,
     ).merged(item)
 
 /**
@@ -100,7 +101,7 @@ private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): 
     // Была заглушка, пришёл переотправленный конверт (C-0064): текст и настоящее вложение — вместо заглушки.
     val healed = !placeholder && !item.deleted && original.text == SealedMessagesBackend.unreadable()
     return when {
-        item.deleted -> copy(text = null, attachment = null, mentions = emptyList(), linkPreview = null)
+        item.deleted -> copy(text = null, attachment = null, mentions = emptyList(), linkPreview = null, sticker = null)
         healed -> healed(item, original)
         placeholder && (original.text != null || original.attachment != null) -> this
         remote != null -> copy(
@@ -108,7 +109,7 @@ private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): 
         )
         // Чужой текст — новый или изменённый; свой приходит с телом только с другого моего устройства (C-0042).
         item.text != null && item.text != original.text ->
-            copy(text = item.text, mentions = item.mentions, linkPreview = item.linkPreview)
+            copy(text = item.text, mentions = item.mentions, linkPreview = item.linkPreview, sticker = item.sticker ?: original.sticker)
         else -> this
     }
 }
@@ -122,6 +123,7 @@ private fun ChatMessage.healed(item: MessageFeedItem, original: ChatMessage): Ch
         attachment = remote?.let { kept ?: it },
         mentions = item.mentions,
         linkPreview = item.linkPreview,
+        sticker = item.sticker,
     )
 }
 
@@ -147,5 +149,6 @@ internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
         expiresAt = expiresAt ?: copy.expiresAt,
         disappearSet = disappearSet ?: copy.disappearSet,
         poll = poll ?: copy.poll,
+        sticker = sticker ?: copy.sticker,
     )
 }

@@ -1033,6 +1033,7 @@
 "chat.forward.empty" = "No other contacts yet";
 /* Список чатов: превью своего сообщения; аргумент — начало текста */
 "chat.preview.you" = "You: %@";
+"chat.preview.sticker" = "Sticker %@";
 "chat.preview.draft" = "Draft: %@";
 /* Звонок: кнопка «Чат» с гостем по ссылке */
 "call.control.chat" = "Chat";
@@ -1455,3 +1456,5 @@
 "chat.poll.closeConfirm" = "Stop the poll? No one will be able to vote anymore.";
 "chat.poll.closed" = "Poll closed";
 "chat.poll.votersTitle" = "Votes";
+"chat.sticker.button" = "Stickers";
+"chat.sticker.recent" = "Recent";

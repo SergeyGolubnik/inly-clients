@@ -71,6 +71,8 @@ struct MessageFeedItem: Equatable {
     var poll: ChatPoll?
     /// Голос или закрытие опроса (`svc: "vote"`/`"poll_close"`): не в ленту, а в опрос.
     var pollAction: PollAction?
+    /// Стикер из содержимого (`st`, C-0072).
+    var sticker: ChatSticker?
 
     /// Когда исчезает: `created_at` сервера + срок (ADR-075); nil — не исчезает. Отложенное (C-0069) до доставки не
     /// исчезает: срок пойдёт от `created_at` доставки.

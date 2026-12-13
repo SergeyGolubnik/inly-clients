@@ -98,6 +98,11 @@ struct ContactRowModel: Identifiable, Equatable {
     static func lastMessageText(_ message: ChatMessage) -> String? {
         if message.isService { return DisappearTimer.serviceText(message, name: nil) }
         if message.deleted { return L10n.Chat.messageDeleted }
+        // Стикер (C-0072): «Стикер 👋».
+        if let sticker = message.displaySticker {
+            let snippet = L10n.Chat.previewSticker(sticker.emoji)
+            return message.outgoing ? L10n.Chat.previewYou(snippet) : snippet
+        }
         guard let text = message.displayText ?? message.attachment?.kindTitle else { return nil }
         let snippet = ChatMessageRow.snippet(text)
         return message.outgoing ? L10n.Chat.previewYou(snippet) : snippet

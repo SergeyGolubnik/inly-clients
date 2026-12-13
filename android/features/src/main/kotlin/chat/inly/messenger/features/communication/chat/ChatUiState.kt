@@ -20,7 +20,9 @@ import chat.inly.messenger.features.communication.chat.model.ChatNotice
 import chat.inly.messenger.features.communication.chat.model.ChatRequest
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.services.messages.voice.VoicePlayback
+import chat.inly.messenger.services.stickers.StickerPack
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -63,6 +65,7 @@ import kotlinx.collections.immutable.persistentListOf
  * @property pollAvailable опрос можно создать: чат группы (C-0070).
  * @property canGroupCall в шапке кнопки звонка в группе: чат группы и звонки в сборке (C-0071).
  * @property groupCallBanner звонок в группе идёт, я не в нём: плашка «Идёт звонок · N» (C-0071); `null` — плашки нет.
+ * @property stickers стикеры (C-0072): открыт ли лист выбора, наборы на устройстве и недавние.
  */
 @Immutable
 public data class ChatUiState(
@@ -102,9 +105,16 @@ public data class ChatUiState(
     val pollAvailable: Boolean = false,
     val canGroupCall: Boolean = false,
     val groupCallBanner: GroupCallBanner? = null,
+    val stickers: Stickers = Stickers(),
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
+
+    /**
+     * Кнопка стикеров в композере (C-0072): наборы на устройстве есть, сообщение не правится и композер виден —
+     * стикером правка не заканчивается (ADR-079 п.4).
+     */
+    val canSticker: Boolean get() = stickers.packs.isNotEmpty() && !composer.editing && !hidesComposer
 
     /**
      * Шапка.
@@ -351,4 +361,18 @@ public data class ChatUiState(
      */
     @Immutable
     public data class GroupCallBanner(val callId: String, val count: Int, val video: Boolean)
+
+    /**
+     * Стикеры (C-0072): их держит ViewModel из хранилища, состояние только читает.
+     *
+     * @property sheet открыт лист выбора стикеров.
+     * @property packs наборы на устройстве: базовый первым (ADR-079 п.3).
+     * @property recent недавно отправленные с этого устройства, новые первыми; пусто — вкладки «Недавние» нет.
+     */
+    @Immutable
+    public data class Stickers(
+        val sheet: Boolean = false,
+        val packs: List<StickerPack> = emptyList(),
+        val recent: List<ChatSticker> = emptyList(),
+    )
 }

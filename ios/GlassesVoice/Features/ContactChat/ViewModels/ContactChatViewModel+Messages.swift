@@ -267,6 +267,13 @@ extension ContactChatViewModel {
             }
             return
         }
+        // Стикер (C-0072): пересылается ссылка в содержимом — файл не перезаливается (ADR-079 п.4).
+        if let sticker = row.sticker {
+            if let failure = await messages?.sendSticker(sticker, to: targetID, forwarded: true) {
+                notice = failure.sendText
+            }
+            return
+        }
         guard let text = row.copyText else { return }
         if let failure = await messages?.send(text: text, to: targetID, forwarded: true, linkPreview: preview) { notice = failure.sendText }
     }

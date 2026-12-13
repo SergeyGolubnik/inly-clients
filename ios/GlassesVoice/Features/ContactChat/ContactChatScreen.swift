@@ -98,6 +98,14 @@ struct ContactChatScreen: View {
             .sheet(item: $viewModel.pollVoters) { voters in
                 ChatPollVotersSheet(voters: voters)
             }
+            // Стикеры (C-0072): кнопка-смайлик композера открывает лист выбора; касание стикера отправляет его.
+            .sheet(isPresented: $viewModel.stickerSheetShown) {
+                if let stickers = viewModel.stickers {
+                    ChatStickerSheet(store: stickers) { sticker in
+                        Task { await viewModel.sendSticker(sticker) }
+                    }
+                }
+            }
             .confirmationDialog(L10n.Chat.pollClose, isPresented: pollCloseShown, titleVisibility: .visible,
                                 presenting: viewModel.pollCloseID) { id in
                 Button(L10n.Chat.pollClose, role: .destructive) { Task { await viewModel.closePoll(messageID: id) } }
@@ -150,7 +158,7 @@ struct ContactChatScreen: View {
                         case .message(let row):
                             if viewModel.isSearching {
                                 // Найденное: касание — показать в чате (меню — после выхода из поиска).
-                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row)) { _ in }
+                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row), stickers: viewModel.stickers) { _ in }
                                     .allowsHitTesting(false)
                                     .overlay {
                                         Color.clear.contentShape(Rectangle())
@@ -159,7 +167,7 @@ struct ContactChatScreen: View {
                                     .accessibilityAddTraits(.isButton)
                                     .accessibilityAction { viewModel.showInChat(messageID: row.id) }
                             } else {
-                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row)) { action in
+                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row), stickers: viewModel.stickers) { action in
                                     Task { await viewModel.perform(action, on: row) }
                                 }
                             }
@@ -319,7 +327,10 @@ struct ContactChatScreen: View {
                              canSend: viewModel.canSend, accessoryTitle: viewModel.accessoryTitle, accessoryText: viewModel.accessoryText,
                              cancelLabel: L10n.Common.actionCancel, onCancelAccessory: viewModel.cancelAccessory,
                              isFocused: $composerFocused, attachLabel: viewModel.canAttach ? L10n.Chat.attachMenu : nil,
-                             attachMenu: attachMenu, voice: viewModel.voiceControl,
+                             attachMenu: attachMenu,
+                             stickerLabel: stickerLabel,
+                             onSticker: stickerAction,
+                             voice: viewModel.voiceControl,
                              onSendLongPress: sendLongPress) {
                     Task { await viewModel.send() }
                 }
@@ -338,6 +349,16 @@ struct ContactChatScreen: View {
                     .background(InlyColor.screenBackground)
             }
         }
+    }
+
+    /// Подпись кнопки стикеров композера: наборов нет или идёт правка сообщения — кнопки нет (C-0072).
+    private var stickerLabel: String? { viewModel.canStickers ? L10n.Chat.stickerButton : nil }
+
+    /// Кнопка стикеров нажата — лист выбора.
+    private var stickerAction: (() -> Void)? {
+        // Нет наборов или идёт правка — кнопки нет.
+        guard viewModel.canStickers else { return nil }
+        return { viewModel.openStickers() }
     }
 
     /// Долгое нажатие на «Отправить» — «Отправить позже»; при правке сообщения его нет (C-0069).

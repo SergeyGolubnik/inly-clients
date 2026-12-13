@@ -80,6 +80,11 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var deliverAt: Date?
     /// Опрос группы (C-0070, ADR-077) с голосами; nil — не опрос.
     var poll: ChatPoll?
+    /// Стикер (C-0072, ADR-079); `text` у него — эмодзи; nil — не стикер.
+    var sticker: ChatSticker?
+
+    /// Стикер для показа; nil — не стикер или удалено у всех.
+    var displaySticker: ChatSticker? { deleted ? nil : sticker }
 
     /// Отложенное своё, ещё не отправленное сервером (C-0069): не в ленте чата, а в списке «Запланировано».
     var isScheduled: Bool { deliverAt != nil && !deleted }

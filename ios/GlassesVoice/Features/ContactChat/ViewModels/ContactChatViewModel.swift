@@ -198,6 +198,8 @@ final class ContactChatViewModel {
                   videoAvailable: { [features = container.features] in VideoSupport.isCompiled && features.videoCallsAvailable })
         avatars = container.avatars
         pendingMessageID = messageID
+        // Наборы стикеров — из контейнера (C-0072).
+        stickers = container.stickers
         // Кнопки звонка группы и плашка «Идёт звонок» — из контейнера (C-0071).
         groupCalls = container.groupCalls
         media = ChatMediaContext(thumbnails: container.thumbnails, player: container.voicePlayer,
@@ -276,6 +278,14 @@ final class ContactChatViewModel {
 
     /// Лист «Новый опрос» открыт (пункт «Опрос» в меню скрепки группы).
     var pollSheetShown = false
+
+    // MARK: - Стикеры (C-0072)
+
+    /// Наборы стикеров на устройстве (ставит `init(container:)`); nil — сборка без них (тесты и превью).
+    @ObservationIgnored var stickers: StickerStore?
+
+    /// Лист выбора стикера открыт (кнопка-смайлик в композере) — `ContactChatViewModel+Stickers`.
+    var stickerSheetShown = false
 
     /// Голоса опроса для листа «Голоса»; nil — листа нет.
     var pollVoters: ChatPollVoters?

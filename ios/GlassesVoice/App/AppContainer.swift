@@ -54,6 +54,8 @@ final class AppContainer {
     let communication: CommunicationService
     /// Фото профиля: своё и контактов.
     let avatars: AvatarStore
+    /// Наборы стикеров (C-0072, ADR-079): вшитый базовый, загруженные с сервера, недавние.
+    let stickers: StickerStore
     /// Сообщения «Общения»: история на телефоне, лента, канал устройства.
     let messages: MessagesService
     /// Связанные устройства (C-0040, ADR-055): компьютер по QR, список, отвязка; метки — привязанным.
@@ -157,6 +159,12 @@ final class AppContainer {
         #endif
         avatars = AvatarStore(backend: avatarBackend, cacheDirectory: mode == .live ? AvatarStore.defaultCacheDirectory() : nil,
                               myFileURL: mode == .live ? AvatarStore.defaultMyFileURL() : nil)
+        // Стикеры (C-0072): загруженные наборы и недавние — Application Support/Stickers; без сервера в DEBUG-заглушке.
+        let stickerDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Stickers", isDirectory: true) ?? FileManager.default.temporaryDirectory
+        stickers = StickerStore(dir: stickerDir, backend: { [clients, mode] in
+            mode == .live ? clients.makeBackendClient() : nil
+        })
         // Возможности сервера: флаги из подписанного `GET /v1/config` (C-0010) — без кошелька (ADR-025).
         let features = ServerFeatures(client: { [clients] in clients.makeBackendClient() })
         self.features = features

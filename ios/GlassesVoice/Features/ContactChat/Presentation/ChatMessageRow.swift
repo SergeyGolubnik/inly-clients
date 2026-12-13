@@ -7,7 +7,8 @@
 //  участников), упоминания «@Имя» в тексте (C-0052), подпись ошибки; что можно сделать (ответить, копировать, изменить,
 //  удалить у всех, пожаловаться, повторить); исчезающее (C-0068) — значок таймера у времени и «Сообщение исчезло»
 //  в цитате ответа на исчезнувшее; опрос группы (C-0070) — карточка с вариантами, долями и правами закрыть или
-//  отменить голос вместо текста (пересылки и правки у опроса нет).
+//  отменить голос вместо текста (пересылки и правки у опроса нет); стикер (C-0072) — картинка вместо текста и эмодзи
+//  (копирования и правки у него тоже нет, пересылка — есть).
 //  Зачем: 2.0-B, Ф9 — форматирование и правила «что можно» — не во вью (ADR-0009), проверяются тестом.
 //  Связи: ChatMessage, MessageFailure+Display, ChatTimelineBuilder, ContactChatScreen, ChatMessageView.
 //
@@ -80,6 +81,8 @@ struct ChatMessageRow: Identifiable, Equatable {
     var canForward: Bool
     /// Карточка опроса (C-0070); nil — не опрос.
     var poll: ChatPollUi?
+    /// Стикер сообщения (C-0072); nil — не стикер или удалён. Эмодзи текстом не рисуется — картинка из StickerStore.
+    let sticker: ChatSticker?
     /// Вложение для пузыря (Ф9b); миниатюру и проигрывание добавляет модель экрана.
     var attachment: InlyAttachmentModel?
     /// Превью ссылки для карточки под текстом (C-0053); nil — превью нет.
@@ -112,9 +115,11 @@ struct ChatMessageRow: Identifiable, Equatable {
         disappearing = (message.disappearS ?? 0) > 0
         // Опрос (C-0070): в пузыре вместо текста — карточка; текст «📊 вопрос» остаётся для поиска и списка чатов.
         poll = ChatPollUi.card(of: message, myMemberID: myMemberID)
-        // Текст: удалено или сам текст; у опроса текста в пузыре нет — его место занимает карточка.
+        // Стикер (C-0072): место текста занимает картинка; эмодзи остаётся в `text` сообщения для списка чатов и поиска.
+        sticker = message.displaySticker
+        // Текст: удалено или сам текст; у опроса и стикера текста в пузыре нет — его место занимает карточка или картинка.
         let shown = message.displayText
-        text = message.deleted ? L10n.Chat.messageDeleted : (poll == nil ? (shown ?? "") : "")
+        text = message.deleted ? L10n.Chat.messageDeleted : (poll == nil && sticker == nil ? (shown ?? "") : "")
         // Время и «изменено».
         let time = message.createdAt.formatted(date: .omitted, time: .shortened)
         meta = message.editedAt != nil && !message.deleted ? L10n.Chat.messageMetaEdited(time) : time
@@ -142,8 +147,8 @@ struct ChatMessageRow: Identifiable, Equatable {
             : [message.reactionPeer, message.reactionMine].compactMap { $0 }.joined().nilIfEmpty
         // Направление письма — по самому тексту (правило Unicode P2): языка сообщения сервер не отдаёт (ADR-025).
         rightToLeft = ScriptDirection.isRightToLeft(shown ?? "")
-        // Копировать опрос нечего: текст «📊 вопрос» — служебный (C-0070).
-        copyText = message.deleted || poll != nil ? nil : shown
+        // Копировать опрос и стикер нечего: текст «📊 вопрос» и эмодзи стикера — служебные (C-0070, C-0072).
+        copyText = message.deleted || poll != nil || sticker != nil ? nil : shown
         // Состояние своего.
         let status = message.outgoing ? ChatMessageRow.status(of: message) : nil
         statusSymbol = status?.symbol
@@ -170,8 +175,9 @@ struct ChatMessageRow: Identifiable, Equatable {
         let sent = message.delivery == .sent && !message.deleted
         canReply = sent
         canReact = sent
-        // Правка опроса не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7).
-        canEdit = message.outgoing && sent && poll == nil && (message.text != nil || message.attachment == nil)
+        // Правка опроса и стикера не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7,
+        // ADR-079 п.4).
+        canEdit = message.outgoing && sent && poll == nil && sticker == nil && (message.text != nil || message.attachment == nil)
         // Пересылка опроса потеряла бы голоса — её нет (ADR-077 п.7).
         canForward = sent && poll == nil
         canRetry = message.outgoing && message.delivery == .failed && MessageFailure.from(status: 0, code: message.failureCode).isRetryable

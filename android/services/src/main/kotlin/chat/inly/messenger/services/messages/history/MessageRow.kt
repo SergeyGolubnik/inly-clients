@@ -16,6 +16,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import chat.inly.messenger.services.e2e.LinkPreviewDto
 import chat.inly.messenger.services.e2e.MentionDto
+import chat.inly.messenger.services.e2e.StickerDto
 import chat.inly.messenger.services.e2e.StoredPollDto
 import chat.inly.messenger.services.messages.StoredAttachment
 import chat.inly.messenger.services.messages.StoredMessage
@@ -111,6 +112,7 @@ internal data class MessageRow(
     @ColumnInfo(name = "disappear_set") val disappearSet: Int? = null,
     @ColumnInfo(name = "deliver_at") val deliverAt: Long? = null,
     @ColumnInfo(name = "poll") val poll: String? = null,
+    @ColumnInfo(name = "sticker") val sticker: String? = null,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -146,6 +148,7 @@ internal data class MessageRow(
         disappearSet = disappearSet,
         deliverAt = deliverAt,
         poll = poll?.let(::decodePoll),
+        sticker = sticker?.let(::decodeSticker),
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -218,6 +221,7 @@ internal data class MessageRow(
                 disappearSet = message.disappearSet,
                 deliverAt = message.deliverAt,
                 poll = message.poll?.let(::encodePoll),
+                sticker = message.sticker?.let(::encodeSticker),
             )
         }
     }
@@ -253,3 +257,9 @@ private fun encodePoll(poll: StoredPollDto): String = POLL_JSON.encodeToString(S
 
 private fun decodePoll(text: String): StoredPollDto? =
     runCatching { POLL_JSON.decodeFromString(StoredPollDto.serializer(), text) }.getOrNull()
+
+/** Стикер в колонке `sticker` — JSON `{p, i, e}` (C-0072). */
+private fun encodeSticker(sticker: StickerDto): String = POLL_JSON.encodeToString(StickerDto.serializer(), sticker)
+
+private fun decodeSticker(text: String): StickerDto? =
+    runCatching { POLL_JSON.decodeFromString(StickerDto.serializer(), text) }.getOrNull()

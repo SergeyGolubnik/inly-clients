@@ -12,6 +12,7 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 
 /** Отправка сообщений. Результат `null` — принято сервером, иначе причина (сообщение остаётся «не отправлено»). */
@@ -67,6 +68,18 @@ public interface MessageSender {
 
     /** Переносит своё отложенное [messageId] на [deliverAt]; `null` — отправить сейчас (C-0069). */
     public suspend fun reschedule(messageId: String, contactId: String, deliverAt: Long?): MessageFailure? = null
+
+    /**
+     * Стикер [sticker] (C-0072, ADR-079): в содержимом ссылка `st`, текст — его эмодзи (старые сборки видят эмодзи);
+     * [forwarded] — пересылка (ссылка, без перезаливки), [deliverAt] — отложить (C-0069).
+     */
+    public suspend fun sendSticker(
+        sticker: ChatSticker,
+        contactId: String,
+        replyTo: String? = null,
+        forwarded: Boolean = false,
+        deliverAt: Long? = null,
+    ): MessageFailure? = null
 
     /** Повторяет отправку «не отправлено» тем же `client_id`. */
     public suspend fun retry(messageId: String, contactId: String): MessageFailure?

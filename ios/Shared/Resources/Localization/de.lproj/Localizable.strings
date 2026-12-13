@@ -540,6 +540,7 @@
 "chat.forward.title" = "Weiterleiten an";
 "chat.forward.empty" = "Noch keine anderen Kontakte";
 "chat.preview.you" = "Du: %@";
+"chat.preview.sticker" = "Sticker %@";
 "chat.preview.draft" = "Entwurf: %@";
 "call.control.chat" = "Chat";
 "call.control.chatUnread" = "Chat (%lld)";
@@ -791,3 +792,5 @@
 "chat.poll.closeConfirm" = "Umfrage beenden? Danach kann niemand mehr abstimmen.";
 "chat.poll.closed" = "Umfrage beendet";
 "chat.poll.votersTitle" = "Stimmen";
+"chat.sticker.button" = "Sticker";
+"chat.sticker.recent" = "Zuletzt";

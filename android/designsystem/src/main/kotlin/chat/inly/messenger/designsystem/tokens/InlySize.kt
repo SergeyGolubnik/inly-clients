@@ -208,4 +208,10 @@ public object InlySize {
 
     /** Точка введённой цифры кода-пароля. */
     public val pinDot: Dp = 14.dp
+
+    /** Стикер в ленте (C-0072): картинка без пузыря. */
+    public val sticker: Dp = 160.dp
+
+    /** Обложка набора в ряду вкладок листа стикеров (C-0072). */
+    public val stickerTab: Dp = 32.dp
 }

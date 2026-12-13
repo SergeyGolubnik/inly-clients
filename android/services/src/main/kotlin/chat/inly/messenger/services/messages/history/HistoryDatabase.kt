@@ -19,9 +19,10 @@ import androidx.room.RoomDatabase
 // (новые колонки, без потерь). Версия 3 (C-0052): колонка mentions — упоминания группы.
 // Версия 4 (C-0053): колонка link_preview — превью ссылки. Версия 5 (C-0054): att_video_note — видеокружок.
 // Версия 6 (C-0068): disappear_s, expires_at, disappear_set — исчезающие сообщения и строка таймера.
+// Версия 9 (C-0072): sticker — стикер `{p, i, e}`.
 @Database(
     entities = [MessageRow::class, MetaRow::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -31,6 +32,7 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 internal abstract class HistoryDatabase : RoomDatabase() {

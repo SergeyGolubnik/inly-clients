@@ -93,6 +93,8 @@ import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.ChatSticker
+import chat.inly.messenger.services.stickers.StickerStore
 import chat.inly.messenger.models.messages.MessageDelivery
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -161,6 +163,8 @@ fun ChatPane(
     onDismissLinkPreview: () -> Unit = {},
     onOpenLink: (String) -> Unit = {},
     groupCall: chat.inly.messenger.services.groupcall.GroupCallInfo? = null,
+    stickers: StickerStore? = null,
+    onSendSticker: (ChatSticker) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -284,6 +288,7 @@ fun ChatPane(
             onOpenLink = onOpenLink,
             onPollVote = onPollVote,
             onPollClose = onPollClose,
+            stickers = stickers,
             modifier = Modifier.weight(1f),
         )
         // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
@@ -329,6 +334,8 @@ fun ChatPane(
                     onDraftChange(it)
                 },
                 onAttach = onAttach,
+                stickers = stickers,
+                onSendSticker = onSendSticker,
                 onSend = {
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
@@ -378,6 +385,7 @@ private fun ChatFeed(
     onOpenLink: (String) -> Unit = {},
     onPollVote: (String, List<Int>) -> Unit = { _, _ -> },
     onPollClose: (String) -> Unit = {},
+    stickers: StickerStore? = null,
     modifier: Modifier = Modifier,
 ) {
     // Новое сообщение — лента уходит к нему вниз.
@@ -450,6 +458,7 @@ private fun ChatFeed(
                         onOpenLink = onOpenLink,
                         onPollVote = { choices -> onPollVote(message.id, choices) },
                         onPollClose = { onPollClose(message.id) },
+                        stickers = stickers,
                     )
                 }
             }
@@ -474,9 +483,16 @@ private fun MessageBubble(
     onOpenLink: (String) -> Unit = {},
     onPollVote: (List<Int>) -> Unit = {},
     onPollClose: () -> Unit = {},
+    stickers: StickerStore? = null,
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
+    // Стикер (C-0072): картинка без пузыря, время под ней.
+    val sticker = message.displaySticker
+    if (sticker != null && stickers != null) {
+        StickerBubble(message, sticker, stickers, isPinned, senderName, reactions)
+        return
+    }
     // Опрос (C-0070): карточка вместо запасного текста «📊 вопрос».
     val poll = message.poll?.takeUnless { message.deleted }
     // Превью ссылки (C-0053): картинка превью — вложение сообщения, она рисуется в карточке, а не фото.
@@ -581,11 +597,12 @@ private fun MessageBubble(
 
 /** Низ пузыря (C-0063): метка закрепа, время и, у своего, значок доставки — как MetaRow кита. */
 @Composable
-private fun MessageMeta(message: ChatMessage, isPinned: Boolean, modifier: Modifier = Modifier) {
+private fun MessageMeta(message: ChatMessage, isPinned: Boolean, modifier: Modifier = Modifier, onCard: Boolean = false) {
     // Палитра кита.
     val colors = InlyDesktop.colors
     // Вторичный цвет поверх пузыря: на акценте — приглушённый onAccent, на карточке — textSecondary.
-    val tint = if (message.outgoing) colors.onAccent.copy(alpha = InlyOpacity.partial) else colors.textSecondary
+    // Плашка стикера (C-0072) — цвета карточки и у своего.
+    val tint = if (message.outgoing && !onCard) colors.onAccent.copy(alpha = InlyOpacity.partial) else colors.textSecondary
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -777,9 +794,13 @@ private fun ChatInput(
     onDraftChange: (String) -> Unit,
     onAttach: (String) -> Unit,
     onSend: () -> Unit,
+    stickers: StickerStore? = null,
+    onSendSticker: (ChatSticker) -> Unit = {},
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
+    // Открыт выбор стикера (C-0072).
+    var pickerOpen by remember { mutableStateOf(false) }
     // Есть что отправить: кнопка залита акцентом, иначе — приглушена.
     val canSend = draft.isNotBlank()
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -794,6 +815,21 @@ private fun ChatInput(
             verticalAlignment = Alignment.Bottom,
         ) {
             DesktopIconButton(DesktopIcon.ATTACH, DesktopStrings.attach, { chooseFiles(onAttach) }, colors.textSecondary)
+            if (stickers != null) {
+                Box {
+                    DesktopIconButton(DesktopIcon.STICKER, DesktopStrings.stickers, { pickerOpen = !pickerOpen }, colors.textSecondary)
+                    if (pickerOpen) {
+                        StickerPicker(
+                            store = stickers,
+                            onPick = { sticker ->
+                                pickerOpen = false
+                                onSendSticker(sticker)
+                            },
+                            onDismiss = { pickerOpen = false },
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier.weight(1f).heightIn(min = InlySize.roundButton).padding(vertical = InlySpacing.s),
                 contentAlignment = Alignment.CenterStart,
@@ -1098,3 +1134,48 @@ private fun rememberImage(file: File): ImageBitmap? = remember(file.path, file.l
 /** Хост ссылки без `www.` для плашки «Загрузка превью…». */
 private fun linkHost(url: String): String =
     runCatching { java.net.URI(url).host }.getOrNull()?.removePrefix("www.").orEmpty()
+
+/** Стикер в ленте (C-0072): картинка без фона пузыря, под ней — время и сводка реакций; имя отправителя группы — над ней. */
+@Composable
+private fun StickerBubble(
+    message: ChatMessage,
+    sticker: ChatSticker,
+    store: StickerStore,
+    isPinned: Boolean,
+    senderName: String?,
+    reactions: String?,
+) {
+    val colors = InlyDesktop.colors
+    val alignment = if (message.outgoing) Alignment.CenterEnd else Alignment.CenterStart
+    val side = if (message.outgoing) Alignment.End else Alignment.Start
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = alignment) {
+        Column(horizontalAlignment = side, verticalArrangement = Arrangement.spacedBy(InlySpacing.xxxs)) {
+            if (senderName != null) {
+                Text(
+                    text = senderName,
+                    style = InlyDesktop.typography.style(InlyTextStyle.CAPTION_BOLD),
+                    color = colors.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            StickerImage(sticker, store, STICKER_SIZE)
+            // Время на плашке карточки кита: под картинкой, со своей стороны (чужое — цвета карточки, не пузыря).
+            MessageMeta(
+                message = message,
+                isPinned = isPinned,
+                onCard = true,
+                modifier = Modifier.background(colors.surfaceCard, InlyRadius.cardShape).padding(horizontal = InlySpacing.xs),
+            )
+            if (reactions != null) {
+                Text(
+                    text = reactions,
+                    style = InlyDesktop.typography.style(InlyTextStyle.CAPTION),
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = InlySpacing.xs),
+                )
+            }
+        }
+    }
+}
