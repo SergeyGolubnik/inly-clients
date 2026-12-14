@@ -23,9 +23,9 @@ struct GroupJoinSheet: View {
         _viewModel = State(initialValue: viewModel)
     }
 
-    /// Шапка группы, состояние и главная кнопка.
+    /// Шапка группы или канала, состояние и главная кнопка.
     var body: some View {
-        InlySheetScaffold(title: L10n.Groups.joinTitle, spacing: InlySpacing.l,
+        InlySheetScaffold(title: viewModel.sheetTitle, spacing: InlySpacing.l,
                           closeTitle: L10n.Common.actionClose, onClose: { dismiss() }) {
             header
             content
@@ -68,11 +68,11 @@ struct GroupJoinSheet: View {
         }
     }
 
-    /// Нижняя панель: «Вступить» / «Открыть чат»; у заявки и отказа кнопки нет.
+    /// Нижняя панель: «Вступить» / «Подписаться» или «Открыть чат» / «Открыть канал»; у заявки и отказа кнопки нет.
     @ViewBuilder
     private var bottomBar: some View {
         if case .invite = viewModel.stage {
-            Button(viewModel.isMember ? L10n.Groups.joinOpen : L10n.Groups.joinJoin) {
+            Button(viewModel.actionTitle) {
                 if viewModel.isMember { viewModel.openChat() } else { Task { await viewModel.join() } }
             }
             .buttonStyle(.inlyPrimary(.tall))

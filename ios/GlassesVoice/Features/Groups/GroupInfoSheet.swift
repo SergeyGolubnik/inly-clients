@@ -26,9 +26,9 @@ struct GroupInfoSheet: View {
         _viewModel = State(initialValue: viewModel)
     }
 
-    /// Шапка, состояние и разделы листа по правам.
+    /// Шапка, состояние и разделы листа по правам; у канала свои подписи и нет исчезающих.
     var body: some View {
-        InlySheetScaffold(title: L10n.Groups.infoTitle, spacing: InlySpacing.l,
+        InlySheetScaffold(title: viewModel.infoTitle, spacing: InlySpacing.l,
                           closeTitle: L10n.Common.actionClose, onClose: { dismiss() }) {
             if viewModel.isMissing {
                 InlyStatusText(text: L10n.Groups.errorNotFound, kind: .warning)
@@ -41,14 +41,15 @@ struct GroupInfoSheet: View {
                 membersSection
                 if viewModel.canManage {
                     manageSection
-                    disappearSection
+                    if viewModel.showsDisappear { disappearSection }
                     joinApprovalSection
                     requestsSection
                     reportsSection
-                } else if viewModel.disappearTimer > 0 {
+                } else if viewModel.showsDisappear && viewModel.disappearTimer > 0 {
                     // Участнику без прав таймер виден, но менять его нельзя — строка только для чтения.
                     disappearReadOnlySection
                 }
+                if let note = viewModel.keyNoteText { InlyHintText(text: note) }
                 leaveSection
             }
         }
@@ -107,7 +108,7 @@ struct GroupInfoSheet: View {
     /// «Участники»: имя, роль и меню действий по правам.
     private var membersSection: some View {
         VStack(alignment: .leading, spacing: InlySpacing.s) {
-            InlyOverlineHeader(L10n.Groups.infoMembers)
+            InlyOverlineHeader(viewModel.membersTitle)
             VStack(spacing: 0) {
                 ForEach(viewModel.memberRows) { row in
                     if row.id != viewModel.memberRows.first?.id {
@@ -124,7 +125,7 @@ struct GroupInfoSheet: View {
     private var manageSection: some View {
         VStack(spacing: InlySpacing.xxs) {
             InlyActionRow(L10n.Groups.actionRename, symbol: InlySymbol.edit) { viewModel.beginRename() }
-            InlyActionRow(L10n.Groups.actionAddMembers, symbol: InlySymbol.personAdd) { viewModel.showsAddMembers = true }
+            InlyActionRow(viewModel.isChannel ? L10n.Channels.actionAddSubscribers : L10n.Groups.actionAddMembers, symbol: InlySymbol.personAdd) { viewModel.showsAddMembers = true }
             inviteRow
             if viewModel.inviteURL != nil {
                 InlyActionRow(L10n.Groups.actionRevokeInvite, symbol: InlySymbol.removeItem, isDestructive: true) {
@@ -145,7 +146,7 @@ struct GroupInfoSheet: View {
                     .contentShape(Rectangle())
             }
         } else {
-            InlyActionRow(L10n.Groups.actionInvite, symbol: InlySymbol.link) { Task { await viewModel.createInvite() } }
+            InlyActionRow(viewModel.isChannel ? L10n.Channels.actionInvite : L10n.Groups.actionInvite, symbol: InlySymbol.link) { Task { await viewModel.createInvite() } }
         }
     }
 
@@ -214,9 +215,9 @@ struct GroupInfoSheet: View {
     /// «Выйти из группы» и (владельцу) «Удалить группу».
     private var leaveSection: some View {
         VStack(spacing: InlySpacing.xxs) {
-            InlyActionRow(L10n.Groups.actionLeave, symbol: InlySymbol.removeItem, isDestructive: true) { viewModel.askLeave() }
+            InlyActionRow(viewModel.leaveTitle, symbol: InlySymbol.removeItem, isDestructive: true) { viewModel.askLeave() }
             if viewModel.isOwner {
-                InlyActionRow(L10n.Groups.actionDelete, symbol: InlySymbol.delete, isDestructive: true) {
+                InlyActionRow(viewModel.deleteTitle, symbol: InlySymbol.delete, isDestructive: true) {
                     viewModel.askDeleteGroup()
                 }
             }

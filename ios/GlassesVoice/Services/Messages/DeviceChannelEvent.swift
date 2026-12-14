@@ -42,6 +42,10 @@ enum DeviceChannelEvent: Equatable {
     case keysChanged(contactID: String?)
     /// Группа изменилась (C-0051): состав, роли, название, ссылка, заявки или жалобы — перечитать её.
     case groupChanged(groupID: String)
+    /// Изменились посты канала — забрать ленту с локального курсора.
+    case channelPost(groupID: String)
+    /// Есть запрос ключа канала — проверить заявки на устройстве автора.
+    case channelKeyNeeded(groupID: String)
     /// Звонок группы начался или сменился состав (C-0071, `group_call`).
     case groupCall(GroupCallInfo)
     /// Звонок группы кончился (`group_call_ended`).
@@ -97,6 +101,12 @@ enum DeviceChannelEvent: Equatable {
         case "group_changed":
             guard let id = (object["group_id"] as? String)?.lowercased() else { return nil }
             return .groupChanged(groupID: id)
+        case "channel_post":
+            guard let id = (object["group_id"] as? String)?.lowercased() else { return nil }
+            return .channelPost(groupID: id)
+        case "channel_key_needed":
+            guard let id = (object["group_id"] as? String)?.lowercased() else { return nil }
+            return .channelKeyNeeded(groupID: id)
         case "keys_changed", "prekeys_low":
             return .keysChanged(contactID: (object["contact_id"] as? String)?.lowercased())
         case "group_call":

@@ -15,6 +15,7 @@ package chat.inly.messenger.features.communication.groups
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.groups.GroupKind
 import chat.inly.messenger.services.groups.GroupJoin
 import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.groups.GroupsService
@@ -49,13 +50,23 @@ public class GroupJoinViewModel(
                     it.copy(
                         isLoading = false,
                         title = result.value.title,
+                        groupId = result.value.groupId,
                         memberCount = result.value.memberCount,
+                        isChannel = result.value.kind == GroupKind.CHANNEL,
+                        joinApproval = result.value.joinApproval,
                         isMember = result.value.member,
                     )
                 }
 
                 is GroupResult.Failed -> state.update {
-                    it.copy(isLoading = false, title = null, error = result.failure.text())
+                    it.copy(
+                        isLoading = false,
+                        title = null,
+                        groupId = null,
+                        isChannel = false,
+                        joinApproval = false,
+                        error = result.failure.text(),
+                    )
                 }
             }
         }
@@ -80,6 +91,13 @@ public class GroupJoinViewModel(
                 }
             }
         }
+    }
+
+    /** «Открыть канал» для уже подписанного: переход в чат без повторного POST подписки. */
+    public fun onOpenChannel() {
+        // Идентификатор канала из превью ссылки.
+        val groupId = state.value.groupId ?: return
+        state.update { it.copy(chatKey = GroupChat.key(groupId)) }
     }
 
     /** Чат группы открыт: повторно его не открывать. */

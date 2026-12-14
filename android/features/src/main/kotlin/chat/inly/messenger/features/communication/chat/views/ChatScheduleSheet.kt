@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,7 +45,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.Locale
 
 /** Час быстрого варианта «Сегодня»: вечерняя отправка в 21:00. */
 private const val TODAY_HOUR = 21
@@ -74,7 +74,7 @@ internal fun ChatScheduleSheet(
     val zone = ZoneId.systemDefault()
     // «Сейчас» на момент открытия листа и язык подписей.
     val now = remember { ZonedDateTime.now(zone) }
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     InlyBottomSheet(
         title = stringResource(R.string.chat_schedule_title),
         onDismiss = onDismiss,

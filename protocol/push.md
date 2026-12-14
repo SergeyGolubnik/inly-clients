@@ -132,6 +132,16 @@ FCM — data HIGH, ttl 45 с, `collapse_key: gcall-<call_id>`:
 
 Вид `call` у alert-пуша тоже есть в таблице кода, но Android-входящий всегда уходит data-пушем из п. 1.
 
+### Каналы (C-0073, ADR-080; `channels.md` § «Пуши»)
+Новый пост — участникам канала, кроме написавшего и `muted`: APNs alert `loc-key: push.channel.post`, `thread-id: g:<group_id>`,
+`inly: {link: "messages", kind: "channel_post", group_id, post_id}`, `collapse-id: chp-<post_id>`; FCM data HIGH
+`{inly_kind: "channel_post", inly_group_id, inly_post_id, inly_link: "messages"}`, `collapse_key: chp-<post_id>`.
+Комментарий — автору поста и комментаторам этой ветки (кроме написавшего и `muted`): то же с `kind: channel_comment`,
+`loc-key: push.channel.comment`, ещё `parent_id` / `inly_parent_id`.
+Запрос ключа — тихий, только устройствам авторов: APNs background (`content-available: 1`, `apns-priority: 5`,
+`inly: {kind: "channel_key_needed", group_id}`), FCM data NORMAL `{inly_kind: "channel_key_needed", inly_group_id}`,
+`collapse_key: chk-<group_id>`. Старые сборки неизвестный `kind` пропускают (и каналов у них нет — `caps`).
+
 ## Удалено (C-0007-srv)
 Маркетинговых пушей нет: цепочки по дням установки и рассылок владельца, FCM `sova_title`, `sova_body`, `sova_send`,
 `sova_campaign`, APNs `sova: { send, link, campaign }`, `POST /v1/push/opened`, `/v1/admin/push/*` удалены. Поля профиля

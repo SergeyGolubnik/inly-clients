@@ -18,7 +18,8 @@ package chat.inly.messenger.models.messages
  */
 public data class ChatSticker(val pack: String, val id: String, val emoji: String) {
     /** Годный стикер: id по формату протокола, эмодзи не пустое и короткое. */
-    public val isValid: Boolean get() = ID.matches(pack) && ID.matches(id) && emoji.isNotBlank() && emoji.length <= MAX_EMOJI
+    public val isValid: Boolean
+        get() = ID.matches(pack) && ID.matches(id) && emoji.isNotBlank() && emoji.length <= MAX_EMOJI
 
     /** Пределы протокола. */
     public companion object {

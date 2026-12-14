@@ -51,6 +51,10 @@ final class MessagesService {
     @ObservationIgnored var groups: GroupsService?
     /// Кадр group_changed (C-0051): группа изменилась — перечитать её (ставит контейнер).
     @ObservationIgnored var onGroupChanged: ((String) -> Void)?
+    /// Кадр channel_post (C-0073): перечитать посты канала.
+    @ObservationIgnored var onChannelPost: ((String) -> Void)?
+    /// Кадр channel_key_needed (C-0073): проверить заявки на ключ канала.
+    @ObservationIgnored var onChannelKeyNeeded: ((String) -> Void)?
     /// Учётная запись восстановлена по фразе (C-0050): ключи шифрования на сервере проверить заново.
     @ObservationIgnored var recheckKeys: (() -> Void)?
     /// Общий закреп чата пришёл лентой (id контакта, id сообщения, закреплено; ставит контейнер — в ContactsStore).
@@ -243,6 +247,10 @@ final class MessagesService {
             onKeysChanged?(contactID)
         case .groupChanged(let groupID):
             onGroupChanged?(groupID)
+        case .channelPost(let groupID):
+            onChannelPost?(groupID)
+        case .channelKeyNeeded(let groupID):
+            onChannelKeyNeeded?(groupID)
         }
     }
 

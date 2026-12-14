@@ -62,6 +62,7 @@ public fun GroupJoinScreen(
     GroupJoinContent(
         state = state,
         onJoin = viewModel::onJoin,
+        onOpenChannel = viewModel::onOpenChannel,
         onClose = onClose,
         modifier = modifier,
     )
@@ -72,17 +73,22 @@ public fun GroupJoinScreen(
 private fun GroupJoinContent(
     state: GroupJoinUiState,
     onJoin: () -> Unit,
+    onOpenChannel: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     InlySheetScaffold(
-        title = stringResource(R.string.groups_join_title),
+        title = stringResource(if (state.isChannel) R.string.channels_join_title else R.string.groups_join_title),
         closeTitle = stringResource(R.string.common_action_close),
         onClose = onClose,
         modifier = modifier,
     ) {
         if (state.pending) {
-            InlyHintText(text = stringResource(R.string.groups_join_pending))
+            InlyHintText(
+                text = stringResource(
+                    if (state.isChannel) R.string.channels_join_pending else R.string.groups_join_pending,
+                ),
+            )
             InlyPrimaryButton(
                 title = stringResource(R.string.common_action_close),
                 onClick = onClose,
@@ -90,7 +96,12 @@ private fun GroupJoinContent(
         } else {
             GroupPreview(state = state)
             state.error?.let { error -> InlyStatusText(text = error.resolve(), kind = InlyStatusKind.WARNING) }
-            JoinAction(state = state, onJoin = onJoin, onClose = onClose)
+            JoinAction(
+                state = state,
+                onJoin = onJoin,
+                onOpenChannel = onOpenChannel,
+                onClose = onClose,
+            )
         }
     }
 }
@@ -106,6 +117,13 @@ private fun GroupPreview(state: GroupJoinUiState) {
             Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xs)) {
                 InlyText(text = title, style = InlyTheme.typography.headline)
                 InlyHintText(text = state.countText.resolve())
+                if (state.isChannel) {
+                    when {
+                        state.isMember -> InlyHintText(text = stringResource(R.string.channels_already_subscribed))
+                        state.joinApproval ->
+                            InlyHintText(text = stringResource(R.string.channels_join_approval_note))
+                    }
+                }
             }
         }
     }
@@ -113,16 +131,27 @@ private fun GroupPreview(state: GroupJoinUiState) {
 
 /** Кнопка вступления: «Открыть чат» для участника, иначе «Вступить»; без превью ссылки кнопки нет. */
 @Composable
-private fun JoinAction(state: GroupJoinUiState, onJoin: () -> Unit, onClose: () -> Unit) {
+private fun JoinAction(
+    state: GroupJoinUiState,
+    onJoin: () -> Unit,
+    onOpenChannel: () -> Unit,
+    onClose: () -> Unit,
+) {
     if (state.title == null) return
     if (state.isMember) {
         InlyPrimaryButton(
-            title = stringResource(R.string.groups_join_open),
-            onClick = onClose,
+            title = stringResource(if (state.isChannel) R.string.channels_open else R.string.groups_join_open),
+            onClick = if (state.isChannel) onOpenChannel else onClose,
         )
     } else {
+        // Подпись кнопки: у канала — заявка на подписку при одобрении или «Подписаться».
+        val joinTitle = when {
+            !state.isChannel -> R.string.groups_join_join
+            state.joinApproval -> R.string.channels_join_request
+            else -> R.string.channels_subscribe
+        }
         InlyPrimaryButton(
-            title = stringResource(R.string.groups_join_join),
+            title = stringResource(joinTitle),
             onClick = onJoin,
             enabled = !state.isLoading,
         )
@@ -148,6 +177,7 @@ private fun GroupJoinPendingPreview() {
         GroupJoinContent(
             state = GroupJoinUiState(isLoading = false, pending = true),
             onJoin = {},
+            onOpenChannel = {},
             onClose = {},
         )
     }

@@ -40,7 +40,9 @@ class StickerServiceTest {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
             for ((name, data) in files) {
-                z.putNextEntry(ZipEntry(name)); z.write(data); z.closeEntry()
+                z.putNextEntry(ZipEntry(name))
+                z.write(data)
+                z.closeEntry()
             }
         }
         return out.toByteArray()
@@ -66,8 +68,19 @@ class StickerServiceTest {
         "hello.webp" to webp,
     )
 
-    private fun service(dir: File, server: StickerBackend, scope: TestScope, clock: () -> Long = { 0L }) =
-        StickerService({ base[it]?.inputStream() }, dir, server, scope, StandardTestDispatcher(scope.testScheduler), clock)
+    private fun service(
+        dir: File,
+        server: StickerBackend,
+        scope: TestScope,
+        clock: () -> Long = { 0L },
+    ) = StickerService(
+        { base[it]?.inputStream() },
+        dir,
+        server,
+        scope,
+        StandardTestDispatcher(scope.testScheduler),
+        clock,
+    )
 
     @Test
     fun `базовый набор из ресурсов, картинка по ссылке, нет картинки — null`() = runTest {
@@ -85,8 +98,15 @@ class StickerServiceTest {
     @Test
     fun `чужой набор качается целиком и переживает перезапуск`() = runTest {
         val dir = Files.createTempDirectory("st").toFile()
-        val archive = zip(mapOf("manifest.json" to manifest("cats", 2, "a", "b").toByteArray(),
-            "a.webp" to webp, "b.webp" to webp, "../evil.webp" to webp, "x.txt" to webp))
+        val archive = zip(
+            mapOf(
+                "manifest.json" to manifest("cats", 2, "a", "b").toByteArray(),
+                "a.webp" to webp,
+                "b.webp" to webp,
+                "../evil.webp" to webp,
+                "x.txt" to webp,
+            ),
+        )
         val store = service(dir, Server(archive), this)
         assertTrue(store.ensure("cats"))
         assertArrayEquals(webp, store.image(ChatSticker("cats", "b", "🐱")))
@@ -101,7 +121,14 @@ class StickerServiceTest {
     fun `архив без картинки или с чужим манифестом не принимается, повтор — не раньше минуты`() = runTest {
         val dir = Files.createTempDirectory("st").toFile()
         var now = 0L
-        val server = Server(zip(mapOf("manifest.json" to manifest("cats", 2, "a", "b").toByteArray(), "a.webp" to webp)))
+        val server = Server(
+            zip(
+                mapOf(
+                    "manifest.json" to manifest("cats", 2, "a", "b").toByteArray(),
+                    "a.webp" to webp,
+                ),
+            ),
+        )
         val store = service(dir, server, this) { now }
         assertFalse(store.ensure("cats"))
         assertFalse(store.ensure("cats"))
@@ -120,7 +147,9 @@ class StickerServiceTest {
         val store = service(dir, Server(null), this)
         val hello = ChatSticker("inly", "hello", "👋")
         val love = ChatSticker("inly", "love", "❤️")
-        store.used(hello); store.used(love); store.used(hello)
+        store.used(hello)
+        store.used(love)
+        store.used(hello)
         assertEquals(listOf(hello, love), store.recent.value)
         advanceUntilIdle()
         assertEquals(listOf(hello, love), service(dir, Server(null), this).recent.value)

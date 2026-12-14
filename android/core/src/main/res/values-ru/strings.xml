@@ -719,4 +719,71 @@
     <string name="chat_sticker_recent">Недавние</string>
     <string name="chat_sticker_sheet_title">Стикеры</string>
     <string name="chat_poll_voters_title">Голоса</string>
+
+    <!-- ═══ channels — Каналы (C-0073, ADR-080) ═══ -->
+    <string name="channels_create_toggle">Канал</string>
+    <string name="channels_waitingKey">Ждём ключ от автора канала</string>
+    <string name="channels_post_deleted">Пост удалён</string>
+    <string name="channels_post_locked">Ждём ключ</string>
+    <string name="channels_post_edited">изменено</string>
+    <string name="channels_comments_button">Комментарии (%1$d)</string>
+    <string name="channels_comments_title">Комментарии</string>
+    <string name="channels_comments_empty">Комментариев пока нет</string>
+    <string name="channels_comments_on">Комментарии вкл</string>
+    <string name="channels_comments_off">Комментарии выкл</string>
+    <string name="channels_menu_edit">Изменить</string>
+    <string name="channels_menu_pin">Закрепить</string>
+    <string name="channels_menu_unpin">Открепить</string>
+    <string name="channels_menu_delete">Удалить</string>
+    <string name="channels_menu_more">Ещё</string>
+    <string name="channels_error_commentsOff">Комментарии в канале выключены</string>
+    <string name="channels_error_noKey">Ждём ключ от автора канала</string>
+    <string name="channels_error_needsUpdate">Обновите приложение, чтобы работать с каналами</string>
+    <string name="channels_input_placeholder">Написать пост…</string>
+    <string name="channels_attach_photo">Прикрепить фото</string>
+    <string name="channels_photo">Фото</string>
+    <string name="channels_photo_failed">Не удалось загрузить фото</string>
+    <string name="channels_comment_placeholder">Комментарий…</string>
+    <string name="channels_action_send">Отправить</string>
+    <string name="channels_edit_title">Изменение</string>
+    <string name="channels_pinned">Закреплено</string>
+    <string name="channels_empty">В канале пока нет постов</string>
+    <string name="channels_author_unknown">Автор</string>
+    <string name="channels_join_title">Подписаться на канал</string>
+    <string name="channels_join_member_count">В канале: %1$d</string>
+    <string name="channels_subscribe">Подписаться</string>
+    <string name="channels_open">Открыть канал</string>
+    <string name="channels_info_title">Инфо канала</string>
+    <string name="channels_subscribers_title">Подписчики</string>
+    <string name="channels_subscriber_role">Подписчик</string>
+    <string name="channels_unsubscribe">Отписаться от канала</string>
+    <string name="channels_delete_channel">Удалить канал</string>
+    <string name="channels_key_note">Посты канала шифруются общим ключом канала; ключ меняется при удалении подписчика</string>
+    <string name="channels_delete_post_confirm">Удалить этот пост?</string>
+    <string name="channels_join_request">Заявка на подписку</string>
+    <string name="channels_join_pending">Заявка на подписку отправлена</string>
+    <string name="channels_already_subscribed">Ты уже подписан на этот канал</string>
+    <string name="channels_join_approval_note">Подписку одобряет автор канала</string>
+    <string name="channels_unsubscribe_confirm">Ты перестанешь получать посты канала и выйдешь из числа его подписчиков</string>
+    <string name="channels_delete_channel_confirm">Канал и все его посты исчезнут у всех подписчиков</string>
+    <plurals name="channels_subscribersCount">
+        <item quantity="one">%1$d подписчик</item>
+        <item quantity="few">%1$d подписчика</item>
+        <item quantity="many">%1$d подписчиков</item>
+        <item quantity="other">%1$d подписчика</item>
+    </plurals>
+    <plurals name="channels_chatSubtitle">
+        <item quantity="one">Канал · %1$d подписчик</item>
+        <item quantity="few">Канал · %1$d подписчика</item>
+        <item quantity="many">Канал · %1$d подписчиков</item>
+        <item quantity="other">Канал · %1$d подписчика</item>
+    </plurals>
+    <plurals name="channels_views">
+        <item quantity="one">%1$d просмотр</item>
+        <item quantity="few">%1$d просмотра</item>
+        <item quantity="many">%1$d просмотров</item>
+        <item quantity="other">%1$d просмотра</item>
+    </plurals>
+    <string name="channels_action_addSubscribers">Добавить подписчиков</string>
+    <string name="channels_action_invite">Ссылка на канал</string>
 </resources>

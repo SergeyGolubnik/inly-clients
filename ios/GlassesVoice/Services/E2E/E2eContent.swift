@@ -48,6 +48,8 @@ struct E2eContent: Codable, Equatable {
     var callKeyIndex: Int?
     /// Стикер (`st`, C-0072, ADR-079): `text` — его эмодзи.
     var sticker: ChatSticker?
+    /// Ключи эпох канала (`channel_key`, C-0073): все эпохи.
+    var channelKeys: [ChannelEpochKey]?
 
     /// Имена полей протокола (`g`, `n` — groups.md).
     enum CodingKeys: String, CodingKey {
@@ -79,6 +81,7 @@ struct E2eContent: Codable, Equatable {
         case callKeyIndex = "i"
         /// Стикер — `st`.
         case sticker = "st"
+        case channelKeys = "ks"
     }
 
     /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
@@ -86,7 +89,7 @@ struct E2eContent: Codable, Equatable {
          mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil,
          dt: Int? = nil, svc: String? = nil, poll: PollContent? = nil, pollID: String? = nil, choices: [Int]? = nil,
          call: String? = nil, callIdentity: String? = nil, callKey: String? = nil, callKeyIndex: Int? = nil,
-         sticker: ChatSticker? = nil) {
+         sticker: ChatSticker? = nil, channelKeys: [ChannelEpochKey]? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
@@ -104,6 +107,7 @@ struct E2eContent: Codable, Equatable {
         self.callKey = callKey
         self.callKeyIndex = callKeyIndex
         self.sticker = sticker
+        self.channelKeys = channelKeys
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -132,5 +136,6 @@ struct E2eContent: Codable, Equatable {
         callKeyIndex = try? box.decodeIfPresent(Int.self, forKey: .callKeyIndex)
         // Кривой стикер — сообщение остаётся эмодзи-текстом.
         sticker = (try? box.decodeIfPresent(ChatSticker.self, forKey: .sticker))?.flatMap(\.normalized)
+        channelKeys = try? box.decodeIfPresent([ChannelEpochKey].self, forKey: .channelKeys)
     }
 }

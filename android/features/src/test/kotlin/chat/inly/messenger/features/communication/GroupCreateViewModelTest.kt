@@ -100,6 +100,20 @@ class GroupCreateViewModelTest {
         assertEquals(GroupCreateUiState.Step.MEMBERS, state.step)
     }
 
+    /** Без отмеченных контактов «Далее» ведёт к названию: канал или группа наполняются по ссылке (C-0073). */
+    @Test
+    fun continueWithoutContacts() = runTest {
+        // Дано: экран без отмеченных контактов.
+        val viewModel = collect()
+
+        // Когда: «Далее».
+        viewModel.onContinue()
+        advanceUntilIdle()
+
+        // Тогда: шаг названия.
+        assertEquals(GroupCreateUiState.Step.TITLE, viewModel.uiState.value.step)
+    }
+
     /** «Создать» неактивно, пока название пустое или из одних пробелов. */
     @Test
     fun createButtonIsOffWithoutTitle() = runTest {

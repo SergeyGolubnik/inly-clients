@@ -711,4 +711,65 @@
     <string name="chat_sticker_recent">Zuletzt</string>
     <string name="chat_sticker_sheet_title">Sticker</string>
     <string name="chat_poll_voters_title">Stimmen</string>
+
+    <!-- ═══ channels — Каналы (C-0073, ADR-080) ═══ -->
+    <string name="channels_create_toggle">Kanal</string>
+    <string name="channels_waitingKey">Warten auf den Schlüssel des Kanalautors</string>
+    <string name="channels_post_deleted">Beitrag gelöscht</string>
+    <string name="channels_post_locked">Warten auf den Schlüssel</string>
+    <string name="channels_post_edited">bearbeitet</string>
+    <string name="channels_comments_button">Kommentare (%1$d)</string>
+    <string name="channels_comments_title">Kommentare</string>
+    <string name="channels_comments_empty">Noch keine Kommentare</string>
+    <string name="channels_comments_on">Kommentare an</string>
+    <string name="channels_comments_off">Kommentare aus</string>
+    <string name="channels_menu_edit">Bearbeiten</string>
+    <string name="channels_menu_pin">Anheften</string>
+    <string name="channels_menu_unpin">Lösen</string>
+    <string name="channels_menu_delete">Löschen</string>
+    <string name="channels_menu_more">Mehr</string>
+    <string name="channels_error_commentsOff">Kommentare sind in diesem Kanal aus</string>
+    <string name="channels_error_noKey">Warten auf den Schlüssel des Kanalautors</string>
+    <string name="channels_error_needsUpdate">App aktualisieren, um Kanäle zu nutzen</string>
+    <string name="channels_input_placeholder">Beitrag schreiben…</string>
+    <string name="channels_attach_photo">Foto anhängen</string>
+    <string name="channels_photo">Foto</string>
+    <string name="channels_photo_failed">Foto konnte nicht geladen werden</string>
+    <string name="channels_comment_placeholder">Kommentar schreiben…</string>
+    <string name="channels_action_send">Senden</string>
+    <string name="channels_edit_title">Bearbeiten</string>
+    <string name="channels_pinned">Angeheftet</string>
+    <string name="channels_empty">Noch keine Beiträge</string>
+    <string name="channels_author_unknown">Autor</string>
+    <string name="channels_join_title">Kanal abonnieren</string>
+    <string name="channels_join_member_count">In diesem Kanal: %1$d</string>
+    <string name="channels_subscribe">Abonnieren</string>
+    <string name="channels_open">Kanal öffnen</string>
+    <string name="channels_info_title">Kanalinfo</string>
+    <string name="channels_subscribers_title">Abonnenten</string>
+    <string name="channels_subscriber_role">Abonnent</string>
+    <string name="channels_unsubscribe">Kanal abbestellen</string>
+    <string name="channels_delete_channel">Kanal löschen</string>
+    <string name="channels_key_note">Kanalbeiträge werden mit einem gemeinsamen Kanalschlüssel verschlüsselt; der Schlüssel ändert sich, wenn ein Abonnent entfernt wird</string>
+    <string name="channels_delete_post_confirm">Diesen Beitrag löschen?</string>
+    <string name="channels_join_request">Abo-Anfrage</string>
+    <string name="channels_join_pending">Abo-Anfrage gesendet</string>
+    <string name="channels_already_subscribed">Du hast diesen Kanal bereits abonniert</string>
+    <string name="channels_join_approval_note">Der Kanalautor muss dein Abo bestätigen</string>
+    <string name="channels_unsubscribe_confirm">Du erhältst keine Kanalbeiträge mehr und wirst aus der Abonnentenliste entfernt</string>
+    <string name="channels_delete_channel_confirm">Der Kanal und alle seine Beiträge verschwinden für alle Abonnenten</string>
+    <plurals name="channels_subscribersCount">
+        <item quantity="one">%1$d Abonnent</item>
+        <item quantity="other">%1$d Abonnenten</item>
+    </plurals>
+    <plurals name="channels_chatSubtitle">
+        <item quantity="one">Kanal · %1$d Abonnent</item>
+        <item quantity="other">Kanal · %1$d Abonnenten</item>
+    </plurals>
+    <plurals name="channels_views">
+        <item quantity="one">%1$d Aufruf</item>
+        <item quantity="other">%1$d Aufrufe</item>
+    </plurals>
+    <string name="channels_action_addSubscribers">Abonnenten hinzufügen</string>
+    <string name="channels_action_invite">Kanallink</string>
 </resources>

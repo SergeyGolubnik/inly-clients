@@ -77,6 +77,12 @@
           "$ref": "#/$defs/ServerGroupChanged"
         },
         {
+          "$ref": "#/$defs/ServerChannelPost"
+        },
+        {
+          "$ref": "#/$defs/ServerChannelKeyNeeded"
+        },
+        {
           "$ref": "#/$defs/ServerTyping"
         },
         {
@@ -830,6 +836,49 @@
         "group_id": {
           "type": "string",
           "description": "Id группы",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "group_id"
+      ],
+      "additionalProperties": true
+    },
+    "ServerChannelPost": {
+      "type": "object",
+      "description": "В канале изменились посты (C-0073, ADR-080; channels.md § «Кадры /v1/ws»): новый пост, правка, удаление, закреп, реакция, новый комментарий — забрать ленту GET /v1/channels/{group_id}/posts?after=<мой seq> и разложить по num/seq. Содержимого в кадре нет.",
+      "properties": {
+        "type": {
+          "const": "channel_post"
+        },
+        "group_id": {
+          "type": "string",
+          "description": "Id канала",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Номер последнего изменения постов — с него и тянуть ленту"
+        }
+      },
+      "required": [
+        "type",
+        "group_id",
+        "seq"
+      ],
+      "additionalProperties": true
+    },
+    "ServerChannelKeyNeeded": {
+      "type": "object",
+      "description": "Авторам канала (C-0073, ADR-080): есть запросы ключа — GET /v1/channels/{group_id}/key-requests, разослать ks (все эпохи) тихим адресным сообщением (svc channel_key) и снять запросы DELETE. Шлёт первый успевший, остальные после DELETE не находят; то же приходит тихим пушем.",
+      "properties": {
+        "type": {
+          "const": "channel_key_needed"
+        },
+        "group_id": {
+          "type": "string",
+          "description": "Id канала",
           "format": "uuid"
         }
       },

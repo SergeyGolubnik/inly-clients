@@ -33,7 +33,8 @@ internal fun GroupFailure.text(): UiText = UiText.Res(
         GroupFailure.OWNER_MUST_TRANSFER -> R.string.groups_error_ownerMustTransfer
         GroupFailure.INVITE_INVALID -> R.string.groups_error_inviteInvalid
         GroupFailure.UNAVAILABLE -> R.string.groups_error_unavailable
-        GroupFailure.OTHER -> R.string.groups_error_other
+        GroupFailure.OTHER, GroupFailure.NEEDS_UPDATE, GroupFailure.NO_KEY, GroupFailure.COMMENTS_OFF ->
+            R.string.groups_error_other
     },
 )
 
@@ -41,7 +42,7 @@ internal fun GroupFailure.text(): UiText = UiText.Res(
 internal fun GroupRole.caption(): UiText? = when (this) {
     GroupRole.OWNER -> UiText.Res(R.string.groups_role_owner)
     GroupRole.ADMIN -> UiText.Res(R.string.groups_role_admin)
-    GroupRole.MEMBER -> null
+    GroupRole.MEMBER, GroupRole.SUBSCRIBER -> null
 }
 
 /** Причина жалобы (спам, оскорбления, другое) текстом интерфейса. */

@@ -25,18 +25,27 @@ enum GroupFailure: Error, Equatable {
     case inviteInvalid
     /// Группы выключены на сервере.
     case unavailable
+    /// Для канала нужно обновить клиент.
+    case needsUpdate
+    /// Нет ключа текущей эпохи канала.
+    case noKey
+    /// Комментарии канала выключены.
+    case commentsOff
     /// Иное.
     case other
 
     /// Причина по коду ответа сервера.
     init(code: String?) {
         switch code {
-        case "group_not_found": self = .notFound
+        case "group_not_found", "channel_post_not_found": self = .notFound
         case "group_forbidden": self = .forbidden
         case "group_full": self = .full
         case "owner_must_transfer": self = .ownerMustTransfer
         case "group_invite_invalid": self = .inviteInvalid
-        case "groups_off": self = .unavailable
+        case "groups_off", "channels_off": self = .unavailable
+        case "channel_needs_update": self = .needsUpdate
+        case "channel_epoch_stale": self = .noKey
+        case "channel_comments_off": self = .commentsOff
         default: self = .other
         }
     }

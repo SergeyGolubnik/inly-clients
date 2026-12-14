@@ -141,6 +141,7 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
         },
         scope = appScope,
         isForeground = { inForeground },
+        channels = services.chat.channels,
     )
 
     /** Наблюдатель звонка: уведомление входящего, сервис и окно звонка. */

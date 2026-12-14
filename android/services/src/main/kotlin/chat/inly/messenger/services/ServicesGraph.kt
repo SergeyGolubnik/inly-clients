@@ -48,6 +48,7 @@ import chat.inly.messenger.services.call.CallLauncher
 import chat.inly.messenger.services.call.CallService
 import chat.inly.messenger.services.call.LiveCallEngine
 import chat.inly.messenger.services.call.StoredCallJournal
+import chat.inly.messenger.services.channels.ChannelKeyChannel
 import chat.inly.messenger.services.communication.AndroidAvatarEncoder
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.BackendAvatarService
@@ -267,6 +268,9 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
     /** Ключи кадров групповых звонков (C-0071): между шифрованием сообщений и звонком; объявлен до `chat`. */
     internal val groupCallKeys: GroupCallKeyChannel = GroupCallKeyChannel()
 
+    /** Ключи эпох каналов (C-0073): хранилище и раздача через шифрование сообщений; объявлен до `chat`. */
+    internal val channelKeys: ChannelKeyChannel by lazy { ChannelKeyChannel(secureStore) }
+
     /** Чаты «Общения» (блок H): сообщения, вложения, голосовые; собираются при первом обращении. */
     public val chat: ChatServices by lazy { MessagesGraph(this, config).services }
 
@@ -351,6 +355,8 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
             applyProfile = { name ->
                 if (communicationPrefs.prefs.value.displayName.isBlank()) communicationPrefs.setDisplayName(name)
             },
+            readChannelKeys = { channelKeys.store.export() },
+            applyChannelKeys = { keys -> channelKeys.store.import(keys) },
         )
     }
 

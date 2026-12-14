@@ -13,6 +13,7 @@ package chat.inly.messenger.features.communication.groups
 
 import androidx.compose.runtime.Immutable
 import chat.inly.messenger.core.l10n.UiText
+import chat.inly.messenger.features.communication.channels.subscriberCountText
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -22,6 +23,8 @@ import kotlinx.collections.immutable.persistentListOf
  * @property isFound группа есть у меня: нет — экран закрывается.
  * @property title название группы.
  * @property memberCount участников группы.
+ * @property isChannel это канал (C-0073): заголовки, счётчик и действия — канальные.
+ * @property subscriberCount подписчиков канала.
  * @property isMuted мои пуши по группе выключены.
  * @property isOwner я владелец группы.
  * @property canManage я владелец или админ: состав и содержимое мне доступны.
@@ -46,6 +49,8 @@ public data class GroupInfoUiState(
     val isFound: Boolean = true,
     val title: String = "",
     val memberCount: Int = 0,
+    val isChannel: Boolean = false,
+    val subscriberCount: Int = 0,
     val isMuted: Boolean = false,
     val isOwner: Boolean = false,
     val canManage: Boolean = false,
@@ -65,8 +70,9 @@ public data class GroupInfoUiState(
     val error: UiText? = null,
     val isFinished: Boolean = false,
 ) {
-    /** Число участников формой множественного числа. */
-    public val countText: UiText get() = memberCountText(memberCount)
+    /** Число участников или подписчиков формой множественного числа. */
+    public val countText: UiText
+        get() = if (isChannel) subscriberCountText(subscriberCount) else memberCountText(memberCount)
 
     /**
      * Участник группы.

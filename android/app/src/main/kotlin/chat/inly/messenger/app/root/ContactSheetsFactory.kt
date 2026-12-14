@@ -10,17 +10,25 @@
 package chat.inly.messenger.app.root
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.app.call.GroupCallIntents
 import chat.inly.messenger.app.contacts.rememberPhoneContactActions
+import chat.inly.messenger.app.di.InlyViewModelFactory
 import chat.inly.messenger.app.navigation.ContactSheets
 import chat.inly.messenger.app.share.ShareRequestsViewModel
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.features.communication.callsetup.CallSetupScreen
 import chat.inly.messenger.features.communication.callsetup.CallSetupViewModel
+import chat.inly.messenger.features.communication.channels.ChannelScreen
+import chat.inly.messenger.features.communication.channels.ChannelUnavailableScreen
+import chat.inly.messenger.features.communication.channels.ChannelViewModel
 import chat.inly.messenger.features.communication.chat.ChatScreen
 import chat.inly.messenger.features.communication.chat.ChatShare
 import chat.inly.messenger.features.communication.chat.ChatViewModel
@@ -48,6 +56,9 @@ import chat.inly.messenger.features.settings.devices.LinkedDevicesScreen
 import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
 import chat.inly.messenger.features.transfer.TransferSendScreen
 import chat.inly.messenger.features.transfer.TransferSendViewModel
+import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.groups.GroupEntry
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Экраны «Общения» поверх вкладок: каждый показ получает свою ViewModel записи навигации. */
 internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = ContactSheets(
@@ -55,6 +66,7 @@ internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = 
         InviteScreen(viewModel = viewModel<InviteViewModel>(factory = factory), onClose = onClose)
     },
     contact = { onClose, onCall ->
+        // ViewModel карточки контакта.
         val contactViewModel = viewModel<ContactViewModel>(factory = factory)
         // Имя для записи в Контакты телефона (C-0018) — как в шапке карточки.
         val name = contactViewModel.uiState.collectAsStateWithLifecycle().value.title.resolve()
@@ -116,10 +128,44 @@ private fun ChatSheet(
     shared: ChatShare,
     scrollToMessageId: String?,
 ) {
+    // id контакта или ключ группы `g:<id>` из аргументов текущей записи навигации: без создания ChatViewModel.
+    val owner = LocalViewModelStoreOwner.current
+    val contactId = remember(owner) {
+        (owner as? HasDefaultViewModelProviderFactory)
+            ?.defaultViewModelCreationExtras
+            ?.let { InlyViewModelFactory.chatContactId(it) }
+            .orEmpty()
+    }
+    // id канала, если чат открыт по ключу группы; `null` — личный чат.
+    val groupId = GroupChat.groupId(contactId)
+    // Доступ фабрики к каталогу групп и сервису каналов.
+    val lookup = factory as? InlyViewModelFactory.ChannelLookup
+    // Каталог групп: по нему видно, что открытый чат — канал (C-0073).
+    val groupsFlow = remember(lookup) {
+        lookup?.channelGroups ?: MutableStateFlow<List<GroupEntry>>(emptyList())
+    }
+    val groups by groupsFlow.collectAsStateWithLifecycle()
+    // Чат — канал: даже без сервиса каналов в обычный чат он не перенаправляется.
+    val isChannel = groupId != null &&
+        groups.any { it.group.id.equals(groupId, ignoreCase = true) && it.group.isChannel }
+    if (isChannel) {
+        if (lookup?.channelsAvailable == true) {
+            ChannelScreen(
+                viewModel = viewModel<ChannelViewModel>(factory = factory),
+                onBack = onBack,
+                onOpenInfo = { onOpenContact(contactId) },
+            )
+        } else {
+            ChannelUnavailableScreen(onBack = onBack)
+        }
+        return
+    }
+    // Обычный чат: ViewModel создаётся только для него.
+    val chatViewModel = viewModel<ChatViewModel>(factory = factory)
     // Окно группового звонка открывается там же, где набор звонка 1:1: отдельной activity поверх экрана.
     val context = LocalContext.current
     ChatScreen(
-        viewModel = viewModel<ChatViewModel>(factory = factory),
+        viewModel = chatViewModel,
         onBack = onBack,
         onOpenContact = onOpenContact,
         onCall = onCall,

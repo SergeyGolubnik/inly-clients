@@ -14,6 +14,9 @@
  */
 package chat.inly.desktop.ui
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Image as SkiaImage
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.services.stickers.StickerStore
 import chat.inly.messenger.models.messages.ChatMention
@@ -35,7 +38,10 @@ import chat.inly.messenger.services.communication.CommunicationResult
 import chat.inly.messenger.services.desktop.DesktopGraph
 import chat.inly.messenger.services.desktop.DesktopLink
 import chat.inly.messenger.services.devices.HistoryTransferState
+import chat.inly.messenger.services.channels.ChannelPost
 import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.groups.GroupFailure
+import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
 import chat.inly.messenger.services.desktop.DesktopUpdate
 import chat.inly.messenger.services.desktop.DesktopVersion
@@ -51,15 +57,22 @@ import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,6 +147,39 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         groupId?.let { wanted -> entries.firstOrNull { entry -> entry.group.id.equals(wanted, ignoreCase = true) } }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Канал выбранного чата (C-0073 Ф7); `null` — личный чат, обычная группа или чат не выбран. */
+    val selectedChannel: StateFlow<GroupEntry?> = combine(selected, groups) { id, entries ->
+        val groupId = GroupChat.groupId(id)
+        groupId?.let { wanted ->
+            entries.firstOrNull { entry -> entry.group.id.equals(wanted, ignoreCase = true) && entry.group.isChannel }
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Данные выбранного канала с его id (посты по `num`, ожидание ключа); смена канала сбрасывает чужие данные. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val channelData: StateFlow<ChannelData?> = selectedChannel
+        .map { entry -> entry?.group?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { groupId ->
+            val channels = graph.chat.channels
+            if (groupId == null || channels == null) {
+                flowOf(null)
+            } else {
+                combine(channels.posts(groupId), channels.waitingKey(groupId)) { posts, waiting ->
+                    ChannelData(groupId, channelRootPosts(posts), waiting)
+                }.onStart { emit(ChannelData(groupId)) }
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Короткий отказ последнего действия канала с его id (C-0073 Ф7); `null` — ошибки нет. */
+    private val channelError = MutableStateFlow<ChannelNotice?>(null)
+
+    /** Состояние экрана выбранного канала: шапка и данные/ошибка только этого канала (C-0073 Ф7). */
+    val channelView: StateFlow<ChannelView> = combine(selectedChannel, channelData, channelError) { channel, data, notice ->
+        channelViewOf(channel, data, notice)
+    }.stateIn(scope, SharingStarted.Eagerly, ChannelView())
+
     /** Идущий звонок группы выбранного чата (C-0071 Ф7): плашка «Идёт звонок — ответьте с телефона»; `null` — нет. */
     val selectedGroupCall: StateFlow<GroupCallInfo?> = combine(selected, graph.groupCallWatch.active) { id, active ->
         GroupChat.groupId(id)?.lowercase()?.let(active::get)
@@ -171,6 +217,25 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         // Открыт чат группы — спросить сервер, идёт ли в ней звонок (дальше состав обновляют кадры `group_call`).
         scope.launch {
             selected.collect { id -> GroupChat.groupId(id)?.let { groupId -> graph.groupCallWatch.refresh(groupId) } }
+        }
+        // Выбран канал (C-0073 Ф7): сбросить ошибку, догнать ленту и отметить прочитанным до последнего поста.
+        scope.launch {
+            selectedChannel.map { entry -> entry?.group?.id }.distinctUntilChanged().collectLatest { groupId ->
+                channelError.value = null
+                if (groupId == null) return@collectLatest
+                val channels = graph.chat.channels ?: return@collectLatest
+                when (val result = channels.sync(groupId)) {
+                    is GroupResult.Done -> {
+                        val last = channels.posts(groupId).first()
+                            .mapNotNull { post -> post.takeIf { it.parentId == null }?.num }
+                            .maxOrNull() ?: 0L
+                        channelReadTarget(activeChannelId(), groupId, last)?.let { num ->
+                            channels.markRead(groupId, num)
+                        }
+                    }
+                    is GroupResult.Failed -> reportChannelError(groupId, result.failure)
+                }
+            }
         }
         scope.launch {
             // Фото из книги телефона (C-0043) пришли новым снимком — тоже пересчитать.
@@ -235,7 +300,15 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
             entries.map { entry ->
                 // Ключ чата группы: по нему берутся черновик и свежесть строки.
                 val key = GroupChat.key(entry.group.id)
-                groupRow(entry, state, texts[key].orEmpty()) to groupActivity(entry, state)
+                val row = groupRow(entry, state, texts[key].orEmpty())
+                // Канал без последнего сообщения (C-0073 Ф7): вторая строка — «Канал · N подписчиков».
+                val empty = state.messages(key).none { message -> !message.isUnsent }
+                val preview = if (entry.group.isChannel && empty) {
+                    DesktopStrings.channelSubtitle(entry.group.subscriberCount)
+                } else {
+                    row.preview
+                }
+                row.copy(preview = preview) to groupActivity(entry, state)
             }
         }
 
@@ -385,6 +458,143 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         val groupId = GroupChat.groupId(selected.value) ?: return
         selected.value = null
         scope.launch { graph.chat.groups?.leave(groupId) }
+    }
+
+    /** Id открытого канала, если выбор уже совпал с его группой; иначе `null`. */
+    private fun activeChannelId(): String? {
+        val keyId = GroupChat.groupId(selected.value) ?: return null
+        val entry = selectedChannel.value ?: return null
+        return entry.group.id.takeIf { id -> id.equals(keyId, ignoreCase = true) }
+    }
+
+    /** Выбранный канал, если его id совпадает с [groupId]; иначе `null` — действие из старого канала не идёт. */
+    private fun activeChannel(groupId: String): GroupEntry? =
+        selectedChannel.value?.takeIf { entry ->
+            entry.group.id == groupId && GroupChat.groupId(selected.value)?.equals(groupId, ignoreCase = true) == true
+        }
+
+    /** Записать отказ [failure] действия канала [groupId], только если он всё ещё открыт (C-0073 Ф7). */
+    private fun reportChannelError(groupId: String, failure: GroupFailure) {
+        channelNoticeFor(activeChannelId(), groupId, failure)?.let { notice ->
+            channelError.value = notice
+        }
+    }
+
+    /** Убрать ошибку канала [groupId], если она его (C-0073 Ф7). */
+    private fun clearChannelError(groupId: String) {
+        if (channelError.value?.channelId == groupId) channelError.value = null
+    }
+
+    /** Отправить пост [text] в канал [channelId] (C-0073 Ф7); `true` — ушло, `false` — текст остаётся в поле. */
+    suspend fun sendPost(channelId: String, text: String): Boolean {
+        val entry = activeChannel(channelId) ?: return false
+        if (!entry.group.myRole.canManage || text.isBlank()) return false
+        val channels = graph.chat.channels ?: return false
+        clearChannelError(channelId)
+        return when (val result = channels.send(channelId, text.trim())) {
+            is GroupResult.Done -> true
+            is GroupResult.Failed -> {
+                reportChannelError(channelId, result.failure)
+                false
+            }
+        }
+    }
+
+    /** Отправить пост с файлом [path] и подписью [text] в канал [channelId] (C-0073 Ф7); `false` — текст остаётся. */
+    suspend fun sendPostFile(channelId: String, path: String, text: String = ""): Boolean {
+        val entry = activeChannel(channelId) ?: return false
+        if (!entry.group.myRole.canManage) return false
+        val channels = graph.chat.channels ?: return false
+        val file = File(path)
+        clearChannelError(channelId)
+        return when (val upload = channels.uploadAttachment(channelId, file, channelMimeOf(path), file.name)) {
+            is GroupResult.Failed -> {
+                reportChannelError(channelId, upload.failure)
+                false
+            }
+            is GroupResult.Done -> {
+                val caption = text.trim().takeIf { it.isNotEmpty() }
+                when (val sent = channels.send(channelId, caption, attachmentId = upload.value)) {
+                    is GroupResult.Done -> true
+                    is GroupResult.Failed -> {
+                        reportChannelError(channelId, sent.failure)
+                        false
+                    }
+                }
+            }
+        }
+    }
+
+    /** Поставить или снять реакцию [emoji] на пост [postId] канала [channelId] (C-0073 Ф7); та же снимается. */
+    fun reactPost(channelId: String, postId: String, emoji: String) {
+        if (activeChannel(channelId) == null) return
+        val post = channelData.value?.takeIf { value -> value.channelId == channelId }
+            ?.posts?.firstOrNull { value -> value.id == postId } ?: return
+        if (post.deleted) return
+        val channels = graph.chat.channels ?: return
+        clearChannelError(channelId)
+        val next = toggledReaction(post.myReaction, emoji)
+        scope.launch {
+            when (val result = channels.react(channelId, postId, next)) {
+                is GroupResult.Done -> Unit
+                is GroupResult.Failed -> reportChannelError(channelId, result.failure)
+            }
+        }
+    }
+
+    /** Удалить пост [postId] канала [channelId] (C-0073 Ф7): автор поста или владелец/админ. */
+    fun deletePost(channelId: String, postId: String) {
+        val entry = activeChannel(channelId) ?: return
+        val post = channelData.value?.takeIf { value -> value.channelId == channelId }
+            ?.posts?.firstOrNull { value -> value.id == postId } ?: return
+        if (!canDeleteChannelPost(entry.group.myRole.canManage, post)) return
+        val channels = graph.chat.channels ?: return
+        clearChannelError(channelId)
+        scope.launch {
+            when (val result = channels.delete(channelId, postId)) {
+                is GroupResult.Done -> Unit
+                is GroupResult.Failed -> reportChannelError(channelId, result.failure)
+            }
+        }
+    }
+
+    /** Закрепить ([pinned]) или открепить пост [postId] канала [channelId] (C-0073 Ф7); только владелец/админ. */
+    fun pinPost(channelId: String, postId: String, pinned: Boolean) {
+        val entry = activeChannel(channelId) ?: return
+        val post = channelData.value?.takeIf { value -> value.channelId == channelId }
+            ?.posts?.firstOrNull { value -> value.id == postId } ?: return
+        if (!canPinChannelPost(entry.group.myRole.canManage, post)) return
+        val channels = graph.chat.channels ?: return
+        clearChannelError(channelId)
+        scope.launch {
+            when (val result = channels.pin(channelId, postId, pinned)) {
+                is GroupResult.Done -> Unit
+                is GroupResult.Failed -> reportChannelError(channelId, result.failure)
+            }
+        }
+    }
+
+    /** Лента канала [channelId] показана до [num]: отметить прочитанным, только если открыт ещё он (C-0073 Ф7). */
+    fun markChannelRead(channelId: String, num: Long) {
+        val target = channelReadTarget(activeChannelId(), channelId, num) ?: return
+        val channels = graph.chat.channels ?: return
+        scope.launch { channels.markRead(channelId, target) }
+    }
+
+    /** Скачать (дисковый кеш сервиса) и декодировать фото поста по id вложения; зовёт Compose при создании элемента. */
+    suspend fun channelPhoto(attachmentId: String): ImageBitmap? {
+        val channels = graph.chat.channels ?: return null
+        val file = channels.media(attachmentId) ?: return null
+        return withContext(Dispatchers.IO) {
+            ensureActive()
+            val bytes = try {
+                file.readBytes()
+            } catch (error: IOException) {
+                null
+            } ?: return@withContext null
+            ensureActive()
+            decodeChannelPhoto(bytes)
+        }
     }
 
     /** «Позвонить по ссылке» (C-0027 Ф5): звонок ждёт гостя в браузере, ссылка — в `callState.linkUrl`. */
@@ -723,6 +933,83 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         contact.lastCallAt ?: contact.createdAt ?: 0L,
     )
 
+}
+
+/** Данные ленты канала с его id: корневые посты по `num` и ожидание ключа (C-0073 Ф7). */
+internal data class ChannelData(
+    val channelId: String,
+    val posts: List<ChannelPost> = emptyList(),
+    val waitingKey: Boolean = false,
+)
+
+/** Ошибка действия в канале с id того канала, где действие началось (C-0073 Ф7). */
+internal data class ChannelNotice(val channelId: String, val text: String)
+
+/** Состояние экрана канала: шапка и только данные/ошибка того же id (C-0073 Ф7). */
+data class ChannelView(
+    val channel: GroupEntry? = null,
+    val posts: List<ChannelPost> = emptyList(),
+    val waitingKey: Boolean = false,
+    val error: String? = null,
+)
+
+/** Собрать состояние экрана [channel] только из данных и ошибки с тем же id — чужие не показываются. */
+internal fun channelViewOf(channel: GroupEntry?, data: ChannelData?, notice: ChannelNotice?): ChannelView {
+    val id = channel?.group?.id
+    val same = data?.takeIf { value -> value.channelId == id }
+    return ChannelView(
+        channel = channel,
+        posts = same?.posts.orEmpty(),
+        waitingKey = same?.waitingKey == true,
+        error = notice?.takeIf { value -> value.channelId == id }?.text,
+    )
+}
+
+/** До какого `num` отметить прочитанным канал [fromChannelId], если открыт ещё он; иначе `null`. */
+internal fun channelReadTarget(activeChannelId: String?, fromChannelId: String, num: Long): Long? =
+    num.takeIf { it > 0 && activeChannelId == fromChannelId }
+
+/** Ошибка отказа [failure] действия канала [groupId], если он ещё открыт; иначе `null`. */
+internal fun channelNoticeFor(activeChannelId: String?, groupId: String, failure: GroupFailure): ChannelNotice? =
+    if (activeChannelId == groupId) ChannelNotice(groupId, channelFailText(failure)) else null
+
+/** Декодировать байты фото канала через Skia (штатный путь вместо устаревшего `loadImageBitmap`). */
+internal fun decodeChannelPhoto(bytes: ByteArray): ImageBitmap? = try {
+    SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
+} catch (_: Exception) {
+    null
+}
+
+/** Расширения фото канала и их mime: остальное уходит как `application/octet-stream`. */
+private val CHANNEL_PHOTO_MIME = mapOf(
+    "jpg" to "image/jpeg",
+    "jpeg" to "image/jpeg",
+    "png" to "image/png",
+    "webp" to "image/webp",
+    "gif" to "image/gif",
+    "heic" to "image/heic",
+)
+
+/** MIME файла поста по расширению пути [path] (C-0073 Ф7). */
+internal fun channelMimeOf(path: String): String =
+    CHANNEL_PHOTO_MIME[path.substringAfterLast('.', "").lowercase(Locale.ROOT)] ?: "application/octet-stream"
+
+/** Реакция после клика: повтор моей реакции [emoji] снимает её (`null`), иначе ставит. */
+internal fun toggledReaction(mine: String?, emoji: String): String? = if (mine == emoji) null else emoji
+
+/** Короткий текст отказа GroupFailure для экрана канала (C-0073 Ф7). */
+internal fun channelFailText(failure: GroupFailure): String = when (failure) {
+    GroupFailure.NETWORK -> DesktopStrings.offline
+    GroupFailure.NOT_FOUND -> DesktopStrings.channelNotFound
+    GroupFailure.FORBIDDEN -> DesktopStrings.channelForbidden
+    GroupFailure.FULL -> DesktopStrings.channelFull
+    GroupFailure.OWNER_MUST_TRANSFER -> DesktopStrings.channelOwnerTransfer
+    GroupFailure.INVITE_INVALID -> DesktopStrings.channelInviteInvalid
+    GroupFailure.UNAVAILABLE -> DesktopStrings.channelUnavailable
+    GroupFailure.NEEDS_UPDATE -> DesktopStrings.channelNeedsUpdate
+    GroupFailure.NO_KEY -> DesktopStrings.channelWaitingKey
+    GroupFailure.COMMENTS_OFF -> DesktopStrings.channelCommentsOff
+    GroupFailure.OTHER -> DesktopStrings.channelFailed
 }
 
 /** Файл вложения [local] в папке вложений этого компьютера (её создаёт DesktopGraph). */

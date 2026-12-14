@@ -167,6 +167,69 @@ final class GroupInfoViewModelTests: XCTestCase {
         await model.rename()
         XCTAssertFalse(server.calls.contains("PATCH v1/groups/\(FakeInfoGroups.groupID)"), "nothing to rename")
     }
+
+    /// Канал: «N подписчиков», роль подписчика и подпись без контакта — канальные строки.
+    func testChannelSubscriberWords() async {
+        server.entry = FakeInfoGroups.makeChannelEntry(role: .subscriber)
+        await model.load()
+        XCTAssertTrue(model.isChannel)
+        XCTAssertEqual(model.infoTitle, L10n.Channels.infoTitle)
+        XCTAssertEqual(model.countText, ChannelViewModel.formatSubscribers(3))
+        XCTAssertEqual(model.membersTitle, L10n.Channels.infoSubscribers)
+        XCTAssertEqual(model.leaveTitle, L10n.Channels.actionLeave)
+        XCTAssertEqual(model.deleteTitle, L10n.Channels.actionDelete)
+        XCTAssertFalse(model.showsDisappear)
+        XCTAssertEqual(model.keyNoteText, L10n.Channels.infoKeyNote)
+        let other = model.memberRows.first { $0.id == FakeInfoGroups.plainMemberID }
+        XCTAssertEqual(other?.roleText, L10n.Channels.roleSubscriber)
+        XCTAssertEqual(other?.name, L10n.Channels.memberUnknown)
+        XCTAssertEqual(model.memberRows.first { $0.id == FakeInfoGroups.adminMemberID }?.roleText, L10n.Groups.roleAdmin)
+    }
+
+    /// Канал: вопросы выхода и удаления говорят об отписке и удалении канала.
+    func testChannelConfirmationsUseChannelWords() async {
+        server.entry = FakeInfoGroups.makeChannelEntry(role: .subscriber)
+        await model.load()
+        model.askLeave()
+        XCTAssertEqual(model.confirmationTitle, L10n.Channels.confirmLeaveTitle)
+        XCTAssertEqual(model.confirmationMessage, L10n.Channels.confirmLeaveMessage)
+        XCTAssertEqual(model.confirmationAction, L10n.Channels.actionLeave)
+        model.askDeleteGroup()
+        XCTAssertEqual(model.confirmationTitle, L10n.Channels.confirmDeleteTitle)
+        XCTAssertEqual(model.confirmationMessage, L10n.Channels.confirmDeleteMessage)
+        XCTAssertEqual(model.confirmationAction, L10n.Channels.actionDelete)
+    }
+
+    /// Подтверждение отписки не обещает, что история останется на телефоне.
+    func testChannelLeaveMessageHasNoHistoryPromise() {
+        for language in ["ru", "en", "de"] {
+            let text = Localizer.string("channels.confirm.leaveMessage", language: language)
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("история"), "\(language): \(text)")
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("history"), "\(language): \(text)")
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("verlauf"), "\(language): \(text)")
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("телефон"), "\(language): \(text)")
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("phone"), "\(language): \(text)")
+        }
+    }
+
+    /// Группа: заголовки, список участников, выход и удаление — прежние, исчезающие на месте.
+    func testGroupKeepsGroupWords() async {
+        server.entry = FakeInfoGroups.makeEntry(role: .owner)
+        await model.load()
+        XCTAssertFalse(model.isChannel)
+        XCTAssertEqual(model.infoTitle, L10n.Groups.infoTitle)
+        XCTAssertEqual(model.countText, L10n.Groups.memberCount(3))
+        XCTAssertEqual(model.membersTitle, L10n.Groups.infoMembers)
+        XCTAssertEqual(model.leaveTitle, L10n.Groups.actionLeave)
+        XCTAssertEqual(model.deleteTitle, L10n.Groups.actionDelete)
+        XCTAssertTrue(model.showsDisappear)
+        XCTAssertNil(model.keyNoteText)
+        XCTAssertNil(model.memberRows.first { $0.id == FakeInfoGroups.plainMemberID }?.roleText)
+        model.askLeave()
+        XCTAssertEqual(model.confirmationTitle, L10n.Groups.confirmLeaveTitle)
+        XCTAssertEqual(model.confirmationMessage, L10n.Groups.confirmLeaveMessage)
+        XCTAssertEqual(model.confirmationAction, L10n.Groups.actionLeave)
+    }
 }
 
 /// Фейк сервера групп для «Инфо о группе»: одна группа, заявки, жалобы и разбор.
@@ -206,6 +269,19 @@ private final class FakeInfoGroups: GroupsBackend {
             GroupMember(memberID: myMemberID, role: role, contactID: nil, me: true, avatarVersion: nil, devices: [1]),
             GroupMember(memberID: adminMemberID, role: .admin, contactID: "c1", me: false, avatarVersion: nil, devices: [1]),
             GroupMember(memberID: plainMemberID, role: .member, contactID: nil, me: false, avatarVersion: nil, devices: [1]),
+        ]
+        return GroupEntry(group: group, members: members)
+    }
+
+    /// Канал с тремя подписчиками; я — подписчик.
+    static func makeChannelEntry(role: GroupRole) -> GroupEntry {
+        let group = ChatGroup(id: groupID, title: "Новости", photoVersion: nil, myRole: role, myMemberID: myMemberID,
+                              joinApproval: false, muted: false, memberCount: 3, createdAt: Date(), kind: .channel,
+                              comments: true, subscriberCount: 3, channelEp: 1)
+        let members = [
+            GroupMember(memberID: myMemberID, role: role, contactID: nil, me: true, avatarVersion: nil, devices: [1]),
+            GroupMember(memberID: adminMemberID, role: .admin, contactID: "c1", me: false, avatarVersion: nil, devices: [1]),
+            GroupMember(memberID: plainMemberID, role: .subscriber, contactID: nil, me: false, avatarVersion: nil, devices: [1]),
         ]
         return GroupEntry(group: group, members: members)
     }

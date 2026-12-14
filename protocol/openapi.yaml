@@ -33,6 +33,8 @@ tags:
   description: Сообщения
 - name: groups
   description: Группы (C-0051, ADR-071; protocol/groups.md)
+- name: channels
+  description: 'Каналы (C-0073, ADR-080; protocol/channels.md) — группа с kind: channel'
 - name: attachments
   description: Вложения
 - name: stickers
@@ -2821,7 +2823,13 @@ paths:
       operationId: listGroups
       tags: [groups]
       summary: Мои группы (C-0051, ADR-071; protocol/groups.md)
-      description: 'Только группы, где я сейчас участник, по времени создания. Флаг features.groups выключен — 503 groups_off.'
+      description: 'Только группы, где я сейчас участник, по времени создания. С kinds=channel — ещё каналы (автор или подписчик); без параметра
+        каналы не приходят — старые сборки их не видят (C-0073). Флаг features.groups выключен — 503 groups_off.'
+      parameters:
+      - name: kinds
+        in: query
+        description: 'Через запятую: group, channel. Нет параметра — только группы (C-0073); kinds=group,channel — группы и каналы'
+        schema: {type: string, maxLength: 32}
       responses:
         '200':
           description: OK
@@ -2875,10 +2883,10 @@ paths:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
         '409':
-          description: group_full
+          description: group_full | channel_needs_update (канал — у телефона нет caps ∋ channels)
           content:
             application/json:
-              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full]}}}]}
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full, channel_needs_update]}, contact_ids: {type: array, description: 'channel_needs_update: мои contact_id, кого не добавили — у его телефона нет channels', items: {type: string, format: uuid}}}}]}
         '503':
           description: groups_off
           content:
@@ -2889,7 +2897,8 @@ paths:
       operationId: getGroup
       tags: [groups]
       summary: Группа и её участники
-      description: 'Не участник (или группы нет) — 404 group_not_found. Участникам — кадр group_changed при любом изменении состава и настроек.'
+      description: 'Не участник (или группы нет) — 404 group_not_found. Участникам — кадр group_changed при любом изменении состава и настроек.
+        У канала (C-0073): автору — все members[], подписчику — только авторы и он сам (подписчики друг друга не видят, кроме member_id комментаторов в постах).'
       parameters:
       - name: id
         in: path
@@ -3182,10 +3191,10 @@ paths:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
         '409':
-          description: group_full
+          description: group_full | channel_needs_update (канал — у телефона нет caps ∋ channels)
           content:
             application/json:
-              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full]}}}]}
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full, channel_needs_update]}, contact_ids: {type: array, description: 'channel_needs_update: мои contact_id, кого не добавили — у его телефона нет channels', items: {type: string, format: uuid}}}}]}
         '503':
           description: groups_off
           content:
@@ -3495,10 +3504,10 @@ paths:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_invite_invalid]}}}]}
         '409':
-          description: group_full
+          description: group_full | channel_needs_update (канал — у телефона нет caps ∋ channels)
           content:
             application/json:
-              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full]}}}]}
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_full, channel_needs_update]}}}]}
         '429':
           description: rate_limited
           content:
@@ -4018,6 +4027,562 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_calls_off]}}}]}
+  /v1/channels/{id}/posts:
+    post:
+      operationId: createChannelPost
+      tags: [channels]
+      summary: Пост канала или комментарий к посту (C-0073, ADR-080)
+      description: 'Тело шифруется один раз ключом эпохи ep (channels.md § «Посты и комментарии»). Без parent_id — только owner/admin; с parent_id —
+        комментарий любого участника при comments: true, иначе 403 channel_comments_off; parent_id — пост без родителя (ветка одного уровня).
+        ep ≠ channel_ep — 409 channel_epoch_stale. Повтор client_id — 200 и тот же пост; участникам — кадр channel_post.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelPostCreateRequest'
+      responses:
+        '201':
+          description: Пост создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelPost'
+        '200':
+          description: Повтор client_id — тот же пост
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelPost'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden (подписчик пишет пост) | channel_comments_off (комментарии выключены)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden, channel_comments_off]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '409':
+          description: 'channel_epoch_stale — нет ключа текущей эпохи: автор выпускает новую (POST /v1/channels/{id}/epoch) и раздаёт ks'
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channel_epoch_stale]}, ep: {type: integer, minimum: 1, description: 'Текущая channel_ep канала'}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+    get:
+      operationId: getChannelPosts
+      tags: [channels]
+      summary: Посты канала после курсора seq — и новые, и изменённые (C-0073)
+      description: 'По возрастанию seq: создание, правка, удаление, закреп, реакция и новый комментарий меняют seq поста. Новый подписчик начинает
+        с after=0 (вся история); удалённый пост — body: null и deleted_at. Кадр channel_post — подсказка «забери ленту».'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      - name: after
+        in: query
+        description: Курсор (seq); 0 — с начала истории
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: limit
+        in: query
+        description: 1…200
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 200
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelPostsPage'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+  /v1/channels/{id}/posts/{post_id}:
+    patch:
+      operationId: editChannelPost
+      tags: [channels]
+      summary: Правка своего поста или комментария (C-0073)
+      description: 'Только автор поста/комментария; ставит edited_at и новый seq. ep ≠ channel_ep — 409 channel_epoch_stale.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      - name: post_id
+        in: path
+        required: true
+        description: Id поста
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelPostEditRequest'
+      responses:
+        '200':
+          description: OK — пост с новым body и edited_at
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelPost'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden — правит не автор
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found | channel_post_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found, channel_post_not_found]}}}]}
+        '409':
+          description: channel_epoch_stale — нет ключа текущей эпохи
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channel_epoch_stale]}, ep: {type: integer, minimum: 1, description: 'Текущая channel_ep канала'}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+    delete:
+      operationId: deleteChannelPost
+      tags: [channels]
+      summary: Удалить пост или комментарий (C-0073)
+      description: 'Автор, owner/admin; подписчик — только свой комментарий. Тело и вложения стираются, строка остаётся: ответ — пост с body: null и deleted_at.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      - name: post_id
+        in: path
+        required: true
+        description: Id поста
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Удалено — стёртый пост (body null)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelPost'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden — не автор и не owner/admin
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found | channel_post_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found, channel_post_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+  /v1/channels/{id}/posts/{post_id}/reaction:
+    post:
+      operationId: reactChannelPost
+      tags: [channels]
+      summary: Реакция на пост — одна на участника (C-0073)
+      description: 'emoji: null — снять свою. Сервер видит эмодзи и счётчики (reactions.counts), содержимое поста не читает; меняет seq поста.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      - name: post_id
+        in: path
+        required: true
+        description: Id поста
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelReactionRequest'
+      responses:
+        '200':
+          description: OK — пост с обновлёнными reactions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelPost'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found | channel_post_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found, channel_post_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+  /v1/channels/{id}/posts/{post_id}/pin:
+    post:
+      operationId: pinChannelPost
+      tags: [channels]
+      summary: Закрепить или открепить пост (C-0073)
+      description: 'owner/admin, только пост (не комментарий); меняет seq поста.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      - name: post_id
+        in: path
+        required: true
+        description: Id поста
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelPinRequest'
+      responses:
+        '200':
+          description: OK — пост с новым pinned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelPost'
+        '400':
+          description: bad_request (комментарий закрепить нельзя)
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden — не owner/admin
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found | channel_post_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found, channel_post_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+  /v1/channels/{id}/read:
+    post:
+      operationId: readChannel
+      tags: [channels]
+      summary: Прочитал до num (C-0073)
+      description: '204; прочтённое растёт только вверх. views поста — число участников, у которых прочитано ≥ его num. Непрочитанные считает клиент:
+        num последнего поста − прочитанное.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelReadRequest'
+      responses:
+        '204':
+          description: Принято
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+  /v1/channels/{id}/epoch:
+    post:
+      operationId: bumpChannelEpoch
+      tags: [channels]
+      summary: Новая эпоха ключа канала (C-0073)
+      description: 'Устройство автора создало ключ: ep = channel_ep + 1 → 200 и сервер снимает channel_rekey; другой автор успел раньше —
+        409 channel_epoch_stale с его ep: ждать ключ. После 200 — раздать ks (все эпохи) всем оставшимся.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelEpochRequest'
+      responses:
+        '200':
+          description: Эпоха принята
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelEpochResponse'
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden — не автор
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '409':
+          description: channel_epoch_stale — другой автор успел раньше
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channel_epoch_stale]}, ep: {type: integer, minimum: 1, description: 'Текущая channel_ep канала'}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+  /v1/channels/{id}/key-requests:
+    post:
+      operationId: requestChannelKey
+      tags: [channels]
+      summary: Попросить ключ канала (C-0073)
+      description: '204: устройство без нужной эпохи (новое устройство, перенос, пропал ключ). Авторам — кадр channel_key_needed и тихий пуш.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      responses:
+        '204':
+          description: Запрос поставлен
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+    get:
+      operationId: listChannelKeyRequests
+      tags: [channels]
+      summary: Кто ждёт ключ — авторам (C-0073)
+      description: 'Автор проверяет при запуске, по кадру channel_key_needed и по пушу; первый успевший шлёт ks, остальные после DELETE не находят.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelKeyRequests'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden — не автор
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
+    delete:
+      operationId: dropChannelKeyRequests
+      tags: [channels]
+      summary: Ключ разослан — снять запросы (C-0073)
+      description: '204: автор разослал ks этим участникам; запросы снимаются, другие устройства авторов их уже не найдут.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id канала (группы kind channel)
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelKeyRequestsDelete'
+      responses:
+        '204':
+          description: Запросы сняты
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: group_forbidden — не автор
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_forbidden]}}}]}
+        '404':
+          description: group_not_found
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_not_found]}}}]}
+        '503':
+          description: channels_off
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [channels_off]}}}]}
   /v1/stickers:
     get:
       operationId: listStickerPacks
@@ -4305,6 +4870,9 @@ components:
             group_calls:
               type: boolean
               description: 'GROUP_CALLS_ENABLED и настроенный LiveKit — групповые звонки (C-0071, protocol/group-calls.md), только вместе с groups; нет поля — false (кнопки звонка в группе скрыть)'
+            channels:
+              type: boolean
+              description: 'CHANNELS_ENABLED — каналы (C-0073, protocol/channels.md), только вместе с groups; нет поля — false (кнопку «Создать канал» скрыть)'
             e2e_only:
               type: boolean
               description: E2E_ONLY — порог перехода (e2e.md), открытое отклоняется (e2e_required / peer_outdated); нет поля — false
@@ -5031,7 +5599,9 @@ components:
         only:
           type: array
           description: 'Группа (C-0071, ADR-078): адресное тихое сервисное сообщение (ключ кадров звонка svc call_key) — только этим участникам;
-            конверты — ровно их устройствам, без to=self. Только вместе с silent: true, иначе 400 bad_request; чужой member_id — 400'
+            конверты — ровно их устройствам, без to=self. Только вместе с silent: true, иначе 400 bad_request; чужой member_id — 400.
+            Канал (C-0073): так раздаётся ключ канала (svc channel_key, ks — все эпохи), свой member_id — конверты to: self другим своим устройствам;
+            подписчику и не с silent + only — 403 group_forbidden'
           minItems: 1
           maxItems: 50
           uniqueItems: true
@@ -5420,7 +5990,9 @@ components:
           description: Система разрешает показ уведомлений. Нет поля = false → сервер не шлёт ни сообщений, ни обычных пушей звонков
         caps:
           type: array
-          description: 'Возможности сборки (C-0071): group_call — понимает пуш группового звонка (иначе звон не шлётся). Нет поля — не менять; неизвестные значения пропускаются'
+          description: 'Возможности сборки: group_call — понимает пуш группового звонка (C-0071); channels — умеет каналы (C-0073): без него
+            нельзя вступить по ссылке, создать канал или быть добавленным — 409 channel_needs_update, и пушей каналов оно не получит.
+            Нет поля — не менять; неизвестные значения пропускаются'
           maxItems: 16
           items: {type: string, maxLength: 32}
         marketing:
@@ -5668,13 +6240,18 @@ components:
         id: {type: string, format: uuid}
         title: {type: string, maxLength: 64, description: 'Название без управляющих символов, ≤ 64 символа'}
         photo_version: {type: [integer, 'null'], description: Версия фото; null — фото нет}
-        my_role: {type: string, enum: [owner, admin, member]}
+        kind: {type: string, enum: [group, channel], description: 'Канал (C-0073, ADR-080; protocol/channels.md) — группа с kind: channel; нет поля — group'}
+        my_role: {type: string, enum: [owner, admin, member, subscriber], description: 'member — участник группы, subscriber — подписчик канала'}
         my_member_id: {type: string, format: uuid, description: Мой member_id — адрес libsignal в этой группе}
         join_approval: {type: boolean, description: Вступление по ссылке — с одобрением owner/admin}
+        comments: {type: boolean, description: 'Канал: комментарии под постами включены (по умолчанию false); меняют owner/admin — PATCH /v1/groups/{id}; смена — кадр group_changed'}
         disappear_s: {type: integer, enum: [0, 86400, 604800, 2592000], description: 'Таймер исчезающих сообщений, секунды; 0 — выкл. (C-0068, ADR-075)'}
         disappear_by: {type: [string, 'null'], format: uuid, description: 'member_id, кто последним менял disappear_s; null — никто'}
         muted: {type: boolean, description: Мой «без звука» — без пушей}
-        member_count: {type: integer}
+        member_count: {type: integer, description: 'У канала — авторы + подписчики'}
+        subscriber_count: {type: integer, description: 'Канал: подписчики (≤ limits.channel_subscribers = 1000); у группы поля нет'}
+        channel_ep: {type: integer, minimum: 1, description: 'Канал: текущая эпоха ключа, с 1 (channels.md § «Ключ канала (эпохи)») — пост с другой ep → 409 channel_epoch_stale'}
+        channel_rekey: {type: boolean, description: 'Канал: нужна новая эпоха (подписчик вышел или удалён, админа сняли, ссылку отозвали/заменили) — видят только авторы'}
         created_at: {type: integer, format: int64, description: Unix-секунды}
         updated_at: {type: integer, format: int64, description: Unix-секунды}
         invite_url: {type: [string, 'null'], description: 'Активная ссылка группы — только owner/admin; null — нет или я member'}
@@ -5685,7 +6262,7 @@ components:
       required: [member_id, role, contact_id, me, avatar_version, joined_at, devices]
       properties:
         member_id: {type: string, format: uuid}
-        role: {type: string, enum: [owner, admin, member]}
+        role: {type: string, enum: [owner, admin, member, subscriber], description: 'subscriber — подписчик канала (C-0073): читает, комментирует, ставит реакции'}
         contact_id: {type: [string, 'null'], format: uuid, description: Моя строка контакта; null — не мой контакт или это я}
         me: {type: boolean, description: Это я}
         avatar_version: {type: [integer, 'null']}
@@ -5723,6 +6300,7 @@ components:
           description: Ключ идемпотентности отправителя; повтор → 200 и та же группа
           pattern: ^[A-Za-z0-9_-]{1,64}$
         title: {type: string, maxLength: 64, description: Название ≤ 64 символа}
+        kind: {type: string, enum: [group, channel], description: 'C-0073, ADR-080: channel — канал (пишут owner/admin, добавленные member_contact_ids станут subscriber; join_approval по умолчанию false). Нет поля — group'}
         member_contact_ids:
           type: array
           description: Мои строки контактов, которые сразу станут участниками
@@ -5731,10 +6309,11 @@ components:
       additionalProperties: false
     GroupPatchRequest:
       type: object
-      description: 'title, join_approval и disappear_s — owner/admin; muted — свой, любой участник'
+      description: 'title, join_approval и disappear_s — owner/admin; muted — свой, любой участник; comments — канал, owner/admin (C-0073)'
       properties:
         title: {type: string, maxLength: 64}
         join_approval: {type: boolean}
+        comments: {type: boolean, description: 'Канал (C-0073): комментарии под постами; подписчику без них — 403 channel_comments_off'}
         disappear_s: {type: integer, enum: [0, 86400, 604800, 2592000], description: 'Таймер исчезающих, секунды; 0 — выкл. (C-0068)'}
         muted: {type: boolean}
       additionalProperties: false
@@ -5777,14 +6356,14 @@ components:
       type: object
       required: [role]
       properties:
-        role: {type: string, enum: [owner, admin, member], description: 'owner — передача владения, прежний владелец станет admin'}
+        role: {type: string, enum: [owner, admin, member, subscriber], description: 'owner — передача владения, прежний владелец станет admin; admin — автор канала (C-0073)'}
       additionalProperties: false
     GroupMemberRole:
       type: object
       required: [member_id, role]
       properties:
         member_id: {type: string, format: uuid}
-        role: {type: string, enum: [owner, admin, member]}
+        role: {type: string, enum: [owner, admin, member, subscriber]}
       additionalProperties: false
     GroupInvite:
       type: object
@@ -5806,6 +6385,7 @@ components:
       properties:
         group_id: {type: string, format: uuid}
         title: {type: string}
+        kind: {type: string, enum: [group, channel], description: 'Канал (C-0073): по ссылке видно, канал это или группа; нет поля — group'}
         photo_version: {type: [integer, 'null']}
         member_count: {type: integer}
         join_approval: {type: boolean}
@@ -5920,6 +6500,128 @@ components:
       required: [receipts]
       properties:
         receipts: {type: array, items: {$ref: '#/components/schemas/GroupReceipt'}}
+      additionalProperties: false
+    ChannelPost:
+      type: object
+      description: 'Пост или комментарий канала (C-0073, ADR-080; protocol/channels.md § «Посты и комментарии»); комментарий — пост с parent_id'
+      required: [id, client_id, num, seq, author_member_id, parent_id, ep, body, attachment_ids, created_at, edited_at, deleted_at, pinned, comment_count, views, reactions]
+      properties:
+        id: {type: string, format: uuid}
+        client_id: {type: string, description: 'Ключ идемпотентности отправителя; повтор POST → 200 и тот же пост'}
+        num: {type: integer, description: 'Порядковый номер в канале — порядок показа, растёт'}
+        seq: {type: integer, description: 'Номер последнего изменения — курсор ленты GET /v1/channels/{id}/posts?after=; растёт при создании, правке, удалении, закрепе, реакции, новом комментарии'}
+        author_member_id: {type: string, format: uuid, description: member_id автора}
+        parent_id: {type: [string, 'null'], format: uuid, description: 'Пост, к которому комментарий; null — пост'}
+        ep: {type: integer, minimum: 1, description: 'Эпоха ключа, которой зашифрован body'}
+        body: {type: [string, 'null'], description: 'base64(nonce 12 ‖ шифротекст ‖ тег 16), AES-256-GCM ключом эпохи ep, AAD — UTF-8 inly-ch1|<group_id>|<ep>|<client_id>; null — пост удалён'}
+        attachment_ids:
+          type: array
+          description: 'Вложения поста (POST /v1/messages/attachments {group_id, encrypted: true}); ключ файла — в содержимом поста'
+          items: {type: string, format: uuid}
+        created_at: {type: integer, format: int64, description: Unix-секунды}
+        edited_at: {type: [integer, 'null'], format: int64, description: 'Unix-секунды; null — не правили'}
+        deleted_at: {type: [integer, 'null'], format: int64, description: 'Unix-секунды; null — не удалён. Тело и вложения стёрты, строка осталась'}
+        pinned: {type: boolean}
+        comment_count: {type: integer, description: Число комментариев под постом}
+        views: {type: integer, description: 'Число участников, у которых прочитано ≥ num (POST /v1/channels/{id}/read)'}
+        reactions:
+          type: object
+          description: 'Реакции участников: сервер видит эмодзи и счётчики, содержимое поста не читает'
+          required: [counts, mine]
+          properties:
+            counts:
+              type: object
+              description: 'Эмодзи → число участников, поставивших его'
+              additionalProperties: {type: integer}
+            mine: {type: [string, 'null'], description: 'Мой эмодзи; null — не ставил'}
+          additionalProperties: false
+      additionalProperties: false
+    ChannelPostCreateRequest:
+      type: object
+      required: [client_id, ep, body]
+      properties:
+        client_id:
+          type: string
+          description: Ключ идемпотентности отправителя; повтор → 200 и тот же пост
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        ep: {type: integer, minimum: 1, description: 'Эпоха ключа, которой зашифрован body; ≠ channel_ep канала → 409 channel_epoch_stale'}
+        body: {type: string, description: 'base64(nonce 12 ‖ шифротекст ‖ тег 16), AES-256-GCM ключом эпохи ep; открытый текст — как у группы (e2e.md, groups.md): text, attachment, st, lp, n, r'}
+        parent_id: {type: [string, 'null'], format: uuid, description: 'Комментарий: id поста без родителя (ветка одного уровня). Без поля — пост, только owner/admin'}
+        attachment_ids:
+          type: array
+          description: 'Загруженные вложения (POST /v1/messages/attachments с group_id канала); ключ файла — в содержимом поста'
+          items: {type: string, format: uuid}
+      additionalProperties: false
+    ChannelPostEditRequest:
+      type: object
+      required: [ep, body]
+      properties:
+        ep: {type: integer, minimum: 1, description: 'Эпоха ключа, которой зашифрован body; ≠ channel_ep → 409 channel_epoch_stale'}
+        body: {type: string, description: 'Новое содержимое: base64(nonce 12 ‖ шифротекст ‖ тег 16)'}
+      additionalProperties: false
+    ChannelPostsPage:
+      type: object
+      required: [posts, has_more]
+      properties:
+        posts: {type: array, description: 'По возрастанию seq — и новые, и изменённые', items: {$ref: '#/components/schemas/ChannelPost'}}
+        has_more: {type: boolean, description: 'Есть ещё — повторить с after=<seq последнего полученного>'}
+      additionalProperties: false
+    ChannelEpochRequest:
+      type: object
+      required: [ep]
+      properties:
+        ep: {type: integer, minimum: 1, description: 'Новая эпоха: channel_ep + 1'}
+      additionalProperties: false
+    ChannelEpochResponse:
+      type: object
+      required: [ep]
+      properties:
+        ep: {type: integer, minimum: 1, description: 'Принятая эпоха — теперь channel_ep канала, channel_rekey снят'}
+      additionalProperties: false
+    ChannelKeyRequests:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          description: Кто ждёт ключ — по времени запроса
+          items:
+            type: object
+            required: [member_id, created_at]
+            properties:
+              member_id: {type: string, format: uuid}
+              created_at: {type: integer, format: int64, description: Unix-секунды}
+            additionalProperties: false
+      additionalProperties: false
+    ChannelKeyRequestsDelete:
+      type: object
+      required: [member_ids]
+      properties:
+        member_ids:
+          type: array
+          description: Кому автор разослал ks — их запросы снимаются
+          minItems: 1
+          maxItems: 300
+          uniqueItems: true
+          items: {type: string, format: uuid}
+      additionalProperties: false
+    ChannelReadRequest:
+      type: object
+      required: [num]
+      properties:
+        num: {type: integer, minimum: 1, description: 'Прочитал до num (номер поста в канале); растёт только вверх'}
+      additionalProperties: false
+    ChannelReactionRequest:
+      type: object
+      required: [emoji]
+      properties:
+        emoji: {type: [string, 'null'], description: 'Эмодзи реакции; null — снять свою. Одна реакция на участника'}
+      additionalProperties: false
+    ChannelPinRequest:
+      type: object
+      required: [pinned]
+      properties:
+        pinned: {type: boolean, description: 'true — закрепить пост, false — открепить (комментарий закрепить нельзя)'}
       additionalProperties: false
     GroupCall:
       type: object

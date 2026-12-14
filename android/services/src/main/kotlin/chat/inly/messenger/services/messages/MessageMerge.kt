@@ -108,8 +108,12 @@ private fun ChatMessage.withBody(item: MessageFeedItem, original: ChatMessage): 
             attachment = (original.attachment ?: remote).copy(serverId = remote.serverId, available = remote.available),
         )
         // Чужой текст — новый или изменённый; свой приходит с телом только с другого моего устройства (C-0042).
-        item.text != null && item.text != original.text ->
-            copy(text = item.text, mentions = item.mentions, linkPreview = item.linkPreview, sticker = item.sticker ?: original.sticker)
+        item.text != null && item.text != original.text -> copy(
+            text = item.text,
+            mentions = item.mentions,
+            linkPreview = item.linkPreview,
+            sticker = item.sticker ?: original.sticker,
+        )
         else -> this
     }
 }

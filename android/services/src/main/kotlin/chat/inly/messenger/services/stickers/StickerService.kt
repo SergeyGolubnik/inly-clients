@@ -162,6 +162,7 @@ internal class StickerService(
     private fun isBase(pack: StickerPack): Boolean = !File(dir, "${pack.id}/${pack.v}/$MANIFEST").isFile
 
     /** Каталог → zip → распаковка во временную папку → `<pack>/<v>`. */
+    @Suppress("ReturnCount") // отказ на каждую причину: нет в каталоге, нет архива, архив не принят
     private suspend fun download(pack: String): Boolean {
         val info = (backend.catalog() as? BackendResult.Success)?.value?.firstOrNull { it.id == pack }
         if (info == null || info.v <= 0 || info.size > MAX_ZIP) {
@@ -174,7 +175,9 @@ internal class StickerService(
         temp.deleteRecursively()
         val ok = runCatching { unzip(zip, temp) }.getOrDefault(false) &&
             runCatching { manifest(File(temp, MANIFEST).readBytes()) }.getOrNull()
-                ?.let { it.id == pack && it.v == info.v && it.stickers.all { s -> File(temp, "${s.id}.webp").isFile } } == true
+                ?.let {
+                    it.id == pack && it.v == info.v && it.stickers.all { s -> File(temp, "${s.id}.webp").isFile }
+                } == true
         if (!ok) {
             temp.deleteRecursively()
             AppLog.note("стикеры: архив набора не принят")
@@ -185,6 +188,7 @@ internal class StickerService(
     }
 
     /** Распаковка: только `manifest.json` и `<id>.webp` в корне, всего не больше [MAX_UNZIPPED]. */
+    @Suppress("LoopWithTooManyJumpStatements") // конец архива, чужие файлы и превышение размера — свой выход
     private fun unzip(bytes: ByteArray, into: File): Boolean {
         into.mkdirs()
         var total = 0L

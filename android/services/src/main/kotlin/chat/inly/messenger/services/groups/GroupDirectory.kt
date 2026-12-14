@@ -147,6 +147,21 @@ internal class GroupDirectory(
             }
         }
 
+    /** Новый канал (C-0073): добавленные контакты — подписчики. */
+    suspend fun createChannel(title: String, contactIds: List<String>): GroupResult<String> =
+        when (val reply = backend.createChannel(newId(), title, contactIds)) {
+            is BackendResult.Failure -> fail(reply.error)
+            is BackendResult.Success -> {
+                val id = reply.value.id.lowercase()
+                refresh(id)
+                GroupResult.Done(id)
+            }
+        }
+
+    /** Переключатель комментариев канала (C-0073). */
+    suspend fun setComments(groupId: String, on: Boolean): GroupResult<Unit> =
+        after(groupId, backend.setComments(groupId, on))
+
     override suspend fun rename(groupId: String, title: String): GroupResult<Unit> =
         after(groupId, backend.update(groupId, title = title))
 
@@ -207,7 +222,7 @@ internal class GroupDirectory(
         when (val reply = backend.preview(code)) {
             is BackendResult.Failure -> fail(reply.error)
             is BackendResult.Success -> with(reply.value) {
-                GroupResult.Done(GroupInvitePreview(groupId.lowercase(), title, memberCount, joinApproval, member))
+                GroupResult.Done(toPreview())
             }
         }
 

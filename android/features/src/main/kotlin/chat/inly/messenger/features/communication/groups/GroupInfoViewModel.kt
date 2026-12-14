@@ -320,6 +320,8 @@ public class GroupInfoViewModel(
         return GroupInfoUiState(
             title = entry.group.title,
             memberCount = entry.group.memberCount,
+            isChannel = entry.group.isChannel,
+            subscriberCount = entry.group.subscriberCount,
             isMuted = entry.group.muted,
             isOwner = myRole == GroupRole.OWNER,
             canManage = myRole.canManage,
@@ -353,7 +355,11 @@ public class GroupInfoViewModel(
         return GroupInfoUiState.Member(
             memberId = member.memberId,
             title = memberTitle(member, label),
-            subtitle = member.role.caption(),
+            subtitle = if (member.role == GroupRole.SUBSCRIBER) {
+                UiText.Res(R.string.channels_subscriber_role)
+            } else {
+                member.role.caption()
+            },
             initials = initialsOf(label),
             isMe = member.me,
             canRemove = canRemove(member, myRole),
@@ -375,8 +381,8 @@ public class GroupInfoViewModel(
         if (member.me) return false
         return when (myRole) {
             GroupRole.OWNER -> true
-            GroupRole.ADMIN -> member.role == GroupRole.MEMBER
-            GroupRole.MEMBER -> false
+            GroupRole.ADMIN -> member.role == GroupRole.MEMBER || member.role == GroupRole.SUBSCRIBER
+            GroupRole.MEMBER, GroupRole.SUBSCRIBER -> false
         }
     }
 

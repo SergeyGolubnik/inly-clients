@@ -258,6 +258,21 @@ public enum class BackendErrorCode(public val raw: String) {
 
     /** Ссылка группы неверна или отозвана. */
     GROUP_INVITE_INVALID("group_invite_invalid"),
+
+    /** Каналы выключены на сервере (C-0073). */
+    CHANNELS_OFF("channels_off"),
+
+    /** Эпоха ключа канала сменилась — нужен ключ новой эпохи. */
+    CHANNEL_EPOCH_STALE("channel_epoch_stale"),
+
+    /** Комментарии в канале выключены. */
+    CHANNEL_COMMENTS_OFF("channel_comments_off"),
+
+    /** У кого-то нет сборки с каналами (`caps` ∌ channels). */
+    CHANNEL_NEEDS_UPDATE("channel_needs_update"),
+
+    /** Поста канала нет. */
+    CHANNEL_POST_NOT_FOUND("channel_post_not_found"),
     ;
 
     /** Разбор кода из ответа сервера. */

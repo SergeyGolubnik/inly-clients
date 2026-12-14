@@ -12,6 +12,7 @@
 package chat.inly.messenger.services.groups
 
 import chat.inly.messenger.services.backend.AuthorizedGateway
+import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
@@ -21,8 +22,16 @@ import chat.inly.messenger.services.communication.call
 /** Группы на сервере. */
 @Suppress("TooManyFunctions") // по функции на маршрут protocol/groups.md
 internal interface GroupsBackend {
-    /** `GET /v1/groups`. */
+    /** `GET /v1/groups?kinds=group,channel` — группы и каналы (C-0073). */
     suspend fun list(): BackendResult<List<GroupDto>>
+
+    /** `POST /v1/groups {kind: "channel"}` — канал (C-0073); добавленные контакты — подписчики. */
+    suspend fun createChannel(clientId: String, title: String, contactIds: List<String>): BackendResult<GroupDto> =
+        BackendResult.Failure(BackendError.Network)
+
+    /** `PATCH /v1/groups/{id} {comments}` — переключатель комментариев канала (C-0073). */
+    suspend fun setComments(id: String, on: Boolean): BackendResult<GroupDto> =
+        BackendResult.Failure(BackendError.Network)
 
     /** `GET /v1/groups/{id}` — группа и участники. */
     suspend fun get(id: String): BackendResult<GroupViewDto>
@@ -88,7 +97,21 @@ internal interface GroupsBackend {
 @Suppress("TooManyFunctions")
 internal class HttpGroupsBackend(private val gateway: AuthorizedGateway) : GroupsBackend {
     override suspend fun list(): BackendResult<List<GroupDto>> =
-        gateway.call(GET, GROUPS, null, GroupListDto.serializer()).map { it.groups }
+        gateway.call(GET, "$GROUPS?kinds=group,channel", null, GroupListDto.serializer()).map { it.groups }
+
+    override suspend fun createChannel(
+        clientId: String,
+        title: String,
+        contactIds: List<String>,
+    ): BackendResult<GroupDto> {
+        val body = encode(GroupCreateDto.serializer(), GroupCreateDto(clientId, title, contactIds, kind = "channel"))
+        return gateway.call(POST, GROUPS, body, GroupResponseDto.serializer()).map { it.group }
+    }
+
+    override suspend fun setComments(id: String, on: Boolean): BackendResult<GroupDto> {
+        val body = encode(GroupPatchDto.serializer(), GroupPatchDto(comments = on))
+        return gateway.call(PATCH, "$GROUPS/$id", body, GroupResponseDto.serializer()).map { it.group }
+    }
 
     override suspend fun get(id: String): BackendResult<GroupViewDto> =
         gateway.call(GET, "$GROUPS/$id", null, GroupViewDto.serializer())

@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.groups
 
 import chat.inly.messenger.models.groups.Group
+import chat.inly.messenger.models.groups.GroupKind
 import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.services.backend.BackendError
@@ -51,6 +52,15 @@ public enum class GroupFailure {
     /** Группы выключены на сервере. */
     UNAVAILABLE,
 
+    /** Канал: у меня или у кого-то из добавляемых старая сборка без каналов (C-0073). */
+    NEEDS_UPDATE,
+
+    /** Канал: нет ключа текущей эпохи — ждём его от автора. */
+    NO_KEY,
+
+    /** Канал: комментарии выключены. */
+    COMMENTS_OFF,
+
     /** Иное. */
     OTHER,
     ;
@@ -66,7 +76,8 @@ public enum class GroupFailure {
                 BackendErrorCode.GROUP_FULL -> FULL
                 BackendErrorCode.OWNER_MUST_TRANSFER -> OWNER_MUST_TRANSFER
                 BackendErrorCode.GROUP_INVITE_INVALID -> INVITE_INVALID
-                BackendErrorCode.GROUPS_OFF -> UNAVAILABLE
+                BackendErrorCode.GROUPS_OFF, BackendErrorCode.CHANNELS_OFF -> UNAVAILABLE
+                BackendErrorCode.CHANNEL_NEEDS_UPDATE -> NEEDS_UPDATE
                 else -> OTHER
             }
         }
@@ -98,6 +109,7 @@ public sealed interface GroupResult<out T> {
  * @property memberCount участников.
  * @property joinApproval вступление — с одобрением.
  * @property member я уже в группе.
+ * @property kind вид: группа или канал (C-0073).
  */
 public data class GroupInvitePreview(
     val groupId: String,
@@ -105,6 +117,7 @@ public data class GroupInvitePreview(
     val memberCount: Int,
     val joinApproval: Boolean,
     val member: Boolean,
+    val kind: GroupKind = GroupKind.GROUP,
 )
 
 /** Итог вступления по ссылке. */

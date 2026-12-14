@@ -101,7 +101,18 @@ final class GroupsService {
 
     /// Создать группу с моими контактами. → id группы.
     func create(title: String, contactIDs: [String]) async throws -> String {
-        let o = try await backend.call("POST", "v1/groups", ["client_id": newID(), "title": title, "member_contact_ids": contactIDs])
+        try await create(title: title, contactIDs: contactIDs, kind: .group)
+    }
+
+    /// Создать канал с моими контактами. → id канала.
+    func createChannel(title: String, contactIDs: [String]) async throws -> String {
+        try await create(title: title, contactIDs: contactIDs, kind: .channel)
+    }
+
+    private func create(title: String, contactIDs: [String], kind: GroupKind) async throws -> String {
+        var body: [String: Any] = ["client_id": newID(), "title": title, "member_contact_ids": contactIDs]
+        if kind == .channel { body["kind"] = kind.rawValue }
+        let o = try await backend.call("POST", "v1/groups", body)
         guard let id = ChatGroup(json: o["group"])?.id else { throw GroupFailure.other }
         try? await refresh(id)
         return id
@@ -115,6 +126,9 @@ final class GroupsService {
 
     /// Таймер исчезающих сообщений (C-0068; владелец и админ): `0`, 86400, 604800, 2592000 секунд.
     func setDisappear(_ groupID: String, seconds: Int) async throws { try await patch(groupID, ["disappear_s": seconds]) }
+
+    /// Комментарии под постами канала (владелец и админ).
+    func setComments(_ groupID: String, _ on: Bool) async throws { try await patch(groupID, ["comments": on]) }
 
     /// «Без звука» для меня.
     func setMuted(_ groupID: String, _ muted: Bool) async throws { try await patch(groupID, ["muted": muted]) }
@@ -177,7 +191,9 @@ final class GroupsService {
         let o = try await backend.call("GET", "v1/groups/join/\(code)", nil)
         return GroupInvitePreview(groupID: (o["group_id"] as? String ?? "").lowercased(), title: o["title"] as? String ?? "",
                                   memberCount: (o["member_count"] as? NSNumber)?.intValue ?? 0,
-                                  joinApproval: o["join_approval"] as? Bool ?? true, member: o["member"] as? Bool ?? false)
+                                  joinApproval: o["join_approval"] as? Bool ?? true, member: o["member"] as? Bool ?? false,
+                                  kind: GroupKind(wire: o["kind"] as? String),
+                                  subscriberCount: (o["subscriber_count"] as? NSNumber)?.intValue)
     }
 
     /// Вступить по коду ссылки.

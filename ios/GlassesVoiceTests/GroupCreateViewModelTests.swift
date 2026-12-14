@@ -135,6 +135,161 @@ final class GroupCreateViewModelTests: XCTestCase {
         XCTAssertEqual(opened, FakeGroupsServer.groupID)
         XCTAssertFalse(server.calls.contains("POST v1/groups/join/7K2M9QXA"))
     }
+
+    /// Ссылка на канал с `subscriber_count`: точное число подписчиков, не общий `member_count`.
+    func testChannelJoinUsesSubscriberCount() async {
+        server.previewKind = "channel"
+        server.previewMemberCount = 9
+        server.previewSubscriberCount = 5
+        let join = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await join.load()
+        XCTAssertEqual(join.membersText, ChannelViewModel.formatSubscribers(5))
+        XCTAssertNotEqual(join.membersText, ChannelViewModel.formatSubscribers(9))
+        XCTAssertNotEqual(join.membersText, L10n.Groups.memberCount(9))
+    }
+
+    /// Ссылка на канал без `subscriber_count`: общий `member_count` (авторы + подписчики) не показываем.
+    func testChannelJoinWithoutSubscriberCountHasNoCount() async {
+        server.previewKind = "channel"
+        server.previewMemberCount = 9
+        server.previewSubscriberCount = nil
+        let join = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await join.load()
+        XCTAssertTrue(join.isChannel)
+        XCTAssertNil(join.membersText, "member_count канала — авторы и подписчики, не выдаём его за подписчиков")
+    }
+
+    /// Разбор превью ссылки реальным сервисом: `kind: channel` — канал.
+    func testInvitePreviewParsesChannelKind() async throws {
+        server.previewKind = "channel"
+        let preview = try await groups.invitePreview(code: "7K2M9QXA")
+        XCTAssertEqual(preview.kind, .channel)
+        XCTAssertEqual(preview.title, "Семья")
+        XCTAssertEqual(preview.memberCount, 3)
+    }
+
+    /// Старый сервер без `kind` (и неизвестный вид) — группа, поведение не ломается.
+    func testInvitePreviewDefaultsToGroupWithoutKind() async throws {
+        let preview = try await groups.invitePreview(code: "7K2M9QXA")
+        XCTAssertEqual(preview.kind, .group)
+        XCTAssertNil(preview.subscriberCount)
+        server.previewKind = "future"
+        let unknown = try await groups.invitePreview(code: "7K2M9QXA")
+        XCTAssertEqual(unknown.kind, .group)
+    }
+
+    /// Канал: `subscriber_count` разбирается отдельно; без поля — nil, а не сумма из `member_count`.
+    func testInvitePreviewParsesOptionalSubscriberCount() async throws {
+        server.previewKind = "channel"
+        server.previewMemberCount = 9
+        server.previewSubscriberCount = 5
+        let preview = try await groups.invitePreview(code: "7K2M9QXA")
+        XCTAssertEqual(preview.subscriberCount, 5)
+        XCTAssertEqual(preview.memberCount, 9)
+
+        server.previewSubscriberCount = nil
+        let absent = try await groups.invitePreview(code: "7K2M9QXA")
+        XCTAssertNil(absent.subscriberCount)
+        XCTAssertEqual(absent.memberCount, 9)
+    }
+
+    /// Канал по ссылке: заголовок и кнопки канала, число — подписчиками.
+    func testChannelJoinUsesChannelWords() async {
+        server.previewKind = "channel"
+        server.previewSubscriberCount = 3
+        server.previewMemberCount = 7
+        let join = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await join.load()
+        XCTAssertTrue(join.isChannel)
+        XCTAssertEqual(join.sheetTitle, L10n.Channels.joinTitle)
+        XCTAssertEqual(join.actionTitle, L10n.Channels.joinJoin)
+        XCTAssertEqual(join.membersText, ChannelViewModel.formatSubscribers(3))
+    }
+
+    /// Уже подписан на канал — кнопка «Открыть канал».
+    func testChannelMemberOpensChannel() async {
+        server.previewKind = "channel"
+        server.member = true
+        let join = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await join.load()
+        XCTAssertTrue(join.isChannel)
+        XCTAssertTrue(join.isMember)
+        XCTAssertEqual(join.actionTitle, L10n.Channels.joinOpen)
+    }
+
+    /// Группа по ссылке: прежние слова и поведение.
+    func testGroupJoinKeepsGroupWords() async {
+        server.previewMemberCount = 3
+        server.previewSubscriberCount = 99
+        let join = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await join.load()
+        XCTAssertFalse(join.isChannel)
+        XCTAssertEqual(join.sheetTitle, L10n.Groups.joinTitle)
+        XCTAssertEqual(join.actionTitle, L10n.Groups.joinJoin)
+        XCTAssertEqual(join.membersText, L10n.Groups.memberCount(3))
+    }
+
+    /// Уже в группе — по-прежнему «Открыть чат».
+    func testGroupMemberStillOpensChat() async {
+        server.member = true
+        let join = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await join.load()
+        XCTAssertFalse(join.isChannel)
+        XCTAssertEqual(join.actionTitle, L10n.Groups.joinOpen)
+    }
+
+    /// Склонение подписчиков на существующих формах `channels.subscriber.*`.
+    func testChannelJoinPluralizesSubscribers() async {
+        server.previewKind = "channel"
+        for count in [1, 2, 3, 5, 11, 21, 22, 25] {
+            server.previewSubscriberCount = count
+            server.previewMemberCount = count + 2
+            let join = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+            await join.load()
+            XCTAssertEqual(join.membersText, ChannelViewModel.formatSubscribers(count), "count \(count)")
+        }
+        XCTAssertEqual(String(format: Localizer.string("channels.subscriber.one", language: "ru"), 1), "1 подписчик")
+        XCTAssertEqual(String(format: Localizer.string("channels.subscriber.few", language: "ru"), 2), "2 подписчика")
+        XCTAssertEqual(String(format: Localizer.string("channels.subscriber.many", language: "ru"), 5), "5 подписчиков")
+    }
+
+    /// Канал: после заявки и отказа заголовок канала и канальные подписи сохраняются.
+    func testChannelTitleSurvivesPendingAndFailed() async {
+        server.previewKind = "channel"
+        let pending = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await pending.load()
+        XCTAssertEqual(pending.title, "Семья")
+        await pending.join()
+        XCTAssertEqual(pending.stage, .pending)
+        XCTAssertEqual(pending.title, "Семья")
+        XCTAssertTrue(pending.isChannel)
+        XCTAssertEqual(pending.sheetTitle, L10n.Channels.joinTitle)
+
+        let failed = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await failed.load()
+        server.failure = .network
+        await failed.join()
+        if case .failed = failed.stage {} else { XCTFail("ожидался отказ вступления") }
+        XCTAssertEqual(failed.title, "Семья")
+        XCTAssertTrue(failed.isChannel)
+        XCTAssertEqual(failed.sheetTitle, L10n.Channels.joinTitle)
+    }
+
+    /// Заголовок в шапке: пустое название канала даёт канальную подпись, группы — прежнюю.
+    func testEmptyTitleFallbackKeepsChannelWords() async {
+        server.previewKind = "channel"
+        server.previewTitle = ""
+        let channel = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await channel.load()
+        XCTAssertEqual(channel.title, L10n.Channels.joinTitle)
+        XCTAssertEqual(channel.sheetTitle, L10n.Channels.joinTitle)
+
+        server.previewKind = nil
+        let group = GroupJoinViewModel(code: "7K2M9QXA", groups: groups) { _ in }
+        await group.load()
+        XCTAssertEqual(group.title, L10n.Groups.joinTitle)
+        XCTAssertEqual(group.sheetTitle, L10n.Groups.joinTitle)
+    }
 }
 
 /// Фейк сервера групп: одна группа для списка и словари протокола на остальные маршруты.
@@ -158,6 +313,14 @@ final class FakeGroupsServer: GroupsBackend {
     var joinApproval = true
     /// Я уже участник группы из ссылки.
     var member = false
+    /// `kind` в превью ссылки (`nil` — сервер старой сборки, поля нет).
+    var previewKind: String?
+    /// Название в превью ссылки.
+    var previewTitle = "Семья"
+    /// `member_count` в превью ссылки.
+    var previewMemberCount = 3
+    /// `subscriber_count` в превью ссылки (`nil` — поля нет).
+    var previewSubscriberCount: Int?
 
     /// id моих групп.
     func list() async throws -> [String] { entry.map { [$0.group.id] } ?? [] }
@@ -181,8 +344,11 @@ final class FakeGroupsServer: GroupsBackend {
         if path.hasPrefix("v1/groups/join/") {
             if let previewFailure, method == "GET" { throw previewFailure }
             if method == "GET" {
-                return ["group_id": Self.groupID, "title": "Семья", "member_count": 3, "join_approval": joinApproval,
-                        "member": member]
+                var preview: [String: Any] = ["group_id": Self.groupID, "title": previewTitle, "member_count": previewMemberCount,
+                                              "join_approval": joinApproval, "member": member]
+                if let previewKind { preview["kind"] = previewKind }
+                if let previewSubscriberCount { preview["subscriber_count"] = previewSubscriberCount }
+                return preview
             }
             return joinApproval ? ["group_id": Self.groupID]
                 : ["group": ["id": Self.groupID, "my_member_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "title": "Семья"]]

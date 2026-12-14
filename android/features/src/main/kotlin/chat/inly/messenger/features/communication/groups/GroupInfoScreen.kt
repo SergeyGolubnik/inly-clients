@@ -14,6 +14,7 @@
 
 package chat.inly.messenger.features.communication.groups
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,12 +97,13 @@ private fun GroupInfoContent(
     modifier: Modifier = Modifier,
 ) {
     InlySheetScaffold(
-        title = stringResource(R.string.groups_info_title),
+        title = stringResource(if (state.isChannel) R.string.channels_info_title else R.string.groups_info_title),
         closeTitle = stringResource(R.string.groups_action_back),
         onClose = onBack,
         modifier = modifier,
     ) {
         GroupHeader(state = state)
+        if (state.isChannel) InlyHintText(text = stringResource(R.string.channels_key_note))
         state.error?.let { error -> InlyStatusText(text = error.resolve(), kind = InlyStatusKind.WARNING) }
         InlySwitchRow(
             title = stringResource(R.string.groups_info_mute),
@@ -111,7 +113,7 @@ private fun GroupInfoContent(
         if (state.canManage) ManageActions(state = state, viewModel = viewModel)
         if (state.requests.isNotEmpty()) RequestsSection(requests = state.requests, onDecide = viewModel::onDecide)
         if (state.reports.isNotEmpty()) ReportsSection(reports = state.reports, onResolve = viewModel::onResolve)
-        MembersSection(members = state.members, viewModel = viewModel)
+        MembersSection(members = state.members, isChannel = state.isChannel, viewModel = viewModel)
         GroupFooter(state = state, viewModel = viewModel)
     }
     GroupInfoDialogs(state = state, viewModel = viewModel)
@@ -142,12 +144,14 @@ private fun ManageActions(state: GroupInfoUiState, viewModel: GroupInfoViewModel
         onClick = viewModel::onRename,
     )
     InlyFormLinkRow(
-        title = stringResource(R.string.groups_action_addMembers),
+        title = stringResource(
+            if (state.isChannel) R.string.channels_action_addSubscribers else R.string.groups_action_addMembers,
+        ),
         icon = InlyIcon.ADD_CONTACT,
         onClick = viewModel::onAddMembersOpen,
     )
     InlyFormLinkRow(
-        title = stringResource(R.string.groups_action_invite),
+        title = stringResource(if (state.isChannel) R.string.channels_action_invite else R.string.groups_action_invite),
         icon = InlyIcon.LINK,
         onClick = viewModel::onInvite,
     )
@@ -163,11 +167,13 @@ private fun ManageActions(state: GroupInfoUiState, viewModel: GroupInfoViewModel
         checked = state.joinApproval,
         onCheckedChange = viewModel::onToggleJoinApproval,
     )
-    InlyFormLinkRow(
-        title = disappearTitle(state.disappearS),
-        icon = InlyIcon.RETENTION,
-        onClick = viewModel::onDisappearOpen,
-    )
+    if (!state.isChannel) {
+        InlyFormLinkRow(
+            title = disappearTitle(state.disappearS),
+            icon = InlyIcon.RETENTION,
+            onClick = viewModel::onDisappearOpen,
+        )
+    }
 }
 
 /** Подпись строки: «Исчезающие сообщения · 7 дней» — текущий срок группы (C-0068). */
@@ -214,10 +220,19 @@ private fun ReportsSection(reports: ImmutableList<GroupInfoUiState.Report>, onRe
 
 /** Участники: имя, подпись роли и меню действий, которые мне разрешены. */
 @Composable
-private fun MembersSection(members: ImmutableList<GroupInfoUiState.Member>, viewModel: GroupInfoViewModel) {
+private fun MembersSection(
+    members: ImmutableList<GroupInfoUiState.Member>,
+    isChannel: Boolean,
+    viewModel: GroupInfoViewModel,
+) {
     // Участник, у которого открыто меню действий.
     var menuFor by remember { mutableStateOf<String?>(null) }
-    InlyText(text = stringResource(R.string.groups_info_members), style = InlyTheme.typography.headline)
+    InlyText(
+        text = stringResource(
+            if (isChannel) R.string.channels_subscribers_title else R.string.groups_info_members,
+        ),
+        style = InlyTheme.typography.headline,
+    )
     InlyCard {
         members.forEach { member ->
             // Нажатие на строку открывает меню, если надо мной участником есть действия.
@@ -274,13 +289,17 @@ private fun memberMenu(
 @Composable
 private fun GroupFooter(state: GroupInfoUiState, viewModel: GroupInfoViewModel) {
     InlyDestructiveFormRow(
-        title = stringResource(R.string.groups_action_leave),
+        title = stringResource(
+            if (state.isChannel) R.string.channels_unsubscribe else R.string.groups_action_leave,
+        ),
         icon = InlyIcon.REMOVE_ITEM,
         onClick = viewModel::onLeaveClick,
     )
     if (state.isOwner) {
         InlyDestructiveFormRow(
-            title = stringResource(R.string.groups_action_delete),
+            title = stringResource(
+                if (state.isChannel) R.string.channels_delete_channel else R.string.groups_action_delete,
+            ),
             icon = InlyIcon.DELETE,
             onClick = viewModel::onDeleteClick,
         )
@@ -311,7 +330,7 @@ private fun GroupInfoDialogs(state: GroupInfoUiState, viewModel: GroupInfoViewMo
         )
     }
     state.confirm?.let { question ->
-        ConfirmDialog(question = question, onAnswered = viewModel::onConfirmAnswered)
+        ConfirmDialog(question = question, isChannel = state.isChannel, onAnswered = viewModel::onConfirmAnswered)
     }
 }
 
@@ -354,40 +373,65 @@ private fun AddMembersDialog(
     }
 }
 
+/** Надписи вопроса об опасном действии: заголовок, пояснение и кнопка согласия. */
+private data class ConfirmCopy(
+    @StringRes val title: Int,
+    @StringRes val message: Int,
+    @StringRes val confirmTitle: Int,
+)
+
+/** Надписи вопроса [question] для группы или канала [isChannel]. */
+private fun confirmCopy(question: GroupInfoUiState.Confirm, isChannel: Boolean): ConfirmCopy = when (question) {
+    GroupInfoUiState.Confirm.LEAVE -> if (isChannel) {
+        ConfirmCopy(R.string.channels_unsubscribe, R.string.channels_unsubscribe_confirm, R.string.channels_unsubscribe)
+    } else {
+        ConfirmCopy(
+            R.string.groups_confirm_leaveTitle,
+            R.string.groups_confirm_leaveMessage,
+            R.string.groups_action_leave,
+        )
+    }
+
+    GroupInfoUiState.Confirm.DELETE -> if (isChannel) {
+        ConfirmCopy(
+            R.string.channels_delete_channel,
+            R.string.channels_delete_channel_confirm,
+            R.string.common_action_delete,
+        )
+    } else {
+        ConfirmCopy(
+            R.string.groups_confirm_deleteTitle,
+            R.string.groups_confirm_deleteMessage,
+            R.string.common_action_delete,
+        )
+    }
+
+    GroupInfoUiState.Confirm.TRANSFER -> ConfirmCopy(
+        R.string.groups_confirm_transferTitle,
+        R.string.groups_confirm_transferMessage,
+        R.string.groups_role_transfer,
+    )
+
+    GroupInfoUiState.Confirm.REMOVE -> ConfirmCopy(
+        R.string.groups_confirm_removeTitle,
+        R.string.groups_confirm_removeMessage,
+        R.string.groups_member_remove,
+    )
+}
+
 /** Вопрос об опасном действии [question]: «Да» выполняет его, «Отмена» ничего не меняет. */
 @Composable
-private fun ConfirmDialog(question: GroupInfoUiState.Confirm, onAnswered: (Boolean) -> Unit) {
-    // Заголовок, пояснение и подпись кнопки зависят от действия.
-    val title = stringResource(
-        when (question) {
-            GroupInfoUiState.Confirm.LEAVE -> R.string.groups_confirm_leaveTitle
-            GroupInfoUiState.Confirm.DELETE -> R.string.groups_confirm_deleteTitle
-            GroupInfoUiState.Confirm.TRANSFER -> R.string.groups_confirm_transferTitle
-            GroupInfoUiState.Confirm.REMOVE -> R.string.groups_confirm_removeTitle
-        },
-    )
-    // Пояснение под заголовком.
-    val message = stringResource(
-        when (question) {
-            GroupInfoUiState.Confirm.LEAVE -> R.string.groups_confirm_leaveMessage
-            GroupInfoUiState.Confirm.DELETE -> R.string.groups_confirm_deleteMessage
-            GroupInfoUiState.Confirm.TRANSFER -> R.string.groups_confirm_transferMessage
-            GroupInfoUiState.Confirm.REMOVE -> R.string.groups_confirm_removeMessage
-        },
-    )
-    // Подпись кнопки согласия: у передачи владения — своё действие.
-    val confirmTitle = stringResource(
-        when (question) {
-            GroupInfoUiState.Confirm.TRANSFER -> R.string.groups_role_transfer
-            GroupInfoUiState.Confirm.REMOVE -> R.string.groups_member_remove
-            GroupInfoUiState.Confirm.LEAVE -> R.string.groups_action_leave
-            else -> R.string.common_action_delete
-        },
-    )
+private fun ConfirmDialog(
+    question: GroupInfoUiState.Confirm,
+    isChannel: Boolean,
+    onAnswered: (Boolean) -> Unit,
+) {
+    // Надписи зависят от действия и вида (канал или группа).
+    val copy = confirmCopy(question = question, isChannel = isChannel)
     InlyConfirmDialog(
-        title = title,
-        message = message,
-        confirmTitle = confirmTitle,
+        title = stringResource(copy.title),
+        message = stringResource(copy.message),
+        confirmTitle = stringResource(copy.confirmTitle),
         dismissTitle = stringResource(R.string.common_action_cancel),
         onConfirm = { onAnswered(true) },
         onDismiss = { onAnswered(false) },

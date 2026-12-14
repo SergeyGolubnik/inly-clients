@@ -130,6 +130,8 @@ struct ContactRowModel: Identifiable, Equatable {
             subtitle = L10n.Chat.previewDraft(ChatMessageRow.snippet(draft))
         } else if let lastMessage, let preview = Self.lastMessageText(lastMessage) {
             subtitle = preview
+        } else if group.isChannel {
+            subtitle = L10n.Channels.listSubtitle(ChannelViewModel.formatSubscribers(group.subscriberCount))
         } else {
             subtitle = L10n.Groups.memberCount(group.memberCount)
         }

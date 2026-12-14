@@ -24,7 +24,7 @@ struct GroupCreateSheet: View {
 
     /// Заголовок, шаг и нижняя панель с главной кнопкой.
     var body: some View {
-        InlySheetScaffold(title: L10n.Groups.createTitle, spacing: InlySpacing.l,
+        InlySheetScaffold(title: viewModel.isChannel ? L10n.Channels.createTitle : L10n.Groups.createTitle, spacing: InlySpacing.l,
                           closeTitle: L10n.Common.actionCancel, onClose: { dismiss() }) {
             content
         } bottomBar: {
@@ -66,8 +66,18 @@ struct GroupCreateSheet: View {
 
     /// Шаг 2: название группы.
     private var nameStep: some View {
-        InlyTextField(title: L10n.Groups.createName, text: $viewModel.title, prompt: L10n.Groups.createName,
-                      footnote: L10n.Groups.createNameHint)
+        let name = viewModel.isChannel ? L10n.Channels.createName : L10n.Groups.createName
+        return VStack(alignment: .leading, spacing: InlySpacing.m) {
+            if viewModel.canCreateChannel {
+                Toggle(L10n.Channels.kind, isOn: $viewModel.isChannel)
+                    .inlyFont(.body)
+                    .tint(InlyColor.accent)
+                    .inlyCard()
+                    .disabled(viewModel.isBusy)
+            }
+            InlyTextField(title: name, text: $viewModel.title, prompt: name, footnote: L10n.Groups.createNameHint)
+                .disabled(viewModel.isBusy)
+        }
     }
 
     /// Строка контакта с галочкой: вся строка — кнопка выбора.
@@ -109,6 +119,7 @@ struct GroupCreateSheet: View {
                     .accessibilityIdentifier(AccessibilityID.groupCreatePrimary)
                 Button(L10n.Groups.actionBack) { viewModel.back() }
                     .buttonStyle(.inlySecondary(fullWidth: true))
+                    .disabled(viewModel.isBusy)
             }
         }
         .padding(.horizontal, InlySpacing.screenPadding)

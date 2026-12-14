@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * @property core общая основа сообщений.
  * @property uploader загрузка файлов вложений.
  */
+@Suppress("TooManyFunctions") // по функции на намерение MessageSender: текст, файл, повтор, таймер, стикер, опрос
 internal class MessageSenderImpl(
     private val core: MessagesCore,
     private val uploader: AttachmentUploader,
@@ -177,7 +178,8 @@ internal class MessageSenderImpl(
         deliverAt: Long?,
     ): MessageFailure? {
         if (!sticker.isValid) return null
-        val message = outgoing(contactId, sticker.emoji, null, replyTo, forwarded).copy(sticker = sticker, deliverAt = deliverAt)
+        val message = outgoing(contactId, sticker.emoji, null, replyTo, forwarded)
+            .copy(sticker = sticker, deliverAt = deliverAt)
         core.parts.store.insert(message)
         return deliver(message.id, contactId)
     }

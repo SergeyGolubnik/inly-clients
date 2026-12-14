@@ -80,6 +80,8 @@ internal object DeviceChannelParser {
             "group_call_ended" ->
                 frame.string("call_id")?.lowercase()?.let { DeviceChannelEvent.GroupCallEnded(groupId, it) }
             "typing" -> DeviceChannelEvent.Typing(GroupChat.key(groupId), frame.bool("on") ?: false)
+            "channel_post" -> DeviceChannelEvent.ChannelPost(groupId)
+            "channel_key_needed" -> DeviceChannelEvent.ChannelKeyNeeded(groupId)
             else -> null
         }
     }

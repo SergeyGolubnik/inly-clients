@@ -151,9 +151,11 @@ final class TransferService {
         var refs: [FileRef] = []
         var labels: [String: String] = [:]
         var profile = ""
+        var channelKeys: [String: [Int: String]] = [:]
         let files = messages.files
-        let chats = HistoryReader.read(plain, files: files, refs: &refs, labels: &labels, profile: &profile)
+        let chats = HistoryReader.read(plain, files: files, refs: &refs, labels: &labels, profile: &profile, channelKeys: &channelKeys)
         messages.importHistory(chats)
+        if !channelKeys.isEmpty { names.applyChannelKeys(channelKeys) }
         if !labels.isEmpty { names.apply(labels) }
         if !profile.isEmpty { names.applyProfile(profile) }
         messages.flush()
@@ -174,7 +176,8 @@ final class TransferService {
         guard let id = created.object["transfer_id"] as? String else { throw TransferFailure.failed }
         let sent = await HistoryUploader.sendTransfer(chats: messages.archive.chats, files: messages.files, deviceID: ownID,
                                                       agreementKey: parsed.agreementKey, labels: names.read(),
-                                                      profile: names.readProfile(), client: backend)
+                                                      profile: names.readProfile(), channelKeys: names.readChannelKeys(),
+                                                      client: backend)
         guard sent else {
             _ = try? await backend.callsRequest("DELETE", "\(BackendEndpoint.accountTransfer)/\(id)", body: nil)
             throw TransferFailure.network

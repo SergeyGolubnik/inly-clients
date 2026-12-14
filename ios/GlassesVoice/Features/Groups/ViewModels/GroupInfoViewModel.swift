@@ -176,11 +176,35 @@ final class GroupInfoViewModel {
     /// Название группы.
     var title: String { entry?.group.title ?? "" }
 
+    /// Это канал (`kind: channel`).
+    var isChannel: Bool { entry?.group.isChannel ?? false }
+
+    /// Заголовок листа: «Инфо о группе» или «Инфо канала».
+    var infoTitle: String { isChannel ? L10n.Channels.infoTitle : L10n.Groups.infoTitle }
+
     /// Участников.
     var memberCount: Int { entry?.group.memberCount ?? 0 }
 
-    /// «N участников».
-    var countText: String { L10n.Groups.memberCount(memberCount) }
+    /// «N участников» или «N подписчиков».
+    var countText: String {
+        if let group = entry?.group, group.isChannel { return ChannelViewModel.formatSubscribers(group.subscriberCount) }
+        return L10n.Groups.memberCount(memberCount)
+    }
+
+    /// Заголовок списка: «Участники» или «Подписчики».
+    var membersTitle: String { isChannel ? L10n.Channels.infoSubscribers : L10n.Groups.infoMembers }
+
+    /// Действие выхода: «Выйти из группы» или «Отписаться от канала».
+    var leaveTitle: String { isChannel ? L10n.Channels.actionLeave : L10n.Groups.actionLeave }
+
+    /// Действие удаления: «Удалить группу» или «Удалить канал».
+    var deleteTitle: String { isChannel ? L10n.Channels.actionDelete : L10n.Groups.actionDelete }
+
+    /// Исчезающие сообщения — только у группы, у канала их нет.
+    var showsDisappear: Bool { !isChannel }
+
+    /// Пояснение о ключе канала; у группы — nil.
+    var keyNoteText: String? { isChannel ? L10n.Channels.infoKeyNote : nil }
 
     /// Моя роль; группы нет — участник (прав нет).
     var myRole: GroupRole { entry?.group.myRole ?? .member }
@@ -210,7 +234,7 @@ final class GroupInfoViewModel {
     var memberRows: [MemberRow] {
         guard let entry else { return [] }
         return entry.members.map { member in
-            MemberRow(id: member.memberID, name: name(for: member), roleText: Self.roleText(member.role),
+            MemberRow(id: member.memberID, name: name(for: member), roleText: roleText(member.role),
                       isMe: member.me, actions: actions(for: member))
         }
     }
@@ -237,8 +261,8 @@ final class GroupInfoViewModel {
     /// Заголовок открытого вопроса.
     var confirmationTitle: String {
         switch confirmation {
-        case .leave: return L10n.Groups.confirmLeaveTitle
-        case .deleteGroup: return L10n.Groups.confirmDeleteTitle
+        case .leave: return isChannel ? L10n.Channels.confirmLeaveTitle : L10n.Groups.confirmLeaveTitle
+        case .deleteGroup: return isChannel ? L10n.Channels.confirmDeleteTitle : L10n.Groups.confirmDeleteTitle
         case .transfer: return L10n.Groups.confirmTransferTitle
         case .remove: return L10n.Groups.confirmRemoveTitle
         case nil: return ""
@@ -248,8 +272,8 @@ final class GroupInfoViewModel {
     /// Пояснение открытого вопроса.
     var confirmationMessage: String {
         switch confirmation {
-        case .leave: return L10n.Groups.confirmLeaveMessage
-        case .deleteGroup: return L10n.Groups.confirmDeleteMessage
+        case .leave: return isChannel ? L10n.Channels.confirmLeaveMessage : L10n.Groups.confirmLeaveMessage
+        case .deleteGroup: return isChannel ? L10n.Channels.confirmDeleteMessage : L10n.Groups.confirmDeleteMessage
         case .transfer: return L10n.Groups.confirmTransferMessage
         case .remove: return L10n.Groups.confirmRemoveMessage
         case nil: return ""
@@ -259,8 +283,8 @@ final class GroupInfoViewModel {
     /// Подпись подтверждающей кнопки вопроса.
     var confirmationAction: String {
         switch confirmation {
-        case .leave: return L10n.Groups.actionLeave
-        case .deleteGroup: return L10n.Groups.actionDelete
+        case .leave: return leaveTitle
+        case .deleteGroup: return deleteTitle
         case .transfer: return L10n.Groups.roleTransfer
         case .remove: return L10n.Groups.memberRemove
         case nil: return L10n.Common.actionDelete
@@ -377,9 +401,9 @@ final class GroupInfoViewModel {
     func actions(for member: GroupMember) -> [MemberAction] {
         guard canManage, !member.me else { return [] }
         switch (myRole, member.role) {
-        case (.owner, .member): return [.makeAdmin, .transfer, .remove]
+        case (.owner, .member), (.owner, .subscriber): return [.makeAdmin, .transfer, .remove]
         case (.owner, .admin): return [.dismissAdmin, .transfer, .remove]
-        case (.admin, .member): return [.remove]
+        case (.admin, .member), (.admin, .subscriber): return [.remove]
         default: return []
         }
     }
@@ -445,14 +469,17 @@ final class GroupInfoViewModel {
     private func name(for member: GroupMember) -> String {
         if member.me { return L10n.Groups.memberMe }
         if let contactID = member.contactID, let label = communication.store.label(for: contactID) { return label }
+        // Канал: автор без имени — «Автор», подписчик — «Подписчик».
+        if isChannel { return member.role == .subscriber ? L10n.Channels.memberUnknown : L10n.Channels.postAuthor }
         return L10n.Groups.memberUnknown
     }
 
-    /// Подпись роли; у участника подписи нет.
-    private static func roleText(_ role: GroupRole) -> String? {
+    /// Подпись роли; у участника подписи нет, у подписчика канала — «Подписчик».
+    private func roleText(_ role: GroupRole) -> String? {
         switch role {
         case .owner: return L10n.Groups.roleOwner
         case .admin: return L10n.Groups.roleAdmin
+        case .subscriber: return isChannel ? L10n.Channels.roleSubscriber : nil
         case .member: return nil
         }
     }

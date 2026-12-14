@@ -36,6 +36,8 @@ final class GroupCreateViewModel {
     private(set) var stage: Stage = .contacts
     /// Название группы.
     var title = ""
+    /// Вместо группы создать канал.
+    var isChannel = false
     /// Выбранные контакты.
     private(set) var selected: Set<String> = []
     /// Идёт создание (кнопка занята).
@@ -47,6 +49,8 @@ final class GroupCreateViewModel {
     let candidates: [Candidate]
     /// Группы.
     private let groups: GroupsService
+    /// Если сервиса нет, переключатель на канал не показываем.
+    private let channels: ChannelService?
     /// Куда отдать id созданной группы.
     private let onCreated: (String) -> Void
 
@@ -54,8 +58,10 @@ final class GroupCreateViewModel {
     static let titleLimit = 64
 
     /// Модель над сервисами; без побочных эффектов (создание — `create`).
-    init(communication: CommunicationService, groups: GroupsService, onCreated: @escaping (String) -> Void) {
+    init(communication: CommunicationService, groups: GroupsService, channels: ChannelService? = nil,
+         onCreated: @escaping (String) -> Void) {
         self.groups = groups
+        self.channels = channels
         self.onCreated = onCreated
         candidates = communication.contacts.filter { !$0.deleted && !$0.blocked }.map { contact in
             Candidate(id: contact.id, name: communication.store.label(for: contact.id) ?? L10n.Communication.contactUnnamed)
@@ -65,8 +71,11 @@ final class GroupCreateViewModel {
     /// Модель над контейнером; nil — группы выключены, листа нет.
     convenience init?(container: AppContainer, onCreated: @escaping (String) -> Void) {
         guard let groups = container.messages.groups else { return nil }
-        self.init(communication: container.communication, groups: groups, onCreated: onCreated)
+        self.init(communication: container.communication, groups: groups, channels: container.channels, onCreated: onCreated)
     }
+
+    /// Лист может переключиться на создание канала.
+    var canCreateChannel: Bool { channels != nil }
 
     /// Название без пробелов по краям.
     var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -104,9 +113,13 @@ final class GroupCreateViewModel {
         defer { isBusy = false }
         do {
             let contactIDs = candidates.map(\.id).filter(selected.contains)
-            onCreated(try await groups.create(title: trimmedTitle, contactIDs: contactIDs))
+            if isChannel, let channels {
+                onCreated(try await channels.createChannel(title: trimmedTitle, contactIDs: contactIDs))
+            } else {
+                onCreated(try await groups.create(title: trimmedTitle, contactIDs: contactIDs))
+            }
         } catch {
-            failure = GroupFailure.text(error)
+            failure = isChannel ? ChannelViewModel.message(for: error) : GroupFailure.text(error)
         }
     }
 }

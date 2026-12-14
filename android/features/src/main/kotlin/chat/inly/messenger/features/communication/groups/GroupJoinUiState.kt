@@ -11,6 +11,7 @@
 package chat.inly.messenger.features.communication.groups
 
 import androidx.compose.runtime.Immutable
+import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 
 /**
@@ -18,7 +19,10 @@ import chat.inly.messenger.core.l10n.UiText
  *
  * @property isLoading превью ссылки ещё загружается.
  * @property title название группы; `null` — превью не загрузилось.
- * @property memberCount участников группы.
+ * @property groupId идентификатор группы или канала из превью; `null` — превью не загрузилось.
+ * @property memberCount участников группы или активных в канале.
+ * @property isChannel по ссылке канал (C-0073), а не группа.
+ * @property joinApproval вступление по ссылке — с одобрением автора.
  * @property isMember я уже в группе: показывается «Открыть чат».
  * @property pending заявка отправлена и ждёт одобрения админа.
  * @property error текст отказа; `null` — ошибки нет.
@@ -28,12 +32,20 @@ import chat.inly.messenger.core.l10n.UiText
 public data class GroupJoinUiState(
     val isLoading: Boolean = true,
     val title: String? = null,
+    val groupId: String? = null,
     val memberCount: Int = 0,
+    val isChannel: Boolean = false,
+    val joinApproval: Boolean = false,
     val isMember: Boolean = false,
     val pending: Boolean = false,
     val error: UiText? = null,
     val chatKey: String? = null,
 ) {
-    /** Число участников формой множественного числа. */
-    public val countText: UiText get() = memberCountText(memberCount)
+    /** Число участников группы или нейтральный счётчик канала: сервер считает всех активных, включая авторов. */
+    public val countText: UiText
+        get() = if (isChannel) {
+            UiText.Res(R.string.channels_join_member_count, memberCount)
+        } else {
+            memberCountText(memberCount)
+        }
 }

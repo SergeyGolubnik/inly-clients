@@ -21,6 +21,10 @@ import chat.inly.messenger.services.ServicesGraph
 import chat.inly.messenger.services.ServicesMode
 import chat.inly.messenger.services.backend.BackendEndpoint
 import chat.inly.messenger.services.backend.BackendResult
+import chat.inly.messenger.services.channels.ChannelPostStore
+import chat.inly.messenger.services.channels.ChannelService
+import chat.inly.messenger.services.channels.DirChannelFiles
+import chat.inly.messenger.services.channels.HttpChannelsBackend
 import chat.inly.messenger.services.e2e.E2eWiring
 import chat.inly.messenger.services.groups.FileGroupSnapshot
 import chat.inly.messenger.services.groups.GroupDirectory
@@ -60,6 +64,24 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
         )
     }
 
+    /** Каналы (C-0073, ADR-080): лента постов, шифр ключом эпохи, раздача ключей автором. */
+    internal val channels: ChannelService by lazy {
+        ChannelService(
+            backend = HttpChannelsBackend(graph.httpBackend.gateway),
+            groups = groups,
+            keys = graph.channelKeys,
+            store = ChannelPostStore(
+                DirChannelFiles(File(graph.appContext.filesDir, CHANNELS_DIR)),
+                config.dispatchers.io,
+            ),
+            attachmentKeys = e2e.keys,
+            myName = { graph.communicationPrefs.prefs.value.trimmedName },
+            scope = config.scope,
+            attachments = e2e.sealed(HttpAttachmentsBackend(graph.httpBackend.gateway)),
+            mediaDir = File(graph.appContext.filesDir, CHANNEL_MEDIA_DIR),
+        )
+    }
+
     /** Последовательная область: канал устройства. */
     private val serial: CoroutineScope = config.scope + config.dispatchers.default.limitedParallelism(1)
 
@@ -90,6 +112,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             groups = groups,
             linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, preferences, files::remove),
             videoNotes = AndroidVideoNoteRecorder(graph.appContext, config.scope, config.clock),
+            channels = channels,
         )
     }
 
@@ -123,6 +146,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
                     groups = groups,
                     myName = { graph.communicationPrefs.prefs.value.trimmedName },
                     callKeys = graph.groupCallKeys,
+                    channelKeys = graph.channelKeys,
                 ),
                 attachments = e2e.sealed(HttpAttachmentsBackend(graph.httpBackend.gateway)),
                 prefs = preferences,
@@ -154,6 +178,9 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
         onKeysChanged = e2e::keysChanged,
         onGroupChanged = { id -> config.scope.launch { groups.refresh(id) } },
         groupTimer = groups::timer,
+        onConnected = { channels.onConnected() },
+        onChannelPost = { id -> channels.onPostChanged(id) },
+        onChannelKeyNeeded = { id -> channels.onKeyNeeded(id) },
     )
 
     /** Билет канала: адрес сервера и токен устройства; `null` — токен получить не удалось. */
@@ -179,6 +206,12 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
 
         /** Файл истории чатов (папка приложения, вне резервных копий). */
         const val HISTORY_FILE = "messages/history.json"
+
+        /** Папка лент каналов (C-0073): посты зашифрованы, как пришли. */
+        const val CHANNELS_DIR = "channels"
+
+        /** Папка расшифрованных вложений постов каналов (резервная копия системы выключена — allowBackup=false). */
+        const val CHANNEL_MEDIA_DIR = "channel_media"
 
         /** Снимок групп (C-0051). */
         const val GROUPS_FILE = "groups.json"

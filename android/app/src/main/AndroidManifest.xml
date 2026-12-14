@@ -63,7 +63,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Inly"
         tools:targetApi="33">
-        <service android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService" tools:node="remove" />
+        <service android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService" tools:node="remove" tools:ignore="MissingClass" />
 
         <!-- Файлы чата другим приложениям: открыть документ вложения и снимок камеры (блок H). Адрес временный и только
              на чтение или запись одного файла; доступ к остальным файлам приложения не открывается. -->

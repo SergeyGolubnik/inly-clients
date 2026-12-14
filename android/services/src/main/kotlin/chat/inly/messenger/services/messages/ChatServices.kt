@@ -13,6 +13,7 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.services.call.CallJournal
 import chat.inly.messenger.services.call.NoCallJournal
+import chat.inly.messenger.services.channels.ChannelService
 import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
 import chat.inly.messenger.services.messages.videonote.VideoNoteRecorder
@@ -31,6 +32,7 @@ import chat.inly.messenger.services.messages.voice.VoiceRecorder
  * @property groups группы (C-0051); `null` — сборка без групп (тесты).
  * @property linkPreviews черновики превью ссылок для поля ввода (C-0053); `null` — без превью (тесты, просмотр).
  * @property videoNotes запись видеокружков (C-0054); `null` — записи нет (десктоп, тесты, просмотр).
+ * @property channels каналы (C-0073); `null` — сборка без каналов (тесты, десктоп до Ф7).
  */
 public class ChatServices(
     public val messages: MessagesService,
@@ -43,4 +45,5 @@ public class ChatServices(
     public val groups: GroupsService? = null,
     public val linkPreviews: LinkPreviewDrafts? = null,
     public val videoNotes: VideoNoteRecorder? = null,
+    public val channels: ChannelService? = null,
 )

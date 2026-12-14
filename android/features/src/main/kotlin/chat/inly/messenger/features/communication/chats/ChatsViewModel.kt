@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.core.util.WallClock
+import chat.inly.messenger.features.communication.channels.channelChatSubtitle
 import chat.inly.messenger.features.communication.groups.memberCountText
 import chat.inly.messenger.features.communication.model.ChatRow
 import chat.inly.messenger.features.communication.presentation.generalText
@@ -315,10 +316,14 @@ public class ChatsViewModel(
         return ChatRow(
             id = key,
             title = UiText.Raw(entry.group.title),
-            // Неотправленный текст важнее последнего сообщения; без переписки — число участников.
+            // Неотправленный текст важнее подписи; у канала без черновика — «Канал · N подписчиков»
+            // даже при последнем сообщении, у обычной группы — последнее сообщение или число участников.
             subtitle = draftPreview(chatPrefs.drafts[key])
-                ?: last?.previewText()
-                ?: memberCountText(entry.group.memberCount),
+                ?: if (entry.group.isChannel) {
+                    channelChatSubtitle(entry.group.subscriberCount)
+                } else {
+                    last?.previewText() ?: memberCountText(entry.group.memberCount)
+                },
             initials = initialsOf(entry.group.title),
             time = last?.previewTime(now, language, zone()),
             unread = messages.unread(key),

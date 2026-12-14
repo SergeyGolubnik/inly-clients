@@ -21,6 +21,10 @@ struct ContactNames {
     var readProfile: @MainActor () -> String = { "" }
     /// Своё имя из пакета; ставится, только если на этом телефоне имени ещё нет.
     var applyProfile: @MainActor (String) -> Void = { _ in }
+    /// Ключи эпох каналов (C-0073): канал → эпоха → base64.
+    var readChannelKeys: @MainActor () -> [String: [Int: String]] = { [:] }
+    /// Ключи эпох из пакета; известные эпохи не меняются.
+    var applyChannelKeys: @MainActor ([String: [Int: String]]) -> Void = { _ in }
 
     /// Имена из `incoming` для контактов без своей метки в `own` (пустая метка — нет метки).
     static func missing(own: [String: String], incoming: [String: String]) -> [String: String] {

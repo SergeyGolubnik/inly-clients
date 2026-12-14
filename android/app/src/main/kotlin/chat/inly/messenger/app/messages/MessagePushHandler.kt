@@ -29,6 +29,7 @@ import chat.inly.messenger.core.constants.NotificationIds
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.channels.ChannelService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.messages.MessagesSession
 import chat.inly.messenger.services.push.PushLink
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
  * @property groupTitle название группы по её id: заголовок уведомления группы (C-0051).
  * @property scope область приложения.
  * @property isForeground приложение на виду: уведомление не нужно, чат и список обновляются сами.
+ * @property channels каналы (C-0073): пост — забрать ленту, запрос ключа — раздать; `null` — без каналов.
  */
 class MessagePushHandler(
     private val context: Context,
@@ -52,6 +54,7 @@ class MessagePushHandler(
     private val groupTitle: (String) -> String?,
     private val scope: CoroutineScope,
     private val isForeground: () -> Boolean,
+    private val channels: ChannelService? = null,
 ) {
     /** Данные пуша FCM: `true` — это пуш сообщения (личного или группы) и он обработан. */
     fun onData(data: Map<String, String>): Boolean = when (data[KIND]) {
@@ -63,7 +66,28 @@ class MessagePushHandler(
             onGroupMessage(data)
             true
         }
+        KIND_CHANNEL_POST, KIND_CHANNEL_COMMENT -> {
+            onChannelPost(data)
+            true
+        }
+        KIND_CHANNEL_KEY_NEEDED -> {
+            // Тихий: только авторам — раздать ключ канала (C-0073), уведомления нет.
+            data[GROUP]?.takeIf { it.isNotEmpty() }?.let { channels?.onKeyNeeded(it) }
+            true
+        }
         else -> false
+    }
+
+    /**
+     * Пуш поста или комментария канала (C-0073): лента канала забирается; уведомление — как у группы, с названием
+     * канала (свой текст `push.channel.post` — с экранами каналов, Ф5).
+     */
+    private fun onChannelPost(data: Map<String, String>) {
+        AppLog.note("пуш канала: пришёл")
+        val groupId = data[GROUP].orEmpty()
+        if (groupId.isEmpty()) return
+        channels?.onPostChanged(groupId)
+        if (!isForeground()) showGroup(groupId, mention = false)
     }
 
     /** Показывает уведомление контакта [contactId] снова: ответ из уведомления не ушёл. */
@@ -179,6 +203,11 @@ class MessagePushHandler(
 
         /** Значение вида: сообщение группы (C-0051). */
         const val KIND_GROUP_MESSAGE = "group_message"
+
+        /** Значения вида каналов (C-0073, push.md § «Каналы»): пост, комментарий, запрос ключа. */
+        const val KIND_CHANNEL_POST = "channel_post"
+        const val KIND_CHANNEL_COMMENT = "channel_comment"
+        const val KIND_CHANNEL_KEY_NEEDED = "channel_key_needed"
 
         /** Поле контакта. */
         const val CONTACT = "inly_contact_id"

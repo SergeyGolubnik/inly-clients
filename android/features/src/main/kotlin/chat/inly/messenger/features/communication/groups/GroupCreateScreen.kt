@@ -62,6 +62,7 @@ public fun GroupCreateScreen(
         onToggleContact = viewModel::onToggleContact,
         onContinue = viewModel::onContinue,
         onTitleChange = viewModel::onTitleChange,
+        onToggleChannel = viewModel::onToggleChannel,
         onCreate = viewModel::onCreate,
         onBack = { if (!viewModel.onBack()) onClose() },
         modifier = modifier,
@@ -75,6 +76,7 @@ private fun GroupCreateContent(
     onToggleContact: (String) -> Unit,
     onContinue: () -> Unit,
     onTitleChange: (String) -> Unit,
+    onToggleChannel: (Boolean) -> Unit,
     onCreate: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -89,7 +91,12 @@ private fun GroupCreateContent(
     ) {
         state.error?.let { error -> InlyStatusText(text = error.resolve(), kind = InlyStatusKind.WARNING) }
         if (naming) {
-            NameStep(state = state, onTitleChange = onTitleChange, onCreate = onCreate)
+            NameStep(
+                state = state,
+                onTitleChange = onTitleChange,
+                onToggleChannel = onToggleChannel,
+                onCreate = onCreate,
+            )
         } else {
             MembersStep(state = state, onToggleContact = onToggleContact, onContinue = onContinue)
         }
@@ -129,8 +136,16 @@ private fun MembersStep(
 private fun NameStep(
     state: GroupCreateUiState,
     onTitleChange: (String) -> Unit,
+    onToggleChannel: (Boolean) -> Unit,
     onCreate: () -> Unit,
 ) {
+    if (state.canChooseChannel) {
+        InlySwitchRow(
+            title = stringResource(R.string.channels_create_toggle),
+            checked = state.isChannel,
+            onCheckedChange = onToggleChannel,
+        )
+    }
     InlyTextField(
         value = state.title,
         onValueChange = onTitleChange,
@@ -165,6 +180,7 @@ private fun GroupCreateNamePreview() {
             onToggleContact = {},
             onContinue = {},
             onTitleChange = {},
+            onToggleChannel = {},
             onCreate = {},
             onBack = {},
         )

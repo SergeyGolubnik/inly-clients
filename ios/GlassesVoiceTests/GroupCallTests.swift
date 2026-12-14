@@ -152,7 +152,7 @@ final class GroupCallTests: XCTestCase {
         var personal = OutgoingMessage(clientID: "k", contactID: "c1", text: "hi")
         personal.only = ["bbb"]
         XCTAssertNil(personal.body["only"])
-        XCTAssertEqual(PushProfile.caps, ["group_call"])
+        XCTAssertEqual(PushProfile.caps, ["group_call", "channels"])
     }
 
     // MARK: - Менеджер

@@ -2,6 +2,8 @@
 package chat.inly.desktop
 
 import chat.inly.desktop.ui.DesktopStrings
+import chat.inly.desktop.ui.channelFailText
+import chat.inly.messenger.services.groups.GroupFailure
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -247,5 +249,57 @@ class DesktopStringsTest {
             }
         }
         assertEquals("Locale протёк после исключения", before, currentLocales())
+    }
+
+    /** Канал (C-0073 Ф7): строки экрана и формы числа подписчиков на всех языках. */
+    @Test
+    fun channelTextsAreLocalized() {
+        withLanguage("ru", region = null) {
+            assertEquals("Ждём ключ от автора канала", DesktopStrings.channelWaitingKey)
+            assertEquals("Пост удалён", DesktopStrings.channelPostDeleted)
+            assertEquals("Ждём ключ", DesktopStrings.channelPostLocked)
+            assertEquals("Закреплено", DesktopStrings.channelPinned)
+            assertEquals("В канале пока нет постов", DesktopStrings.channelEmpty)
+            assertEquals("Автор", DesktopStrings.channelAuthorUnknown)
+            assertEquals("Писать в канал может только автор", DesktopStrings.channelWriteDenied)
+            assertEquals("Удалить этот пост?", DesktopStrings.channelDeleteConfirm)
+            assertEquals("Написать пост…", DesktopStrings.channelInputHint)
+            assertEquals("Прикрепить фото", DesktopStrings.channelAttachPhoto)
+            assertEquals("Фото", DesktopStrings.channelPhoto)
+            assertEquals("Поставить реакцию", DesktopStrings.channelAddReaction)
+            assertEquals("1 подписчик", DesktopStrings.subscribers(1))
+            assertEquals("3 подписчика", DesktopStrings.subscribers(3))
+            assertEquals("11 подписчиков", DesktopStrings.subscribers(11))
+            assertEquals("Канал · 2 подписчика", DesktopStrings.channelSubtitle(2))
+            assertEquals("Комментарии: 4", DesktopStrings.channelComments(4))
+        }
+        withLanguage("en", region = null) {
+            assertEquals("Waiting for the key from the channel author", DesktopStrings.channelWaitingKey)
+            assertEquals("Only the channel author can post", DesktopStrings.channelWriteDenied)
+            assertEquals("Add reaction", DesktopStrings.channelAddReaction)
+            assertEquals("1 subscriber", DesktopStrings.subscribers(1))
+            assertEquals("3 subscribers", DesktopStrings.subscribers(3))
+            assertEquals("Channel · 2 subscribers", DesktopStrings.channelSubtitle(2))
+            assertEquals("Comments: 4", DesktopStrings.channelComments(4))
+        }
+        withLanguage("de", region = null) {
+            assertEquals("Warten auf den Schlüssel des Kanalautors", DesktopStrings.channelWaitingKey)
+            assertEquals("Reaktion hinzufügen", DesktopStrings.channelAddReaction)
+            assertEquals("1 Abonnent", DesktopStrings.subscribers(1))
+            assertEquals("3 Abonnenten", DesktopStrings.subscribers(3))
+            assertEquals("Kanal · 2 Abonnenten", DesktopStrings.channelSubtitle(2))
+            assertEquals("Kommentare: 4", DesktopStrings.channelComments(4))
+        }
+    }
+
+    /** Канал: отказы GroupFailure показаны коротким локализованным текстом. */
+    @Test
+    fun channelFailuresHaveShortTexts() {
+        withLanguage("ru", region = null) {
+            assertEquals("Ждём ключ от автора канала", channelFailText(GroupFailure.NO_KEY))
+            assertEquals("Комментарии в канале выключены", channelFailText(GroupFailure.COMMENTS_OFF))
+            assertEquals("Обновите приложение, чтобы работать с каналами", channelFailText(GroupFailure.NEEDS_UPDATE))
+            assertTrue(channelFailText(GroupFailure.FORBIDDEN).isNotBlank())
+        }
     }
 }

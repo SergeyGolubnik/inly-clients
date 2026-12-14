@@ -1074,4 +1074,65 @@
     <string name="chat_sticker_recent">Recent</string>
     <string name="chat_sticker_sheet_title">Stickers</string>
     <string name="chat_poll_voters_title">Votes</string>
+
+    <!-- ═══ channels — Каналы (C-0073, ADR-080) ═══ -->
+    <string name="channels_create_toggle">Channel</string>
+    <string name="channels_waitingKey">Waiting for the key from the channel author</string>
+    <string name="channels_post_deleted">Post deleted</string>
+    <string name="channels_post_locked">Waiting for the key</string>
+    <string name="channels_post_edited">edited</string>
+    <string name="channels_comments_button">Comments (%1$d)</string>
+    <string name="channels_comments_title">Comments</string>
+    <string name="channels_comments_empty">No comments yet</string>
+    <string name="channels_comments_on">Comments on</string>
+    <string name="channels_comments_off">Comments off</string>
+    <string name="channels_menu_edit">Edit</string>
+    <string name="channels_menu_pin">Pin</string>
+    <string name="channels_menu_unpin">Unpin</string>
+    <string name="channels_menu_delete">Delete</string>
+    <string name="channels_menu_more">More</string>
+    <string name="channels_error_commentsOff">Comments are off in this channel</string>
+    <string name="channels_error_noKey">Waiting for the key from the channel author</string>
+    <string name="channels_error_needsUpdate">Update the app to use channels</string>
+    <string name="channels_input_placeholder">Write a post…</string>
+    <string name="channels_attach_photo">Attach photo</string>
+    <string name="channels_photo">Photo</string>
+    <string name="channels_photo_failed">Could not load the photo</string>
+    <string name="channels_comment_placeholder">Write a comment…</string>
+    <string name="channels_action_send">Send</string>
+    <string name="channels_edit_title">Editing</string>
+    <string name="channels_pinned">Pinned</string>
+    <string name="channels_empty">No posts yet</string>
+    <string name="channels_author_unknown">Author</string>
+    <string name="channels_join_title">Subscribe to channel</string>
+    <string name="channels_join_member_count">In this channel: %1$d</string>
+    <string name="channels_subscribe">Subscribe</string>
+    <string name="channels_open">Open channel</string>
+    <string name="channels_info_title">Channel info</string>
+    <string name="channels_subscribers_title">Subscribers</string>
+    <string name="channels_subscriber_role">Subscriber</string>
+    <string name="channels_unsubscribe">Unsubscribe from channel</string>
+    <string name="channels_delete_channel">Delete channel</string>
+    <string name="channels_key_note">Channel posts are encrypted with a shared channel key; the key changes when a subscriber is removed</string>
+    <string name="channels_delete_post_confirm">Delete this post?</string>
+    <string name="channels_join_request">Request to subscribe</string>
+    <string name="channels_join_pending">Subscription request sent</string>
+    <string name="channels_already_subscribed">You are already subscribed to this channel</string>
+    <string name="channels_join_approval_note">The channel author has to approve your subscription</string>
+    <string name="channels_unsubscribe_confirm">You will stop receiving channel posts and leave its subscriber list</string>
+    <string name="channels_delete_channel_confirm">The channel and all its posts will disappear for every subscriber</string>
+    <plurals name="channels_subscribersCount">
+        <item quantity="one">%1$d subscriber</item>
+        <item quantity="other">%1$d subscribers</item>
+    </plurals>
+    <plurals name="channels_chatSubtitle">
+        <item quantity="one">Channel · %1$d subscriber</item>
+        <item quantity="other">Channel · %1$d subscribers</item>
+    </plurals>
+    <plurals name="channels_views">
+        <item quantity="one">%1$d view</item>
+        <item quantity="other">%1$d views</item>
+    </plurals>
+    <string name="channels_action_addSubscribers">Add subscribers</string>
+    <string name="channels_action_invite">Channel link</string>
 </resources>

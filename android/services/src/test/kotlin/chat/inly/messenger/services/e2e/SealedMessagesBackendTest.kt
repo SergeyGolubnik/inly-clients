@@ -258,8 +258,8 @@ class SealedMessagesBackendTest {
 
         val bobServer = FakeMessagesBackend()
         bobServer.pages += MessageFeedPage(listOf(item("m1", EnvelopeInDto(envelope.type, envelope.body, 1))), 1, false)
-        val got = ((SealedMessagesBackend(bobServer, bob, AttachmentKeys(Memory())).feed(0, 50)
-            as BackendResult.Success).value.items.single())
+        val page = SealedMessagesBackend(bobServer, bob, AttachmentKeys(Memory())).feed(0, 50) as BackendResult.Success
+        val got = page.value.items.single()
         assertEquals(sticker, got.sticker)
         assertEquals("👋", got.text)
 

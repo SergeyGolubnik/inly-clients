@@ -10,6 +10,7 @@
 package chat.inly.messenger.services.groups
 
 import chat.inly.messenger.models.groups.Group
+import chat.inly.messenger.models.groups.GroupKind
 import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
@@ -32,13 +33,19 @@ internal data class GroupDto(
     @SerialName("invite_url") val inviteUrl: String? = null,
     @SerialName("disappear_s") val disappearS: Int = 0,
     @SerialName("disappear_by") val disappearBy: String? = null,
+    val kind: String? = null,
+    val comments: Boolean = false,
+    @SerialName("subscriber_count") val subscriberCount: Int = 0,
+    @SerialName("channel_ep") val channelEp: Int = 0,
+    @SerialName("channel_rekey") val channelRekey: Boolean = false,
 ) {
     /** Модель. */
     fun toGroup(): Group = Group(
         id = id.lowercase(), title = title, photoVersion = photoVersion, myRole = GroupRole.fromWire(myRole),
         myMemberId = myMemberId.lowercase(), joinApproval = joinApproval, muted = muted, memberCount = memberCount,
         createdAt = createdAt, inviteUrl = inviteUrl, disappearS = disappearS.coerceAtLeast(0),
-        disappearBy = disappearBy?.lowercase(),
+        disappearBy = disappearBy?.lowercase(), kind = GroupKind.fromWire(kind), comments = comments,
+        subscriberCount = subscriberCount, channelEp = channelEp.coerceAtLeast(0), channelRekey = channelRekey,
     )
 }
 
@@ -81,6 +88,7 @@ internal data class GroupCreateDto(
     @SerialName("client_id") val clientId: String,
     val title: String,
     @SerialName("member_contact_ids") val memberContactIds: List<String>,
+    val kind: String? = null,
 )
 
 /** Тело `PATCH /v1/groups/{id}`. */
@@ -90,6 +98,7 @@ internal data class GroupPatchDto(
     @SerialName("join_approval") val joinApproval: Boolean? = null,
     val muted: Boolean? = null,
     @SerialName("disappear_s") val disappearS: Int? = null,
+    val comments: Boolean? = null,
 )
 
 /** Тело `PUT /v1/groups/{id}/photo`. */
@@ -113,11 +122,22 @@ internal data class GroupInviteDto(val code: String, val url: String)
 internal data class GroupJoinPreviewDto(
     @SerialName("group_id") val groupId: String,
     val title: String,
+    val kind: String? = null,
     @SerialName("photo_version") val photoVersion: Int? = null,
     @SerialName("member_count") val memberCount: Int = 0,
     @SerialName("join_approval") val joinApproval: Boolean = true,
     val member: Boolean = false,
-)
+) {
+    /** Модель превью: `kind` нет — группа (C-0073). */
+    fun toPreview(): GroupInvitePreview = GroupInvitePreview(
+        groupId = groupId.lowercase(),
+        title = title,
+        memberCount = memberCount,
+        joinApproval = joinApproval,
+        member = member,
+        kind = GroupKind.fromWire(kind),
+    )
+}
 
 /** Ответ `POST /v1/groups/join/{code}`: группа или заявка. */
 @Serializable

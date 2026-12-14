@@ -22,4 +22,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .sovaPushTokenFailed, object: error)
     }
+
+    /// Фоновый сигнал канала: завершить только после вызова обработчика.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard let push = ChannelPush.from(userInfo) else {
+            completionHandler(.noData)
+            return
+        }
+        Task { @MainActor in
+            await ChannelPushRouter.handler?(push)
+            completionHandler(.newData)
+        }
+    }
 }

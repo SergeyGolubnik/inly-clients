@@ -152,4 +152,10 @@ internal sealed interface DeviceChannelEvent {
 
     /** Групповой звонок [callId] группы [groupId] закончился (кадр `group_call_ended`). */
     data class GroupCallEnded(val groupId: String, val callId: String) : DeviceChannelEvent
+
+    /** Посты канала [groupId] изменились (C-0073, кадр `channel_post`): забрать ленту с курсора. */
+    data class ChannelPost(val groupId: String) : DeviceChannelEvent
+
+    /** Кому-то в канале [groupId] нужен ключ (C-0073, кадр `channel_key_needed`, только авторам). */
+    data class ChannelKeyNeeded(val groupId: String) : DeviceChannelEvent
 }

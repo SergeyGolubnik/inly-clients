@@ -36,12 +36,12 @@ enum HistoryUploader {
     /// Перенос на новый телефон (C-0065): пакет `kind=transfer` своему же `deviceID`, ключ пакета — ECIES на одноразовый
     /// ключ `agreementKey` из QR нового телефона; true — загружен целиком.
     static func sendTransfer(chats: [String: [ChatMessage]], files: AttachmentFiles?, deviceID: String, agreementKey: String,
-                             labels: [String: String] = [:], profile: String = "",
+                             labels: [String: String] = [:], profile: String = "", channelKeys: [String: [Int: String]] = [:],
                              client: BackendSessionClient) async -> Bool {
         let plain = FileManager.default.temporaryDirectory.appendingPathComponent("transfer-\(UUID().uuidString).plain")
         defer { try? FileManager.default.removeItem(at: plain) }
         do {
-            try write(chats: chats, files: files, to: plain, labels: labels, profile: profile)
+            try write(chats: chats, files: files, to: plain, labels: labels, profile: profile, channelKeys: channelKeys)
         } catch {
             return false
         }
@@ -94,7 +94,8 @@ enum HistoryUploader {
     /// Копия в облаке (C-0065): `files` = nil, вложения — ссылками `refs` (кадры `file_ref`); имена контактов — `labels`;
     /// своё имя — `profile` (кадр `profile`, ERR-0101), пусто — кадра нет.
     static func write(chats: [String: [ChatMessage]], files: AttachmentFiles?, to url: URL, now: Date = Date(),
-                      refs: [FileRef] = [], labels: [String: String] = [:], profile: String = "") throws {
+                      refs: [FileRef] = [], labels: [String: String] = [:], profile: String = "",
+                      channelKeys: [String: [Int: String]] = [:]) throws {
         FileManager.default.createFile(atPath: url.path, contents: nil)
         let out = try FileHandle(forWritingTo: url)
         defer { try? out.close() }
@@ -108,6 +109,11 @@ enum HistoryUploader {
         try frame(["type": "history", "version": 1, "created_at": Int(now.timeIntervalSince1970)])
         if !labels.isEmpty { try frame(["type": "labels", "labels": labels]) }
         if !profile.isEmpty { try frame(["type": "profile", "name": profile]) }
+        // Ключи эпох каналов (C-0073, history-package.md): без них новое устройство ждёт ключ от авторов.
+        if !channelKeys.isEmpty {
+            let keys = channelKeys.mapValues { eps in eps.sorted { $0.key < $1.key }.map { ["ep": $0.key, "k": $0.value] } }
+            try frame(["type": "channel_keys", "keys": keys])
+        }
         for (contactID, list) in chats {
             let sent = list.filter { packable($0, now: now) }
             guard !sent.isEmpty else { continue }

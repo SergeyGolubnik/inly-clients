@@ -15,9 +15,11 @@ package chat.inly.messenger.features.communication.groups
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chat.inly.messenger.core.l10n.UiText
+import chat.inly.messenger.features.communication.channels.channelText
 import chat.inly.messenger.features.communication.presentation.initialsOf
 import chat.inly.messenger.features.communication.presentation.nameOf
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.channels.ChannelService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationService
 import chat.inly.messenger.services.groups.GroupResult
@@ -37,11 +39,13 @@ import kotlinx.coroutines.launch
  * @property groups группы: создание и перечитывание списка.
  * @property communication мои контакты: кого можно добавить.
  * @property preferences метки контактов на телефоне: имена в списке выбора.
+ * @property channels сервис каналов (C-0073); `null` — сборка без каналов, переключатель скрыт.
  */
 public class GroupCreateViewModel(
     private val groups: GroupsService,
     private val communication: CommunicationService,
     private val preferences: CommunicationPreferences,
+    private val channels: ChannelService? = null,
 ) : ViewModel() {
     /**
      * Часть состояния, которой владеет экран: отметки, шаг, название, занятость, отказ и созданная группа.
@@ -49,6 +53,7 @@ public class GroupCreateViewModel(
      * @property selected отмеченные контакты.
      * @property step текущий шаг.
      * @property title введённое название.
+     * @property isChannel создаётся канал.
      * @property isBusy идёт создание.
      * @property error текст отказа последней операции.
      * @property chatKey ключ чата созданной группы.
@@ -57,6 +62,7 @@ public class GroupCreateViewModel(
         val selected: Set<String> = emptySet(),
         val step: GroupCreateUiState.Step = GroupCreateUiState.Step.MEMBERS,
         val title: String = "",
+        val isChannel: Boolean = false,
         val isBusy: Boolean = false,
         val error: UiText? = null,
         val chatKey: String? = null,
@@ -78,6 +84,8 @@ public class GroupCreateViewModel(
                 contacts = contacts.toImmutableList(),
                 step = own.step,
                 title = own.title,
+                isChannel = own.isChannel && channels != null,
+                canChooseChannel = channels != null,
                 isBusy = own.isBusy,
                 error = own.error,
                 chatKey = own.chatKey,
@@ -98,9 +106,8 @@ public class GroupCreateViewModel(
         local.update { own -> own.copy(selected = if (id in own.selected) own.selected - id else own.selected + id) }
     }
 
-    /** «Далее»: к названию, если отмечен хотя бы один контакт. */
+    /** «Далее»: к названию; без отмеченных контактов тоже — остальные придут по ссылке (как на iOS). */
     public fun onContinue() {
-        if (local.value.selected.isEmpty()) return
         local.update { it.copy(step = GroupCreateUiState.Step.TITLE, error = null) }
     }
 
@@ -117,18 +124,36 @@ public class GroupCreateViewModel(
         local.update { it.copy(title = text.take(TITLE_MAX_LENGTH), error = null) }
     }
 
-    /** «Создать»: группа заводится на сервере, экран открывает её чат. */
+    /** Переключатель «Канал» на шаге названия; без сервиса каналов ничего не меняет. */
+    public fun onToggleChannel(isChannel: Boolean) {
+        if (channels == null) return
+        local.update { it.copy(isChannel = isChannel, error = null) }
+    }
+
+    /** «Создать»: группа или канал заводится на сервере, экран открывает её чат. */
     public fun onCreate() {
         // Название без пробелов по краям.
         val title = local.value.title.trim()
         if (title.isEmpty() || local.value.isBusy) return
         // Отмеченные контакты на момент нажатия.
         val contactIds = local.value.selected.toList()
+        // Сервис каналов, если выбран переключатель «Канал» и сервис есть в сборке.
+        val channel = if (local.value.isChannel) channels else null
         local.update { it.copy(isBusy = true, error = null) }
         viewModelScope.launch {
-            when (val result = groups.create(title, contactIds)) {
+            // Итог создания: id группы или канала либо причина отказа.
+            val result: GroupResult<String> = if (channel != null) {
+                channel.createChannel(title, contactIds)
+            } else {
+                groups.create(title, contactIds)
+            }
+            when (result) {
                 is GroupResult.Done -> local.update { it.copy(isBusy = false, chatKey = GroupChat.key(result.value)) }
-                is GroupResult.Failed -> local.update { it.copy(isBusy = false, error = result.failure.text()) }
+                is GroupResult.Failed -> local.update {
+                    // Текст отказа: у канала свои причины, у группы — общие.
+                    val error = if (channel != null) result.failure.channelText() else result.failure.text()
+                    it.copy(isBusy = false, error = error)
+                }
             }
         }
     }

@@ -4,16 +4,46 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import chat.inly.desktop.ui.CallPane
+import chat.inly.desktop.ui.ChannelData
+import chat.inly.desktop.ui.ChannelNotice
+import chat.inly.desktop.ui.ChannelPane
 import chat.inly.desktop.ui.ChatListPane
 import chat.inly.desktop.ui.ChatListRow
 import chat.inly.desktop.ui.MessageSearch
 import chat.inly.desktop.ui.ChatPane
 import chat.inly.desktop.ui.DesktopStrings
 import chat.inly.desktop.ui.SettingsContent
+import chat.inly.desktop.ui.canDeleteChannelPost
+import chat.inly.desktop.ui.canPinChannelPost
+import chat.inly.desktop.ui.channelAuthorName
+import chat.inly.desktop.ui.channelMimeOf
+import chat.inly.desktop.ui.channelNoticeFor
+import chat.inly.desktop.ui.channelReadTarget
+import chat.inly.desktop.ui.channelReactions
+import chat.inly.desktop.ui.channelRootPosts
+import chat.inly.desktop.ui.channelViewOf
+import chat.inly.desktop.ui.toggledReaction
+import chat.inly.messenger.models.groups.Group
+import chat.inly.messenger.models.groups.GroupKind
+import chat.inly.messenger.models.groups.GroupRole
+import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.groups.GroupFailure
+import chat.inly.messenger.services.channels.ChannelAttachment
+import chat.inly.messenger.services.channels.ChannelPost
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Image as SkiaImage
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
 import chat.inly.messenger.designsystem.tokens.InlyColors
 import chat.inly.messenger.models.call.CallPhase
 import chat.inly.messenger.models.communication.AvatarPhoto
@@ -32,6 +62,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.awt.Color
@@ -163,6 +194,41 @@ class DesktopScreensSnapshotTest {
 
     /** Имена участников группы для кадра: `u2` — Наташа, `u3` — Боря. */
     private val groupNames = mapOf("u2" to "Наташа", "u3" to "Боря")
+
+    /** Посты канала для кадра (C-0073 Ф7): текст, фото, файл, закреп, правка, реакции, комментарии, locked, deleted. */
+    private val channelPosts = listOf(
+        channelPost(
+            id = "p1",
+            num = 1,
+            authorName = "Аня",
+            text = "Первый пост канала",
+            at = 1_763_000_000,
+            reactions = mapOf("👍" to 2, "❤️" to 1),
+            myReaction = "👍",
+            commentCount = 3,
+        ),
+        channelPost(
+            id = "p2",
+            num = 2,
+            authorName = "",
+            text = "Пост с фото",
+            at = 1_763_000_060,
+            editedAt = 1_763_000_120,
+            pinned = true,
+            mine = true,
+            attachment = ChannelAttachment("photo-1", "image/jpeg", "photo.jpg", 1024),
+        ),
+        channelPost(
+            id = "p3",
+            num = 3,
+            authorName = "Аня",
+            text = null,
+            at = 1_763_000_180,
+            attachment = ChannelAttachment("file-1", "application/pdf", "договор.pdf", 128_400),
+        ),
+        channelPost(id = "p4", num = 4, authorName = "Аня", text = "Ждём ключ", at = 1_763_000_240, locked = true),
+        channelPost(id = "p5", num = 5, authorName = "Аня", text = null, at = 1_763_000_300, deleted = true),
+    )
 
     @Test fun rendersBothThemes() {
         // Папка кадров модуля десктопа.
@@ -383,6 +449,422 @@ class DesktopScreensSnapshotTest {
             )()
         }
     }
+
+    /** Канал (C-0073 Ф7): лента с фото из файла без сети, шапка с подписчиками, автор и подписчик. */
+    @Test fun rendersChannel() {
+        val out = File("build/snapshots").apply { mkdirs() }
+        val photo = SkiaImage.makeFromEncoded(photoFile().readBytes()).toComposeImageBitmap()
+        for (dark in listOf(true, false)) {
+            val theme = if (dark) "dark" else "light"
+            render(File(out, "channel-$theme.png"), 660, 680, dark) {
+                ChannelPane(
+                    title = "Новости",
+                    subscriberCount = 3,
+                    posts = channelPosts,
+                    canManage = true,
+                    waitingKey = false,
+                    error = null,
+                    commentsEnabled = true,
+                    loadPhoto = { id -> if (id == "photo-1") photo else null },
+                )
+            }
+            render(File(out, "channel-subscriber-$theme.png"), 660, 680, dark) {
+                ChannelPane(
+                    title = "Новости",
+                    subscriberCount = 3,
+                    posts = channelPosts,
+                    canManage = false,
+                    waitingKey = true,
+                    error = DesktopStrings.channelWaitingKey,
+                    commentsEnabled = false,
+                    loadPhoto = { id -> if (id == "photo-1") photo else null },
+                )
+            }
+        }
+    }
+
+    /** Канал: лента — только корневые посты по порядку; подпись — имя автора, иначе название канала. */
+    @Test fun channelPostsAreRootsInOrder() {
+        val root2 = channelPost("p2", 2, "Аня", "второй")
+        val root1 = channelPost("p1", 1, "Аня", "первый")
+        val comment = channelPost("c1", 3, "Боря", "коммент", parentId = "p1")
+        assertEquals(listOf("p1", "p2"), channelRootPosts(listOf(root2, comment, root1)).map { it.id })
+        assertEquals("Новости", channelAuthorName(root1.copy(authorName = ""), "Новости"))
+        assertEquals(DesktopStrings.channelAuthorUnknown, channelAuthorName(root1.copy(authorName = null), ""))
+    }
+
+    /** Канал: меню по правам протокола — закреп только автор канала, удаление автор поста или автор канала. */
+    @Test fun channelPostRightsFollowProtocol() {
+        val own = channelPost("p1", 1, "Аня", "текст", mine = true)
+        val alien = channelPost("p2", 2, "Боря", "текст", mine = false)
+        assertTrue(canDeleteChannelPost(canManage = false, own))
+        assertTrue(!canDeleteChannelPost(canManage = false, alien))
+        assertTrue(!canPinChannelPost(canManage = false, own))
+        assertTrue(canPinChannelPost(canManage = true, own))
+        assertTrue(canDeleteChannelPost(canManage = true, alien))
+        assertTrue(!canPinChannelPost(canManage = true, own.copy(deleted = true)))
+    }
+
+    /** Канал: повторная реакция снимается по моей реакции; mime фото по расширению; моя реакция в счётчиках. */
+    @Test fun channelReactionToggleUsesMine() {
+        assertEquals(null, toggledReaction("👍", "👍"))
+        assertEquals("❤️", toggledReaction("👍", "❤️"))
+        assertEquals("👍", toggledReaction(null, "👍"))
+        assertEquals("image/jpeg", channelMimeOf("/tmp/photo.JPG"))
+        assertEquals("image/png", channelMimeOf("a/b/photo.png"))
+        assertEquals("application/octet-stream", channelMimeOf("doc.pdf"))
+        val reactions = channelReactions(
+            channelPost("p1", 1, "Аня", "текст", reactions = mapOf("👍" to 2), myReaction = "🔥"),
+        )
+        assertEquals(listOf("👍", "🔥"), reactions.map { it.emoji })
+        assertTrue(reactions.first { it.emoji == "🔥" }.mine)
+        assertTrue(!reactions.first { it.emoji == "👍" }.mine)
+    }
+
+    /** Канал: подписчик не видит поля ввода и скрепки, видит запрет писать, но кликает реакцию. */
+    @Test fun channelSubscriberCannotWriteAndCanReact() {
+        var reacted: Triple<String, String, String>? = null
+        val scene = channelScene(
+            canManage = false,
+            onReact = { channelId, id, emoji -> reacted = Triple(channelId, id, emoji) },
+        )
+        scene.render()
+        val nodes = scene.semanticsNodes()
+        assertEquals(1, nodes.count { node -> DesktopStrings.channelWriteDenied in node.texts() })
+        assertTrue(nodes.none { node -> DesktopStrings.channelAttachPhoto in node.descriptions() })
+        assertTrue(nodes.none { node -> node.config.contains(SemanticsProperties.EditableText) })
+        val chip = scene.findClickableText("👍 2")
+        assertTrue("чип реакции не найден", chip != null && chip.click())
+        assertEquals(Triple("ch-1", "p1", "👍"), reacted)
+        scene.close()
+    }
+
+    /** Канал: автор отправляет текст, открывает меню поста и удаляет свой пост только после подтверждения. */
+    @Test fun channelAuthorSendsTextAndDeletesWithConfirm() {
+        var sent: String? = null
+        var deleted: String? = null
+        var pinned: Boolean? = null
+        val own = channelPost("p1", 1, "Аня", "Мой пост", mine = true, reactions = mapOf("👍" to 1), myReaction = "👍")
+        val scene = channelScene(
+            canManage = true,
+            posts = listOf(own),
+            onSendPost = { _, text -> sent = text; true },
+            onDeletePost = { _, id -> deleted = id },
+            onPinPost = { _, _, value -> pinned = value },
+        )
+        scene.render()
+        val input = scene.semanticsNodes().firstOrNull { node -> DesktopStrings.channelInputHint in node.descriptions() }
+        assertTrue("поле ввода не найдено", input != null)
+        assertTrue("SetText не сработал", input!!.setText("Новый пост"))
+        scene.render()
+        val send = scene.semanticsNodes().firstOrNull { node ->
+            DesktopStrings.send in node.descriptions() && node.config.contains(SemanticsActions.OnClick)
+        }
+        assertTrue("кнопка отправки не найдена", send != null && send.click())
+        scene.render()
+        assertEquals("Новый пост", sent)
+        // Меню поста: «Закрепить» у автора канала, затем «Удалить» с подтверждением.
+        val menu = scene.semanticsNodes().firstOrNull { node -> DesktopStrings.channelMenuMore in node.descriptions() }
+        assertTrue("меню поста не найдено", menu != null && menu.click())
+        scene.render()
+        val pinItem = scene.semanticsNodes().firstOrNull { node ->
+            DesktopStrings.pin in node.texts() && node.config.contains(SemanticsActions.OnClick)
+        }
+        assertTrue("пункт закрепа не найден", pinItem != null && pinItem.click())
+        scene.render()
+        assertEquals(true, pinned)
+        val menuAgain = scene.semanticsNodes().firstOrNull { node -> DesktopStrings.channelMenuMore in node.descriptions() }
+        assertTrue(menuAgain != null && menuAgain.click())
+        scene.render()
+        val deleteItem = scene.semanticsNodes().firstOrNull { node ->
+            DesktopStrings.channelDelete in node.texts() && node.config.contains(SemanticsActions.OnClick)
+        }
+        assertTrue("пункт удаления не найден", deleteItem != null && deleteItem.click())
+        assertTrue("удаление без подтверждения", deleted == null)
+        scene.render()
+        assertTrue(
+            "подтверждение не показано",
+            scene.semanticsNodes().any { node -> DesktopStrings.channelDeleteConfirm in node.texts() },
+        )
+        val confirm = scene.semanticsNodes().firstOrNull { node ->
+            DesktopStrings.channelDelete in node.texts() && node.config.contains(SemanticsActions.OnClick)
+        }
+        assertTrue("кнопка подтверждения не найдена", confirm != null && confirm.click())
+        scene.render()
+        assertEquals("p1", deleted)
+        scene.close()
+    }
+
+    /** Канал: переключение не показывает чужие посты, ожидание и ошибку под другой шапкой. */
+    @Test fun channelSwitchFiltersStaleSnapshot() {
+        val channelA = channelEntry("ch-a", "Канал A")
+        val channelB = channelEntry("ch-b", "Канал B")
+        val postA = channelPost("p1", 5, "Аня", "старый")
+        val stale = channelViewOf(
+            channel = channelB,
+            data = ChannelData("ch-a", listOf(postA), waitingKey = true),
+            notice = ChannelNotice("ch-a", "Ошибка A"),
+        )
+        assertEquals("ch-b", stale.channel?.group?.id)
+        assertTrue("показаны посты прошлого канала", stale.posts.isEmpty())
+        assertTrue("показано ожидание ключа прошлого канала", !stale.waitingKey)
+        assertEquals("показана ошибка прошлого канала", null, stale.error)
+        val postB = channelPost("p2", 5, "Аня", "новый")
+        val fresh = channelViewOf(
+            channel = channelB,
+            data = ChannelData("ch-b", listOf(postB), waitingKey = true),
+            notice = ChannelNotice("ch-b", "Ошибка B"),
+        )
+        assertEquals(listOf("p2"), fresh.posts.map { it.id })
+        assertTrue(fresh.waitingKey)
+        assertEquals("Ошибка B", fresh.error)
+        assertEquals("ch-a", channelEntry("ch-a", "Канал A").group.id)
+    }
+
+    /** Канал: markRead и ошибка привязаны к id канала, даже если num совпал. */
+    @Test fun channelReadAndNoticeStayWithOriginChannel() {
+        assertEquals(null, channelReadTarget(activeChannelId = "ch-b", fromChannelId = "ch-a", num = 5))
+        assertEquals(5L, channelReadTarget(activeChannelId = "ch-a", fromChannelId = "ch-a", num = 5))
+        assertEquals(null, channelReadTarget(activeChannelId = "ch-a", fromChannelId = "ch-a", num = 0))
+        assertEquals(
+            null,
+            channelNoticeFor(activeChannelId = "ch-b", groupId = "ch-a", failure = GroupFailure.FORBIDDEN),
+        )
+        val notice = channelNoticeFor("ch-a", "ch-a", GroupFailure.FORBIDDEN)
+        assertEquals("ch-a", notice?.channelId)
+        assertTrue(notice?.text?.isNotBlank() == true)
+    }
+
+    /** Канал: onPostsShown при смене канала с тем же num несёт id того канала, откуда посты. */
+    @Test fun channelPostsShownCarriesCurrentChannelId() {
+        val shown = mutableListOf<Pair<String, Long>>()
+        val channelId = mutableStateOf("ch-a")
+        val title = mutableStateOf("A")
+        val posts = mutableStateOf(listOf(channelPost("p1", 7, "Аня", "A")))
+        val scene = ImageComposeScene(660, 680, Density(1f)) {
+            InlyDesktopTheme(darkTheme = true) {
+                ChannelPane(
+                    title = title.value,
+                    subscriberCount = 1,
+                    posts = posts.value,
+                    canManage = false,
+                    waitingKey = false,
+                    error = null,
+                    commentsEnabled = true,
+                    channelId = channelId.value,
+                    onPostsShown = { id, num -> shown += id to num },
+                )
+            }
+        }
+        scene.render()
+        assertEquals(listOf("ch-a" to 7L), shown)
+        channelId.value = "ch-b"
+        title.value = "B"
+        posts.value = listOf(channelPost("p2", 7, "Аня", "B"))
+        scene.render()
+        assertEquals("ch-a" to 7L, shown.first())
+        assertEquals("ch-b" to 7L, shown.last())
+        scene.close()
+    }
+
+    /** Канал: на пост без счётчика можно поставить стандартную реакцию локализованной кнопкой. */
+    @Test fun channelCanAddStandardReactionWithoutCounter() {
+        var reacted: Pair<String, String>? = null
+        val post = channelPost("p1", 1, "Аня", "Без реакций")
+        val scene = channelScene(
+            canManage = false,
+            posts = listOf(post),
+            onReact = { _, id, emoji -> reacted = id to emoji },
+        )
+        scene.render()
+        val add = scene.semanticsNodes().firstOrNull { node ->
+            DesktopStrings.channelAddReaction in node.descriptions() && node.config.contains(SemanticsActions.OnClick)
+        }
+        assertTrue("кнопка реакции не найдена", add != null && add.click())
+        scene.render()
+        val like = scene.semanticsNodes().firstOrNull { node ->
+            "👍" in node.texts() && node.config.contains(SemanticsActions.OnClick)
+        }
+        assertTrue("👍 в выборе не найден", like != null && like.click())
+        assertEquals("p1" to "👍", reacted)
+        scene.close()
+    }
+
+    /** Канал: текст черновика остаётся в поле, если отправка не удалась. */
+    @Test fun channelDraftStaysWhenSendFails() {
+        val own = channelPost("p1", 1, "Аня", "Пост", mine = true)
+        val scene = channelScene(
+            canManage = true,
+            posts = listOf(own),
+            onSendPost = { _, _ -> false },
+        )
+        scene.render()
+        val input = scene.semanticsNodes().firstOrNull { node ->
+            DesktopStrings.channelInputHint in node.descriptions()
+        }
+        assertTrue("поле ввода не найдено", input != null && input.setText("Черновик"))
+        scene.render()
+        val send = scene.semanticsNodes().firstOrNull { node ->
+            DesktopStrings.send in node.descriptions() && node.config.contains(SemanticsActions.OnClick)
+        }
+        assertTrue("кнопка отправки не найдена", send != null && send.click())
+        scene.render()
+        val draft = scene.semanticsNodes().firstNotNullOfOrNull { node -> node.editableText() }
+        assertEquals("Черновик", draft)
+        scene.close()
+    }
+
+    /** Канал: фото грузятся лениво только для созданных элементов ленты, а не всей истории. */
+    @Test fun channelPhotosLoadLazily() {
+        val requested = mutableListOf<String>()
+        val many = (1..60).map { n ->
+            channelPost(
+                id = "p$n",
+                num = n.toLong(),
+                authorName = "Аня",
+                text = "Пост $n",
+                attachment = ChannelAttachment("photo-$n", "image/jpeg", "p$n.jpg", 1024),
+            )
+        }
+        val scene = channelScene(
+            canManage = false,
+            posts = many,
+            loadPhoto = { id -> requested += id; null },
+        )
+        scene.render()
+        assertTrue("фото не запрошено", requested.isNotEmpty())
+        assertTrue("запрошена вся история: ${requested.size}", requested.size < many.size)
+        scene.close()
+    }
+
+    /** Сцена ChannelPane для интерактивных проверок без сети. */
+    private fun channelScene(
+        canManage: Boolean,
+        posts: List<ChannelPost> = channelPosts,
+        onSendPost: suspend (String, String) -> Boolean = { _, _ -> true },
+        onReact: (String, String, String) -> Unit = { _, _, _ -> },
+        onDeletePost: (String, String) -> Unit = { _, _ -> },
+        onPinPost: (String, String, Boolean) -> Unit = { _, _, _ -> },
+        onPostsShown: (String, Long) -> Unit = { _, _ -> },
+        loadPhoto: suspend (String) -> ImageBitmap? = { null },
+    ): ImageComposeScene = ImageComposeScene(660, 680, Density(1f)) {
+        InlyDesktopTheme(darkTheme = true) {
+            ChannelPane(
+                title = "Новости",
+                subscriberCount = 3,
+                posts = posts,
+                canManage = canManage,
+                waitingKey = false,
+                error = null,
+                commentsEnabled = true,
+                channelId = "ch-1",
+                loadPhoto = loadPhoto,
+                onSendPost = onSendPost,
+                onReact = onReact,
+                onDeletePost = onDeletePost,
+                onPinPost = onPinPost,
+                onPostsShown = onPostsShown,
+            )
+        }
+    }
+
+    /** Все узлы семантики сцены, включая попапы меню. */
+    private fun ImageComposeScene.semanticsNodes(): List<SemanticsNode> =
+        semanticsOwners.flatMap { owner -> owner.rootSemanticsNode.walk() }
+
+    /** Узел и его потомки. */
+    private fun SemanticsNode.walk(): List<SemanticsNode> =
+        listOf(this) + children.flatMap { child -> child.walk() }
+
+    /** Тексты узла семантики. */
+    private fun SemanticsNode.texts(): List<String> =
+        if (config.contains(SemanticsProperties.Text)) config.get(SemanticsProperties.Text).map { it.text } else emptyList()
+
+    /** Описания для чтения с экрана у узла семантики. */
+    private fun SemanticsNode.descriptions(): List<String> =
+        if (config.contains(SemanticsProperties.ContentDescription)) {
+            config.get(SemanticsProperties.ContentDescription)
+        } else {
+            emptyList()
+        }
+
+    /** Кликабельный узел с текстом [text]. */
+    private fun ImageComposeScene.findClickableText(text: String): SemanticsNode? =
+        semanticsNodes().firstOrNull { node -> text in node.texts() && node.config.contains(SemanticsActions.OnClick) }
+
+    /** Нажатие кликабельного узла через семантическое действие. */
+    private fun SemanticsNode.click(): Boolean = config.get(SemanticsActions.OnClick).action?.invoke() ?: false
+
+    /** Ввод текста в поле через семантическое действие. */
+    private fun SemanticsNode.setText(text: String): Boolean {
+        if (!config.contains(SemanticsActions.SetText)) return false
+        return config.get(SemanticsActions.SetText).action?.invoke(AnnotatedString(text)) ?: false
+    }
+
+    /** Текст редактируемого поля узла; не поле — `null`. */
+    private fun SemanticsNode.editableText(): String? =
+        if (config.contains(SemanticsProperties.EditableText)) config.get(SemanticsProperties.EditableText).text else null
+
+    /** Канал-группа для проверок привязки данных к id. */
+    private fun channelEntry(id: String, title: String): GroupEntry = GroupEntry(
+        group = Group(
+            id = id,
+            title = title,
+            photoVersion = null,
+            myRole = GroupRole.OWNER,
+            myMemberId = "u1",
+            joinApproval = false,
+            muted = false,
+            memberCount = 1,
+            createdAt = 1_763_000_000,
+            kind = GroupKind.CHANNEL,
+            comments = true,
+            subscriberCount = 1,
+        ),
+        members = emptyList(),
+    )
+
+    /** Пост канала для тестов и кадров. */
+    private fun channelPost(
+        id: String,
+        num: Long,
+        authorName: String?,
+        text: String?,
+        parentId: String? = null,
+        at: Long = 1_763_000_000,
+        editedAt: Long? = null,
+        deleted: Boolean = false,
+        pinned: Boolean = false,
+        locked: Boolean = false,
+        mine: Boolean = false,
+        reactions: Map<String, Int> = emptyMap(),
+        myReaction: String? = null,
+        commentCount: Int = 0,
+        attachment: ChannelAttachment? = null,
+    ): ChannelPost = ChannelPost(
+        id = id,
+        num = num,
+        seq = num,
+        authorMemberId = "u1",
+        parentId = parentId,
+        ep = 1,
+        createdAt = at,
+        editedAt = editedAt,
+        deleted = deleted,
+        pinned = pinned,
+        commentCount = commentCount,
+        views = 2,
+        reactions = reactions,
+        myReaction = myReaction,
+        text = text,
+        attachment = attachment,
+        sticker = null,
+        linkPreview = null,
+        authorName = authorName,
+        replyTo = null,
+        locked = locked,
+        mine = mine,
+    )
 
     /** Экран звонка кадра: имя «Аня» и пустые колбэки — кадр рисуется без нажатий. */
     private fun callPane(state: CallState, surfaces: CallVideoSurfaces?): @Composable () -> Unit = {

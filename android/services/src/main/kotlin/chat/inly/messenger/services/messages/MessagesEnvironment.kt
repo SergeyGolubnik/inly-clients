@@ -24,6 +24,8 @@ package chat.inly.messenger.services.messages
  * @property onAccount кадры учётной записи (C-0040): привязка, отвязка, ответ на другом устройстве, метки.
  * @property onGroupChanged кадр group_changed (C-0051): состав, роли или название группы изменились — перечитать её.
  * @property onKeysChanged ключи шифрования собеседника (`null` — моих устройств) сменились или кончаются (C-0049).
+ * @property onChannelPost кадр channel_post (C-0073): посты канала изменились — забрать ленту.
+ * @property onChannelKeyNeeded кадр channel_key_needed (C-0073): раздать ключ канала, если я автор.
  * @property groupTimer таймер исчезающих группы по id (`disappear_s`, C-0068), секунды; `0` — выключен.
  */
 internal class MessagesEnvironment(
@@ -39,4 +41,6 @@ internal class MessagesEnvironment(
     val onGroupChanged: (String) -> Unit = {},
     val onConnected: () -> Unit = {},
     val groupTimer: (String) -> Int = { 0 },
+    val onChannelPost: (String) -> Unit = {},
+    val onChannelKeyNeeded: (String) -> Unit = {},
 )

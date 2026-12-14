@@ -20,6 +20,7 @@ import chat.inly.messenger.features.communication.groups.GroupInfoUiState
 import chat.inly.messenger.features.communication.groups.GroupInfoViewModel
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.Group
+import chat.inly.messenger.models.groups.GroupKind
 import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.services.communication.CommunicationPrefs
@@ -135,6 +136,25 @@ class GroupInfoViewModelTest {
         assertEquals(UiText.Raw("Anna"), members.first { it.memberId == "m2" }.title)
         assertEquals(UiText.Res(R.string.groups_member_me), members.first { it.memberId == "m1" }.title)
         assertEquals(UiText.Res(R.string.groups_member_unknown), members.first { it.memberId == "m3" }.title)
+    }
+
+    /** В канале подписчик подписан своей ролью, счётчик — подписчики (C-0073). */
+    @Test
+    fun channelSubscriberRoleAndCount() = runTest {
+        // Дано: я подписчик канала с семью подписчиками.
+        groups.entry = entry(GroupRole.SUBSCRIBER, kind = GroupKind.CHANNEL, subscriberCount = 7)
+
+        // Когда: экран собран.
+        val state = collect().uiState.value
+
+        // Тогда: признак канала, роль «Подписчик» и счётчик подписчиков.
+        assertTrue(state.isChannel)
+        assertEquals(7, state.subscriberCount)
+        assertEquals(UiText.Plural(R.plurals.channels_subscribersCount, 7), state.countText)
+        assertEquals(
+            UiText.Res(R.string.channels_subscriber_role),
+            state.members.first { it.memberId == "m1" }.subtitle,
+        )
     }
 
     /** Владелец не выходит из группы без передачи владения: сервер отказывает — виден текст, экран не закрыт. */
@@ -275,7 +295,11 @@ class GroupInfoViewModelTest {
     }
 
     /** Группа «Family» с тремя участниками: я, админ и участник; [myRole] — моя роль. */
-    private fun entry(myRole: GroupRole): GroupEntry = GroupEntry(
+    private fun entry(
+        myRole: GroupRole,
+        kind: GroupKind = GroupKind.GROUP,
+        subscriberCount: Int = 0,
+    ): GroupEntry = GroupEntry(
         group = Group(
             id = GROUP_ID,
             title = "Family",
@@ -286,6 +310,8 @@ class GroupInfoViewModelTest {
             muted = false,
             memberCount = 3,
             createdAt = NOW,
+            kind = kind,
+            subscriberCount = subscriberCount,
         ),
         members = listOf(
             // Я, админ и участник: у каждого ключи на одном телефоне.

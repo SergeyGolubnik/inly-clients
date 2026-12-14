@@ -22,6 +22,8 @@ import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.RetryTargetDto
+import chat.inly.messenger.services.channels.ChannelEpochKeyDto
+import chat.inly.messenger.services.channels.ChannelKeyChannel
 import chat.inly.messenger.services.groupcall.GroupCallKey
 import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
 import chat.inly.messenger.services.groupcall.memberOf
@@ -41,6 +43,7 @@ import java.util.Locale
  * @property inner сервер без шифрования.
  * @property engine ключи и сеансы.
  */
+@Suppress("LargeClass") // шифрование всех видов содержимого ленты в одном месте; ключи канала — C-0073
 internal class SealedMessagesBackend(
     private val inner: MessagesBackend,
     private val engine: E2eEngine,
@@ -48,10 +51,12 @@ internal class SealedMessagesBackend(
     private val groups: GroupDirectory? = null,
     private val myName: () -> String? = { null },
     private val callKeys: GroupCallKeyChannel? = null,
+    private val channelKeys: ChannelKeyChannel? = null,
 ) : MessagesBackend by inner {
 
     init {
         callKeys?.sender = ::sendCallKey
+        channelKeys?.sender = ::sendChannelKeys
     }
 
     override suspend fun feed(since: Long, limit: Int): BackendResult<MessageFeedPage> {
@@ -113,6 +118,59 @@ internal class SealedMessagesBackend(
         }
         if (result is BackendResult.Failure) AppLog.note("звонок группы: ключ не ушёл (${result.error})")
         return result is BackendResult.Success
+    }
+
+    /**
+     * Ключи эпох канала (C-0073, ADR-080): сервисное `channel_key` с `ks` — все эпохи, тихое и адресное, пачками
+     * (≤ [CHANNEL_KEY_ENVELOPES] конвертов и ≤ [CHANNEL_KEY_BYTES] тела); свой `member_id` в [members] — конверты
+     * моим другим устройствам. `false` — хоть одна пачка не ушла.
+     */
+    private suspend fun sendChannelKeys(groupId: String, keys: Map<Int, ByteArray>, members: List<String>): Boolean {
+        val entry = groups?.entry(groupId) ?: return false
+        val me = entry.group.myMemberId
+        val content = E2eContent(
+            g = groupId,
+            svc = SVC_CHANNEL_KEY,
+            ks = keys.entries.sortedBy { it.key }
+                .map { ChannelEpochKeyDto(it.key, java.util.Base64.getEncoder().encodeToString(it.value)) },
+        )
+        // Конверт ≈ содержимое в base64 с заголовком: столько, чтобы пачка влезла в тело запроса.
+        val perEnvelope = encoded(content).size * BASE64_OUT / BASE64_IN + ENVELOPE_OVERHEAD
+        val limit = (CHANNEL_KEY_BYTES / perEnvelope).coerceIn(1, CHANNEL_KEY_ENVELOPES)
+        // Своё единственное устройство себе не шлёт.
+        val targets = members.distinct().filter { it != me || (entry.member(me)?.devices?.size ?: 0) > 1 }
+        val batches = mutableListOf<MutableList<String>>()
+        var used = limit
+        for (id in targets) {
+            val devices = (entry.member(id)?.devices?.size ?: 1).coerceAtLeast(1)
+            if (used + devices > limit) {
+                batches += mutableListOf<String>()
+                used = 0
+            }
+            batches.last() += id
+            used += devices
+        }
+        var ok = true
+        for (batch in batches) {
+            val message = OutgoingMessage(
+                clientId = java.util.UUID.randomUUID().toString(),
+                contactId = GroupChat.key(groupId),
+                text = "",
+                language = null,
+                replyTo = null,
+                forwarded = false,
+                attachmentId = null,
+                only = batch,
+            )
+            val result = withGroupEnvelopes(groupId, content, only = batch.toSet(), self = me in batch) {
+                inner.send(message.copy(envelopes = it))
+            }
+            if (result is BackendResult.Failure) {
+                AppLog.note("канал: ключ не ушёл (${result.error})")
+                ok = false
+            }
+        }
+        return ok
     }
 
     /** Сообщение с содержимым: текст, вложение, сервисное таймера, опрос, стикер. */
@@ -241,15 +299,16 @@ internal class SealedMessagesBackend(
         groupId: String,
         content: E2eContent,
         only: Set<String>? = null,
+        self: Boolean = only == null,
         send: suspend (List<chat.inly.messenger.services.backend.dto.EnvelopeOutDto>) -> BackendResult<T>,
     ): BackendResult<T> {
         val directory = groups ?: return BackendResult.Failure(BackendError.Network)
         val bytes = encoded(content)
         repeat(2) { attempt ->
             val all = directory.recipients(groupId) ?: return BackendResult.Failure(BackendError.Network)
-            // Адресное (`only`, C-0071): только эти участники и без своих устройств.
+            // Адресное (`only`, C-0071): только эти участники; свои устройства — если [self] (ключи канала, C-0073).
             val recipients = if (only == null) all else all.filter { it.memberId in only }
-            val envelopes = engine.sealGroup(groupId, recipients, bytes, self = only == null)
+            val envelopes = engine.sealGroup(groupId, recipients, bytes, self = self)
                 ?: return BackendResult.Failure(BackendError.Network)
             val result = send(envelopes)
             val code = (result as? BackendResult.Failure)?.error.let { it as? BackendError.Http }?.code
@@ -288,6 +347,7 @@ internal class SealedMessagesBackend(
      * переотправить). Вложение заглушки не скачивается: без ключа это шифротекст, а после «сохранил» сервер стёр
      * бы файл и переотправлять было бы нечего (ERR-0082).
      */
+    @Suppress("ReturnCount") // 4 выхода — по видам записи ленты: нет конверта, удалено, не разобрано, служебное
     private suspend fun opened(item: MessageFeedItem, failed: MutableList<String>): MessageFeedItem {
         val envelope = item.envelope ?: return item
         if (item.deleted) return item.copy(envelope = null)
@@ -310,8 +370,14 @@ internal class SealedMessagesBackend(
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         // Стикер (C-0072): только стикер и эмодзи — вложение, превью, упоминания и опрос рядом с ним не берутся.
         content.st?.model()?.let { sticker ->
-            return item.copy(text = sticker.emoji, attachment = null, envelope = null, senderName = content.n,
-                disappearS = content.dt?.takeIf { it > 0 }, sticker = sticker)
+            return item.copy(
+                text = sticker.emoji,
+                attachment = null,
+                envelope = null,
+                senderName = content.n,
+                disappearS = content.dt?.takeIf { it > 0 },
+                sticker = sticker,
+            )
         }
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }
@@ -342,6 +408,11 @@ internal class SealedMessagesBackend(
             item.envelope?.let { engine.forgetOpened(it) }
             return bare.copy(skipped = true)
         }
+        if (content.svc == SVC_CHANNEL_KEY) {
+            groupId?.let { acceptChannelKeys(content, item, it) }
+            item.envelope?.let { engine.forgetOpened(it) }
+            return bare.copy(skipped = true)
+        }
         val timer = content.dt?.takeIf { content.svc == SVC_TIMER && groupId == null && it >= 0 }
         return bare.copy(disappearSet = timer, pollAction = pollAction(content, item, groupId), skipped = timer == null)
     }
@@ -359,6 +430,32 @@ internal class SealedMessagesBackend(
         val bytes = content.k?.let { runCatching { java.util.Base64.getDecoder().decode(it) }.getOrNull() }
             ?.takeIf { it.size == CALL_KEY_BYTES } ?: return null
         return GroupCallKey(group, call, member, identity, bytes, index)
+    }
+
+    /**
+     * Ключи эпох из `channel_key` (C-0073): только канал и только от автора (owner/admin; состав мог устареть —
+     * перечитать один раз); эпоха ≥ 1, ключ 32 байта, остальное мимо (channels.md § «Ключ канала»).
+     */
+    private suspend fun acceptChannelKeys(content: E2eContent, item: MessageFeedItem, groupId: String) {
+        val store = channelKeys ?: return
+        val directory = groups ?: return
+        // Моё с другого устройства (`to: self`) — от меня самого.
+        val sender = if (item.outgoing) directory.entry(groupId)?.group?.myMemberId else item.senderMemberId
+        val member = sender?.lowercase() ?: return
+        var entry = directory.entry(groupId)
+        if (entry?.member(member)?.role?.canManage != true) {
+            directory.refresh(groupId)
+            entry = directory.entry(groupId)
+        }
+        if (entry == null || !entry.group.isChannel || entry.member(member)?.role?.canManage != true) {
+            AppLog.note("канал: ключ не от автора — мимо")
+            return
+        }
+        val keys = content.ks.orEmpty().mapNotNull { k ->
+            val bytes = runCatching { java.util.Base64.getDecoder().decode(k.k) }.getOrNull()
+            bytes?.takeIf { k.ep >= 1 && it.size == CALL_KEY_BYTES }?.let { k.ep to it }
+        }.toMap()
+        if (store.receive(groupId, keys)) AppLog.note("канал: ключи приняты (${keys.size})")
     }
 
     /** Голос (`vote`) или закрытие (`poll_close`) опроса группы из содержимого; иначе `null`. */
@@ -410,6 +507,22 @@ internal class SealedMessagesBackend(
 
         /** Сервисное «ключ кадров группового звонка» (C-0071). */
         const val SVC_CALL_KEY = "call_key"
+
+        /** Сервисное «ключи эпох канала» (C-0073, channels.md § «Ключ канала»). */
+        const val SVC_CHANNEL_KEY = "channel_key"
+
+        /** Пачка `channel_key`: не больше конвертов (сервер — до 320 со своими). */
+        const val CHANNEL_KEY_ENVELOPES = 280
+
+        /** Пачка `channel_key`: тело запроса с запасом до 1 МБ. */
+        const val CHANNEL_KEY_BYTES = 800_000
+
+        /** base64: 3 байта → 4 знака. */
+        const val BASE64_IN = 3
+        const val BASE64_OUT = 4
+
+        /** Заголовок конверта и шифр libsignal сверх содержимого, байт. */
+        const val ENVELOPE_OVERHEAD = 400
         private const val CALL_KEY_RING = 16
         private const val CALL_KEY_BYTES = 32
         private val OUTDATED = BackendError.Http(409, BackendErrorCode.PEER_OUTDATED, "peer_outdated")
@@ -439,6 +552,7 @@ internal class SealedMessagesBackend(
  * @property st стикер (C-0072, ADR-079): `text` — его эмодзи.
  * @property p голос/закрытие: id опроса.
  * @property c голос: номера вариантов (пусто — отозвать).
+ * @property ks ключи эпох канала (`channel_key`, C-0073): все эпохи.
  */
 @Serializable
 internal data class E2eContent(
@@ -460,6 +574,7 @@ internal data class E2eContent(
     val k: String? = null,
     val i: Int? = null,
     val st: StickerDto? = null,
+    val ks: List<ChannelEpochKeyDto>? = null,
 )
 
 /**

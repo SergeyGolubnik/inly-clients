@@ -24,6 +24,7 @@ import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 import chat.inly.messenger.services.backend.dto.FeedResponseDto
+import chat.inly.messenger.services.channels.ChannelKeyChannel
 import chat.inly.messenger.services.groupcall.GroupCallKey
 import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
 import chat.inly.messenger.services.groups.GroupDirectory
@@ -365,6 +366,67 @@ class GroupSealedTest {
         bobSealed.feed(1, 50)
         assertEquals(1, got.size)
     }
+
+    @Test
+    fun `ключи эпох канала (C-0073) — адресно и тихо, принимаются только от автора`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", all, contacts = mapOf("c-bob" to "bob"))) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", all, contacts = mapOf("c-alice" to "alice"))) { 1_000L }
+        val vera = E2eEngine(E2eStore(Memory()), Keys("vera", all, members = mapOf(BOB_M to "bob"))) { 1_000L }
+        for (e in listOf(alice, bob, vera)) assertTrue(e.ready())
+        val aliceDir = GroupDirectory(Groups { channelView(ALICE_M, mapOf(BOB_M to "c-bob")) }, alice, null)
+        val aliceServer = FakeMessagesBackend()
+        val aliceKeys = ChannelKeyChannel(Memory())
+        SealedMessagesBackend(aliceServer, alice, groups = aliceDir, channelKeys = aliceKeys)
+        val k1 = ByteArray(32) { 1 }
+        val k2 = ByteArray(32) { 2 }
+        assertTrue(aliceKeys.send(GROUP, mapOf(1 to k1, 2 to k2), listOf(BOB_M, ALICE_M)))
+        val sent = aliceServer.sent.single()
+        // Своё единственное устройство себе не шлёт; Боре — тихо и адресно.
+        assertEquals(listOf(BOB_M), sent.only)
+        assertTrue(sent.silent)
+        val envelope = checkNotNull(sent.envelopes).single()
+        assertEquals(BOB_M, envelope.memberId)
+
+        val bobDir = GroupDirectory(Groups { channelView(BOB_M, mapOf(ALICE_M to "c-alice")) }, bob, null)
+        val bobServer = FakeMessagesBackend()
+        val bobKeys = ChannelKeyChannel(Memory())
+        bobServer.pages += MessageFeedPage(listOf(item("m1", ALICE_M, envelope)), 1, false)
+        val bobSealed = SealedMessagesBackend(bobServer, bob, groups = bobDir, channelKeys = bobKeys)
+        val atBob = (bobSealed.feed(0, 50) as BackendResult.Success).value.items.single()
+        assertTrue(atBob.skipped)
+        assertNull(atBob.text)
+        assertEquals(listOf(1, 2), bobKeys.store.keys(GROUP).keys.sorted())
+        assertTrue(bobKeys.store.key(GROUP, 2)!!.contentEquals(k2))
+
+        // Подписчица Вера — не автор: её «ключ» Боря не берёт.
+        val veraDir = GroupDirectory(Groups { channelView(VERA_M, emptyMap()) }, vera, null)
+        val veraServer = FakeMessagesBackend()
+        val veraKeys = ChannelKeyChannel(Memory())
+        SealedMessagesBackend(veraServer, vera, groups = veraDir, channelKeys = veraKeys)
+        assertTrue(veraKeys.send(GROUP, mapOf(3 to ByteArray(32) { 3 }), listOf(BOB_M)))
+        val forged = checkNotNull(veraServer.sent.single().envelopes).single()
+        bobServer.pages += MessageFeedPage(listOf(item("m2", VERA_M, forged)), 2, false)
+        bobSealed.feed(1, 50)
+        assertNull(bobKeys.store.key(GROUP, 3))
+    }
+
+    /** Канал глазами [myId]: Аня — владелец, Боря и Вера — подписчики. */
+    private fun channelView(myId: String, contactOf: Map<String, String>) = GroupViewDto(
+        group = GroupDto(
+            id = GROUP,
+            title = "Новости",
+            myRole = channelRoleOf(myId),
+            myMemberId = myId,
+            kind = "channel",
+            channelEp = 2,
+        ),
+        members = listOf(ALICE_M, BOB_M, VERA_M).map { m ->
+            GroupMemberDto(m, channelRoleOf(m), contactOf[m], m == myId, devices = listOf(1))
+        },
+    )
+
+    private fun channelRoleOf(memberId: String) = if (memberId == ALICE_M) "owner" else "subscriber"
 
     @Test
     fun `каталог — снимок переживает перезапуск, 404 убирает группу`() = runTest {

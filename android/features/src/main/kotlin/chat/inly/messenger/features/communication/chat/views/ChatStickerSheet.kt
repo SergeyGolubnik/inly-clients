@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,7 +54,6 @@ import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.services.stickers.StickerPack
 import chat.inly.messenger.services.stickers.StickerStore
-import java.util.Locale
 
 /** Колонок в сетке стикеров: четыре в ряд (ADR-079 п.5). */
 private const val COLUMNS = 4
@@ -116,7 +116,7 @@ private fun StickerTabs(
     // Подпись вкладки «Недавние» для TalkBack.
     val recentLabel = stringResource(R.string.chat_sticker_recent)
     // Язык названий наборов: те же `ru`/`en`, что в манифесте.
-    val language = Locale.getDefault().language
+    val language = LocalConfiguration.current.locales[0].language
     Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
         if (recent.isNotEmpty()) {
             StickerTab(selected = current == RECENT_TAB, label = recentLabel, onClick = { onPick(RECENT_TAB) }) {

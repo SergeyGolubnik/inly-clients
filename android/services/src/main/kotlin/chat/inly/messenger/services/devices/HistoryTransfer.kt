@@ -24,6 +24,7 @@ import chat.inly.messenger.models.messages.PollBallot
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.BackendJson
+import chat.inly.messenger.services.channels.ChannelEpochKeyDto
 import chat.inly.messenger.services.communication.call
 import chat.inly.messenger.services.messages.AttachmentFiles
 import chat.inly.messenger.services.messages.AttachmentMime
@@ -122,6 +123,7 @@ public class HistoryTransferService internal constructor(
                 session.attachmentFiles,
                 labels = names.read(),
                 profileName = names.readProfile(),
+                channelKeys = names.readChannelKeys(),
             )
             val target = LinkedDevice(id = ownDeviceId, role = "primary", publicKey = agreementSpki)
             val size = uploadPackage(target, KIND_TRANSFER, plain) ?: return failed("пакет переноса не загрузился")
@@ -226,10 +228,18 @@ public class HistoryTransferService internal constructor(
             val session = messages()
             val labels = mutableMapOf<String, String>()
             val profile = StringBuilder()
+            val channelKeys = mutableMapOf<String, Map<Int, String>>()
             val chats = plain.inputStream().use {
-                HistoryPackage.read(it, session.attachmentFiles, labels = labels, profile = profile)
+                HistoryPackage.read(
+                    it,
+                    session.attachmentFiles,
+                    labels = labels,
+                    profile = profile,
+                    channelKeys = channelKeys,
+                )
             }
             session.importHistory(chats)
+            if (channelKeys.isNotEmpty()) names.applyChannelKeys(channelKeys)
             if (labels.isNotEmpty()) names.apply(labels)
             if (profile.isNotBlank()) names.applyProfile(profile.toString())
             gateway.send(DELETE, "$HISTORY/${ready.id}", null, binary = false)
@@ -365,6 +375,7 @@ internal object HistoryPackage {
         refs: List<FileRef> = emptyList(),
         labels: Map<String, String> = emptyMap(),
         profileName: String = "",
+        channelKeys: Map<String, Map<Int, String>> = emptyMap(),
     ) {
         DataOutputStream(file.outputStream().buffered()).use { out ->
             out.frame("""{"type":"history","version":1,"created_at":$now}""", ByteArray(0))
@@ -374,6 +385,12 @@ internal object HistoryPackage {
             if (profileName.isNotBlank()) {
                 val header = json.encodeToString(ProfileFrame.serializer(), ProfileFrame(name = profileName))
                 out.frame(header, ByteArray(0))
+            }
+            if (channelKeys.isNotEmpty()) {
+                val frame = ChannelKeysFrame(
+                    keys = channelKeys.mapValues { (_, eps) -> eps.map { (ep, k) -> ChannelEpochKeyDto(ep, k) } },
+                )
+                out.frame(json.encodeToString(ChannelKeysFrame.serializer(), frame), ByteArray(0))
             }
             for ((contactId, list) in chats) {
                 val sent = list.filter { it.packable(now) }
@@ -430,11 +447,12 @@ internal object HistoryPackage {
         labels: MutableMap<String, String>? = null,
         profile: StringBuilder? = null,
         now: Long = System.currentTimeMillis() / MILLIS_PER_SECOND,
+        channelKeys: MutableMap<String, Map<Int, String>>? = null,
     ): MutableMap<String, MutableList<ChatMessage>> {
         val chats = mutableMapOf<String, MutableList<ChatMessage>>()
         val data = DataInputStream(input.buffered())
         // Кадры читаются, пока не кончится поток или не испортится пакет.
-        while (readFrame(data, chats, files, refs, labels, profile)) {
+        while (readFrame(data, chats, files, refs, labels, profile, channelKeys)) {
             // Один кадр за вызов.
         }
         // Истёкшие за время переноса — не берутся (C-0068); их файлы, если уже записаны, удаляются.
@@ -468,6 +486,7 @@ internal object HistoryPackage {
         refs: MutableList<FileRef>?,
         labels: MutableMap<String, String>? = null,
         profile: StringBuilder? = null,
+        channelKeys: MutableMap<String, Map<Int, String>>? = null,
     ): Boolean {
         val length = try {
             data.readInt()
@@ -489,6 +508,8 @@ internal object HistoryPackage {
             "file_ref" -> runCatching { json.decodeFromString(FileRef.serializer(), header) }.getOrNull()
                 ?.let { refs?.add(it) }
             "labels", "profile" -> readNames(header, labels, profile)
+            "channel_keys" -> runCatching { json.decodeFromString(ChannelKeysFrame.serializer(), header) }.getOrNull()
+                ?.let { frame -> channelKeys?.putAll(frame.models()) }
             else -> data.skipFully(size)
         }
         return true
@@ -571,6 +592,22 @@ internal data class LabelsFrame(
     val type: String = "labels",
     val labels: Map<String, String>,
 )
+
+/**
+ * Ключи эпох каналов в пакете (C-0073, history-package.md): без них новое устройство ждёт ключ от авторов.
+ *
+ * @property type всегда `channel_keys`.
+ * @property keys id канала → ключи эпох.
+ */
+@Serializable
+internal data class ChannelKeysFrame(
+    val type: String = "channel_keys",
+    val keys: Map<String, List<ChannelEpochKeyDto>> = emptyMap(),
+) {
+    /** Группа (нижний регистр) → эпоха → base64 ключа. */
+    fun models(): Map<String, Map<Int, String>> =
+        keys.entries.associate { (g, list) -> g.lowercase() to list.associate { it.ep to it.k } }
+}
 
 /**
  * Своё имя профиля в пакете (ERR-0101): имя, которое видит собеседник, живёт только на телефоне.

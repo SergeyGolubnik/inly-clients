@@ -17,9 +17,11 @@ enum GroupRole: String, Codable, Equatable {
     case admin
     /// Участник: пишет и выходит.
     case member
+    /// Подписчик канала: читает и выходит.
+    case subscriber
 
     /// Может управлять составом и содержимым.
-    var canManage: Bool { self != .member }
+    var canManage: Bool { self == .owner || self == .admin }
 
     /// Роль по строке сервера; неизвестная — участник.
     init(wire: String?) { self = GroupRole(rawValue: wire ?? "") ?? .member }

@@ -73,6 +73,7 @@ fun DesktopApp(
     val selected by state.selected.collectAsState()
     // Группа выбранного чата (C-0051): `null` — личный чат, чат не выбран или меня в группе больше нет.
     val selectedGroup by state.selectedGroup.collectAsState()
+    val channelView by state.channelView.collectAsState()
     val selectedGroupCall by state.selectedGroupCall.collectAsState()
     val invite by state.invite.collectAsState()
     val codeRejected by state.codeRejected.collectAsState()
@@ -160,50 +161,72 @@ fun DesktopApp(
                     onRetryHistory = state::requestHistory,
                 )
                 VerticalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
-                ChatPane(
-                    title = title,
-                    messages = selected?.let { id -> messages.messages(id) }.orEmpty(),
-                    onSend = state::send,
-                    initialDraft = selected?.let { id -> state.drafts.value[id] }.orEmpty(),
-                    onDraftChange = { text ->
-                        selected?.let { id -> state.setDraft(id, text) }
-                        state.onComposerText(text)
-                    },
-                    onAttach = state::sendFile,
-                    onOpenAttachment = state::openAttachment,
-                    onDownload = state::download,
-                    onCall = { state.startCall(video = false) },
-                    onVideoCall = { state.startCall(video = true) },
-                    label = label,
-                    onRename = { name -> selected?.let { id -> state.setLabel(id, name) } },
-                    photo = photo,
-                    isGroup = isGroup,
-                    subtitle = subtitle,
-                    disappearing = selected?.let { id -> state.disappearTimer(id) > 0 } == true,
-                    canWrite = !isGroup || selectedGroup != null,
-                    groupCall = selectedGroupCall,
-                    senderTitle = state::senderTitle,
-                    onLeave = state::leaveGroup,
-                    pinnedIds = selected?.let { id -> pinnedMessages[id] }.orEmpty(),
-                    onPin = state::pin,
-                    onUnpinAll = state::unpinAll,
-                    onSendScheduledNow = state::sendScheduledNow,
-                    onDeleteScheduled = state::deleteScheduled,
-                    onPollVote = state::votePoll,
-                    onPollClose = state::closePoll,
-                    focusMessageId = focusMessage,
-                    onFocusHandled = { state.focusMessage.value = null },
-                    mentionCandidates = state::mentionCandidates,
-                    onSendMentions = { text, mentions -> state.send(text, mentions) },
-                    myMemberId = selectedGroup?.group?.myMemberId,
-                    linkPreview = linkPreview,
-                    linkLoading = linkLoading,
-                    onDismissLinkPreview = state::dismissLinkPreview,
-                    onOpenLink = state::openInBrowser,
-                    stickers = state.stickers,
-                    onSendSticker = state::sendSticker,
-                    modifier = Modifier.weight(1f),
-                )
+                val channel = channelView.channel
+                if (channel != null) {
+                    ChannelPane(
+                        title = channel.group.title,
+                        subscriberCount = channel.group.subscriberCount,
+                        posts = channelView.posts,
+                        canManage = channel.group.myRole.canManage,
+                        commentsEnabled = channel.group.comments,
+                        waitingKey = channelView.waitingKey,
+                        error = channelView.error,
+                        channelId = channel.group.id,
+                        loadPhoto = state::channelPhoto,
+                        onSendPost = state::sendPost,
+                        onSendFile = state::sendPostFile,
+                        onReact = state::reactPost,
+                        onDeletePost = state::deletePost,
+                        onPinPost = state::pinPost,
+                        onPostsShown = state::markChannelRead,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    ChatPane(
+                        title = title,
+                        messages = selected?.let { id -> messages.messages(id) }.orEmpty(),
+                        onSend = state::send,
+                        initialDraft = selected?.let { id -> state.drafts.value[id] }.orEmpty(),
+                        onDraftChange = { text ->
+                            selected?.let { id -> state.setDraft(id, text) }
+                            state.onComposerText(text)
+                        },
+                        onAttach = state::sendFile,
+                        onOpenAttachment = state::openAttachment,
+                        onDownload = state::download,
+                        onCall = { state.startCall(video = false) },
+                        onVideoCall = { state.startCall(video = true) },
+                        label = label,
+                        onRename = { name -> selected?.let { id -> state.setLabel(id, name) } },
+                        photo = photo,
+                        isGroup = isGroup,
+                        subtitle = subtitle,
+                        disappearing = selected?.let { id -> state.disappearTimer(id) > 0 } == true,
+                        canWrite = !isGroup || selectedGroup != null,
+                        groupCall = selectedGroupCall,
+                        senderTitle = state::senderTitle,
+                        onLeave = state::leaveGroup,
+                        pinnedIds = selected?.let { id -> pinnedMessages[id] }.orEmpty(),
+                        onPin = state::pin,
+                        onUnpinAll = state::unpinAll,
+                        onSendScheduledNow = state::sendScheduledNow,
+                        onDeleteScheduled = state::deleteScheduled,
+                        onPollVote = state::votePoll,
+                        onPollClose = state::closePoll,
+                        focusMessageId = focusMessage,
+                        onFocusHandled = { state.focusMessage.value = null },
+                        mentionCandidates = state::mentionCandidates,
+                        onSendMentions = { text, mentions -> state.send(text, mentions) },
+                        myMemberId = selectedGroup?.group?.myMemberId,
+                        linkPreview = linkPreview,
+                        linkLoading = linkLoading,
+                        onDismissLinkPreview = state::dismissLinkPreview,
+                        onOpenLink = state::openInBrowser,
+                        stickers = state.stickers,
+                        onSendSticker = state::sendSticker,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
         if (call.phase != CallPhase.Idle) {

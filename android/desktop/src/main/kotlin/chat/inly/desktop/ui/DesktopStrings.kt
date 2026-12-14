@@ -523,6 +523,129 @@ object DesktopStrings {
             else -> "участников"
         }
     }
+
+    /** Канал (C-0073 Ф7): плашка ожидания ключа — дословно `channels_waitingKey`. */
+    val channelWaitingKey: String
+        get() = pick(
+            "Ждём ключ от автора канала",
+            "Waiting for the key from the channel author",
+            "Warten auf den Schlüssel des Kanalautors",
+        )
+
+    /** Канал: удалённый пост — дословно `channels_post_deleted`. */
+    val channelPostDeleted: String get() = pick("Пост удалён", "Post deleted", "Beitrag gelöscht")
+
+    /** Канал: пост без ключа — дословно `channels_post_locked`. */
+    val channelPostLocked: String get() = pick("Ждём ключ", "Waiting for the key", "Warten auf den Schlüssel")
+
+    /** Канал: метка закреплённого поста — дословно `channels_pinned`. */
+    val channelPinned: String get() = pick("Закреплено", "Pinned", "Angeheftet")
+
+    /** Канал: пустая лента — дословно `channels_empty`. */
+    val channelEmpty: String get() = pick("В канале пока нет постов", "No posts yet", "Noch keine Beiträge")
+
+    /** Канал: автор поста не назван и название канала пустое — дословно `channels_author_unknown`. */
+    val channelAuthorUnknown: String get() = pick("Автор", "Author", "Autor")
+
+    /** Канал: подписчику писать нельзя. */
+    val channelWriteDenied: String
+        get() = pick(
+            "Писать в канал может только автор",
+            "Only the channel author can post",
+            "Nur der Kanalautor kann Beiträge schreiben",
+        )
+
+    /** Канал: вопрос подтверждения удаления — дословно `channels_delete_post_confirm`. */
+    val channelDeleteConfirm: String get() = pick("Удалить этот пост?", "Delete this post?", "Diesen Beitrag löschen?")
+
+    /** Канал: пункт меню удаления поста. */
+    val channelDelete: String get() = pick("Удалить", "Delete", "Löschen")
+
+    /** Канал: подсказка поля ввода — дословно `channels_input_placeholder`. */
+    val channelInputHint: String get() = pick("Написать пост…", "Write a post…", "Beitrag schreiben…")
+
+    /** Канал: кнопка вложения — дословно `channels_attach_photo`. */
+    val channelAttachPhoto: String get() = pick("Прикрепить фото", "Attach photo", "Foto anhängen")
+
+    /** Канал: подпись фото — дословно `channels_photo`. */
+    val channelPhoto: String get() = pick("Фото", "Photo", "Foto")
+
+    /** Канал: фото не загрузилось — дословно `channels_photo_failed`. */
+    val channelPhotoFailed: String
+        get() = pick("Не удалось загрузить фото", "Could not load the photo", "Foto konnte nicht geladen werden")
+
+    /** Канал: кнопка/подпись стандартной реакции на пост без счётчика. */
+    val channelAddReaction: String get() = pick("Поставить реакцию", "Add reaction", "Reaktion hinzufügen")
+
+    /** Канал: описание кнопки меню поста. */
+    val channelMenuMore: String get() = pick("Меню поста", "Post menu", "Beitragsmenü")
+
+    /** Канал: название, если в группе оно пустое. */
+    val channelFallback: String get() = pick("Канал", "Channel", "Kanal")
+
+    /** Канал: не найден (`GroupFailure.NOT_FOUND`). */
+    val channelNotFound: String get() = pick("Канал не найден", "Channel not found", "Kanal nicht gefunden")
+
+    /** Канал: нет прав (`GroupFailure.FORBIDDEN`). */
+    val channelForbidden: String get() = pick("Нет прав на это действие", "You can't do that", "Dafür fehlen Rechte")
+
+    /** Канал: нет свободных мест (`GroupFailure.FULL`). */
+    val channelFull: String get() = pick("В канале нет свободных мест", "The channel is full", "Der Kanal ist voll")
+
+    /** Канал: владелец выходит только после передачи владения. */
+    val channelOwnerTransfer: String
+        get() = pick("Сначала передай владение", "Transfer ownership first", "Übertrage zuerst die Inhaberschaft")
+
+    /** Канал: ссылка неверна или отозвана. */
+    val channelInviteInvalid: String
+        get() = pick("Ссылка неверна или отозвана", "The link is invalid or revoked", "Der Link ist ungültig oder widerrufen")
+
+    /** Канал: каналы недоступны на сервере. */
+    val channelUnavailable: String
+        get() = pick("Каналы сейчас недоступны", "Channels are unavailable right now", "Kanäle sind gerade nicht verfügbar")
+
+    /** Канал: старая сборка — дословно `channels_error_needsUpdate`. */
+    val channelNeedsUpdate: String
+        get() = pick(
+            "Обновите приложение, чтобы работать с каналами",
+            "Update the app to use channels",
+            "App aktualisieren, um Kanäle zu nutzen",
+        )
+
+    /** Канал: комментарии выключены — дословно `channels_error_commentsOff`. */
+    val channelCommentsOff: String
+        get() = pick("Комментарии в канале выключены", "Comments are off in this channel", "Kommentare sind in diesem Kanal aus")
+
+    /** Канал: прочий отказ операции. */
+    val channelFailed: String get() = pick("Не получилось", "Something went wrong", "Etwas ist schiefgelaufen")
+
+    /** Канал: «N подписчиков» формами языка — как `channels_subscribersCount`. */
+    fun subscribers(count: Int): String = when (language) {
+        "ru" -> "$count ${russianSubscribers(count)}"
+        "de" -> if (count == ONE_MEMBER) "$count Abonnent" else "$count Abonnenten"
+        else -> if (count == ONE_MEMBER) "$count subscriber" else "$count subscribers"
+    }
+
+    /** Строка канала в списке чатов без последнего сообщения — как `channels_chatSubtitle`. */
+    fun channelSubtitle(count: Int): String = when (language) {
+        "ru" -> "Канал · $count ${russianSubscribers(count)}"
+        "de" -> if (count == ONE_MEMBER) "Kanal · $count Abonnent" else "Kanal · $count Abonnenten"
+        else -> if (count == ONE_MEMBER) "Channel · $count subscriber" else "Channel · $count subscribers"
+    }
+
+    /** Канал: счётчик комментариев поста без ветки. */
+    fun channelComments(count: Int): String = pick("Комментарии: $count", "Comments: $count", "Kommentare: $count")
+
+    /** Форма слова «подписчик» для числа [count]: 1 подписчик, 2 подписчика, 5 подписчиков, 11 подписчиков. */
+    private fun russianSubscribers(count: Int): String {
+        val tail = count % HUNDRED
+        if (tail in TEENS) return "подписчиков"
+        return when (count % TEN) {
+            ONE_MEMBER -> "подписчик"
+            in FEW -> "подписчика"
+            else -> "подписчиков"
+        }
+    }
 }
 
 /** Единственный участник: единственное число во всех языках. */

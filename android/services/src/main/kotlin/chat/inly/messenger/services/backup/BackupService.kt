@@ -177,6 +177,7 @@ public class BackupService internal constructor(
                 refs = refs,
                 labels = names.read(),
                 profileName = names.readProfile(),
+                channelKeys = names.readChannelKeys(),
             )
             val meta = BackupMeta(id, createdAt, wraps)
             val saved = storage.write(id + EXTENSION) { out ->
@@ -316,9 +317,18 @@ public class BackupService internal constructor(
         val refs = mutableListOf<FileRef>()
         val labels = mutableMapOf<String, String>()
         val profile = StringBuilder()
+        val channelKeys = mutableMapOf<String, Map<Int, String>>()
         val chats = plain.inputStream().use {
-            HistoryPackage.read(it, files = null, refs = refs, labels = labels, profile = profile)
+            HistoryPackage.read(
+                it,
+                files = null,
+                refs = refs,
+                labels = labels,
+                profile = profile,
+                channelKeys = channelKeys,
+            )
         }
+        if (channelKeys.isNotEmpty()) names.applyChannelKeys(channelKeys)
         val files = session.attachmentFiles?.let { restoreMedia(storage, chats, refs, it) } ?: 0
         session.importHistory(chats)
         if (labels.isNotEmpty()) names.apply(labels)

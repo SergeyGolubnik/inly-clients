@@ -24,10 +24,13 @@ public enum class GroupRole(public val wire: String) {
 
     /** Участник: пишет и выходит. */
     MEMBER("member"),
+
+    /** Подписчик канала (C-0073, ADR-080): читает, реакции, комментарии (если включены), выходит. */
+    SUBSCRIBER("subscriber"),
     ;
 
-    /** Может управлять составом и содержимым (owner или admin). */
-    public val canManage: Boolean get() = this != MEMBER
+    /** Может управлять составом и содержимым (owner или admin); в канале — пишет посты («автор»). */
+    public val canManage: Boolean get() = this == OWNER || this == ADMIN
 
     /** Значения роли. */
     public companion object {
@@ -51,6 +54,11 @@ public enum class GroupRole(public val wire: String) {
  * @property inviteUrl активная ссылка группы (только owner/admin); `null` — нет.
  * @property disappearS таймер исчезающих сообщений (`disappear_s`, C-0068), секунды; `0` — выключен.
  * @property disappearBy `member_id` того, кто таймер менял последним; `null` — никто.
+ * @property kind вид: группа или канал (C-0073, ADR-080).
+ * @property comments канал: комментарии включены.
+ * @property subscriberCount канал: подписчиков.
+ * @property channelEp канал: текущая эпоха ключа (с 1); у группы `0`.
+ * @property channelRekey канал: нужна новая эпоха ключа (видят только авторы).
  */
 public data class Group(
     val id: String,
@@ -65,9 +73,37 @@ public data class Group(
     val inviteUrl: String? = null,
     val disappearS: Int = 0,
     val disappearBy: String? = null,
+    val kind: GroupKind = GroupKind.GROUP,
+    val comments: Boolean = false,
+    val subscriberCount: Int = 0,
+    val channelEp: Int = 0,
+    val channelRekey: Boolean = false,
 ) {
     /** Ключ чата группы в истории. */
     public val chatKey: String get() = GroupChat.key(id)
+
+    /** Это канал (C-0073). */
+    public val isChannel: Boolean get() = kind == GroupKind.CHANNEL
+}
+
+/**
+ * Вид группы (`kind`, C-0073): обычная группа или канал.
+ *
+ * @property wire значение в протоколе.
+ */
+public enum class GroupKind(public val wire: String) {
+    /** Группа: пишут все участники. */
+    GROUP("group"),
+
+    /** Канал: пишут владелец и админы, подписчики читают. */
+    CHANNEL("channel"),
+    ;
+
+    /** Значения вида. */
+    public companion object {
+        /** Вид по строке сервера; нет поля или неизвестный — группа. */
+        public fun fromWire(value: String?): GroupKind = entries.firstOrNull { it.wire == value } ?: GROUP
+    }
 }
 
 /**

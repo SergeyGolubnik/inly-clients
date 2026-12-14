@@ -36,8 +36,8 @@ struct PushProfile: Equatable {
     /// уходит `null`, сервер забывает прежний и звонит обычным пушем). Фаза 5.
     var voipToken: String? = nil
 
-    /// Что умеет сборка (`caps`, C-0071): звон группового звонка — только тем, кто его поймёт (VoIP-пуш группы).
-    static let caps = ["group_call"]
+    /// Что умеет сборка (`caps`): групповые звонки (C-0071) и каналы (C-0073).
+    static let caps = ["group_call", "channels"]
 
     /// Тело `POST /v1/push/register`.
     var body: [String: Any] {

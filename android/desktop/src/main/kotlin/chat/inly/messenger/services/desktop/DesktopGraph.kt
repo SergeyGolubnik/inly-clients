@@ -55,6 +55,12 @@ import chat.inly.messenger.services.config.ServerDirectory
 import chat.inly.messenger.services.desktop.call.DesktopAudioPipeline
 import chat.inly.messenger.services.desktop.call.JavaWebRtcVideoMediaProvider
 import chat.inly.messenger.services.devices.HistoryReady
+import chat.inly.messenger.services.channels.ChannelKeyChannel
+import chat.inly.messenger.services.channels.ChannelPostStore
+import chat.inly.messenger.services.channels.ChannelService
+import chat.inly.messenger.services.channels.DirChannelFiles
+import chat.inly.messenger.services.channels.HttpChannelsBackend
+import chat.inly.messenger.services.devices.ContactNames
 import chat.inly.messenger.services.devices.HistoryTransferService
 import chat.inly.messenger.services.devices.LABELS_KEY
 import chat.inly.messenger.services.devices.LinkedDevicesService
@@ -193,6 +199,24 @@ public class DesktopGraph(
         )
     }
 
+    /** Ключи эпох каналов (C-0073 Ф7): приходят `channel_key` от автора и в пакете истории телефона. */
+    private val channelKeys: ChannelKeyChannel by lazy { ChannelKeyChannel(secureStore) }
+
+    /** Каналы (C-0073 Ф7, ADR-080 п.8): десктоп читает как устройство подписчика и пишет, если учётная запись — автор. */
+    private val channels: ChannelService by lazy {
+        ChannelService(
+            backend = HttpChannelsBackend(httpBackend.gateway),
+            groups = groups,
+            keys = channelKeys,
+            store = ChannelPostStore(DirChannelFiles(File(dataDir, "channels")), config.dispatchers.io),
+            attachmentKeys = e2e.keys,
+            myName = { communicationPrefs.prefs.value.trimmedName },
+            scope = config.scope,
+            attachments = e2e.sealed(HttpAttachmentsBackend(httpBackend.gateway)),
+            mediaDir = File(dataDir, "channel_media"),
+        )
+    }
+
     public val chat: ChatServices by lazy {
         val preparer = FileAttachmentPreparer(files, { MessagesTuning.FALLBACK_ATTACHMENT_MAX_BYTES }, config.dispatchers.io)
         ChatServices(
@@ -203,6 +227,7 @@ public class DesktopGraph(
             player = NoVoicePlayer,
             calls = callJournal,
             groups = groups,
+            channels = channels,
             linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, chatPrefs, files::remove),
         )
     }
@@ -298,6 +323,7 @@ public class DesktopGraph(
                     HttpMessagesBackend(httpBackend.gateway, config.wallClock),
                     groups = groups,
                     myName = { communicationPrefs.prefs.value.trimmedName },
+                    channelKeys = channelKeys,
                 ),
                 attachments = e2e.sealed(HttpAttachmentsBackend(httpBackend.gateway)),
                 prefs = chatPrefs,
@@ -319,7 +345,12 @@ public class DesktopGraph(
                         }
                     },
                     onAccount = ::onAccountEvent,
-                    onConnected = ::requestLabels,
+                    onConnected = {
+                        requestLabels()
+                        channels.onConnected()
+                    },
+                    onChannelPost = { id -> channels.onPostChanged(id) },
+                    onChannelKeyNeeded = { id -> channels.onKeyNeeded(id) },
                 ),
                 wallClock = config.wallClock,
             ),
@@ -348,7 +379,13 @@ public class DesktopGraph(
 
     /** Перенос истории с телефона (C-0042, ADR-056). */
     public val historyTransfer: HistoryTransferService by lazy {
-        HistoryTransferService(httpBackend.gateway, { chat.messages }, File(dataDir, "tmp"))
+        HistoryTransferService(
+            httpBackend.gateway,
+            { chat.messages },
+            File(dataDir, "tmp"),
+            // Ключи каналов из пакета телефона (C-0073): лента открывается сразу, без ожидания автора.
+            ContactNames(applyChannelKeys = { keys -> channelKeys.store.import(keys) }),
+        )
     }
 
     /** Метка контакта, данная на компьютере: здесь сразу, телефону — шифром ключа меток (C-0042). */

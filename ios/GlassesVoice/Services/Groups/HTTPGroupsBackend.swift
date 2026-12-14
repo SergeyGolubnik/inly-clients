@@ -36,8 +36,8 @@ final class HTTPGroupsBackend: GroupsBackend {
         return GroupEntry(group: group, members: (o["members"] as? [Any] ?? []).compactMap(GroupMember.init(json:)))
     }
 
-    /// id моих групп.
+    /// id моих групп и каналов.
     func list() async throws -> [String] {
-        ((try await call("GET", "v1/groups", nil))["groups"] as? [Any] ?? []).compactMap { ChatGroup(json: $0)?.id }
+        ((try await call("GET", "v1/groups?kinds=group,channel", nil))["groups"] as? [Any] ?? []).compactMap { ChatGroup(json: $0)?.id }
     }
 }

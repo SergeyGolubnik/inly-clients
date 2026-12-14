@@ -33,6 +33,13 @@ enum HistoryReader {
     /// То же, и своё имя кадра `profile` (ERR-0101) — в `profile`.
     static func read(_ url: URL, files: AttachmentFiles?, refs: inout [FileRef], labels: inout [String: String],
                      profile: inout String) -> [String: [ChatMessage]] {
+        var channelKeys: [String: [Int: String]] = [:]
+        return read(url, files: files, refs: &refs, labels: &labels, profile: &profile, channelKeys: &channelKeys)
+    }
+
+    /// То же, и ключи эпох каналов кадра `channel_keys` (C-0073) — в `channelKeys`, id канала в нижнем регистре.
+    static func read(_ url: URL, files: AttachmentFiles?, refs: inout [FileRef], labels: inout [String: String],
+                     profile: inout String, channelKeys: inout [String: [Int: String]]) -> [String: [ChatMessage]] {
         var chats: [String: [ChatMessage]] = [:]
         guard let handle = try? FileHandle(forReadingFrom: url) else { return chats }
         defer { try? handle.close() }
@@ -53,6 +60,12 @@ enum HistoryReader {
                 for (id, name) in header["labels"] as? [String: String] ?? [:] { labels[id.lowercased()] = name }
             case "profile":
                 profile = header["name"] as? String ?? ""
+            case "channel_keys":
+                for (id, list) in header["keys"] as? [String: [[String: Any]]] ?? [:] {
+                    var eps: [Int: String] = [:]
+                    for k in list { if let ep = (k["ep"] as? NSNumber)?.intValue, let key = k["k"] as? String { eps[ep] = key } }
+                    if !eps.isEmpty { channelKeys[id.lowercased()] = eps }
+                }
             default:
                 if size > 0 { _ = try? handle.seek(toOffset: (try handle.offset()) + UInt64(size)) }
             }

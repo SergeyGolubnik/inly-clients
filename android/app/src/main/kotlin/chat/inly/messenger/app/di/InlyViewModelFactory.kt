@@ -10,6 +10,7 @@
 
 package chat.inly.messenger.app.di
 
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -23,6 +24,7 @@ import chat.inly.messenger.app.share.ShareRequestsViewModel
 import chat.inly.messenger.features.backup.BackupSettingsViewModel
 import chat.inly.messenger.features.communication.call.CallViewModel
 import chat.inly.messenger.features.communication.callsetup.CallSetupViewModel
+import chat.inly.messenger.features.communication.channels.ChannelViewModel
 import chat.inly.messenger.features.communication.chat.ChatDependencies
 import chat.inly.messenger.features.communication.chat.ChatEnvironment
 import chat.inly.messenger.features.communication.chat.ChatViewModel
@@ -49,39 +51,60 @@ import chat.inly.messenger.features.settings.SettingsViewModel
 import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
 import chat.inly.messenger.features.transfer.TransferReceiveViewModel
 import chat.inly.messenger.features.transfer.TransferSendViewModel
+import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.channels.ChannelService
+import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.groups.GroupsService
+import kotlinx.coroutines.flow.StateFlow
 
 /** Фабрика ViewModel приложения. */
 internal object InlyViewModelFactory {
+    /** Доступ фабрики к каналам для маршрутизации экрана чата (C-0073). */
+    public interface ChannelLookup {
+        /** Каталог групп: по нему видно, что чат — канал. */
+        public val channelGroups: StateFlow<List<GroupEntry>>?
+
+        /** Сервис каналов есть в сборке. */
+        public val channelsAvailable: Boolean
+    }
+
     /** Фабрика, которая берёт зависимости из [container]. */
-    fun from(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-        initializer {
-            RootViewModel(
-                onboarding = container.services.onboarding,
-                push = container.services.push,
-                links = RootLinks(container.services.pushTaps, container.services.incomingLinks),
-            )
+    fun from(container: AppContainer): ViewModelProvider.Factory {
+        // Базовая фабрика со всеми ViewModel приложения.
+        val delegate = viewModelFactory {
+            initializer {
+                RootViewModel(
+                    onboarding = container.services.onboarding,
+                    push = container.services.push,
+                    links = RootLinks(container.services.pushTaps, container.services.incomingLinks),
+                )
+            }
+            initializer { OnboardingViewModel(onboarding = container.services.onboarding) }
+            initializer { PushConsentViewModel(push = container.services.push) }
+            initializer { settingsViewModel(container) }
+            // Блокировка кодом (C-0047): экран блокировки и раздел Настроек.
+            initializer { AppLockViewModel(container.services.appLock) }
+            initializer { AppLockSettingsViewModel(container.services.appLock, container.biometric::canUse) }
+            // Резервная фраза (C-0050): раздел Настроек и восстановление учётной записи при первом входе.
+            initializer { RecoverySettingsViewModel(container.services.recovery) }
+            initializer { RecoveryRestoreViewModel(container.services.recovery, container.services.backup) }
+            // Копия переписки (C-0065): раздел Настроек.
+            initializer { BackupSettingsViewModel(container.services.backup) }
+            // Перенос на новый телефон по QR (C-0065, ADR-070): новый телефон показывает QR, старый сканирует.
+            initializer { TransferReceiveViewModel(container.services.transfer) }
+            initializer { TransferSendViewModel(container.services.transfer, container.services.dataEraser) }
+            communicationViewModels(container)
+            groupViewModels(container)
+            settingsCommunicationViewModels(container)
+            callSetupViewModel(container)
+            initializer { callViewModel(container) }
+            initializer { groupCallViewModel(container) }
         }
-        initializer { OnboardingViewModel(onboarding = container.services.onboarding) }
-        initializer { PushConsentViewModel(push = container.services.push) }
-        initializer { settingsViewModel(container) }
-        // Блокировка кодом (C-0047): экран блокировки и раздел Настроек.
-        initializer { AppLockViewModel(container.services.appLock) }
-        initializer { AppLockSettingsViewModel(container.services.appLock, container.biometric::canUse) }
-        // Резервная фраза (C-0050): раздел Настроек и восстановление учётной записи при первом входе.
-        initializer { RecoverySettingsViewModel(container.services.recovery) }
-        initializer { RecoveryRestoreViewModel(container.services.recovery, container.services.backup) }
-        // Копия переписки (C-0065): раздел Настроек.
-        initializer { BackupSettingsViewModel(container.services.backup) }
-        // Перенос на новый телефон по QR (C-0065, ADR-070): новый телефон показывает QR, старый сканирует.
-        initializer { TransferReceiveViewModel(container.services.transfer) }
-        initializer { TransferSendViewModel(container.services.transfer, container.services.dataEraser) }
-        communicationViewModels(container)
-        groupViewModels(container)
-        settingsCommunicationViewModels(container)
-        callSetupViewModel(container)
-        initializer { callViewModel(container) }
-        initializer { groupCallViewModel(container) }
+        return ChannelAwareFactory(
+            delegate = delegate,
+            channelGroups = container.services.chat.groups?.groups,
+            channelsAvailable = container.services.chat.channels != null,
+        )
     }
 
     /** Имя аргумента маршрута «Контакт» (поле `id` у AppRoute.Contact). */
@@ -92,6 +115,10 @@ internal object InlyViewModelFactory {
 
     /** Имя аргумента маршрута «Ссылка» (поле `code` у AppRoute.IncomingLink). */
     private const val ARG_CODE = "code"
+
+    /** id контакта или ключ группы `g:<id>` из аргументов маршрута в default extras. */
+    public fun chatContactId(extras: CreationExtras): String =
+        extras[DEFAULT_ARGS_KEY]?.getString(ARG_CONTACT_ID).orEmpty()
 
     /** ViewModel разделов Настроек «Звонки» и «Сообщения» (блок J): приватность, хранилище, настройки общения. */
     private fun InitializerViewModelFactoryBuilder.settingsCommunicationViewModels(container: AppContainer) {
@@ -168,6 +195,18 @@ internal object InlyViewModelFactory {
                 groups = container.groupsService(),
                 communication = container.services.communication,
                 preferences = container.services.communicationPrefs,
+                channels = container.services.chat.channels,
+            )
+        }
+        initializer {
+            // Канал из чата: ключ чата группы `g:<id>` превращается в id канала.
+            val groupId = GroupChat.groupId(createSavedStateHandle().get<String>(ARG_CONTACT_ID)).orEmpty()
+            ChannelViewModel.of(
+                groupId = groupId,
+                service = container.channelsService(),
+                groups = container.groupsService(),
+                preparer = container.services.chat.preparer,
+                files = container.services.chat.messages.files,
             )
         }
         initializer {
@@ -190,6 +229,23 @@ internal object InlyViewModelFactory {
     /** Группы приложения: в сборке без групп экран группы не открывается (C-0051). */
     private fun AppContainer.groupsService(): GroupsService =
         services.chat.groups ?: error("Groups are not available in this build")
+
+    /** Каналы приложения: в сборке без каналов экран канала не открывается (C-0073). */
+    private fun AppContainer.channelsService(): ChannelService =
+        services.chat.channels ?: error("Channels are not available in this build")
+
+    /**
+     * Фабрика, отдающая кадру «Общения» каталог каналов для выбора экрана (C-0073).
+     *
+     * @property delegate базовая фабрика ViewModel приложения.
+     * @property channelGroups каталог групп: по нему видно, что чат — канал.
+     * @property channelsAvailable сервис каналов есть в сборке.
+     */
+    private class ChannelAwareFactory(
+        delegate: ViewModelProvider.Factory,
+        override val channelGroups: StateFlow<List<GroupEntry>>?,
+        override val channelsAvailable: Boolean,
+    ) : ViewModelProvider.Factory by delegate, ChannelLookup
 
     /** ViewModel чата (блок H): контакт — из аргументов маршрута; «звук занят» читается в момент нужды. */
     private fun CreationExtras.chatViewModel(container: AppContainer): ChatViewModel {

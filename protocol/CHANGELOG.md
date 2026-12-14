@@ -2,6 +2,11 @@
 # CHANGELOG протокола Inly
 Формат: `версия · дата · что`, новые сверху. Дата — из `date`.
 
+## v0 · 2026-12-13 · C-0073 — каналы (Ф0, черновик)
+- v0 · 2026-12-13 · Ф1: `features.channels` в `/v1/config`, шаги каналов в `protocol-contract.test.mjs`; сервер — схема 15 (`channel_posts`, `channel_reactions`, `channel_reads`, `channel_key_requests`, колонки канала у `groups`)
+- v0 · 2026-12-13 · ADR-080: `channels.md` — `Group.kind`/`comments`/`subscriber_count`/`channel_ep`/`channel_rekey`, роль `subscriber`, `GET /v1/groups?kinds=`, `caps` ∋ `channels`, сервисное `svc: "channel_key"` (`ks`), маршруты `/v1/channels/{id}/posts|epoch|key-requests|read`, кадры `channel_post` и `channel_key_needed`, пуши `channel_post`/`channel_comment`/`channel_key_needed` (`push.md` § «Каналы»), кадр `channel_keys` пакета истории, коды `channels_off`, `channel_epoch_stale`, `channel_comments_off`, `channel_needs_update`, `channel_post_not_found`. Схемы openapi и ws, шаги контрактного теста — в Ф1 вместе с сервером (как C-0051). Старые сборки каналов не видят (нет `kinds`/`caps`)
+- v0 · 2026-12-13 · H-0102: схемы openapi (ChannelPost, ChannelPostCreateRequest, ChannelPostEditRequest, ChannelPostsPage, ChannelEpochRequest/Response, ChannelKeyRequests, ChannelKeyRequestsDelete, ChannelReadRequest, ChannelReactionRequest, ChannelPinRequest; `kind`/`comments`/`subscriber_count`/`channel_ep`/`channel_rekey` в Group, роль `subscriber`, `kinds` у GET /v1/groups, `kind` в GroupCreateRequest и GroupJoinPreview, `caps ∋ channels`, 11 операций на 7 маршрутах `/v1/channels*`) и ws (channel_post с seq, channel_key_needed)
+
 ## v0 · 2026-12-13 · C-0072 — стикеры
 - v0 · 2026-12-13 · ADR-079: поле `st: {p, i, e}` в содержимом (`e2e.md` § «Стикеры»; `text` = эмодзи для старых сборок), `sticker` в `HistoryMessage`, `GET /v1/stickers` (схемы `StickerCatalog`, `StickerPackInfo`) и `GET /v1/stickers/{pack}/{v}.zip` (набор целиком, zip без сжатия — stored). Старые сборки показывают эмодзи текстом
 

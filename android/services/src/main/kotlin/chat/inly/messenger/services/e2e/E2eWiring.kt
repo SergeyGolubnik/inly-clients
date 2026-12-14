@@ -11,6 +11,7 @@ package chat.inly.messenger.services.e2e
 
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.services.backend.AuthorizedGateway
+import chat.inly.messenger.services.channels.ChannelKeyChannel
 import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.messages.AttachmentsBackend
@@ -28,7 +29,7 @@ import kotlinx.coroutines.launch
  */
 internal class E2eWiring(
     internal val engine: E2eEngine,
-    private val keys: AttachmentKeys,
+    internal val keys: AttachmentKeys,
     private val scope: CoroutineScope,
 ) {
     /** Сервер сообщений [inner] с шифрованием. */
@@ -37,7 +38,8 @@ internal class E2eWiring(
         groups: GroupDirectory? = null,
         myName: () -> String? = { null },
         callKeys: GroupCallKeyChannel? = null,
-    ): MessagesBackend = SealedMessagesBackend(inner, engine, keys, groups, myName, callKeys)
+        channelKeys: ChannelKeyChannel? = null,
+    ): MessagesBackend = SealedMessagesBackend(inner, engine, keys, groups, myName, callKeys, channelKeys)
 
     /** Сервер вложений [inner] с шифрованием файлов. */
     fun sealed(inner: AttachmentsBackend): AttachmentsBackend = SealedAttachmentsBackend(inner, engine, keys)

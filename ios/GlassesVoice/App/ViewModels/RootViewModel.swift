@@ -72,6 +72,8 @@ final class RootViewModel {
             if isActive { container.messages.activate() } else { container.messages.deactivate() }
             // Своё фото после переустановки — с сервера (Ф9c часть 2).
             if isActive { Task { await container.avatars.restoreMyPhoto() } }
+            // Каналы (C-0073): ленты и обязанности автора (раздать ключ, новая эпоха) — при каждом открытии.
+            if isActive { Task { await container.channels?.start() } }
             // Связанные устройства (C-0040): список и метки привязанным — когда канал успел открыться.
             if isActive {
                 Task { @MainActor [container] in

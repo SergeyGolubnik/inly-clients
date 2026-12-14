@@ -734,6 +734,55 @@ enum L10n {
         "chat.poll.votersTitle",
         "chat.sticker.button",
         "chat.sticker.recent",
+        "channels.kind",
+        "channels.create.title",
+        "channels.create.name",
+        "channels.subscriber.one",
+        "channels.subscriber.few",
+        "channels.subscriber.many",
+        "channels.list.subtitle",
+        "channels.waitingKey",
+        "channels.post.locked",
+        "channels.post.deleted",
+        "channels.post.edited",
+        "channels.post.pinned",
+        "channels.post.empty",
+        "channels.post.author",
+        "channels.post.attachment",
+        "channels.photo.attach",
+        "channels.photo.title",
+        "channels.photo.error",
+        "channels.post.views",
+        "channels.post.prompt",
+        "channels.comment.title",
+        "channels.comment.count",
+        "channels.comment.empty",
+        "channels.comment.prompt",
+        "channels.comment.turnOn",
+        "channels.comment.turnOff",
+        "channels.error.commentsOff",
+        "channels.error.needsUpdate",
+        "channels.error.forbidden",
+        "channels.actions",
+        "channels.reaction.menu",
+        "channels.reaction.count",
+        "channels.delete.confirm",
+        "channels.join.title",
+        "channels.join.join",
+        "channels.join.open",
+        "channels.info.title",
+        "channels.action.addSubscribers",
+        "channels.action.invite",
+        "channels.info.subscribers",
+        "channels.info.keyNote",
+        "channels.confirm.leaveTitle",
+        "channels.confirm.leaveMessage",
+        "channels.confirm.deleteTitle",
+        "channels.confirm.deleteMessage",
+        "channels.action.leave",
+        "channels.action.delete",
+        "channels.role.subscriber",
+        "channels.member.unknown",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -959,6 +1008,108 @@ enum L10n {
         static var warningBalance: String { Localizer.string("call.warning.balance") }
         /// Предупреждение: скоро технический предел звонка (en: «The call will end soon — you can call again»)
         static var warningEndsSoon: String { Localizer.string("call.warning.endsSoon") }
+    }
+
+    /// Каналы.
+    enum Channels {
+        /// Текст (en: «Add subscribers»).
+        static var actionAddSubscribers: String { Localizer.string("channels.action.addSubscribers") }
+        /// Текст (en: «Delete channel»).
+        static var actionDelete: String { Localizer.string("channels.action.delete") }
+        /// Текст (en: «Channel link»).
+        static var actionInvite: String { Localizer.string("channels.action.invite") }
+        /// Текст (en: «Unsubscribe from channel»).
+        static var actionLeave: String { Localizer.string("channels.action.leave") }
+        /// Текст (en: «Channel actions»).
+        static var actions: String { Localizer.string("channels.actions") }
+        /// Текст (en: «Comments (%d)»).
+        static func commentCount(_ arg1: Int) -> String { Localizer.format("channels.comment.count", arg1) }
+        /// Текст (en: «No comments yet»).
+        static var commentEmpty: String { Localizer.string("channels.comment.empty") }
+        /// Текст (en: «Write a comment»).
+        static var commentPrompt: String { Localizer.string("channels.comment.prompt") }
+        /// Текст (en: «Comments»).
+        static var commentTitle: String { Localizer.string("channels.comment.title") }
+        /// Текст (en: «Disable comments»).
+        static var commentTurnOff: String { Localizer.string("channels.comment.turnOff") }
+        /// Текст (en: «Enable comments»).
+        static var commentTurnOn: String { Localizer.string("channels.comment.turnOn") }
+        /// Текст (en: «The channel and its posts disappear for every subscriber.»).
+        static var confirmDeleteMessage: String { Localizer.string("channels.confirm.deleteMessage") }
+        /// Текст (en: «Delete the channel?»).
+        static var confirmDeleteTitle: String { Localizer.string("channels.confirm.deleteTitle") }
+        /// Текст (en: «You won't get new posts from this channel.»).
+        static var confirmLeaveMessage: String { Localizer.string("channels.confirm.leaveMessage") }
+        /// Текст (en: «Unsubscribe from the channel?»).
+        static var confirmLeaveTitle: String { Localizer.string("channels.confirm.leaveTitle") }
+        /// Текст (en: «Channel name»).
+        static var createName: String { Localizer.string("channels.create.name") }
+        /// Текст (en: «New channel»).
+        static var createTitle: String { Localizer.string("channels.create.title") }
+        /// Текст (en: «Delete this post?»).
+        static var deleteConfirm: String { Localizer.string("channels.delete.confirm") }
+        /// Текст (en: «Comments are disabled»).
+        static var errorCommentsOff: String { Localizer.string("channels.error.commentsOff") }
+        /// Текст (en: «You don’t have permission to do this in the channel»).
+        static var errorForbidden: String { Localizer.string("channels.error.forbidden") }
+        /// Текст (en: «Update Inly on the participating phones to use channels»).
+        static var errorNeedsUpdate: String { Localizer.string("channels.error.needsUpdate") }
+        /// Текст (en: «Channel posts are encrypted with the channel's shared key; the key changes when a subsc…»).
+        static var infoKeyNote: String { Localizer.string("channels.info.keyNote") }
+        /// Текст (en: «Subscribers»).
+        static var infoSubscribers: String { Localizer.string("channels.info.subscribers") }
+        /// Текст (en: «Channel info»).
+        static var infoTitle: String { Localizer.string("channels.info.title") }
+        /// Текст (en: «Subscribe»).
+        static var joinJoin: String { Localizer.string("channels.join.join") }
+        /// Текст (en: «Open channel»).
+        static var joinOpen: String { Localizer.string("channels.join.open") }
+        /// Текст (en: «Subscribe to channel»).
+        static var joinTitle: String { Localizer.string("channels.join.title") }
+        /// Текст (en: «Channel»).
+        static var kind: String { Localizer.string("channels.kind") }
+        /// Текст (en: «Channel · %@»).
+        static func listSubtitle(_ arg1: String) -> String { Localizer.format("channels.list.subtitle", arg1) }
+        /// Текст (en: «Subscriber»).
+        static var memberUnknown: String { Localizer.string("channels.member.unknown") }
+        /// Текст (en: «Attach photo»).
+        static var photoAttach: String { Localizer.string("channels.photo.attach") }
+        /// Текст (en: «Couldn’t load the photo»).
+        static var photoError: String { Localizer.string("channels.photo.error") }
+        /// Текст (en: «Photo»).
+        static var photoTitle: String { Localizer.string("channels.photo.title") }
+        /// Текст (en: «Attachment»).
+        static var postAttachment: String { Localizer.string("channels.post.attachment") }
+        /// Текст (en: «Author»).
+        static var postAuthor: String { Localizer.string("channels.post.author") }
+        /// Текст (en: «Post deleted»).
+        static var postDeleted: String { Localizer.string("channels.post.deleted") }
+        /// Текст (en: «Edited»).
+        static var postEdited: String { Localizer.string("channels.post.edited") }
+        /// Текст (en: «No posts yet»).
+        static var postEmpty: String { Localizer.string("channels.post.empty") }
+        /// Текст (en: «Waiting for the key»).
+        static var postLocked: String { Localizer.string("channels.post.locked") }
+        /// Текст (en: «Pinned»).
+        static var postPinned: String { Localizer.string("channels.post.pinned") }
+        /// Текст (en: «Write a post»).
+        static var postPrompt: String { Localizer.string("channels.post.prompt") }
+        /// Текст (en: «Views: %d»).
+        static func postViews(_ arg1: Int) -> String { Localizer.format("channels.post.views", arg1) }
+        /// Текст (en: «%@ · %d»).
+        static func reactionCount(_ arg1: String, _ arg2: Int) -> String { Localizer.format("channels.reaction.count", arg1, arg2) }
+        /// Текст (en: «React»).
+        static var reactionMenu: String { Localizer.string("channels.reaction.menu") }
+        /// Текст (en: «Subscriber»).
+        static var roleSubscriber: String { Localizer.string("channels.role.subscriber") }
+        /// Текст (en: «%d subscribers»).
+        static func subscriberFew(_ arg1: Int) -> String { Localizer.format("channels.subscriber.few", arg1) }
+        /// Текст (en: «%d subscribers»).
+        static func subscriberMany(_ arg1: Int) -> String { Localizer.format("channels.subscriber.many", arg1) }
+        /// Текст (en: «%d subscriber»).
+        static func subscriberOne(_ arg1: Int) -> String { Localizer.format("channels.subscriber.one", arg1) }
+        /// Текст (en: «Waiting for the channel author to share the key»).
+        static var waitingKey: String { Localizer.string("channels.waitingKey") }
     }
 
     /// Раздел chat.

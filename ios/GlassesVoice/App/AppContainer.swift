@@ -58,6 +58,8 @@ final class AppContainer {
     let stickers: StickerStore
     /// Сообщения «Общения»: история на телефоне, лента, канал устройства.
     let messages: MessagesService
+    /// Каналы (C-0073, ADR-080): посты ключом эпохи, раздача ключей автором; nil — не живое приложение.
+    private(set) var channels: ChannelService?
     /// Связанные устройства (C-0040, ADR-055): компьютер по QR, список, отвязка; метки — привязанным.
     let linkedDevices: LinkedDevicesService
     /// Снимок фото из книги привязанным (C-0043).
@@ -180,7 +182,10 @@ final class AppContainer {
         #endif
         // Ключи кадров групповых звонков ходят через шифрованные сообщения группы (C-0071).
         let groupCallKeys = GroupCallKeyChannel()
-        messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication, callKeys: groupCallKeys)
+        // Ключи эпох каналов (C-0073) — тоже через шифрованные сообщения группы; хранятся в Keychain.
+        let channelKeys = ChannelKeyChannel(store: ChannelKeyStore(secure: KeychainStore()))
+        messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication, callKeys: groupCallKeys,
+                                             channelKeys: channelKeys)
         let backupKeys = BackupKeyStore()
         // Имена контактов для переноса и копии (ERR-0091): свои метки нового телефона не затираются.
         let contactNames = ContactNames(
@@ -196,7 +201,9 @@ final class AppContainer {
             applyProfile: { [weak communication] name in
                 guard let store = communication?.store, store.trimmedDisplayName == nil else { return }
                 store.displayName = name
-            })
+            },
+            readChannelKeys: { channelKeys.store.export() },
+            applyChannelKeys: { keys in channelKeys.store.importKeys(keys) })
         let backupService = BackupService(keys: backupKeys, deviceID: { DeviceIdentity.shared.deviceId },
                                           store: { [weak messages] in messages?.store }, names: contactNames)
         let chatBackup = ChatBackup(service: backupService, keys: backupKeys, defaults: defaults)
@@ -228,6 +235,30 @@ final class AppContainer {
                                    afterSend: { [weak chatBackup] in chatBackup?.stopAfterTransfer() },
                                    names: contactNames)
         thumbnails = AttachmentThumbnails(files: messages.store.files)
+        if mode == .live, let groups = messages.groups {
+            let service = ChannelService(backend: HTTPChannelsBackend(client: { [clients] in clients.makeBackendClient() }),
+                                         groups: groups, keys: channelKeys,
+                                         store: ChannelPostStore(directory: ChannelPostStore.defaultDirectory()),
+                                         secure: KeychainStore(),
+                                         myName: { [weak communication] in communication?.store.trimmedDisplayName })
+            service.attachments = MessagesChannelAttachments(messages.backend)
+            service.mediaDirectory = ChannelService.defaultMediaDirectory()
+            channels = service
+            messages.onGroupChanged = { [weak groups, weak service] id in
+                Task {
+                    try? await groups?.refresh(id)
+                    await service?.groupChanged(id)
+                }
+            }
+            messages.onChannelPost = { [weak service] id in Task { await service?.postChanged(id) } }
+            messages.onChannelKeyNeeded = { [weak service] id in Task { await service?.keyNeeded(id) } }
+            ChannelPushRouter.handler = { [weak service] push in
+                switch push.kind {
+                case .post, .comment: await service?.postChanged(push.groupID)
+                case .keyNeeded: await service?.keyNeeded(push.groupID)
+                }
+            }
+        }
         let linkedDevices = LinkedDevicesService(client: { [clients] in clients.makeBackendClient() },
                                                  sendFrame: { [weak messages] frame in messages?.sendChannelFrame(frame) })
         self.linkedDevices = linkedDevices
@@ -342,7 +373,8 @@ final class AppContainer {
     /// Сообщения (2.0-B, Ф9): история — файл только у живого приложения (тесты и превью — в памяти), канал
     /// устройства — только у живого приложения; `-stubBackend` — без сети. Удалённый контакт уносит свой чат.
     private static func makeMessages(mode: Mode, clients: any SessionClientMaking,
-                                     communication: CommunicationService, callKeys: GroupCallKeyChannel) -> MessagesService {
+                                     communication: CommunicationService, callKeys: GroupCallKeyChannel,
+                                     channelKeys: ChannelKeyChannel) -> MessagesService {
         // Сервер сообщений.
         var backend: any MessagesBackendProviding = BackendMessagesService(client: { [clients] in clients.makeBackendClient() })
         #if DEBUG
@@ -362,6 +394,7 @@ final class AppContainer {
             let sealed = SealedMessagesBackend(inner: backend, engine: engine, secure: secure)
             sealed.groups = directory
             sealed.callKeys = callKeys
+            sealed.channelKeys = channelKeys
             sealed.myName = { [weak communication] in
                 communication.map { $0.store.displayName.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
             }

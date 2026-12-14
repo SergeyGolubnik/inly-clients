@@ -247,6 +247,8 @@ internal class MessagesSyncer(
             is DeviceChannelEvent.Call -> core.parts.env.onCall(event)
             is DeviceChannelEvent.KeysChanged -> core.parts.env.onKeysChanged(event.contactId)
             is DeviceChannelEvent.GroupChanged -> core.parts.env.onGroupChanged(event.groupId)
+            is DeviceChannelEvent.ChannelPost -> core.parts.env.onChannelPost(event.groupId)
+            is DeviceChannelEvent.ChannelKeyNeeded -> core.parts.env.onChannelKeyNeeded(event.groupId)
             is DeviceChannelEvent.DeviceLinked,
             is DeviceChannelEvent.GroupCall,
             is DeviceChannelEvent.GroupCallEnded,

@@ -40,7 +40,13 @@ struct CommunicationScreen: View {
             .refreshable { await viewModel.refresh() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ContactRoute.self) { route in
-                ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: route.contactID, messageID: route.messageID))
+                if let groupID = GroupChat.groupID(route.contactID), let groups = container.messages.groups,
+                   let channels = container.channels, groups.find(groupID)?.group.isChannel == true {
+                    ChannelScreen(viewModel: ChannelViewModel(groupID: groupID, channels: channels, groups: groups,
+                                                             files: container.messages.store.files))
+                } else {
+                    ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: route.contactID, messageID: route.messageID))
+                }
             }
         }
         .task { await viewModel.onAppear() }
