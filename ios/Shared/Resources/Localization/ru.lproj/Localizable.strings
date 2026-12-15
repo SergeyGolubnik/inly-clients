@@ -763,6 +763,7 @@
 "chat.schedule.todayAt" = "Сегодня в %@";
 "chat.schedule.tomorrowAt" = "Завтра в %@";
 "chat.schedule.pick" = "Выбрать дату и время";
+"chat.schedule.confirm" = "Запланировать";
 "chat.schedule.badTime" = "Выбери время от минуты до 30 дней вперёд.";
 "chat.scheduled.bar" = "Запланировано: %d";
 "chat.scheduled.title" = "Отложенные сообщения";

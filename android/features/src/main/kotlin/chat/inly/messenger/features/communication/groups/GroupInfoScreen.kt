@@ -285,16 +285,19 @@ private fun memberMenu(
     ).toImmutableList()
 }
 
-/** Внизу: «Выйти из группы» и у владельца — «Удалить группу». */
+/** Внизу: «Выйти из группы» (у канала — «Отписаться», владельцу не показывается) и у владельца — «Удалить». */
 @Composable
 private fun GroupFooter(state: GroupInfoUiState, viewModel: GroupInfoViewModel) {
-    InlyDestructiveFormRow(
-        title = stringResource(
-            if (state.isChannel) R.string.channels_unsubscribe else R.string.groups_action_leave,
-        ),
-        icon = InlyIcon.REMOVE_ITEM,
-        onClick = viewModel::onLeaveClick,
-    )
+    // Владелец канала не подписчик: отписаться ему не от чего (C-0074), выйти — только после передачи владения.
+    if (!(state.isChannel && state.isOwner)) {
+        InlyDestructiveFormRow(
+            title = stringResource(
+                if (state.isChannel) R.string.channels_unsubscribe else R.string.groups_action_leave,
+            ),
+            icon = InlyIcon.REMOVE_ITEM,
+            onClick = viewModel::onLeaveClick,
+        )
+    }
     if (state.isOwner) {
         InlyDestructiveFormRow(
             title = stringResource(

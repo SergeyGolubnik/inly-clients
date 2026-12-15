@@ -36,6 +36,21 @@ struct GlassesVoiceApp: App {
         WindowGroup {
             AppRootView(container: container)
                 .environment(container)
+                // Своя ссылка внутри приложения (карточка ссылки в чате, пост канала): iOS не отдаёт приложению
+                // его же Universal Link и открывает Safari — `/g/`, `/c/`, `/u/` разбираем сами (мега-тест C-0073).
+                .environment(\.openURL, OpenURLAction { url in
+                    guard url.scheme?.lowercased() == "https" else { return .systemAction }
+                    if let code = InviteLinkParser.groupCode(from: url) {
+                        container.navigation.openGroupLink(code: code)
+                    } else if let code = InviteLinkParser.code(from: url) {
+                        container.navigation.openLink(code: code)
+                    } else if let contactID = PhoneContactsStore.contactID(from: url) {
+                        container.navigation.openChat(contactID: contactID)
+                    } else {
+                        return .systemAction
+                    }
+                    return .handled
+                })
                 .onOpenURL { url in
                     // Ссылка события App Store `inly://translator` (старые пуши) — переход как у касания пуша (07.10).
                     if let link = PushLink(url: url) {

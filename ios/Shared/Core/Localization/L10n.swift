@@ -704,6 +704,7 @@ enum L10n {
         "chat.schedule.todayAt",
         "chat.schedule.tomorrowAt",
         "chat.schedule.pick",
+        "chat.schedule.confirm",
         "chat.schedule.badTime",
         "chat.scheduled.bar",
         "chat.scheduled.title",
@@ -1356,6 +1357,8 @@ enum L10n {
         static func previewYou(_ arg1: String) -> String { Localizer.format("chat.preview.you", arg1) }
         /// Текст (en: «Pick a time from one minute to 30 days ahead.»).
         static var scheduleBadTime: String { Localizer.string("chat.schedule.badTime") }
+        /// Текст (en: «Schedule»).
+        static var scheduleConfirm: String { Localizer.string("chat.schedule.confirm") }
         /// Текст (en: «The message will be sent at the chosen time, even if your phone is off.»).
         static var scheduleHint: String { Localizer.string("chat.schedule.hint") }
         /// Текст (en: «Pick date and time»).

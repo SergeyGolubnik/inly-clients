@@ -133,7 +133,7 @@ struct ChatScheduleSheet: View {
                     .labelsHidden()
                     .accessibilityLabel(L10n.Chat.schedulePick)
             }
-            Button(L10n.Chat.schedulePick) { pick(own) }
+            Button(L10n.Chat.scheduleConfirm) { pick(own) }
                 .buttonStyle(.inlyPrimary(.wide))
         }
     }

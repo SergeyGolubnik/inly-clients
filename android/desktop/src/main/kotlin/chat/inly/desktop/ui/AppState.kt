@@ -224,7 +224,7 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
                 channelError.value = null
                 if (groupId == null) return@collectLatest
                 val channels = graph.chat.channels ?: return@collectLatest
-                when (val result = channels.sync(groupId)) {
+                when (val result = channels.refresh(groupId)) {
                     is GroupResult.Done -> {
                         val last = channels.posts(groupId).first()
                             .mapNotNull { post -> post.takeIf { it.parentId == null }?.num }

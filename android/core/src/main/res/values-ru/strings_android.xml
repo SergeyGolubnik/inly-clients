@@ -45,7 +45,6 @@
     <string name="groupCall_joinAndroid">Войти</string>
     <!-- Групповой звонок (C-0071, Ф4): экран-сетка — моя плитка, кнопки и отказы -->
     <string name="groupCall_youAndroid">Вы</string>
-    <string name="groupCall_micAndroid">Микрофон</string>
     <string name="groupCall_cameraAndroid">Камера</string>
     <string name="groupCall_switchCameraAndroid">Сменить камеру</string>
     <string name="groupCall_leaveAndroid">Выйти</string>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
 import chat.inly.messenger.designsystem.components.text.InlyText
@@ -76,12 +78,17 @@ public fun InlyCallControlButton(
             InlyIconImage(icon = icon, contentDescription = null, tint = tint)
         }
         // Подпись читает TalkBack у всей кнопки, поэтому у самого текста своей семантики нет.
+        // Подпись не шире кнопки с запасом и до двух строк: длинная («Сменить камеру») не выталкивает соседние
+        // кнопки за край узкого экрана (Galaxy Flip, C-0074).
         InlyText(
             text = title,
-            modifier = Modifier.clearAndSetSemantics { },
+            modifier = Modifier
+                .widthIn(max = InlySize.callButton + InlySpacing.l)
+                .clearAndSetSemantics { },
             style = InlyTheme.typography.footnote,
             color = colors.textSecondary,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
         )
     }
 }

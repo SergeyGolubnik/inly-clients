@@ -1426,6 +1426,7 @@
 "chat.schedule.todayAt" = "Today at %@";
 "chat.schedule.tomorrowAt" = "Tomorrow at %@";
 "chat.schedule.pick" = "Pick date and time";
+"chat.schedule.confirm" = "Schedule";
 "chat.schedule.badTime" = "Pick a time from one minute to 30 days ahead.";
 "chat.scheduled.bar" = "Scheduled: %d";
 "chat.scheduled.title" = "Scheduled messages";

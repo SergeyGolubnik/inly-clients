@@ -151,9 +151,10 @@ private fun GroupCallControls(
     onLeave: () -> Unit,
 ) {
     InlyCallControlBar {
+        // Как в личном звонке: перечёркнутый микрофон «Звук выкл.» подсвечен, только когда звук выключен (C-0074).
         InlyCallControlButton(
             icon = InlyIcon.MIC_OFF,
-            title = stringResource(R.string.groupCall_micAndroid),
+            title = stringResource(R.string.call_control_mute),
             onClick = onToggleMicrophone,
             style = if (state.micOn) InlyCallControlStyle.NORMAL else InlyCallControlStyle.ON,
         )

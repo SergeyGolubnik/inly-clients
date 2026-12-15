@@ -110,7 +110,7 @@ public class GroupCallViewModel(
             memberCount = state.participants.size + 1,
             connecting = state.phase == GroupCallState.Phase.CONNECTING,
             tiles = tiles.toImmutableList(),
-            micOn = state.micOn,
+            micOn = micShown(state),
             cameraOn = state.cameraOn,
             error = if (state === initial) null else errorOf(state.error),
         )
@@ -121,8 +121,15 @@ public class GroupCallViewModel(
         identity = null,
         name = UiText.Res(R.string.groupCall_youAndroid),
         video = state.cameraOn,
-        micOn = state.micOn,
+        micOn = micShown(state),
     )
+
+    /**
+     * Микрофон на экране: пока идёт подключение, он включится сам при входе в комнату — показывать «выключен» нельзя
+     * (Galaxy Flip, C-0074: казалось, что звонок начинается без звука).
+     */
+    private fun micShown(state: GroupCallState): Boolean =
+        state.micOn || state.phase == GroupCallState.Phase.CONNECTING
 
     /** Плитка участника: имя по метке моего контакта, его камера и микрофон. */
     private fun tileOf(

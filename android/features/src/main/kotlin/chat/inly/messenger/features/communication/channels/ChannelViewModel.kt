@@ -54,6 +54,7 @@ import java.io.File
  * @property groups каталог групп: название, роль, подписчики и переключатель комментариев.
  * @property preparer подготовка фото к отправке.
  * @property files папка файлов вложений: путь подготовленного фото.
+ * @property contactLabel метка моего контакта по его id: имя комментатора без `n` (C-0074).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress(
@@ -66,6 +67,7 @@ public class ChannelViewModel(
     private val groups: GroupsService,
     private val preparer: AttachmentPreparer,
     private val files: AttachmentFiles,
+    private val contactLabel: (String) -> String? = { null },
 ) : ViewModel() {
     /** Узкие действия ядра канала, нужные экрану (конструктор ChannelService internal). */
     public interface ChannelActions {
@@ -80,6 +82,9 @@ public class ChannelViewModel(
 
         /** Дотянуть ленту канала [groupId] с сервера. */
         public suspend fun sync(groupId: String): GroupResult<Unit>
+
+        /** Открытие канала: хвост ленты заново (свежие `views`, C-0074), затем [sync]. */
+        public suspend fun refresh(groupId: String): GroupResult<Unit> = sync(groupId)
 
         /** Отправить пост или комментарий с [parentId]. */
         public suspend fun send(
@@ -192,7 +197,7 @@ public class ChannelViewModel(
     /** Экран открылся: канал синхронизируется с сервера. */
     public fun onAppear() {
         viewModelScope.launch {
-            when (val result = channels.sync(groupId)) {
+            when (val result = channels.refresh(groupId)) {
                 is GroupResult.Done -> Unit
                 is GroupResult.Failed -> local.update { it.copy(error = result.failure.channelText()) }
             }
@@ -557,8 +562,9 @@ public class ChannelViewModel(
         entries: List<GroupEntry>,
         own: Local,
     ): ChannelUiState {
-        // Группа канала в каталоге.
-        val group = entries.firstOrNull { it.group.id.equals(groupId, ignoreCase = true) }?.group
+        // Группа канала в каталоге: название, роль и участники (имя комментатора).
+        val entry = entries.firstOrNull { it.group.id.equals(groupId, ignoreCase = true) }
+        val group = entry?.group
         // Название канала: подпись поста без имени автора (C-0073).
         val channelTitle = group?.title.orEmpty()
         // Открытая ветка комментариев, если она есть; строки другой ветки игнорируются.
@@ -566,7 +572,7 @@ public class ChannelViewModel(
             val rows = comments?.takeIf { it.postId == postId }?.rows.orEmpty()
             ChannelUiState.CommentsBranch(
                 postId = postId,
-                rows = rows.sortedBy { it.num }.map { postRow(it, channelTitle) }.toImmutableList(),
+                rows = rows.sortedBy { it.num }.map { postRow(it, channelTitle, entry) }.toImmutableList(),
                 draft = own.commentsDraft,
                 error = own.commentsError,
             )
@@ -577,7 +583,7 @@ public class ChannelViewModel(
             canPost = group?.myRole?.canManage == true,
             comments = group?.comments == true,
             waitingKey = waiting,
-            posts = posts.sortedBy { it.num }.map { postRow(it, channelTitle) }.toImmutableList(),
+            posts = posts.sortedBy { it.num }.map { postRow(it, channelTitle, entry) }.toImmutableList(),
             draft = own.draft,
             error = own.error,
             commentsBranch = branch,
@@ -588,8 +594,27 @@ public class ChannelViewModel(
         )
     }
 
-    /** Строка поста [post] для экрана; [channelTitle] — подпись поста без имени автора. */
-    private fun postRow(post: ChannelPost, channelTitle: String): ChannelUiState.Post {
+    /**
+     * Подпись автора [post]: имя из содержимого (`n`); у поста без него — название канала [channelTitle];
+     * у комментария — метка моего контакта по участнику из [entry], иначе «Автор» или «Подписчик» по роли (C-0074).
+     */
+    private fun authorOf(post: ChannelPost, channelTitle: String, entry: GroupEntry?): UiText {
+        // Участник-автор по `member_id` и его метка у меня в контактах.
+        val member = entry?.members?.firstOrNull { it.memberId.equals(post.authorMemberId, ignoreCase = true) }
+        val label = member?.contactId?.let(contactLabel)?.takeIf { it.isNotBlank() }
+        val written = post.authorName?.takeIf { it.isNotBlank() }
+        return when {
+            post.parentId == null && written != null -> UiText.Raw(written)
+            post.parentId == null && channelTitle.isNotBlank() -> UiText.Raw(channelTitle)
+            label != null -> UiText.Raw(label)
+            written != null -> UiText.Raw(written)
+            member != null && !member.role.canManage -> UiText.Res(R.string.channels_subscriber_role)
+            else -> UiText.Res(R.string.channels_author_unknown)
+        }
+    }
+
+    /** Строка поста [post] для экрана; [channelTitle] — подпись поста без имени автора, [entry] — участники. */
+    private fun postRow(post: ChannelPost, channelTitle: String, entry: GroupEntry?): ChannelUiState.Post {
         // Счётчики реакций с отметкой моей; моя реакция есть, даже если сервер не прислал счётчик.
         val counts = post.reactions.filterValues { it > 0 }.map { (emoji, count) ->
             ChannelUiState.Reaction(emoji, count, emoji == post.myReaction)
@@ -611,12 +636,7 @@ public class ChannelViewModel(
             id = post.id,
             num = post.num,
             text = post.text,
-            author = post.authorName?.takeIf { it.isNotBlank() }?.let(UiText::Raw)
-                ?: if (post.parentId == null && channelTitle.isNotBlank()) {
-                    UiText.Raw(channelTitle)
-                } else {
-                    UiText.Res(R.string.channels_author_unknown)
-                },
+            author = authorOf(post, channelTitle, entry),
             createdAt = post.createdAt,
             edited = post.editedAt != null,
             pinned = post.pinned,
@@ -650,6 +670,9 @@ public class ChannelViewModel(
 
         /** Синхронизация ленты канала [groupId]. */
         override suspend fun sync(groupId: String): GroupResult<Unit> = service.sync(groupId)
+
+        /** Хвост ленты заново и синхронизация. */
+        override suspend fun refresh(groupId: String): GroupResult<Unit> = service.refresh(groupId)
 
         /** Отправка поста или комментария. */
         override suspend fun send(
@@ -697,14 +720,15 @@ public class ChannelViewModel(
 
     /** Сборка ViewModel с настоящим сервисом каналов. */
     public companion object {
-        /** ViewModel канала [groupId] поверх сервиса [service] и каталога [groups]. */
+        /** ViewModel канала [groupId] поверх сервиса [service], каталога [groups] и меток контактов [contactLabel]. */
         public fun of(
             groupId: String,
             service: ChannelService,
             groups: GroupsService,
             preparer: AttachmentPreparer,
             files: AttachmentFiles,
-        ): ChannelViewModel = ChannelViewModel(groupId, ServiceActions(service), groups, preparer, files)
+            contactLabel: (String) -> String? = { null },
+        ): ChannelViewModel = ChannelViewModel(groupId, ServiceActions(service), groups, preparer, files, contactLabel)
 
         /** Сколько держать подписку после ухода с экрана. */
         private const val STOP_TIMEOUT_MILLIS = 5_000L

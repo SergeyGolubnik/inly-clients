@@ -18,6 +18,7 @@ import chat.inly.messenger.features.communication.channels.ChannelViewModel
 import chat.inly.messenger.features.communication.preview.PreviewGroups
 import chat.inly.messenger.models.groups.Group
 import chat.inly.messenger.models.groups.GroupKind
+import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.services.channels.ChannelAttachment
 import chat.inly.messenger.services.channels.ChannelPost
@@ -331,6 +332,33 @@ class ChannelViewModelTest {
         assertEquals(UiText.Res(R.string.channels_author_unknown), commentAuthor)
     }
 
+    /** Комментарий без `n`: метка моего контакта по участнику, иначе «Подписчик» по роли (C-0074). */
+    @Test
+    fun commentWithoutNameUsesContactLabel() = runTest {
+        actions.posts.value = listOf(post(id = "p1"))
+        actions.comments.value = listOf(
+            post(id = "c1", parentId = "p1", authorName = null, authorMemberId = "friend"),
+            post(id = "c2", parentId = "p1", num = 2, authorName = null, authorMemberId = "stranger"),
+        )
+        // Подписчики: один — мой контакт, другой — нет.
+        val members = listOf(member("friend", "contact-1"), member("stranger", null))
+        // ViewModel владельца: «friend» у меня в контактах как «Кира».
+        val viewModel = collect(
+            role = GroupRole.OWNER,
+            comments = true,
+            members = members,
+            labels = mapOf("contact-1" to "Кира"),
+        )
+
+        // Когда: открываем ветку комментариев.
+        viewModel.openComments("p1")
+        advanceUntilIdle()
+        val authors = viewModel.uiState.value.commentsBranch?.rows?.map { it.author }
+
+        // Тогда: мой контакт — по метке, чужой подписчик — «Подписчик».
+        assertEquals(listOf(UiText.Raw("Кира"), UiText.Res(R.string.channels_subscriber_role)), authors)
+    }
+
     /** Прочитанным помечается последний показанный пост; автор переключает комментарии через ядро. */
     @Test
     fun readAndCommentsToggleGoThroughKernel() = runTest {
@@ -520,7 +548,12 @@ class ChannelViewModelTest {
     }
 
     /** ViewModel с подпиской на состояние: поток живёт, пока идёт тест. */
-    private fun TestScope.collect(role: GroupRole, comments: Boolean): ChannelViewModel {
+    private fun TestScope.collect(
+        role: GroupRole,
+        comments: Boolean,
+        members: List<GroupMember> = emptyList(),
+        labels: Map<String, String> = emptyMap(),
+    ): ChannelViewModel {
         // Группа канала с нужной ролью и переключателем комментариев.
         val group = Group(
             id = GROUP_ID,
@@ -538,9 +571,9 @@ class ChannelViewModelTest {
             channelEp = 1,
         )
         // Каталог групп на заглушке.
-        val groups = PreviewGroups(GroupEntry(group, emptyList()))
+        val groups = PreviewGroups(GroupEntry(group, members))
         // ViewModel под проверкой.
-        val viewModel = ChannelViewModel(GROUP_ID, actions, groups, preparer, files)
+        val viewModel = ChannelViewModel(GROUP_ID, actions, groups, preparer, files) { id -> labels[id] }
         viewModel.uiState.onEach { }.launchIn(backgroundScope)
         advanceUntilIdle()
         return viewModel
@@ -552,6 +585,16 @@ class ChannelViewModelTest {
         const val GROUP_ID = "a1b2"
     }
 
+    /** Подписчик [memberId] канала; [contactId] — мой контакт или `null`. */
+    private fun member(memberId: String, contactId: String?): GroupMember = GroupMember(
+        memberId = memberId,
+        role = GroupRole.SUBSCRIBER,
+        contactId = contactId,
+        me = false,
+        avatarVersion = null,
+        devices = emptyList(),
+    )
+
     /** Пост или комментарий канала для фейка. */
     private fun post(
         id: String,
@@ -561,11 +604,12 @@ class ChannelViewModelTest {
         reactions: Map<String, Int> = emptyMap(),
         authorName: String? = "Аня",
         attachment: ChannelAttachment? = null,
+        authorMemberId: String = "author",
     ): ChannelPost = ChannelPost(
         id = id,
         num = num,
         seq = num,
-        authorMemberId = "author",
+        authorMemberId = authorMemberId,
         parentId = parentId,
         ep = 1,
         createdAt = 1_700_000_000,

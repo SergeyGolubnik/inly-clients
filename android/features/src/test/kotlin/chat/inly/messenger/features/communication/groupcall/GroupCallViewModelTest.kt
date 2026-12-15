@@ -123,9 +123,10 @@ class GroupCallViewModelTest {
         // Когда: экран собран.
         val model = model().also { collect(it) }
 
-        // Тогда: подключение, одна плитка — моя.
+        // Тогда: подключение, одна плитка — моя; микрофон не показан выключенным (включится при входе, C-0074).
         assertTrue(model.uiState.value.connecting)
         assertEquals(1, model.uiState.value.tiles.size)
+        assertTrue(model.uiState.value.micOn)
         assertFalse(model.uiState.value.closed)
 
         // Когда: звонок кончился.

@@ -112,6 +112,19 @@ public class ChannelService internal constructor(
     /** Переключатель комментариев канала (owner/admin). */
     public suspend fun setComments(groupId: String, on: Boolean): GroupResult<Unit> = groups.setComments(groupId, on)
 
+    /**
+     * Открытие канала: одна страница хвоста `after = seq − PAGE` заново — `read` не двигает `seq`, и свежие `views`
+     * иначе не приходят (channels.md, C-0074); затем обычная [sync].
+     */
+    public suspend fun refresh(groupId: String): GroupResult<Unit> {
+        val seq = store.log(groupId).seq
+        if (seq > 0) {
+            val reply = backend.posts(groupId, maxOf(0L, seq - PAGE), PAGE)
+            if (reply is BackendResult.Success) store.merge(groupId, reply.value.posts, seq)
+        }
+        return sync(groupId)
+    }
+
     /** Лента канала с сервера с моего курсора; ключи недостающих эпох — запросить. */
     public suspend fun sync(groupId: String): GroupResult<Unit> =
         syncing.getOrPut(groupId) { Mutex() }.withLock {

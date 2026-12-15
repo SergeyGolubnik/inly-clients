@@ -196,6 +196,8 @@ final class GroupInfoViewModel {
 
     /// Действие выхода: «Выйти из группы» или «Отписаться от канала».
     var leaveTitle: String { isChannel ? L10n.Channels.actionLeave : L10n.Groups.actionLeave }
+    /// Строка выхода: у владельца канала её нет — он не подписчик (C-0074).
+    var showsLeave: Bool { !(isChannel && isOwner) }
 
     /// Действие удаления: «Удалить группу» или «Удалить канал».
     var deleteTitle: String { isChannel ? L10n.Channels.actionDelete : L10n.Groups.actionDelete }

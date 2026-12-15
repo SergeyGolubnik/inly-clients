@@ -762,6 +762,7 @@
 "chat.schedule.todayAt" = "Heute um %@";
 "chat.schedule.tomorrowAt" = "Morgen um %@";
 "chat.schedule.pick" = "Datum und Uhrzeit wählen";
+"chat.schedule.confirm" = "Planen";
 "chat.schedule.badTime" = "Wähle eine Zeit zwischen einer Minute und 30 Tagen im Voraus.";
 "chat.scheduled.bar" = "Geplant: %d";
 "chat.scheduled.title" = "Geplante Nachrichten";

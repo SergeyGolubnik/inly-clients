@@ -55,6 +55,7 @@ struct ChannelScreen: View {
         }
         .background(InlyColor.screenBackground)
         .toolbar(.visible, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(viewModel.title)
         .toolbar {
@@ -292,6 +293,8 @@ extension ChannelScreen {
         let post: ChannelPost
         /// Подпись автора, если имени в содержимом нет: название канала для поста, «Автор» для комментария.
         var fallbackAuthor: String = L10n.Channels.postAuthor
+        /// Готовая подпись (комментарий: метка контакта, C-0074); nil — имя из содержимого или `fallbackAuthor`.
+        var author: String?
         /// Модель канала для фото ленты; nil — без загрузки фото (превью).
         var viewModel: ChannelViewModel?
 
@@ -309,7 +312,7 @@ extension ChannelScreen {
         var body: some View {
             VStack(alignment: .leading, spacing: InlySpacing.xs) {
                 HStack {
-                    Text(post.authorName ?? fallbackAuthor).inlyFont(.subheadlineEmphasized)
+                    Text(author ?? post.authorName ?? fallbackAuthor).inlyFont(.subheadlineEmphasized)
                     Spacer()
                     Text(post.createdAt.shortStamp()).inlyFont(.caption)
                 }

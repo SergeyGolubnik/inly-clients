@@ -83,8 +83,10 @@ private fun GroupCreateContent(
 ) {
     // Шаг названия: кнопка закрытия возвращает к выбору контактов.
     val naming = state.step == GroupCreateUiState.Step.TITLE
+    // Включён «Канал» — шаг названия называется «Название канала» (C-0074), как на iOS.
+    val nameRes = if (state.isChannel) R.string.channels_create_name else R.string.groups_create_name
     InlySheetScaffold(
-        title = stringResource(if (naming) R.string.groups_create_name else R.string.groups_create_title),
+        title = stringResource(if (naming) nameRes else R.string.groups_create_title),
         closeTitle = stringResource(if (naming) R.string.groups_action_back else R.string.common_action_cancel),
         onClose = onBack,
         modifier = modifier,
@@ -149,7 +151,9 @@ private fun NameStep(
     InlyTextField(
         value = state.title,
         onValueChange = onTitleChange,
-        placeholder = stringResource(R.string.groups_create_name),
+        placeholder = stringResource(
+            if (state.isChannel) R.string.channels_create_name else R.string.groups_create_name,
+        ),
     )
     InlyHintText(text = stringResource(R.string.groups_create_nameHint))
     InlyPrimaryButton(

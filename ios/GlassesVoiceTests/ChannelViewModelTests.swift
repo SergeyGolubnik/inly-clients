@@ -115,6 +115,20 @@ final class ChannelViewModelTests: XCTestCase {
         XCTAssertEqual(model.authorName(for: post), "Anna")
     }
 
+    /// Комментарий: имя из содержимого, без него и без участника — «Автор»; кнопка отложенного — «Запланировать» (C-0074).
+    func testCommentAuthorUsesWrittenNameThenFallback() async throws {
+        let (model, _) = try await makeModel(role: .owner)
+        func comment(_ name: String?) -> ChannelPost {
+            ChannelPost(id: "c", num: 2, seq: 2, authorMemberID: "unknown", parentID: "p", ep: 1,
+                        createdAt: Date(), editedAt: nil, deleted: false, pinned: false, commentCount: 0, views: 0,
+                        reactions: [:], myReaction: nil, text: "Hi", attachment: nil, sticker: nil,
+                        linkPreview: nil, authorName: name, replyTo: nil, locked: false, mine: false)
+        }
+        XCTAssertEqual(model.commentAuthor(for: comment("Kira")), "Kira")
+        XCTAssertEqual(model.commentAuthor(for: comment(nil)), L10n.Channels.postAuthor)
+        XCTAssertEqual(Localizer.string("chat.schedule.confirm", language: "ru"), "Запланировать")
+    }
+
     /// Запасная подпись для комментариев — «Автор» / Author / Autor.
     func testCommentAuthorFallbackIsAuthor() {
         XCTAssertEqual(Localizer.string("channels.post.author", language: "ru"), "Автор")

@@ -30,7 +30,7 @@ struct ChannelComments: View {
                 if replies.isEmpty { InlyHintText(text: L10n.Channels.commentEmpty) }
                 LazyVStack(alignment: .leading, spacing: InlySpacing.s) {
                     ForEach(replies) { reply in
-                        ChannelScreen.PostContent(post: reply)
+                        ChannelScreen.PostContent(post: reply, author: viewModel.commentAuthor(for: reply))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .inlyCard()
                             .id(reply.id)

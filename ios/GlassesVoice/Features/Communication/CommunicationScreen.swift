@@ -43,7 +43,8 @@ struct CommunicationScreen: View {
                 if let groupID = GroupChat.groupID(route.contactID), let groups = container.messages.groups,
                    let channels = container.channels, groups.find(groupID)?.group.isChannel == true {
                     ChannelScreen(viewModel: ChannelViewModel(groupID: groupID, channels: channels, groups: groups,
-                                                             files: container.messages.store.files))
+                                                             files: container.messages.store.files,
+                                                             contactLabel: { container.communication.store.label(for: $0) }))
                 } else {
                     ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: route.contactID, messageID: route.messageID))
                 }

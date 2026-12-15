@@ -1077,6 +1077,7 @@
 
     <!-- ═══ channels — Каналы (C-0073, ADR-080) ═══ -->
     <string name="channels_create_toggle">Channel</string>
+    <string name="channels_create_name">Channel name</string>
     <string name="channels_waitingKey">Waiting for the key from the channel author</string>
     <string name="channels_post_deleted">Post deleted</string>
     <string name="channels_post_locked">Waiting for the key</string>

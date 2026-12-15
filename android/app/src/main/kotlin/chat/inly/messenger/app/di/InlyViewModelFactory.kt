@@ -207,6 +207,7 @@ internal object InlyViewModelFactory {
                 groups = container.groupsService(),
                 preparer = container.services.chat.preparer,
                 files = container.services.chat.messages.files,
+                contactLabel = { id -> container.services.communicationPrefs.prefs.value.label(id) },
             )
         }
         initializer {

@@ -215,7 +215,10 @@ struct GroupInfoSheet: View {
     /// «Выйти из группы» и (владельцу) «Удалить группу».
     private var leaveSection: some View {
         VStack(spacing: InlySpacing.xxs) {
-            InlyActionRow(viewModel.leaveTitle, symbol: InlySymbol.removeItem, isDestructive: true) { viewModel.askLeave() }
+            // Владелец канала не подписчик: «Отписаться» ему не показывается (C-0074).
+            if viewModel.showsLeave {
+                InlyActionRow(viewModel.leaveTitle, symbol: InlySymbol.removeItem, isDestructive: true) { viewModel.askLeave() }
+            }
             if viewModel.isOwner {
                 InlyActionRow(viewModel.deleteTitle, symbol: InlySymbol.delete, isDestructive: true) {
                     viewModel.askDeleteGroup()

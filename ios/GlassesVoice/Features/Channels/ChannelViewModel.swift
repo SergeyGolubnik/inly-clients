@@ -23,6 +23,8 @@ final class ChannelViewModel {
     private let groups: GroupsService
     /// Папка файлов вложений; nil — фото в постах недоступно (превью, тесты без папки).
     @ObservationIgnored private let files: AttachmentFiles?
+    /// Метка моего контакта по его id: имя комментатора без `n` (C-0074).
+    @ObservationIgnored private let contactLabel: (String) -> String?
 
     /// Ошибка действия на экране ленты.
     private(set) var errorText: String?
@@ -63,11 +65,13 @@ final class ChannelViewModel {
     static let emojis = ["👍", "❤️", "😂", "😮", "😢", "🔥"]
 
     /// Модель над существующими сервисами, без запроса до открытия ленты.
-    init(groupID: String, channels: ChannelService, groups: GroupsService, files: AttachmentFiles? = nil) {
+    init(groupID: String, channels: ChannelService, groups: GroupsService, files: AttachmentFiles? = nil,
+         contactLabel: @escaping (String) -> String? = { _ in nil }) {
         self.groupID = groupID
         self.channels = channels
         self.groups = groups
         self.files = files
+        self.contactLabel = contactLabel
     }
 
     /// Метаданные из наблюдаемого кэша групп.
@@ -181,9 +185,19 @@ final class ChannelViewModel {
         post.authorName ?? title
     }
 
-    /// Запросить последние изменения, затем отметить ленту прочитанной.
+    /// Подпись комментария: метка моего контакта по участнику, имя из содержимого (`n`), иначе «Автор» или
+    /// «Подписчик» по роли (C-0074; как имя отправителя в группе).
+    func commentAuthor(for post: ChannelPost) -> String {
+        let member = groups.find(groupID)?.members.first { $0.memberID.lowercased() == post.authorMemberID.lowercased() }
+        if let contactID = member?.contactID, let label = contactLabel(contactID), !label.isEmpty { return label }
+        if let written = post.authorName?.trimmingCharacters(in: .whitespacesAndNewlines), !written.isEmpty { return written }
+        if let member, !member.role.canManage { return L10n.Channels.roleSubscriber }
+        return L10n.Channels.postAuthor
+    }
+
+    /// Запросить хвост ленты заново (свежие `views`) и последние изменения, затем отметить ленту прочитанной.
     func load() async {
-        await channels.sync(groupID)
+        await channels.refresh(groupID)
         await markLatestRead()
     }
 

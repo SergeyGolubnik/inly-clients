@@ -107,6 +107,16 @@ final class ChannelService {
     /// Переключатель комментариев (owner/admin).
     func setComments(_ groupID: String, _ on: Bool) async throws { try await groups.setComments(groupID, on) }
 
+    /// Открытие канала: одна страница хвоста `after = seq − page` заново — `read` не двигает `seq`, и свежие `views`
+    /// иначе не приходят (channels.md, C-0074); затем обычная `sync`.
+    func refresh(_ groupID: String) async {
+        let seq = store.log(groupID).seq
+        if seq > 0, let (posts, _) = try? await backend.posts(groupID, after: max(0, seq - Self.page), limit: Self.page) {
+            store.merge(groupID, posts, seq: seq)
+        }
+        await sync(groupID)
+    }
+
     /// Лента канала с сервера с моего курсора; ключи недостающих эпох — запросить.
     func sync(_ groupID: String) async {
         guard !syncing.contains(groupID) else { return }
