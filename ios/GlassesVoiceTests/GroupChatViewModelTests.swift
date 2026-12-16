@@ -186,6 +186,9 @@ final class GroupChatViewModelTests: XCTestCase {
         service.record(RecentCall(id: "missed", outgoing: false, viaLink: false, contactID: GroupChat.key(group),
                                   createdAt: start.addingTimeInterval(600), endedAt: start.addingTimeInterval(645),
                                   endReason: .ringTimeout))
+        // Ещё идёт (нет `endedAt`): не «Пропущенный», его показывает плашка (C-0076).
+        service.record(RecentCall(id: "ongoing", outgoing: false, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: start.addingTimeInterval(900)))
         let (model, _) = chat()
         await model.onAppear()
         let titles = model.entries.compactMap { entry -> String? in

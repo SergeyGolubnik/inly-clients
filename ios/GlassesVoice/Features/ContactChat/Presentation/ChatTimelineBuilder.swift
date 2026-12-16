@@ -39,7 +39,9 @@ enum ChatTimelineBuilder {
                                      canManage: canManage, senderTitle: senderTitle, myMemberID: myMemberID)
             return (message.createdAt, .message(row))
         }
-        for call in calls {
+        // Идущий звонок группы (нет `endedAt`) в ленту не ставим: его показывает плашка «Идёт звонок · N», иначе
+        // он выглядел бы «Пропущенным · Не ответили», пока ещё идёт (C-0076).
+        for call in calls where !(isGroup && call.endedAt == nil) {
             // В группе звонок подписывается как групповой (C-0071), в личном — исходящий/входящий.
             let item = ChatTimelineItem(call: call, isGroup: isGroup)
             events.append((item.date ?? .distantPast, .call(item)))

@@ -185,9 +185,10 @@ final class ChannelViewModel {
         post.authorName ?? title
     }
 
-    /// Подпись комментария: метка моего контакта по участнику, имя из содержимого (`n`), иначе «Автор» или
-    /// «Подписчик» по роли (C-0074; как имя отправителя в группе).
+    /// Подпись комментария: свой — «Вы» (C-0076), иначе метка моего контакта по участнику, имя из содержимого (`n`),
+    /// иначе «Автор» или «Подписчик» по роли (C-0074; как имя отправителя в группе).
     func commentAuthor(for post: ChannelPost) -> String {
+        if post.mine { return L10n.Groups.memberMe }
         let member = groups.find(groupID)?.members.first { $0.memberID.lowercased() == post.authorMemberID.lowercased() }
         if let contactID = member?.contactID, let label = contactLabel(contactID), !label.isEmpty { return label }
         if let written = post.authorName?.trimmingCharacters(in: .whitespacesAndNewlines), !written.isEmpty { return written }

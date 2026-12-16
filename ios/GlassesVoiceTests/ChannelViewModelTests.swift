@@ -118,15 +118,26 @@ final class ChannelViewModelTests: XCTestCase {
     /// Комментарий: имя из содержимого, без него и без участника — «Автор»; кнопка отложенного — «Запланировать» (C-0074).
     func testCommentAuthorUsesWrittenNameThenFallback() async throws {
         let (model, _) = try await makeModel(role: .owner)
-        func comment(_ name: String?) -> ChannelPost {
+        func comment(_ name: String?, mine: Bool = false) -> ChannelPost {
             ChannelPost(id: "c", num: 2, seq: 2, authorMemberID: "unknown", parentID: "p", ep: 1,
                         createdAt: Date(), editedAt: nil, deleted: false, pinned: false, commentCount: 0, views: 0,
                         reactions: [:], myReaction: nil, text: "Hi", attachment: nil, sticker: nil,
-                        linkPreview: nil, authorName: name, replyTo: nil, locked: false, mine: false)
+                        linkPreview: nil, authorName: name, replyTo: nil, locked: false, mine: mine)
         }
         XCTAssertEqual(model.commentAuthor(for: comment("Kira")), "Kira")
+        XCTAssertEqual(model.commentAuthor(for: comment("Kira", mine: true)), L10n.Groups.memberMe, "own comment — «You» (C-0076)")
         XCTAssertEqual(model.commentAuthor(for: comment(nil)), L10n.Channels.postAuthor)
         XCTAssertEqual(Localizer.string("chat.schedule.confirm", language: "ru"), "Запланировать")
+    }
+
+    /// Строка канала в списке чатов: свежесть по последнему посту, если он новее сообщений (C-0076).
+    func testChannelRowActivityFollowsLastPost() {
+        let group = ChatGroup(id: "ch", title: "News", photoVersion: nil, myRole: .subscriber, myMemberID: "me",
+                              joinApproval: false, muted: false, memberCount: 2, createdAt: Date(), kind: .channel,
+                              comments: false, subscriberCount: 1, channelEp: 1)
+        let post = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(ContactRowModel(group: group, lastPostAt: post).lastActivity, post)
+        XCTAssertNil(ContactRowModel(group: group).lastActivity)
     }
 
     /// Запасная подпись для комментариев — «Автор» / Author / Autor.

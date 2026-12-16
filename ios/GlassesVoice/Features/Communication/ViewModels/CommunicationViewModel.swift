@@ -53,6 +53,8 @@ final class CommunicationViewModel {
     @ObservationIgnored var onboardingShown: () -> Bool = { false }
     /// Убирает лист согласия на уведомления, если он открыт или ждёт показа; true — убран (ссылка покажется позже).
     @ObservationIgnored var deferPushConsent: () -> Bool = { false }
+    /// Последний пост канала по id группы (C-0076: канал с новым постом поднимается в списке); nil — не канал.
+    @ObservationIgnored var lastPostDate: (String) -> Date? = { _ in nil }
     /// Сообщения (2.0-B): последнее сообщение и непрочитанные в строке чата; nil — без сообщений (тесты 2.0).
     private let messages: MessagesService?
     /// Группы (C-0051); nil — группы выключены (строки групп и «Новая группа» не показываются).
@@ -77,6 +79,7 @@ final class CommunicationViewModel {
         self.init(service: container.communication, calls: container.calls, features: container.features,
                   navigation: container.navigation, messages: container.messages, groups: container.messages.groups)
         avatars = container.avatars
+        lastPostDate = { [weak container] id in container?.channels?.lastPostDate(id) }
         notificationsDenied = { [push = container.push] in push.permission == .denied }
         callKitToken = { [push = container.push] in push.voipToken() }
         onboardingShown = { [onboarding = container.onboarding] in onboarding.present }
@@ -169,7 +172,8 @@ final class CommunicationViewModel {
                                    pinnedAt: service.store.pinned[key],
                                    archived: service.store.archived.contains(key),
                                    hasMention: Self.hasMention(in: messages?.store.messages(for: key) ?? [],
-                                                               me: entry.group.myMemberID))
+                                                               me: entry.group.myMemberID),
+                                   lastPostAt: entry.group.isChannel ? lastPostDate(entry.group.id) : nil)
         }
         return contactRows + groupRows
     }

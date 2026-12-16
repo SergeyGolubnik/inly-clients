@@ -70,6 +70,16 @@ final class ChannelService {
     /// Прочитано до `num`.
     func readUpTo(_ groupID: String) -> Int { store.log(groupID).read }
 
+    /// Время последнего неудалённого поста (без комментариев) — свежесть канала в списке чатов (C-0076); без
+    /// расшифровки, по сырым записям ленты.
+    func lastPostDate(_ groupID: String) -> Date? {
+        _ = version
+        let last = store.log(groupID.lowercased()).posts
+            .filter { $0.parentID == nil && $0.deletedAt == nil && $0.body != nil }
+            .map(\.createdAt).max()
+        return last.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+    }
+
     // MARK: - События
 
     /// Запуск и возврат в приложение: ленты всех каналов и обязанности автора.

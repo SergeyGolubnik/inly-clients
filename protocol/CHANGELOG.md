@@ -2,6 +2,9 @@
 # CHANGELOG протокола Inly
 Формат: `версия · дата · что`, новые сверху. Дата — из `date`.
 
+## v0 · 2026-12-16 · C-0077 — тихие сообщения групп без «доставлено всем» (ERR-0135)
+- v0 · 2026-12-16 · ERR-0135: сервер хранит `silent` (схема 16, `group_messages.silent`); квитанции на тихое не дают «доставлено всем» и нового `seq` — голос больше не возвращается в ленту участникам без конверта (у клиентов был пузырь «🔒 Не удалось расшифровать»). Поля и ответы клиентов не меняются, правка только сервера
+
 ## v0 · 2026-12-13 · C-0073 — каналы (Ф0, черновик)
 - v0 · 2026-12-13 · Ф1: `features.channels` в `/v1/config`, шаги каналов в `protocol-contract.test.mjs`; сервер — схема 15 (`channel_posts`, `channel_reactions`, `channel_reads`, `channel_key_requests`, колонки канала у `groups`)
 - v0 · 2026-12-13 · ADR-080: `channels.md` — `Group.kind`/`comments`/`subscriber_count`/`channel_ep`/`channel_rekey`, роль `subscriber`, `GET /v1/groups?kinds=`, `caps` ∋ `channels`, сервисное `svc: "channel_key"` (`ks`), маршруты `/v1/channels/{id}/posts|epoch|key-requests|read`, кадры `channel_post` и `channel_key_needed`, пуши `channel_post`/`channel_comment`/`channel_key_needed` (`push.md` § «Каналы»), кадр `channel_keys` пакета истории, коды `channels_off`, `channel_epoch_stale`, `channel_comments_off`, `channel_needs_update`, `channel_post_not_found`. Схемы openapi и ws, шаги контрактного теста — в Ф1 вместе с сервером (как C-0051). Старые сборки каналов не видят (нет `kinds`/`caps`)

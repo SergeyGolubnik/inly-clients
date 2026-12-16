@@ -110,14 +110,15 @@ struct ContactRowModel: Identifiable, Equatable {
 
     /// Строка чата группы (C-0051): ключ `g:<id>`, название и инициалы из названия, подпись — «печатает…»,
     /// «Черновик: …», превью последнего сообщения, иначе «N участников»; звонить и удалять чат у группы нельзя.
-    /// `hasMention` — меня упомянули в непрочитанном (C-0052).
+    /// `hasMention` — меня упомянули в непрочитанном (C-0052); `lastPostAt` — последний пост канала (C-0076).
     init(group: ChatGroup, lastMessage: ChatMessage? = nil, unread: Int = 0, typing: Bool = false, draft: String? = nil,
-         pinnedAt: Date? = nil, archived: Bool = false, hasMention: Bool = false) {
+         pinnedAt: Date? = nil, archived: Bool = false, hasMention: Bool = false, lastPostAt: Date? = nil) {
         id = GroupChat.key(group.id)
         title = group.title
         initials = InlyAvatar.initials(of: group.title)
         canCall = false
-        lastActivity = lastMessage?.createdAt
+        // Канал: посты живут в ленте канала, не в сообщениях — свежесть по последнему посту (C-0076).
+        lastActivity = [lastMessage?.createdAt, lastPostAt].compactMap { $0 }.max()
         self.unread = unread
         self.pinnedAt = pinnedAt
         self.archived = archived
