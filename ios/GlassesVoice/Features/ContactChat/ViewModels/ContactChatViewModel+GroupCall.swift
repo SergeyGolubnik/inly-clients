@@ -28,11 +28,16 @@ extension ContactChatViewModel {
     /// Можно звонить в группе: это чат группы, я всё ещё её участник и звонки группы есть в сборке.
     var canGroupCall: Bool { groupID != nil && groupEntry != nil && groupCalls != nil }
 
+    /// Комната остаётся активной и после тайм-аута CallKit, и когда я уже вошёл (плашка скрыта).
+    var activeGroupCall: GroupCallInfo? {
+        guard let groupID else { return nil }
+        return groupCalls?.manager.active[groupID.lowercased()]
+    }
+
     /// Идущий звонок группы, в котором меня нет; nil — звонка нет, я в нём или это личный чат.
     /// Плашка живёт по `manager.active` (кадры `group_call` и `GET …/calls/active` при открытии чата).
     var groupCallBanner: GroupCallBanner? {
-        // Группа чата: только у неё бывает плашка; id группы в журнале звонков — нижним регистром, как в кадрах.
-        guard let groupID, let call = groupCalls?.manager.active[groupID.lowercased()] else { return nil }
+        guard let call = activeGroupCall else { return nil }
         // Я уже в этом звонке — входить некуда, плашки нет.
         let manager = groupCalls?.manager
         if manager?.busy == true, manager?.call?.id == call.id { return nil }

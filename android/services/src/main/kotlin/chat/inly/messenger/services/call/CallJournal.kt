@@ -17,7 +17,7 @@ public interface CallJournal {
     /** Записи от старых к новым. */
     public val entries: StateFlow<List<CallJournalEntry>>
 
-    /** Добавляет запись; звонок с тем же id второй раз не записывается. */
+    /** Добавляет запись; поздний вход в группу уточняет запись с тем же id без дубля. */
     public fun record(entry: CallJournalEntry)
 
     /** Убирает звонки контакта [contactId]: чат удалён. */

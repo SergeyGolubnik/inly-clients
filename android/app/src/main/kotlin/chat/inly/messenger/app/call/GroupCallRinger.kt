@@ -16,10 +16,8 @@ package chat.inly.messenger.app.call
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Person
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import chat.inly.messenger.app.session.NotificationChannels
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.constants.NotificationIds
@@ -72,7 +70,7 @@ class GroupCallRinger(
         if (started) return
         started = true
         val manager = groupCalls()
-        manager.onRingStop = { id -> scope.launch { stopRing(id, CallEndReason.ANSWERED_ELSEWHERE) } }
+        manager.onRingStop = { id, reason -> scope.launch { stopRing(id, reason) } }
         TelecomBridge.groupListener = object : CallSystemListener {
             override fun onAnswer(key: String) = answer(key.removePrefix(TelecomBridge.GROUP_PREFIX))
             override fun onDisconnect(key: String) {
@@ -102,11 +100,16 @@ class GroupCallRinger(
         return true
     }
 
-    /** Ответ: звон гаснет, вход в комнату (экран звонка — Ф4). */
-    fun answer(callId: String) {
-        val ring = ringing.remove(callId) ?: return
-        ring.timeout.cancel()
+    /** Снять уведомление и таймер ровно один раз, включая вход по плашке. */
+    private fun takeRing(callId: String): Ring? = ringing.remove(callId)?.also {
+        it.timeout.cancel()
         cancelIncoming(callId)
+    }
+
+    /** Ответ из уведомления или Telecom. */
+    fun answer(callId: String) {
+        // Ответ после завершения звона игнорируется.
+        val ring = takeRing(callId) ?: return
         liveKey = key(callId)
         AppLog.note("звонок группы: ответ ${callId.take(ID_PREFIX)}")
         scope.launch {
@@ -119,9 +122,7 @@ class GroupCallRinger(
 
     /** Отклонить звон. */
     fun decline(callId: String) {
-        val ring = ringing.remove(callId) ?: return
-        ring.timeout.cancel()
-        cancelIncoming(callId)
+        takeRing(callId) ?: return
         callSystem.reportEnded(key(callId), CallEndReason.DECLINED, local = true)
         scope.launch { groupCalls().decline(callId) }
     }
@@ -146,12 +147,11 @@ class GroupCallRinger(
     }
 
     private fun stopRing(callId: String, reason: CallEndReason) {
-        val ring = ringing.remove(callId) ?: return
-        ring.timeout.cancel()
-        cancelIncoming(callId)
+        // У события завершения и таймера общий источник записи в журнал.
+        val ring = takeRing(callId) ?: return
         callSystem.reportEnded(key(callId), reason, local = false)
         // Звонили, не вошёл: «Пропущенный звонок» в ленте группы (кроме ответа на другом устройстве).
-        if (reason != CallEndReason.ANSWERED_ELSEWHERE) {
+        if (reason == CallEndReason.RING_TIMEOUT) {
             val now = System.currentTimeMillis() / MILLIS
             journal?.record(CallJournalEntry(callId, GroupChat.key(ring.groupId), false, now, null))
         }
@@ -164,9 +164,9 @@ class GroupCallRinger(
             state.phase == GroupCallState.Phase.LIVE && call != null -> {
                 val key = key(call.id)
                 if (liveKey != key) {
-                    // Начат из чата (баннер, кнопка): Telecom узнаёт об исходящем.
+                    // Плашка во время звона использует уже существующее входящее соединение Telecom.
                     liveKey = key
-                    callSystem.reportOutgoing(key, title(call.groupId))
+                    if (takeRing(call.id) == null) callSystem.reportOutgoing(key, title(call.groupId))
                 }
                 callSystem.reportActive(key)
                 if (!serviceRunning) serviceRunning = CallForegroundService.start(context, title(call.groupId))
@@ -186,31 +186,35 @@ class GroupCallRinger(
     private fun title(groupId: String): String =
         groupTitle(groupId) ?: context.getString(R.string.groupCall_ongoingAndroid)
 
+    /** Публикует входящий звонок до запуска службы. */
     private fun showIncoming(callId: String, title: String, video: Boolean) {
         NotificationChannels.ensure(context)
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
+        // Действия работают независимо от состояния экрана.
+        val notification = incomingNotification(callId, title, video)
+        manager.notify(callId, NotificationIds.GROUP_CALL_INCOMING_NOTIFICATION, notification)
+    }
+
+    /** До ответа нет foreground-сервиса и полноэкранного окна. Android отклоняет CallStyle (ERR-0140). */
+    internal fun incomingNotification(callId: String, title: String, video: Boolean): Notification {
+        // Вид вызова для компактной строки уведомления.
         val text = context.getString(
             if (video) R.string.groupCall_incomingVideoAndroid else R.string.groupCall_incomingAndroid,
         )
         // «Ответить» открывает окно звонка: микрофон просится у видимого окна, а не в фоне (п.4 ТЗ H-0096).
         val answer = GroupCallIntents.answer(context, callId)
         val decline = action(callId, ACTION_DECLINE)
-        val builder = Notification.Builder(context, NotificationIds.CALLS_CHANNEL)
+        return Notification.Builder(context, NotificationIds.CALLS_CHANNEL)
             .setSmallIcon(InlyIcon.CALL.resId)
             .setContentTitle(title)
             .setContentText(text)
             .setCategory(Notification.CATEGORY_CALL)
             .setOngoing(true)
             .setTimeoutAfter(RING_MS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val person = Person.Builder().setName(title).setImportant(true).build()
-            builder.setStyle(Notification.CallStyle.forIncomingCall(person, decline, answer))
-        } else {
-            builder.addAction(button(R.string.call_incoming_decline, decline))
-            builder.addAction(button(R.string.call_incoming_answer, answer))
-        }
-        manager.notify(callId, NotificationIds.GROUP_CALL_INCOMING_NOTIFICATION, builder.build())
+            .addAction(button(R.string.call_incoming_decline, decline))
+            .addAction(button(R.string.call_incoming_answer, answer))
+            .build()
     }
 
     private fun cancelIncoming(callId: String) {

@@ -13,9 +13,13 @@ package chat.inly.messenger.services.channels
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,6 +85,19 @@ internal class ChannelPostStore(
 
     /** Загруженные ленты: id канала → лента. */
     val logs: StateFlow<Map<String, ChannelLogDto>> = state.asStateFlow()
+
+    /** Время последнего поста для сортировки чатов. Холодный запуск читает кэш и без сети, расшифровка не нужна. */
+    fun lastPostTimes(channelIds: Flow<List<String>>): Flow<Map<String, Long>> =
+        combine(channelIds.distinctUntilChanged(), logs) { ids, cached ->
+            buildMap {
+                for (id in ids) {
+                    // Посты упорядочены по num. Комментарии и удалённые посты канал не поднимают.
+                    val posts = (cached[id] ?: log(id)).posts
+                    val last = posts.lastOrNull { it.parentId == null && it.deletedAt == null && it.body != null }
+                    if (last != null) put(id, last.createdAt)
+                }
+            }
+        }.distinctUntilChanged().flowOn(io)
 
     /** Лента канала [groupId] (с диска при первом обращении). */
     suspend fun log(groupId: String): ChannelLogDto = lock.withLock { loaded(groupId) }

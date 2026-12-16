@@ -143,13 +143,12 @@ public class ChatViewModel(
         .map { deps.messages.disappearTimer(contactId) }
         .distinctUntilChanged()
 
-    /**
-     * Плашка «Идёт звонок» в чате группы (C-0071): звонок группы идёт, а я не в нём. Без групповых звонков в сборке —
-     * плашки нет.
-     */
-    private val groupCallBanner: Flow<ChatUiState.GroupCallBanner?> = deps.groupCalls?.let { calls ->
-        combine(calls.state, calls.active) { mine, active -> bannerOf(mine, active) }.distinctUntilChanged()
-    } ?: flowOf(null)
+    /** Один снимок комнаты для плашки и журнала: после 45 с и при позднем входе id остаётся активным. */
+    private val groupCall: Flow<Pair<String?, ChatUiState.GroupCallBanner?>> = deps.groupCalls?.let { calls ->
+        combine(calls.state, calls.active) { mine, active ->
+            groupId?.let { active[it]?.id } to bannerOf(mine, active)
+        }.distinctUntilChanged()
+    } ?: flowOf(null to null)
 
     /** Всё, из чего строится состояние, кроме записи, проигрывания и фото. */
     private val sources: Flow<ChatInputs> = combine(
@@ -182,8 +181,22 @@ public class ChatViewModel(
     }.combine(disappearSeconds) { inputs, timer -> inputs to timer }
 
     /** Состояние чата. */
-    public val uiState: StateFlow<ChatUiState> = inputsWithTimer
-        .combine(disappearSheet) { (inputs, timer), open -> builder.build(inputs, timer, open) }
+    public val uiState: StateFlow<ChatUiState> = combine(
+        inputsWithTimer,
+        disappearSheet,
+        groupCall,
+    ) { (inputs, timer), open, (activeId, banner) ->
+        // Звон на телефоне мог закончиться раньше комнаты. Прошлые звонки группы остаются в ленте.
+        val visible = if (activeId == null) {
+            inputs
+        } else {
+            inputs.copy(calls = inputs.calls.filterNot { it.id == activeId })
+        }
+        builder.build(visible, timer, open).copy(
+            canGroupCall = groupId != null && deps.groupCalls != null,
+            groupCallBanner = banner,
+        )
+    }
         // Листы опросов и «в группе опрос можно создать» — поверх состояния (C-0070).
         .combine(pollState) { state, pollSheets ->
             state.copy(
@@ -192,10 +205,6 @@ public class ChatViewModel(
                 pollCloseConfirm = pollSheets.closeConfirm,
                 pollAvailable = groupId != null,
             )
-        }
-        // Кнопки звонка в шапке группы и плашка «Идёт звонок» — поверх состояния (C-0071).
-        .combine(groupCallBanner) { state, banner ->
-            state.copy(canGroupCall = groupId != null && deps.groupCalls != null, groupCallBanner = banner)
         }
         // Стикеры: лист выбора, наборы и недавние — поверх состояния (C-0072).
         .combine(stickersUi) { state, stickers -> state.copy(stickers = stickers) }

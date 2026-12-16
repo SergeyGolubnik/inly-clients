@@ -224,11 +224,15 @@ final class GroupCallManager {
 
     /// Звонок группы при открытии чата (`GET …/calls/active`).
     func refreshActive(groupID: String) async {
-        guard let call = try? await backend.active(groupID: groupID) else {
-            active[groupID] = nil
-            return
+        let previous = active[groupID]
+        do {
+            let latest = try await backend.active(groupID: groupID)
+            // За время запроса мог прийти более свежий кадр сокета.
+            guard active[groupID] == previous else { return }
+            active[groupID] = latest?.ended == true ? nil : latest
+        } catch {
+            // Ошибка сети не означает, что комнату закрыли.
         }
-        active[groupID] = call
     }
 
     /// Кадр `group_call`: звонок начался или сменился состав.

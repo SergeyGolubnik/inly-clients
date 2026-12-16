@@ -113,10 +113,15 @@ final class ContactsStore {
     /// Сколько звонков хранить в журнале (как Android `CallJournal.LIMIT`).
     static let maxJournal = 200
 
-    /// Записать закончившийся звонок; тот же id второй раз не пишется.
+    /// Поздний вход в комнату заменяет пропущенный после тайм-аута, остальные повторы игнорируем.
     func recordCall(_ call: RecentCall) {
-        guard !callJournal.contains(where: { $0.id == call.id }) else { return }
-        callJournal = Array(([call] + callJournal).prefix(Self.maxJournal))
+        var journal = callJournal
+        if let index = journal.firstIndex(where: { $0.id == call.id }) {
+            guard GroupChat.isGroup(call.contactID), journal[index].contactID == call.contactID,
+                  journal[index].answeredAt == nil, call.durationSeconds != nil else { return }
+            journal.remove(at: index)
+        }
+        callJournal = Array(([call] + journal).prefix(Self.maxJournal))
         saveJournal()
     }
 

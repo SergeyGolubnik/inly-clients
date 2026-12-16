@@ -71,6 +71,7 @@ import java.util.Locale
  * @property wallClock часы телефона: «был в сети» считается от них.
  * @property locale язык интерфейса: названия языков.
  * @property zone часовой пояс: время последнего сообщения.
+ * @param channelPostTimes время последнего поста каждого канала для сортировки чатов.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public class ChatsViewModel(
@@ -82,6 +83,7 @@ public class ChatsViewModel(
     private val wallClock: WallClock = WallClock { System.currentTimeMillis() / MILLIS_PER_SECOND },
     private val locale: () -> Locale = Locale::getDefault,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    channelPostTimes: Flow<Map<String, Long>> = chat.channels?.lastPostTimes ?: flowOf(emptyMap()),
 ) : ViewModel() {
     /** Фото контактов: загружаются по мере появления контактов и версий фото, не блокируя список. */
     private val photos: Flow<Map<String, AvatarPhoto>> = communication.state
@@ -108,8 +110,9 @@ public class ChatsViewModel(
     /** Группы для списка (C-0051); пусто — сборка без групп или групп нет. */
     private val groupSource: Flow<List<GroupEntry>> = groups?.groups ?: flowOf(emptyList())
 
-    /** Сообщение над списком, вопрос об удалении, поиск и группы: вместе — одно изменение вкладки. */
-    private val extras: Flow<Extras> = combine(notice, deleting, query, groupSource, ::Extras)
+    /** Показываем список сразу, пока с диска читаются времена постов. */
+    private val extras: Flow<Extras> =
+        combine(notice, deleting, query, groupSource, channelPostTimes.onStart { emit(emptyMap()) }, ::Extras)
 
     /** Состояние вкладки. */
     public val uiState: StateFlow<ChatsUiState> =
@@ -239,9 +242,9 @@ public class ChatsViewModel(
         val contactRows = state.contacts
             .filterNot { it.blocked }
             .map { contact -> contactRow(contact, labels, photoMap, messages, chatPrefs) to contactActivity(contact) }
-        // Строки групп с последней активностью: сообщение группы или её создание.
+        // Лента канала хранится отдельно от истории сообщений группы.
         val groupRows = own.groups.map { entry ->
-            groupRow(entry, messages, chatPrefs) to groupActivity(entry, messages)
+            groupRow(entry, messages, chatPrefs) to groupActivity(entry, messages, own.postTimes[entry.group.id])
         }
         // Строки контактов и групп в общем порядке: закрепы, затем последняя активность.
         val all = (contactRows + groupRows)
@@ -350,9 +353,10 @@ public class ChatsViewModel(
         return chat.any { it.outgoing && it.matches(replied) }
     }
 
-    /** Последняя активность группы [entry]: сообщение группы или её создание. */
-    private fun groupActivity(entry: GroupEntry, messages: MessagesState): Long = maxOf(
+    /** Последняя активность группы [entry]: сообщение, пост канала [lastPostAt] или создание группы. */
+    private fun groupActivity(entry: GroupEntry, messages: MessagesState, lastPostAt: Long?): Long = maxOf(
         messages.messages(GroupChat.key(entry.group.id)).lastOrNull { !it.isUnsent }?.createdAt ?: 0L,
+        lastPostAt ?: 0L,
         entry.group.createdAt,
     )
 
@@ -394,11 +398,13 @@ public class ChatsViewModel(
      * @property deleting чат, о котором открыт вопрос об удалении; `null` — вопроса нет.
      * @property search запрос поиска по чатам и сообщениям; пусто — поиска нет.
      * @property groups группы для списка; пусто — групп нет или сборка без них.
+     * @property postTimes время последнего поста по id канала.
      */
     private data class Extras(
         val notice: UiText?,
         val deleting: ChatDeleteCandidate?,
         val search: String,
         val groups: List<GroupEntry>,
+        val postTimes: Map<String, Long>,
     )
 }

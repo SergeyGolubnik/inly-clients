@@ -13,6 +13,7 @@ package chat.inly.messenger.services.groupcall
 
 import android.content.Context
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.call.CallEndReason
 import chat.inly.messenger.models.call.CallJournalEntry
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.services.backend.BackendError
@@ -67,7 +68,7 @@ public class GroupCallManager internal constructor(
 
     /** Слушатель конца звонка и ответа на другом устройстве: гасит звон (ConnectionService, уведомление). */
     @Volatile
-    public var onRingStop: ((callId: String) -> Unit)? = null
+    public var onRingStop: ((callId: String, reason: CallEndReason) -> Unit)? = null
 
     private val lock = Mutex()
     private var room: Room? = null
@@ -95,7 +96,7 @@ public class GroupCallManager internal constructor(
 
     /** Отклонить звон [callId] (звон гаснет на других моих устройствах). */
     public suspend fun decline(callId: String) {
-        onRingStop?.invoke(callId)
+        onRingStop?.invoke(callId, CallEndReason.DECLINED)
         backend.decline(callId)
     }
 
@@ -146,9 +147,19 @@ public class GroupCallManager internal constructor(
 
     /** Звонок группы [groupId] при открытии чата (`GET …/calls/active`). */
     override suspend fun refreshActive(groupId: String) {
+        // Во время запроса может прийти более свежий кадр сокета.
+        val before = mutableActive.value[groupId]
+        // При сетевой ошибке известная комната остаётся активной.
         val result = backend.active(groupId) as? BackendResult.Success ?: return
-        val call = result.value
-        mutableActive.update { if (call == null) it - groupId else it + (groupId to call) }
+        // REST и кадр group_call_ended одинаково убирают завершённый звонок.
+        val call = result.value?.takeUnless { it.ended }
+        mutableActive.update {
+            when {
+                it[groupId] != before -> it
+                call == null -> it - groupId
+                else -> it + (groupId to call)
+            }
+        }
     }
 
     /** Кадр `group_call`: звонок начался или сменился состав. */
@@ -161,7 +172,7 @@ public class GroupCallManager internal constructor(
     /** Кадр `group_call_ended` (или пуш): звонок закончился. */
     public fun onEnded(groupId: String, callId: String) {
         mutableActive.update { if (it[groupId]?.id == callId) it - groupId else it }
-        onRingStop?.invoke(callId)
+        onRingStop?.invoke(callId, CallEndReason.RING_TIMEOUT)
         scope.launch {
             lock.withLock { if (ring?.callId == callId) close(GroupCallState.Phase.ENDED, GROUP_CALL_ENDED) }
         }
@@ -169,7 +180,7 @@ public class GroupCallManager internal constructor(
 
     /** Кадр `call_answered_elsewhere` с id группового звонка: звон здесь гасится. */
     public fun onAnsweredElsewhere(callId: String) {
-        onRingStop?.invoke(callId)
+        onRingStop?.invoke(callId, CallEndReason.ANSWERED_ELSEWHERE)
     }
 
     private suspend fun enter(video: Boolean, request: suspend () -> BackendResult<GroupCallJoin>): Boolean =

@@ -596,9 +596,10 @@ public class ChannelViewModel(
 
     /**
      * Подпись автора [post]: имя из содержимого (`n`); у поста без него — название канала [channelTitle];
-     * у комментария — метка моего контакта по участнику из [entry], иначе «Автор» или «Подписчик» по роли (C-0074).
+     * у своего комментария — «Вы», у чужого — метка контакта из [entry], имя или роль (C-0074, C-0076).
      */
     private fun authorOf(post: ChannelPost, channelTitle: String, entry: GroupEntry?): UiText {
+        if (post.parentId != null && post.mine) return UiText.Res(R.string.groups_member_me)
         // Участник-автор по `member_id` и его метка у меня в контактах.
         val member = entry?.members?.firstOrNull { it.memberId.equals(post.authorMemberId, ignoreCase = true) }
         val label = member?.contactId?.let(contactLabel)?.takeIf { it.isNotBlank() }

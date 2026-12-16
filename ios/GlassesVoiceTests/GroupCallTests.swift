@@ -24,6 +24,8 @@ final class GroupCallTests: XCTestCase {
         var failure = GroupCallError(code: "group_call_full")
         /// Идущий звонок для `active`.
         var current: GroupCallInfo?
+        /// Запрос активной комнаты завершится с ошибкой сети.
+        var activeUnavailable = false
         /// Вызовы по порядку.
         private(set) var calls: [String] = []
 
@@ -48,7 +50,10 @@ final class GroupCallTests: XCTestCase {
         func leave(callID: String) async { calls.append("leave \(callID)") }
 
         /// Идущий звонок.
-        func active(groupID: String) async throws -> GroupCallInfo? { current }
+        func active(groupID: String) async throws -> GroupCallInfo? {
+            if activeUnavailable { throw GroupCallError.network }
+            return current
+        }
     }
 
     /// Группа теста.
@@ -196,6 +201,10 @@ final class GroupCallTests: XCTestCase {
         await manager.refreshActive(groupID: group)
         XCTAssertEqual(manager.active[group], call)
         backend.current = nil
+        backend.activeUnavailable = true
+        await manager.refreshActive(groupID: group)
+        XCTAssertEqual(manager.active[group], call)
+        backend.activeUnavailable = false
         await manager.refreshActive(groupID: group)
         XCTAssertNil(manager.active[group])
     }
@@ -212,6 +221,43 @@ final class GroupCallTests: XCTestCase {
     }
 
     // MARK: - Звон
+
+    /// Плашка до тайм-аута отвечает на существующий вызов, не начинает второй и не оставляет пропущенного.
+    func testBannerWhileRingingRequestsAnswer() async {
+        let backend = FakeBackend()
+        let manager = GroupCallManager(backend: backend, keys: GroupCallKeyChannel())
+        let system = FakeCallSystemUI()
+        let ringer = GroupCallRinger(manager: manager, backend: backend, callKit: { system })
+        let push = GroupCallIncomingPush(callID: callID, groupID: group)
+        ringer.onJournal = { _ in XCTFail("answered call marked missed") }
+        ringer.incoming(push) {}
+        let accepted = await ringer.join(callID: callID, groupID: group, video: false)
+        XCTAssertTrue(accepted)
+        XCTAssertEqual(system.events.last, "answer")
+        XCTAssertEqual(system.ids, [push.uuid, push.uuid])
+        XCTAssertTrue(backend.calls.isEmpty)
+        _ = await ringer.groupAnswer(id: push.uuid)
+        XCTAssertEqual(backend.calls, ["join \(callID)"])
+        ringer.stopRing(callID: callID, reason: .ringTimeout)
+    }
+
+    /// Плашка после тайм-аута: новый UUID для CallKit, тот же id комнаты для сервера.
+    func testBannerAfterTimeoutStartsFreshSystemCall() async {
+        let backend = FakeBackend()
+        let manager = GroupCallManager(backend: backend, keys: GroupCallKeyChannel())
+        let system = FakeCallSystemUI()
+        let ringer = GroupCallRinger(manager: manager, backend: backend, callKit: { system })
+        let push = GroupCallIncomingPush(callID: callID, groupID: group)
+        var journal: [RecentCall] = []
+        ringer.onJournal = { journal.append($0) }
+        ringer.incoming(push) {}
+        ringer.stopRing(callID: callID, reason: .ringTimeout)
+        XCTAssertEqual(journal.map(\.id), [callID])
+        _ = await ringer.join(callID: callID, groupID: group, video: false)
+        XCTAssertTrue(system.events.contains { $0.hasPrefix("outgoing ") })
+        XCTAssertNotEqual(system.ids.last, push.uuid)
+        XCTAssertEqual(backend.calls, ["join \(callID)"])
+    }
 
     /// Без CallKit: старт идёт прямо в менеджер; погасить незвонящий звон — ничего не происходит.
     func testRingerWithoutCallKit() async {

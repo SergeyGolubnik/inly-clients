@@ -13,7 +13,7 @@ import Foundation
 
 /// Системный звонок для тестов.
 @MainActor
-final class FakeCallSystemUI: CallSystemUI {
+final class FakeCallSystemUI: GroupCallSystemUI {
     /// Движок.
     weak var delegate: (any CallSystemUIDelegate)?
     /// Что сообщено системе по порядку: «outgoing <имя>», «incoming <имя>», «connecting», «connected», «end request»,
@@ -48,6 +48,11 @@ final class FakeCallSystemUI: CallSystemUI {
     func requestHold(id: UUID, onHold: Bool) { record("hold \(onHold ? "on" : "off")", id) }
     /// Конец не по системе.
     func reportEnded(id: UUID, reason: CallEndReason) { record("ended \(reason.rawValue)", id) }
+
+    /// Метка группового звонка не требует регистрации в системе для тестов.
+    func markGroup(_ id: UUID) {}
+    /// Ответ из плашки группы.
+    func requestGroupAnswer(id: UUID) async throws { record("answer", id) }
 
     /// Запись события.
     private func record(_ event: String, _ id: UUID) {

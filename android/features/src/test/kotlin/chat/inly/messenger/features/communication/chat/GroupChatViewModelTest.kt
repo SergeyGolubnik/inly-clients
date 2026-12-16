@@ -18,11 +18,14 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.features.communication.chat.model.ChatEntry
 import chat.inly.messenger.features.communication.groupcall.FakeGroupCalls
+import chat.inly.messenger.models.call.CallJournalEntry
 import chat.inly.messenger.models.groups.Group
 import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.call.CallJournal
+import chat.inly.messenger.services.call.NoCallJournal
 import chat.inly.messenger.services.communication.CommunicationPrefs
 import chat.inly.messenger.services.groupcall.GroupCallInfo
 import chat.inly.messenger.services.groupcall.GroupCallState
@@ -33,6 +36,7 @@ import chat.inly.messenger.services.testing.FakeAvatarService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -105,6 +109,32 @@ class GroupChatViewModelTest {
             ChatUiState.GroupCallBanner(callId = CALL, count = 2, video = true),
             model.uiState.value.groupCallBanner,
         )
+    }
+
+    /** Истечение звонка ОС не добавляет строку активной комнаты, даже если баннер скрыт после входа. */
+    @Test
+    fun timedOutCallOnlyAppearsAfterRoomEnds() = runTest {
+        groups.entry = entry(GroupRole.MEMBER)
+        // Не смешивать прошлый пропущенный с текущим звонком.
+        val missed = CallJournalEntry(CALL, GROUP_CHAT, false, CREATED_AT, null)
+        // Журнал обновляется независимо от состояния комнаты.
+        val journal = object : CallJournal by NoCallJournal {
+            override val entries = MutableStateFlow(listOf(missed.copy(id = "old")))
+        }
+        // Текущая комната.
+        val room = callInfo(participants = listOf("m2"))
+        calls.mutableActive.value = mapOf(GROUP to room)
+        // Чат открыт до тайм-аута.
+        val model = model(journal).also { collect(it) }
+        fun rows() = model.uiState.value.entries.filterIsInstance<ChatEntry.Call>()
+        journal.entries.value += missed
+        assertEquals("call-old", rows().single().id)
+        calls.mutableState.value = GroupCallState(GroupCallState.Phase.LIVE, room)
+        assertNull(model.uiState.value.groupCallBanner)
+        assertEquals("call-old", rows().single().id)
+        calls.mutableState.value = GroupCallState()
+        calls.mutableActive.value = emptyMap()
+        assertEquals(setOf("call-old", "call-$CALL"), rows().map { it.id }.toSet())
     }
 
     /** Я сам в этом звонке — плашки нет: входить некуда. */
@@ -364,7 +394,7 @@ class GroupChatViewModelTest {
     }
 
     /** Чат группы над фейками. */
-    private fun model(): ChatViewModel = ChatViewModel(
+    private fun model(journal: CallJournal = NoCallJournal): ChatViewModel = ChatViewModel(
         contactId = GROUP_CHAT,
         deps = ChatDependencies(
             communication = rig.communication,
@@ -377,6 +407,7 @@ class GroupChatViewModelTest {
                 recorder = rig.recorder,
                 player = rig.player,
                 groups = groups,
+                calls = journal,
             ),
             groupCalls = calls,
         ),

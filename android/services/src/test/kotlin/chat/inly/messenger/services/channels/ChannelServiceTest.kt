@@ -84,6 +84,7 @@ class ChannelServiceTest {
                 seq = ++server.seq,
                 authorMemberId = me,
                 parentId = body.parentId,
+                createdAt = server.seq,
                 ep = body.ep,
                 body = body.body,
             )
@@ -232,6 +233,29 @@ class ChannelServiceTest {
         } finally {
             file.delete()
         }
+    }
+
+    /** Даты для сортировки видны на обоих устройствах независимо от доступности ключа (ERR-0139). */
+    @Test
+    fun `для сортировки учитывается последний пост без ключа, но не комментарий или удалённый пост`() = runTest {
+        // Аня публикует два поста, Боря видит время даже без ключа.
+        val server = Server()
+        val alice = Device(this, server, ALICE)
+        val bob = Device(this, server, BOB)
+        alice.dir.refresh()
+        bob.dir.refresh()
+        alice.keys.store.put(GROUP, mapOf(1 to ByteArray(32) { 7 }))
+        alice.service.send(GROUP, "первый")
+        alice.service.send(GROUP, "второй")
+        alice.service.send(GROUP, "комментарий", parentId = "p2")
+        bob.service.sync(GROUP)
+        assertEquals(mapOf(GROUP to 2L), alice.service.lastPostTimes.first())
+        assertEquals(mapOf(GROUP to 2L), bob.service.lastPostTimes.first())
+
+        // Удаление возвращает предыдущую дату.
+        server.posts += server.posts[1].copy(seq = ++server.seq, body = null, deletedAt = server.seq)
+        bob.service.sync(GROUP)
+        assertEquals(mapOf(GROUP to 1L), bob.service.lastPostTimes.first())
     }
 
     @Test

@@ -332,6 +332,30 @@ class ChannelViewModelTest {
         assertEquals(UiText.Res(R.string.channels_author_unknown), commentAuthor)
     }
 
+    /** Собственный комментарий всегда «Вы», а у самого поста остаётся имя автора (ERR-0137). */
+    @Test
+    fun ownCommentOverridesWrittenNameAndContactLabelForOwnerAndSubscriber() = runTest {
+        actions.posts.value = listOf(post(id = "p1", authorName = "Аня").copy(mine = true))
+        actions.comments.value = listOf(
+            post(id = "c1", parentId = "p1", authorMemberId = "me").copy(mine = true),
+        )
+        for (role in listOf(GroupRole.OWNER, GroupRole.SUBSCRIBER)) {
+            // Участник с меткой и именем в содержимом — приоритет всё равно у mine.
+            val viewModel = collect(
+                role = role,
+                comments = true,
+                members = listOf(member("me", "self")),
+                labels = mapOf("self" to "Контакт"),
+            )
+            viewModel.openComments("p1")
+            advanceUntilIdle()
+            // Заголовок поста и подпись комментария различаются.
+            val state = viewModel.uiState.value
+            assertEquals(UiText.Raw("Аня"), state.posts.single().author)
+            assertEquals(UiText.Res(R.string.groups_member_me), state.commentsBranch?.rows?.single()?.author)
+        }
+    }
+
     /** Комментарий без `n`: метка моего контакта по участнику, иначе «Подписчик» по роли (C-0074). */
     @Test
     fun commentWithoutNameUsesContactLabel() = runTest {

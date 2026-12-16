@@ -367,9 +367,11 @@ final class ContactChatViewModel {
         return nil
     }
 
-    /// Звонки чата: недавние с этим контактом; у чата группы — её журнал (ключ `g:<id>`, C-0071): групповые звонки
-    /// пишутся туда же, и строки встают в ленту группы.
-    private var calls: [RecentCall] { service.recent.filter { $0.contactID == contactID } }
+    /// У входящего через 45 с есть локальный endedAt, хотя комната ещё жива (ERR-0141).
+    private var calls: [RecentCall] {
+        let activeID = activeGroupCall?.id
+        return service.recent.filter { $0.contactID == contactID && $0.id != activeID }
+    }
 
     /// Имя отправителя сообщения группы: метка моего контакта, его имя из содержимого (`n`) или «Участник»;
     /// nil — личный чат или меня в группе больше нет.

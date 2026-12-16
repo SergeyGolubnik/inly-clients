@@ -197,6 +197,56 @@ final class GroupChatViewModelTests: XCTestCase {
         XCTAssertEqual(titles, ["joined=\(L10n.GroupCall.chatCall)", "missed=\(L10n.GroupCall.chatMissed)"])
     }
 
+    /// Тайм-аут CallKit не закрывает комнату. После её закрытия пропущенный снова виден.
+    func testTimeoutWhileRoomActiveHidesOnlyThisCall() async {
+        let (model, _) = chat()
+        let calls = ringer()
+        model.groupCalls = calls
+        await model.onAppear()
+        let start = Date(timeIntervalSince1970: 1_760_500_200)
+        let ended = start.addingTimeInterval(45)
+        service.record(RecentCall(id: "earlier", outgoing: false, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: start.addingTimeInterval(-60), endedAt: start, endReason: .ringTimeout))
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, participants: [bobMember]))
+        service.record(RecentCall(id: callID, outgoing: false, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: start, endedAt: ended, endReason: .ringTimeout))
+        XCTAssertEqual(model.groupCallBanner?.callID, callID)
+        XCTAssertEqual(callRows(model).map(\.id), ["earlier"])
+        calls.manager.onEnded(groupID: group, callID: callID)
+        XCTAssertEqual(callRows(model).map(\.id), ["earlier", callID])
+        XCTAssertEqual(callRows(model).last?.title, L10n.GroupCall.chatMissed)
+    }
+
+    /// Поздний вход: даже после повторной загрузки остаётся один состоявшийся звонок с длительностью.
+    func testJoinedAfterTimeoutReplacesMissedCall() async {
+        let (model, _) = chat()
+        let calls = ringer()
+        model.groupCalls = calls
+        await model.onAppear()
+        let start = Date(timeIntervalSince1970: 1_760_500_200)
+        let missed = RecentCall(id: callID, outgoing: false, viaLink: false, contactID: GroupChat.key(group),
+                                createdAt: start, endedAt: start.addingTimeInterval(45), endReason: .ringTimeout)
+        let joined = start.addingTimeInterval(55)
+        let attended = RecentCall(id: callID, outgoing: false, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: joined, answeredAt: joined, endedAt: joined.addingTimeInterval(61))
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, participants: [bobMember]))
+        service.record(missed)
+        service.record(attended)
+        service.record(missed)
+        XCTAssertTrue(callRows(model).isEmpty)
+        calls.manager.onEnded(groupID: group, callID: callID)
+        XCTAssertEqual(callRows(model).map(\.title), [L10n.GroupCall.chatCall])
+        XCTAssertEqual(ContactsStore(defaults: UserDefaults(suiteName: suite)!).callJournal, [attended])
+    }
+
+    /// Звонки из ленты группы.
+    private func callRows(_ model: ContactChatViewModel) -> [ChatTimelineItem] {
+        model.entries.compactMap { entry in
+            if case .call(let item) = entry { return item }
+            return nil
+        }
+    }
+
     /// Имя отправителя: метка контакта, его имя из содержимого, «Участник»; у второго подряд — nil.
     func testSenderNamesOnlyOnFirstOfRun() async throws {
         let feed = [try item("m1", from: bobMember, text: "Hi", seq: 1),

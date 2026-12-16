@@ -12,6 +12,7 @@
 package chat.inly.messenger.services.call
 
 import chat.inly.messenger.models.call.CallEndReason
+import chat.inly.messenger.models.call.CallJournalEntry
 import chat.inly.messenger.models.call.CallPhase
 import chat.inly.messenger.models.call.CallRole
 import chat.inly.messenger.services.testing.testSettingsStore
@@ -129,6 +130,30 @@ class CallJournalTest {
 
         // Тогда: остался только второй.
         assertEquals(listOf("call-2"), second.entries.value.map { it.id })
+    }
+
+    /** Повторный пропущенный и перезапуск не должны отменять поздний вход в комнату. */
+    @Test
+    fun lateGroupJoinReplacesMissedEvenAcrossRestart() = runTest(dispatcher) {
+        // Хранилище телефона.
+        val store = testSettingsStore(appScope, folder.root)
+        // Системный звон истёк, комната ещё жива.
+        val missed = CallJournalEntry("room", "g:group", false, 100L, null)
+        // Участник позже вошёл и поговорил.
+        val attended = missed.copy(endedAt = 160L, durationSeconds = 12)
+        StoredCallJournal(store, appScope, dispatcher).record(missed)
+        advanceUntilIdle()
+        // Восстановление с диска и запись могут пересечься при запуске.
+        val journal = StoredCallJournal(store, appScope, dispatcher)
+        journal.record(attended)
+        advanceUntilIdle()
+        journal.record(missed)
+        advanceUntilIdle()
+        assertEquals(listOf(attended), journal.entries.value)
+        // Ещё один запуск должен восстановить длительность.
+        val reopened = StoredCallJournal(store, appScope, dispatcher)
+        advanceUntilIdle()
+        assertEquals(listOf(attended), reopened.entries.value)
     }
 
     /** Закончившийся звонок контакту `c1` роли [role]. */

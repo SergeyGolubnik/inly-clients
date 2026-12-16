@@ -17,7 +17,7 @@ import UIKit
 
 /// Мост к CallKit.
 @MainActor
-final class CallKitBridge: NSObject, CallSystemUI {
+final class CallKitBridge: NSObject, GroupCallSystemUI {
     /// Получатель действий системы (движок звонков).
     weak var delegate: (any CallSystemUIDelegate)?
     /// Получатель действий по групповым звонкам (C-0071): их UUID — в `groupCalls`.
@@ -80,7 +80,7 @@ final class CallKitBridge: NSObject, CallSystemUI {
         do {
             try await controller.request(CXTransaction(action: CXStartCallAction(call: id, handle: handle)))
         } catch {
-            calls.remove(id)
+            forget(id)
             log.note(.talk, "звонок: CallKit не начал исходящий — \(error.localizedDescription)")
             throw error
         }
@@ -93,7 +93,7 @@ final class CallKitBridge: NSObject, CallSystemUI {
         provider.reportNewIncomingCall(with: id, update: update(name: name, handle: contactID)) { [weak self] error in
             Task { @MainActor [weak self] in
                 if let error {
-                    self?.calls.remove(id)
+                    self?.forget(id)
                     self?.log.note(.talk, "звонок: CallKit не показал входящий — \(error.localizedDescription)")
                 }
                 completion(error)
@@ -173,6 +173,11 @@ final class CallKitBridge: NSObject, CallSystemUI {
     /// Звонок `id` — групповой: действия системы по нему уходят `groupDelegate`.
     func markGroup(_ id: UUID) {
         groupCalls.insert(id)
+    }
+
+    /// Вход из плашки во время звона идёт тем же путём, что и «Ответить» на системном экране.
+    func requestGroupAnswer(id: UUID) async throws {
+        try await controller.request(CXTransaction(action: CXAnswerCallAction(call: id)))
     }
 
     /// Описание звонка для системы: имя, без видео, удержание можно (входящий сотовый), без DTMF и групп.

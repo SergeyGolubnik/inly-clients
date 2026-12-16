@@ -62,6 +62,11 @@ public class ChannelService internal constructor(
     @Volatile
     private var watching = false
 
+    /** Для списка чатов: id канала → время последнего поста в секундах Unix (C-0076). */
+    public val lastPostTimes: Flow<Map<String, Long>> = store.lastPostTimes(
+        groups.groups.map { entries -> entries.filter { it.group.isChannel }.map { it.group.id } },
+    )
+
     /** Посты канала [groupId] (без комментариев) по порядку `num`, расшифрованные. */
     public fun posts(groupId: String): Flow<List<ChannelPost>> =
         view(groupId).map { list -> list.filter { it.parentId == null } }.distinctUntilChanged()

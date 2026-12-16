@@ -27,7 +27,7 @@ final class GroupCallRinger: GroupCallSystemDelegate {
     /// Сервер (опрос идущего звонка).
     private let backend: GroupCallsBackend
     /// Мост CallKit; nil — системного звонка нет.
-    private let callKit: () -> CallKitBridge?
+    private let callKit: () -> (any GroupCallSystemUI)?
     /// Имя группы для системного экрана; nil — неизвестно.
     var groupTitle: (String) -> String? = { _ in nil }
     /// Строка журнала «пропущенный».
@@ -43,7 +43,8 @@ final class GroupCallRinger: GroupCallSystemDelegate {
     private var current: UUID?
 
     /// Звон с менеджером, сервером и мостом CallKit.
-    init(manager: GroupCallManager, backend: GroupCallsBackend, callKit: @escaping () -> CallKitBridge?, now: @escaping () -> Date = Date.init) {
+    init(manager: GroupCallManager, backend: GroupCallsBackend, callKit: @escaping () -> (any GroupCallSystemUI)?,
+         now: @escaping () -> Date = Date.init) {
         self.manager = manager
         self.backend = backend
         self.callKit = callKit
@@ -92,10 +93,13 @@ final class GroupCallRinger: GroupCallSystemDelegate {
                 // Звонок группы ещё тот же (ошибка сети — спросить в следующий раз).
                 let state: GroupCallInfo?
                 do { state = try await backend.active(groupID: push.groupID) } catch { continue }
-                if state?.id != push.callID {
-                    self?.stopRing(callID: push.callID, reason: .ringTimeout)
+                guard !Task.isCancelled, self?.ringing[id] != nil else { return }
+                guard let state, state.id == push.callID, !state.ended else {
+                    self?.manager.onEnded(groupID: push.groupID, callID: push.callID)
                     return
                 }
+                // После пробуждения от пуша кадр сокета мог не прийти до окончания звона.
+                self?.manager.onCall(state)
             }
             guard !Task.isCancelled else { return }
             self?.stopRing(callID: push.callID, reason: .ringTimeout)
@@ -134,15 +138,24 @@ final class GroupCallRinger: GroupCallSystemDelegate {
     /// Войти в идущий звонок (баннер «Войти»): системный звонок, затем комната.
     func join(callID: String, groupID: String, video: Bool) async -> Bool {
         guard let bridge = callKit() else { return await manager.join(callID: callID, video: video) }
-        let id = UUID(uuidString: callID) ?? UUID()
-        drop(id)
-        return await systemCall(bridge, id: id, groupID: groupID, video: video) { [manager] in
+        if let id = UUID(uuidString: callID), ringing[id] != nil {
+            // Звон и его таймер снимает groupAnswer, когда CallKit примет запрос.
+            guard !manager.busy else { return false }
+            do {
+                try await bridge.requestGroupAnswer(id: id)
+                return true
+            } catch {
+                return false
+            }
+        }
+        // После тайм-аута входящий UUID уже завершён в CallKit. У комнаты остаётся исходный callID.
+        return await systemCall(bridge, id: UUID(), groupID: groupID, video: video) { [manager] in
             await manager.join(callID: callID, video: video, systemAudio: true)
         }
     }
 
     /// Исходящий системный звонок вокруг входа в комнату.
-    private func systemCall(_ bridge: CallKitBridge, id: UUID, groupID: String, video: Bool, enter: () async -> Bool) async -> Bool {
+    private func systemCall(_ bridge: any GroupCallSystemUI, id: UUID, groupID: String, video: Bool, enter: () async -> Bool) async -> Bool {
         guard !manager.busy else { return false }
         bridge.markGroup(id)
         do {
