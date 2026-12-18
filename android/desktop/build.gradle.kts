@@ -88,6 +88,7 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 /** Классификатор нативной части webrtc-java под ОС и процессор сборки. */

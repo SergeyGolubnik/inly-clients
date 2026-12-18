@@ -12,6 +12,7 @@
 package chat.inly.messenger.services.groupcall
 
 import android.content.Context
+import android.os.SystemClock
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.call.CallEndReason
 import chat.inly.messenger.models.call.CallJournalEntry
@@ -25,6 +26,7 @@ import io.livekit.android.RoomOptions
 import io.livekit.android.e2ee.BaseKeyProvider
 import io.livekit.android.e2ee.E2EEManager
 import io.livekit.android.e2ee.E2EEOptions
+import io.livekit.android.events.DisconnectReason
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room
@@ -33,9 +35,11 @@ import io.livekit.android.room.track.CameraPosition
 import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.VideoTrack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,7 +52,7 @@ import livekit.org.webrtc.PeerConnection
 import java.util.UUID
 
 /** Групповые звонки устройства. */
-@Suppress("TooManyFunctions") // вход, выход, кадры, ключи и события комнаты — одна машина состояний
+@Suppress("TooManyFunctions", "LargeClass") // жизненный цикл комнаты и SDK управляются одной машиной состояний
 public class GroupCallManager internal constructor(
     private val context: Context,
     private val backend: GroupCallsBackend,
@@ -58,13 +62,19 @@ public class GroupCallManager internal constructor(
     private val now: () -> Long = { System.currentTimeMillis() / MILLIS },
 ) : GroupCalls {
     private val mutableState = MutableStateFlow(GroupCallState())
-    private val mutableActive = MutableStateFlow<Map<String, GroupCallInfo>>(emptyMap())
+
+    /** Общая с десктопом защита от устаревших ответов calls/active. */
+    private val watch = GroupCallWatch(backend)
+
+    /** Отзыв во время входа должен прервать его, пока [lock] занят. */
+    @Volatile
+    private var attempt: GroupCallAttempt? = null
 
     /** Мой звонок. */
     override val state: StateFlow<GroupCallState> = mutableState.asStateFlow()
 
     /** Идущие звонки групп: id группы → звонок (баннер «Идёт звонок»). */
-    override val active: StateFlow<Map<String, GroupCallInfo>> = mutableActive.asStateFlow()
+    override val active: StateFlow<Map<String, GroupCallInfo>> = watch.active
 
     /** Слушатель конца звонка и ответа на другом устройстве: гасит звон (ConnectionService, уведомление). */
     @Volatile
@@ -73,15 +83,28 @@ public class GroupCallManager internal constructor(
     private val lock = Mutex()
     private var room: Room? = null
     private var provider: BaseKeyProvider? = null
+
+    /** Один экземпляр на весь срок участия в конкретном звонке. */
+    @Volatile
     private var ring: GroupCallKeyRing? = null
+
+    /** Публикация разрешена только после независимой сверки Inly. */
+    @Volatile
+    private var lease: GroupCallLease? = null
+
+    /** Таймер и сверка во время активной комнаты. */
+    private var monitor: Job? = null
+
+    /** Первое включение источников без блокировки менеджера. */
+    private var publication: Job? = null
+
+    /** Последний проверенный ключ во всех локальных дорожках. */
+    private var installed: GroupCallKey? = null
     private var events: Job? = null
     private var leaving = false
     private var nativeLoaded = false
     private var liveSince: Long? = null
     private var backCamera = false
-
-    /** Ключи, пришедшие до входа в комнату (новичок узнаёт ключи раньше, чем LiveKit подключился). */
-    private val early = ArrayDeque<GroupCallKey>()
 
     init {
         scope.launch { keys.incoming.collect(::onKey) }
@@ -102,7 +125,10 @@ public class GroupCallManager internal constructor(
 
     /** Выйти из звонка. */
     override suspend fun leave() {
-        val callId = lock.withLock { close(GroupCallState.Phase.ENDED, null) } ?: return
+        val callId = lock.withLock {
+            if (!mutableState.value.busy) return@withLock null
+            close(GroupCallState.Phase.ENDED, null)
+        } ?: return
         backend.leave(callId)
     }
 
@@ -110,6 +136,7 @@ public class GroupCallManager internal constructor(
     override fun setMicrophone(on: Boolean) {
         val current = room ?: return
         scope.launch {
+            if (room !== current || lease?.valid() != true) return@launch
             runCatching { current.localParticipant.setMicrophoneEnabled(on) }
             snapshot()
         }
@@ -119,6 +146,7 @@ public class GroupCallManager internal constructor(
     override fun setCamera(on: Boolean) {
         val current = room ?: return
         scope.launch {
+            if (room !== current || lease?.valid() != true) return@launch
             runCatching { current.localParticipant.setCameraEnabled(on) }
             snapshot()
         }
@@ -147,34 +175,38 @@ public class GroupCallManager internal constructor(
 
     /** Звонок группы [groupId] при открытии чата (`GET …/calls/active`). */
     override suspend fun refreshActive(groupId: String) {
-        // Во время запроса может прийти более свежий кадр сокета.
-        val before = mutableActive.value[groupId]
-        // При сетевой ошибке известная комната остаётся активной.
-        val result = backend.active(groupId) as? BackendResult.Success ?: return
-        // REST и кадр group_call_ended одинаково убирают завершённый звонок.
-        val call = result.value?.takeUnless { it.ended }
-        mutableActive.update {
-            when {
-                it[groupId] != before -> it
-                call == null -> it - groupId
-                else -> it + (groupId to call)
-            }
-        }
+        // Обновление плашки не даёт разрешения публиковать или раздавать ключ.
+        watch.refresh(groupId)
     }
 
     /** Кадр `group_call`: звонок начался или сменился состав. */
     public fun onCall(call: GroupCallInfo) {
         if (call.ended) return onEnded(call.groupId, call.id)
-        mutableActive.update { it + (call.groupId to call) }
+        attempt?.observe(call)
+        watch.onCall(call)
+        // Даже запоздалый кадр не вернёт выбывшему право получить новый ключ.
+        val current = ring
+        if (current != null && current.callId == call.id && current.groupId == call.groupId) {
+            if (lease?.valid() == true && current.identity !in call.identities) {
+                return onEnded(call.groupId, call.id)
+            }
+            distribute(current, current.restrict(call.identities))
+        }
         mutableState.update { if (it.call?.id == call.id) it.copy(call = call) else it }
     }
 
     /** Кадр `group_call_ended` (или пуш): звонок закончился. */
     public fun onEnded(groupId: String, callId: String) {
-        mutableActive.update { if (it[groupId]?.id == callId) it - groupId else it }
+        // Ждать lock до отмены нельзя: он удерживается во время connect и первой сверки.
+        val current = attempt
+        current?.onEnded(callId)
+        watch.onEnded(groupId, callId)
         onRingStop?.invoke(callId, CallEndReason.RING_TIMEOUT)
+        if (current == null) return
         scope.launch {
-            lock.withLock { if (ring?.callId == callId) close(GroupCallState.Phase.ENDED, GROUP_CALL_ENDED) }
+            lock.withLock {
+                if (attempt === current && ring?.callId == callId) close(GroupCallState.Phase.ENDED, GROUP_CALL_ENDED)
+            }
         }
     }
 
@@ -187,55 +219,78 @@ public class GroupCallManager internal constructor(
         lock.withLock {
             if (mutableState.value.busy) return@withLock false
             leaving = false
+            // Начало запроса: сервер может сразу разослать события этого звонка.
+            val current = GroupCallAttempt()
+            attempt = current
             mutableState.value = GroupCallState(phase = GroupCallState.Phase.CONNECTING)
-            val join = when (val result = request()) {
-                is BackendResult.Success -> result.value
-                is BackendResult.Failure -> {
-                    val code = codeOf(result.error)
-                    mutableState.value = GroupCallState(phase = GroupCallState.Phase.ENDED, error = code)
-                    return@withLock false
-                }
+            try {
+                enterRoom(current, request(), video)
+            } catch (cancelled: CancellationException) {
+                // При закрытии окна во время входа дочернее подключение уже остановлено.
+                val id = close(GroupCallState.Phase.ENDED, null)
+                if (id != null && !current.revoked(id)) scope.launch { backend.leave(id) }
+                throw cancelled
             }
-            mutableActive.update { it + (join.call.groupId to join.call) }
-            mutableState.value = GroupCallState(GroupCallState.Phase.CONNECTING, join.call, join.identity)
-            if (connect(join, video)) return@withLock true
-            close(GroupCallState.Phase.ENDED, CONNECT_FAILED)
-            scope.launch { backend.leave(join.call.id) }
-            false
         }
+
+    /** Подключиться только при действующем допуске. Вызывать под [lock]. */
+    private suspend fun enterRoom(
+        current: GroupCallAttempt,
+        result: BackendResult<GroupCallJoin>,
+        video: Boolean,
+    ): Boolean {
+        // Запрос сервера завершился до запуска SDK.
+        val join = when (result) {
+            is BackendResult.Success -> result.value
+            is BackendResult.Failure -> {
+                close(GroupCallState.Phase.ENDED, codeOf(result.error))
+                return false
+            }
+        }
+        // Отзываем доступ ещё до вебхука LiveKit, независимо от порядка кадров двух каналов.
+        val keyRing = GroupCallKeyRing(join.call.groupId, join.call.id, join.identity)
+        // Устаревший ответ не должен вернуть плашку и запустить публикацию.
+        val connected = current.connect(join.call.id, onStart = {
+            // Пока шёл запрос токена, другой участник мог уже выйти.
+            val info = current.latest(join)
+            watch.onCall(info)
+            ring = keyRing
+            mutableState.value = GroupCallState(GroupCallState.Phase.CONNECTING, info, join.identity)
+        }) { connect(join, video, keyRing) }
+        if (connected) return true
+        // При отзыве сервер уже отключил меня. Поздний leave мог бы закрыть следующий вход.
+        val revoked = current.revoked(join.call.id)
+        close(GroupCallState.Phase.ENDED, if (revoked) GROUP_CALL_ENDED else CONNECT_FAILED)
+        if (!revoked) scope.launch { backend.leave(join.call.id) }
+        return false
+    }
 
     /** Подключение к комнате LiveKit; `false` — не вышло (комната уже закрыта вызывающим). */
     @Suppress("TooGenericExceptionCaught") // LiveKit бросает на сеть, токен и натив разное — итог один: не подключились
-    private suspend fun connect(join: GroupCallJoin, video: Boolean): Boolean {
-        val keyRing = GroupCallKeyRing(join.call.groupId, join.call.id, join.identity)
-        ring = keyRing
+    private suspend fun connect(join: GroupCallJoin, video: Boolean, keyRing: GroupCallKeyRing): Boolean {
         return try {
             // Натив LiveKit грузится при создании комнаты: до него ключи нельзя (ERR-0118).
             if (!nativeLoaded) LiveKit.create(context).release().also { nativeLoaded = true }
             val keyProvider = BaseKeyProvider(enableSharedKey = false) // режим ключа — только конструктором
             provider = keyProvider
-            keyProvider.setKey(GroupCallKeyRing.material(keyRing.mine), keyRing.identity, keyRing.mine.index)
-            early.filter { keyRing.accept(it) }.forEach(::apply)
-            early.clear()
+            check(keyProvider.install(keyRing.mine))
+            installed = keyRing.mine
+            keyRing.known().forEach(::apply)
             val created = LiveKit.create(context, RoomOptions(e2eeOptions = E2EEOptions(keyProvider = keyProvider)))
             room = created
             events = scope.launch { created.events.collect(::onRoomEvent) }
-            val ice = join.iceServers.map { server ->
-                PeerConnection.IceServer.builder(server.urls)
-                    .setUsername(server.username.orEmpty())
-                    .setPassword(server.credential.orEmpty())
-                    .createIceServer()
-            }
-            val options = ConnectOptions(iceServers = ice, rtcConfig = PeerConnection.RTCConfiguration(ice))
-            created.connect(join.url, join.token, options)
-            created.localParticipant.setMicrophoneEnabled(true)
-            if (video) created.localParticipant.setCameraEnabled(true)
+            created.connect(join.url, join.token, join.connectionOptions())
+            currentCoroutineContext().ensureActive()
+            if (!confirm(created, keyRing)) return false
+            currentCoroutineContext().ensureActive()
             mutableState.update { it.copy(phase = GroupCallState.Phase.LIVE) }
             liveSince = now()
             backCamera = false
             snapshot()
             AppLog.note("звонок группы: в комнате, участников ${created.remoteParticipants.size}")
-            send(keyRing.mine, recipientsOf(identities(created), keyRing.identity))
+            connected(keyRing, identities(created))
+            // Не удерживать lock во время публикации: отзыв должен остановить даже зависшее включение камеры.
+            publication = scope.launch { publish(created, video) }
             true
         } catch (failure: Exception) {
             AppLog.note("звонок группы: не подключились (${failure.javaClass.simpleName})")
@@ -243,22 +298,78 @@ public class GroupCallManager internal constructor(
         }
     }
 
+    /** Независимая от сигналинга сверка допуска. Никаких ключей из билета или плашки. */
+    private suspend fun confirm(created: Room, keyRing: GroupCallKeyRing): Boolean {
+        // Отдельный срок на каждое подключение, даже при повторном входе в тот же звонок.
+        val session = GroupCallLease(
+            keyRing,
+            SystemClock::elapsedRealtime,
+            { backend.active(keyRing.groupId) },
+        ) { info, change ->
+            if (ring === keyRing) {
+                watch.onCall(info)
+                mutableState.update { if (it.call?.id == info.id) it.copy(call = info) else it }
+                distribute(keyRing, change)
+            }
+        }
+        if (!session.open()) return false
+        lease = session
+        monitor = scope.launch {
+            session.monitor {
+                if (room === created && ring === keyRing) stopTransmission(keyRing)
+            }
+        }
+        return true
+    }
+
+    /** Проверяем допуск заново между двумя приостанавливаемыми вызовами SDK. */
+    private suspend fun publish(created: Room, video: Boolean) {
+        if (room !== created || lease?.valid() != true) return
+        runCatching { created.localParticipant.setMicrophoneEnabled(true) }
+        currentCoroutineContext().ensureActive()
+        if (room !== created || lease?.valid() != true) return
+        if (video) runCatching { created.localParticipant.setCameraEnabled(true) }
+        snapshot()
+    }
+
+    /** Закрыть только попытку, утратившую подтверждение. Серверный leave не должен задеть следующий вход. */
+    private fun stopTransmission(keyRing: GroupCallKeyRing) {
+        scope.launch {
+            lock.withLock {
+                if (ring !== keyRing) return@withLock
+                watch.onEnded(keyRing.groupId, keyRing.callId)
+                close(GroupCallState.Phase.ENDED, GROUP_CALL_ENDED)
+            }
+        }
+    }
+
     /** Закрывает комнату; возвращает id звонка, если он был. Вызывать под [lock]. */
     private fun close(phase: GroupCallState.Phase, error: String?): String? {
         val callId = ring?.callId ?: mutableState.value.call?.id
-        noteJournal()
         leaving = true
+        lease = null
+        monitor?.cancel()
+        monitor = null
+        publication?.cancel()
+        publication = null
+        installed = null
+        attempt = null
         events?.cancel()
         events = null
         room?.let { current ->
+            // Сначала выключаем локальные источники. Сигналинг и журнал могут быть недоступны.
+            current.localParticipant.trackPublications.values.forEach { runCatching { it.track?.stop() } }
             runCatching { current.disconnect() }
             runCatching { current.release() }
         }
         room = null
         provider = null
         ring = null
+        noteJournal()
         if (callId != null || mutableState.value.phase != GroupCallState.Phase.IDLE) {
-            mutableState.value = mutableState.value.copy(phase = phase, participants = emptyList(), error = error)
+            mutableState.value = mutableState.value.copy(
+                phase = phase, participants = emptyList(), micOn = false, cameraOn = false, error = error,
+            )
         }
         return callId
     }
@@ -279,59 +390,72 @@ public class GroupCallManager internal constructor(
         journal?.record(entry)
     }
 
+    /** Изменения участников и принудительный конец через LiveKit при недоступном сокете Inly. */
     private suspend fun onRoomEvent(event: RoomEvent) {
+        // Отложенный кадр от прошлой комнаты не касается текущей.
+        val keyRing = ring ?: return
+        if (event.room !== room) return
         when (event) {
-            is RoomEvent.ParticipantConnected -> {
-                // Новичку — мой текущий ключ (group-calls.md, шаг 2).
-                val who = event.participant.identity?.value
-                val mine = ring?.mine
-                if (who != null && mine != null) send(mine, listOf(memberOf(who)))
+            is RoomEvent.ParticipantConnected -> event.participant.identity?.value?.let {
+                connected(keyRing, listOf(it))
             }
-            is RoomEvent.ParticipantDisconnected -> event.participant.identity?.value?.let { rotateAfter(it) }
-            is RoomEvent.Disconnected -> if (!leaving) onLost()
+            is RoomEvent.ParticipantDisconnected -> event.participant.identity?.value?.let {
+                distribute(keyRing, keyRing.disconnected(it))
+            }
+            is RoomEvent.Disconnected -> if (!leaving) {
+                if (event.reason.serverEnded()) {
+                    onEnded(keyRing.groupId, keyRing.callId)
+                } else {
+                    onLost(event.room)
+                }
+            }
             else -> Unit
         }
         snapshot()
     }
 
     /** Связь с комнатой потеряна не по моей воле: звонок для меня кончился. */
-    private suspend fun onLost() {
-        val callId = lock.withLock { close(GroupCallState.Phase.ENDED, CONNECT_FAILED) } ?: return
+    private suspend fun onLost(source: Room) {
+        val callId = lock.withLock {
+            if (source !== room) return@withLock null
+            close(GroupCallState.Phase.ENDED, CONNECT_FAILED)
+        } ?: return
         backend.leave(callId)
     }
 
-    /**
-     * Участник [identity] ушёл: мой новый ключ `i + 1` — оставшимся, через 1 с шифрование переключается на него
-     * (ушедший новые кадры не расшифрует).
-     */
-    private fun rotateAfter(identity: String) {
-        val keyRing = ring ?: return
-        val keyProvider = provider ?: return
-        val current = room ?: return
-        keyRing.forget(identity)
-        val next = keyRing.rotate()
+    /** Неизвестный участник дождётся очередной сверки. */
+    private fun connected(keyRing: GroupCallKeyRing, identities: List<String>) {
+        distribute(keyRing, keyRing.connected(identities))
+    }
+
+    /** Сначала переключить все источники. Блокировка никогда не охватывает сетевую рассылку. */
+    private fun distribute(keyRing: GroupCallKeyRing, delivery: GroupCallKeyRing.Delivery?) {
+        if (delivery == null) return
         scope.launch {
-            send(next, recipientsOf(identities(current), keyRing.identity))
-            delay(GroupCallKeyRing.SWITCH_DELAY_MS)
-            if (ring !== keyRing) return@launch
-            // Новые дорожки берут последний индекс сами; уже идущим — переключить.
-            keyProvider.setKey(GroupCallKeyRing.material(next), keyRing.identity, next.index)
-            if (!switchIndex(current, keyRing.identity, next.index)) {
-                AppLog.note("звонок группы: индекс ключа не переключён")
+            lock.withLock {
+                if (ring !== keyRing || keyRing.mine !== delivery.key || lease?.valid() != true) return@launch
+                if (installed !== delivery.key && !switchKey(delivery.key)) {
+                    close(GroupCallState.Phase.ENDED, CONNECT_FAILED)
+                    return@launch
+                }
             }
+            if (ring === keyRing && lease?.valid() == true) send(keyRing, delivery)
         }
     }
 
+    /** Первая актуальная рассылка после смены ключа может относиться и к опередившему её новичку. */
+    private fun switchKey(next: GroupCallKey): Boolean {
+        // Новые дорожки берут последний индекс из провайдера, идущие требуют явного переключения.
+        val current = room ?: return false
+        if (provider?.install(next) != true || !switchIndex(current, next.identity, next.index)) return false
+        installed = next
+        AppLog.note("звонок группы: индекс ключа переключён на ${next.index}")
+        return true
+    }
+
     private fun onKey(key: GroupCallKey) {
-        val keyRing = ring
-        if (keyRing == null) {
-            // Ключ звонка, в который я сейчас вхожу, может прийти раньше комнаты.
-            if (mutableState.value.call?.id == key.callId) {
-                early.addLast(key)
-                while (early.size > EARLY_LIMIT) early.removeFirst()
-            }
-            return
-        }
+        // Кольцо создаётся до подключения SDK и сохраняет ключи, пришедшие до создания провайдера.
+        val keyRing = ring ?: return
         if (keyRing.accept(key)) {
             apply(key)
             snapshot()
@@ -342,25 +466,22 @@ public class GroupCallManager internal constructor(
         provider?.setKey(GroupCallKeyRing.material(key), key.identity, key.index)
     }
 
-    private suspend fun send(key: GroupCallKey, members: List<String>) {
+    /** Проверка адреса сохраняется до отправки, даже если первую попытку опередила ротация. */
+    private suspend fun send(keyRing: GroupCallKeyRing, delivery: GroupCallKeyRing.Delivery) {
+        // Исключаем опоздавшие задания и выбывших участников.
+        val members = keyRing.recipients(delivery)
         if (members.isEmpty()) return
-        if (!keys.send(key, members)) AppLog.note("звонок группы: ключ ${key.index} не разослан (${members.size})")
+        if (keys.send(delivery.key, members, delivery.newcomers)) {
+            keyRing.sent(delivery)
+        } else {
+            AppLog.note("звонок группы: ключ ${delivery.key.index} не разослан (${members.size})")
+        }
     }
 
     private fun snapshot() {
         val current = room ?: return
-        val keyRing = ring
-        val people = current.remoteParticipants.values.mapNotNull { p ->
-            val id = p.identity?.value ?: return@mapNotNull null
-            GroupCallParticipant(
-                identity = id,
-                memberId = memberOf(id),
-                speaking = p.isSpeaking,
-                micOn = p.isMicrophoneEnabled,
-                cameraOn = p.isCameraEnabled,
-                secured = keyRing?.has(id) == true,
-            )
-        }.sortedBy { it.identity }
+        // Снимок участников текущей комнаты.
+        val people = current.people(ring)
         val me = current.localParticipant
         mutableState.update {
             it.copy(participants = people, micOn = me.isMicrophoneEnabled, cameraOn = me.isCameraEnabled)
@@ -370,34 +491,72 @@ public class GroupCallManager internal constructor(
     private companion object {
         const val GROUP_CALL_ENDED = "group_call_ended"
         const val CONNECT_FAILED = "connect"
-        const val EARLY_LIMIT = 64
         const val MILLIS = 1_000L
 
         fun identities(room: Room): List<String> = room.remoteParticipants.keys.map(Participant.Identity::value)
 
         fun codeOf(error: BackendError): String = (error as? BackendError.Http)?.code?.raw ?: "network"
-
-        /**
-         * Переключает индекс ключа уже идущих моих дорожек. В SDK 2.32 публичного способа нет (ratchetKey — только
-         * общий ключ), поэтому — поле `frameCryptors` (keep-правило в app/proguard-rules.pro). Не вышло — шифрование
-         * идёт прежним ключом, звонок не рвётся.
-         */
-        @Suppress("TooGenericExceptionCaught", "SwallowedException")
-        fun switchIndex(room: Room, identity: String, index: Int): Boolean = try {
-            val manager = room.e2eeManager
-            val field = E2EEManager::class.java.getDeclaredField("frameCryptors").apply { isAccessible = true }
-            val cryptors = manager?.let { field.get(it) as? Map<*, *> }.orEmpty()
-            var switched = 0
-            for ((who, cryptor) in cryptors) {
-                val id = ((who as? Pair<*, *>)?.second as? Participant.Identity)?.value
-                if (id == identity && cryptor is FrameCryptor) {
-                    cryptor.setKeyIndex(index)
-                    switched++
-                }
-            }
-            switched > 0
-        } catch (failure: Exception) {
-            false
-        }
     }
 }
+
+/** При серверном завершении не оставлять ошибку сети и не вызывать повторный leave. */
+internal fun DisconnectReason.serverEnded(): Boolean = when (this) {
+    DisconnectReason.DUPLICATE_IDENTITY, DisconnectReason.PARTICIPANT_REMOVED,
+    DisconnectReason.ROOM_DELETED, DisconnectReason.ROOM_CLOSED -> true
+    else -> false
+}
+
+/** Адреса TURN для SDK из ответа на вход. */
+private fun GroupCallJoin.connectionOptions(): ConnectOptions {
+    // Только адреса и временный доступ из Inly.
+    val ice = iceServers.map { server ->
+        PeerConnection.IceServer.builder(server.urls)
+            .setUsername(server.username.orEmpty())
+            .setPassword(server.credential.orEmpty())
+            .createIceServer()
+    }
+    return ConnectOptions(iceServers = ice, rtcConfig = PeerConnection.RTCConfiguration(ice))
+}
+
+/** Состояние удалённых участников в порядке плиток на экране. */
+private fun Room.people(ring: GroupCallKeyRing?): List<GroupCallParticipant> =
+    remoteParticipants.values.mapNotNull { p ->
+        // Участники с неизвестным identity не отображаются.
+        val id = p.identity?.value ?: return@mapNotNull null
+        GroupCallParticipant(
+            identity = id,
+            memberId = memberOf(id),
+            speaking = p.isSpeaking,
+            micOn = p.isMicrophoneEnabled,
+            cameraOn = p.isCameraEnabled,
+            secured = ring?.has(id) == true,
+        )
+    }.sortedBy { it.identity }
+
+/** SDK не возвращает результат setKey. Проверяем, что нативный провайдер действительно принял материал. */
+private fun BaseKeyProvider.install(key: GroupCallKey): Boolean = runCatching {
+    // Одинаковая с iOS строка base64 служит входом для выработки ключа в SDK.
+    val material = GroupCallKeyRing.material(key)
+    setKey(material, key.identity, key.index)
+    exportKey(key.identity, key.index).contentEquals(material.toByteArray())
+}.getOrDefault(false)
+
+/** SDK 2.32 не даёт переключать идущие дорожки через публичный API. При неполном наборе останавливаем звонок. */
+private fun switchIndex(room: Room, identity: String, index: Int): Boolean = runCatching {
+    // В frameCryptors ключ — пара из SID публикации и полной identity LiveKit (keep-правило R8).
+    val field = E2EEManager::class.java.getDeclaredField("frameCryptors").apply { isAccessible = true }
+    // Не считаем смену одного микрофона достаточной, если камера всё ещё передаёт.
+    val cryptors = field.get(room.e2eeManager) as Map<*, *>
+    // Во время входа ещё может не быть публикаций. Новые возьмут индекс из BaseKeyProvider.
+    val expected = room.localParticipant.trackPublications.keys
+    // Обрабатываем также дорожки, уже созданные SDK, но ещё не вошедшие в снимок публикаций.
+    val switched = mutableSetOf<String>()
+    for ((who, cryptor) in cryptors) {
+        if (who !is Pair<*, *> || (who.second as? Participant.Identity)?.value != identity) continue
+        check(cryptor is FrameCryptor)
+        cryptor.setKeyIndex(index)
+        check(cryptor.keyIndex == index)
+        switched.add(who.first as String)
+    }
+    switched.containsAll(expected)
+}.getOrDefault(false)

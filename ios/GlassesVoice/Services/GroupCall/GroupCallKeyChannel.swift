@@ -15,15 +15,15 @@ import Foundation
 final class GroupCallKeyChannel {
     /// Получатель пришедших ключей (менеджер звонков).
     var onKey: ((GroupCallKey) -> Void)?
-    /// Отправка ключа участникам (member_id); true — сервер принял.
-    var sender: ((GroupCallKey, [String]) async -> Bool)?
+    /// Отправка ключа с указанием вошедших участников для проверки их связок.
+    var sender: ((GroupCallKeyRing.Distribution) async -> Bool)?
 
     /// Ключ пришёл в ленте.
     func receive(_ key: GroupCallKey) { onKey?(key) }
 
     /// Разослать ключ участникам; false — не ушёл (нет отправителя или ошибка сервера).
-    func send(_ key: GroupCallKey, to members: [String]) async -> Bool {
-        guard let sender, !members.isEmpty else { return false }
-        return await sender(key, members)
+    func send(_ change: GroupCallKeyRing.Distribution) async -> Bool {
+        guard let sender, !change.members.isEmpty else { return false }
+        return await sender(change)
     }
 }

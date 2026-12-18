@@ -106,14 +106,18 @@ final class E2eEngine {
 
     /// Шифрует `plaintext` для группы (C-0051, ADR-071): конверт на каждое устройство каждого участника (`to: member`)
     /// и каждое моё другое (`toSelf: false` — без моих, адресное `only`, C-0071). Адрес участника — `GroupRecipient.address`.
+    /// У `call_key` список вошедших может быть пустым при смене ключа. У прочих сообщений он nil.
     /// nil — сервер не отдал связки (повторить позже); у участника без ключей конвертов нет.
-    func sealGroup(groupID: String, _ recipients: [GroupRecipient], _ plaintext: Data, toSelf: Bool = true) async -> [E2eEnvelopeOut]? {
+    func sealGroup(groupID: String, _ recipients: [GroupRecipient], _ plaintext: Data, toSelf: Bool = true,
+                   callKeyNewcomers: Set<String>? = nil) async -> [E2eEnvelopeOut]? {
         guard await ready() else { return nil }
         var out: [E2eEnvelopeOut] = []
         do {
             for recipient in recipients {
                 let name = recipient.address(groupID)
-                guard let nos = await devicesOf(name) else { return nil }
+                // После переноса телефона member_id и номер устройства прежние, а ключ мог смениться.
+                if callKeyNewcomers?.contains(recipient.memberID.lowercased()) == true { forgetDevices(name) }
+                guard let nos = await devicesOf(name, forCallKey: callKeyNewcomers != nil) else { return nil }
                 for no in nos.sorted() {
                     var envelope = try envelope("member", name, no, plaintext)
                     envelope.memberID = recipient.memberID
@@ -209,7 +213,7 @@ final class E2eEngine {
     }
 
     /// Устройства с ключами: из кэша или по связкам (новым — сеанс из связки, исчезнувшим — сеанс стирается).
-    private func devicesOf(_ name: String, renew: UInt32? = nil) async -> Set<UInt32>? {
+    private func devicesOf(_ name: String, renew: UInt32? = nil, forCallKey: Bool = false) async -> Set<UInt32>? {
         if let cached = devices[name] { return cached }
         let bundles: [E2eBundle]
         do {
@@ -231,6 +235,8 @@ final class E2eEngine {
                                         context: context)
             } catch {
                 AppLog.shared.note(.talk, "e2e: связка не принята (\(type(of: error)))")
+                // Не шифровать старому телефону при ошибке проверки новой связки.
+                if forCallKey && !same && known.contains(bundle.deviceNo) { return nil }
             }
         }
         let nos = Set(bundles.map(\.deviceNo))

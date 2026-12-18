@@ -51,7 +51,7 @@ public data class GroupCallState(
 /**
  * Участник в комнате (кроме меня).
  *
- * @property identity identity `<member_id>:<device_no>`.
+ * @property identity identity `<member_id>:<номер подключения телефона>`.
  * @property memberId участник группы.
  * @property speaking говорит сейчас.
  * @property micOn микрофон включён.

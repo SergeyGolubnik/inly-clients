@@ -111,6 +111,7 @@ internal class E2eEngine(
     /**
      * Шифрует [plaintext] для группы [groupId] (C-0051, ADR-071): конверт на каждое устройство каждого участника из
      * [recipients] (`to: member`) и каждое моё другое. Адрес участника — [GroupRecipient.address].
+     * [callKeyNewcomers] задан только при рассылке ключа звонка. Пустое множество означает смену без новых входов.
      * `null` — сервер не отдал связки (повторить позже); у участника без ключей конвертов просто нет.
      */
     suspend fun sealGroup(
@@ -118,13 +119,17 @@ internal class E2eEngine(
         recipients: List<GroupRecipient>,
         plaintext: ByteArray,
         self: Boolean = true,
+        callKeyNewcomers: Set<String>? = null,
     ): List<EnvelopeOutDto>? =
         lock.withLock {
             if (!readyLocked()) return@withLock null
             val out = mutableListOf<EnvelopeOutDto>()
             for (r in recipients) {
                 val name = r.address(groupId)
-                val nos = devicesOf(name) ?: return@withLock null
+                // После переноса member_id и номер libsignal прежние. Вне контактов нет кадра keys_changed.
+                if (callKeyNewcomers?.contains(r.memberId) == true) devices.remove(name)
+                // Строгая проверка подписи действует и при повторной попытке после сбоя.
+                val nos = devicesOf(name, forCallKey = callKeyNewcomers != null) ?: return@withLock null
                 for (no in nos) out += envelope(MEMBER, name, no, plaintext).copy(memberId = r.memberId)
             }
             if (self) for (no in devicesOf(SELF).orEmpty()) out += envelope(TO_SELF, SELF, no, plaintext)
@@ -247,11 +252,13 @@ internal class E2eEngine(
      * исчезнувшим — сеанс стирается; [renew] — этому устройству новый сеанс в любом случае).
      * `null` — сервер не ответил.
      */
-    // Связка проходит проверку подписи и форматов в libsignal: типов ошибок там много, а исход один —
-    // устройство остаётся без сеанса и просто не получит конверт.
+    private suspend fun devicesOf(name: String, renew: Int? = null, forCallKey: Boolean = false): Set<Int>? =
+        devices[name] ?: loadDevices(name, renew, forCallKey)
+
+    /** Проверяет подпись и формат связки в libsignal. При ошибке смены ключа исключает старый сеанс из звонка. */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun devicesOf(name: String, renew: Int? = null): Set<Int>? {
-        devices[name]?.let { return it }
+    private suspend fun loadDevices(name: String, renew: Int?, forCallKey: Boolean): Set<Int>? {
+        // Участник без личного чата получает связки по адресу группы.
         val member = GroupRecipient.parse(name)
         val reply = when {
             name == SELF -> backend.selfBundles()
@@ -274,6 +281,8 @@ internal class E2eEngine(
                 ).process(bundle.toPreKeyBundle(), java.time.Instant.now())
             } catch (error: Exception) {
                 AppLog.note("e2e: связка не принята (${error.javaClass.simpleName})")
+                // После замены телефона containsSession всё ещё может видеть сеанс со старым ключом.
+                if (forCallKey && bundle.deviceNo in known) return null
             }
         }
         val nos = bundles.map { it.deviceNo }.toSet()

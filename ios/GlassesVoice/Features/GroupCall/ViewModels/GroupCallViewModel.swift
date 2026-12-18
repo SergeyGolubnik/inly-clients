@@ -24,7 +24,7 @@ final class GroupCallViewModel {
     struct Tile: Equatable, Identifiable {
         /// Ключ списка: identity участника, у меня — «me».
         let id: String
-        /// Участник комнаты `<member_id>:<device_no>`; nil — я.
+        /// Полная identity участника в LiveKit, nil для меня.
         let identity: String?
         /// Имя: «Вы», метка моего контакта или «Участник».
         let name: String

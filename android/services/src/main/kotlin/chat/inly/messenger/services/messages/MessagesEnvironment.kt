@@ -20,7 +20,7 @@ package chat.inly.messenger.services.messages
  * @property isUnmetered сеть без счётчика трафика (Wi‑Fi): от неё зависит автозагрузка видео и документов.
  * @property isAvailable сообщения включены на сервере (`features.messages`).
  * @property onCall входящий звонок кадром канала (C-0027): нужен только десктопу, мобильные получают звонок пушем.
- * @property onConnected канал открыт (кадр hello): десктоп просит метки у телефона (C-0040).
+ * @property onConnected канал открыт (кадр hello): передаём id открытой группы для сверки звонка.
  * @property onAccount кадры учётной записи (C-0040): привязка, отвязка, ответ на другом устройстве, метки.
  * @property onGroupChanged кадр group_changed (C-0051): состав, роли или название группы изменились — перечитать её.
  * @property onKeysChanged ключи шифрования собеседника (`null` — моих устройств) сменились или кончаются (C-0049).
@@ -39,7 +39,7 @@ internal class MessagesEnvironment(
     val onAccount: (DeviceChannelEvent) -> Unit = {},
     val onKeysChanged: (String?) -> Unit = {},
     val onGroupChanged: (String) -> Unit = {},
-    val onConnected: () -> Unit = {},
+    val onConnected: (String?) -> Unit = {},
     val groupTimer: (String) -> Int = { 0 },
     val onChannelPost: (String) -> Unit = {},
     val onChannelKeyNeeded: (String) -> Unit = {},

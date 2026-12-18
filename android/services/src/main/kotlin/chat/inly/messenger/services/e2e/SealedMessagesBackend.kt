@@ -94,7 +94,7 @@ internal class SealedMessagesBackend(
      * Ключ кадров группового звонка (C-0071, ADR-078): сервисное `call_key`, тихое и адресное — конверты только
      * устройствам участников [members], без своих устройств; ни в ленту, ни в историю.
      */
-    private suspend fun sendCallKey(key: GroupCallKey, members: List<String>): Boolean {
+    private suspend fun sendCallKey(key: GroupCallKey, members: List<String>, newcomers: Set<String>): Boolean {
         val content = E2eContent(
             g = key.groupId,
             svc = SVC_CALL_KEY,
@@ -113,7 +113,7 @@ internal class SealedMessagesBackend(
             attachmentId = null,
             only = members,
         )
-        val result = withGroupEnvelopes(key.groupId, content, only = members.toSet()) {
+        val result = withGroupEnvelopes(key.groupId, content, only = members.toSet(), callKeyNewcomers = newcomers) {
             inner.send(message.copy(envelopes = it))
         }
         if (result is BackendResult.Failure) AppLog.note("звонок группы: ключ не ушёл (${result.error})")
@@ -300,6 +300,7 @@ internal class SealedMessagesBackend(
         content: E2eContent,
         only: Set<String>? = null,
         self: Boolean = only == null,
+        callKeyNewcomers: Set<String>? = null,
         send: suspend (List<chat.inly.messenger.services.backend.dto.EnvelopeOutDto>) -> BackendResult<T>,
     ): BackendResult<T> {
         val directory = groups ?: return BackendResult.Failure(BackendError.Network)
@@ -308,7 +309,7 @@ internal class SealedMessagesBackend(
             val all = directory.recipients(groupId) ?: return BackendResult.Failure(BackendError.Network)
             // Адресное (`only`, C-0071): только эти участники; свои устройства — если [self] (ключи канала, C-0073).
             val recipients = if (only == null) all else all.filter { it.memberId in only }
-            val envelopes = engine.sealGroup(groupId, recipients, bytes, self = self)
+            val envelopes = engine.sealGroup(groupId, recipients, bytes, self, callKeyNewcomers)
                 ?: return BackendResult.Failure(BackendError.Network)
             val result = send(envelopes)
             val code = (result as? BackendResult.Failure)?.error.let { it as? BackendError.Http }?.code

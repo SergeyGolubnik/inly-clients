@@ -270,8 +270,8 @@ fun ChatPane(
             onUnpin = { id -> onPin(id, false) },
             onUnpinAll = onUnpinAll,
         )
-        // Идёт звонок группы — войти можно только с телефона (C-0071 Ф7).
-        GroupCallBar(groupCall)
+        // Состав и звонок приходят разными потоками. Не показывать старый звонок уже исключённому участнику.
+        if (isGroup && canWrite) GroupCallBar(groupCall)
         ChatFeed(
             messages = feed,
             listState = listState,

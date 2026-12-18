@@ -63,7 +63,7 @@ import kotlinx.collections.immutable.persistentListOf
  * @property pollVoters открыт лист «Голоса»: кто за какой вариант; `null` — листа нет.
  * @property pollCloseConfirm опрос, который закрывают: id сообщения; `null` — вопроса нет (C-0070).
  * @property pollAvailable опрос можно создать: чат группы (C-0070).
- * @property canGroupCall в шапке кнопки звонка в группе: чат группы и звонки в сборке (C-0071).
+ * @property canGroupCall в шапке кнопки звонка: я участник группы и звонки есть в сборке (C-0071).
  * @property groupCallBanner звонок в группе идёт, я не в нём: плашка «Идёт звонок · N» (C-0071); `null` — плашки нет.
  * @property stickers стикеры (C-0072): открыт ли лист выбора, наборы на устройстве и недавние.
  */

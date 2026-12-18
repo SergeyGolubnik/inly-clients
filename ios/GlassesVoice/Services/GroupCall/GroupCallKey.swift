@@ -18,7 +18,7 @@ struct GroupCallKey: Equatable, Sendable {
     let callID: String
     /// Участник-отправитель (member_id).
     let fromMember: String
-    /// Identity участника в комнате `<member_id>:<device_no>`.
+    /// Identity LiveKit `<member_id>:<порядковый номер телефона в комнате>`.
     let identity: String
     /// 32 байта ключа.
     let key: Data
@@ -29,7 +29,7 @@ struct GroupCallKey: Equatable, Sendable {
     var material: String { key.base64EncodedString() }
 }
 
-/// member_id из identity `<member_id>:<device_no>`, нижний регистр.
+/// member_id до двоеточия в identity LiveKit, нижний регистр.
 func groupCallMember(_ identity: String) -> String {
     String(identity.split(separator: ":", maxSplits: 1).first ?? Substring(identity)).lowercased()
 }

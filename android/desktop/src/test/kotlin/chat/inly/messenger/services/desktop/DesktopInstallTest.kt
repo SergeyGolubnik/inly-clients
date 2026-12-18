@@ -23,10 +23,12 @@ class DesktopInstallTest {
         File(legacy, "attachments").mkdirs()
         val container = File(home, "Library/Containers/chat.inly.messenger/Data")
         val root = File(container, "Library/Application Support/Inly").apply { mkdirs() }
-        assertTrue(DesktopInstall.migrateLegacy(root, container.path))
+        // Моделируем путь песочницы macOS и на Windows.
+        val sandboxHome = container.invariantSeparatorsPath
+        assertTrue(DesktopInstall.migrateLegacy(root, sandboxHome))
         assertEquals("old", File(root, "settings.preferences_pb").readText())
         // Второй запуск: данные уже есть — ничего не переносится.
-        assertFalse(DesktopInstall.migrateLegacy(root, container.path))
+        assertFalse(DesktopInstall.migrateLegacy(root, sandboxHome))
     }
 
     @Test

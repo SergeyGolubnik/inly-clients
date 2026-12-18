@@ -186,15 +186,17 @@ public class ChatViewModel(
         disappearSheet,
         groupCall,
     ) { (inputs, timer), open, (activeId, banner) ->
-        // Звон на телефоне мог закончиться раньше комнаты. Прошлые звонки группы остаются в ленте.
-        val visible = if (activeId == null) {
+        // После исключения или удаления группы кадр конца комнаты может уже не прийти (ERR-0160).
+        val canGroupCall = inputs.group?.group?.isChannel == false && deps.groupCalls != null
+        // До конца доступной комнаты не показываем промежуточный пропуск от тайм-аута ОС.
+        val visible = if (!canGroupCall || activeId == null) {
             inputs
         } else {
             inputs.copy(calls = inputs.calls.filterNot { it.id == activeId })
         }
         builder.build(visible, timer, open).copy(
-            canGroupCall = groupId != null && deps.groupCalls != null,
-            groupCallBanner = banner,
+            canGroupCall = canGroupCall,
+            groupCallBanner = banner.takeIf { canGroupCall },
         )
     }
         // Листы опросов и «в группе опрос можно создать» — поверх состояния (C-0070).

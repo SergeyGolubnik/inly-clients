@@ -92,7 +92,15 @@ final class GroupCallRinger: GroupCallSystemDelegate {
                 guard !Task.isCancelled, self?.ringing[id] != nil else { return }
                 // Звонок группы ещё тот же (ошибка сети — спросить в следующий раз).
                 let state: GroupCallInfo?
-                do { state = try await backend.active(groupID: push.groupID) } catch { continue }
+                do {
+                    state = try await backend.active(groupID: push.groupID)
+                } catch let error as GroupCallError where error.code == "group_not_found" || error.code == "group_forbidden" {
+                    // При обрыве сокета сам опрос может первым обнаружить отзыв доступа.
+                    guard !Task.isCancelled, self?.ringing[id] != nil else { return }
+                    self?.manager.onAnsweredElsewhere(callID: push.callID)
+                    self?.manager.onEnded(groupID: push.groupID, callID: push.callID)
+                    return
+                } catch { continue }
                 guard !Task.isCancelled, self?.ringing[id] != nil else { return }
                 guard let state, state.id == push.callID, !state.ended else {
                     self?.manager.onEnded(groupID: push.groupID, callID: push.callID)
@@ -166,8 +174,10 @@ final class GroupCallRinger: GroupCallSystemDelegate {
         if video { bridge.reportVideo(id: id, hasVideo: true) }
         current = id
         guard await enter() else {
-            if current == id { current = nil }
-            bridge.reportEnded(id: id, reason: .error)
+            if current == id {
+                current = nil
+                bridge.reportEnded(id: id, reason: .error)
+            }
             return false
         }
         bridge.reportConnected(id: id)

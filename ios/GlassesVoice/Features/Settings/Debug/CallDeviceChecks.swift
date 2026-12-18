@@ -66,7 +66,9 @@ enum CallDeviceChecks {
             let ok = await ringer.start(groupID: groupID, video: false)
             AppLog.shared.note(.talk, "проверка: звонок группы \(groupID.prefix(8)) — \(ok ? "в комнате" : "нет (\(manager.error ?? "?"))")")
             guard ok else { return }
-            for second in stride(from: 5, through: 20, by: 5) {
+            // С запасом для позднего входа. Без аргумента — прежние 20 секунд.
+            let duration = min(120, max(20, LaunchArgument.groupCallProbeSeconds.value.flatMap(Int.init) ?? 20))
+            for second in stride(from: 5, through: duration, by: 5) {
                 try? await Task.sleep(for: .seconds(5))
                 AppLog.shared.note(.talk, "проверка: \(second) с, фаза \(manager.phase), микрофон \(manager.micOn), участников \(manager.participants.count)")
             }

@@ -278,6 +278,14 @@ final class AppContainer {
         let groupCallsBackend = BackendGroupCalls(client: { [clients] in clients.makeBackendClient() })
         let groupCallManager = GroupCallManager(backend: groupCallsBackend, keys: groupCallKeys)
         groupCallManager.onJournal = { [weak communication] call in communication?.record(call) }
+        messages.currentCallGroupID = { [weak groupCallManager] in
+            guard let groupCallManager, groupCallManager.busy else { return nil }
+            return groupCallManager.call?.groupID
+        }
+        messages.onGroupCallRefresh = { [weak groupCallManager, weak messages] id in
+            guard messages?.currentCallGroupID?() == id || messages?.groups?.find(id)?.group.kind == .group else { return }
+            Task { await groupCallManager?.refreshActive(groupID: id) }
+        }
         weak var groupCalls: GroupCallRinger?
         messages.onAccount = { [weak linkedDevices, weak communication, weak messages, weak phonePhotos, clients, calls] event in
             switch event {

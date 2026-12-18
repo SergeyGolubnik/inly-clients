@@ -14,6 +14,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.backend.BackendResult
@@ -235,7 +236,10 @@ internal class MessagesSyncer(
             is DeviceChannelEvent.Hello -> {
                 core.updateRuntime { it.copy(presence = event.presence) }
                 syncIfBehind(event.seq)
-                core.parts.env.onConnected()
+                // За время разрыва мог потеряться group_changed, в том числе при исключении из группы.
+                val groupId = GroupChat.groupId(core.openChatId)
+                groupId?.let(core.parts.env.onGroupChanged)
+                core.parts.env.onConnected(groupId)
             }
             is DeviceChannelEvent.Sync -> syncIfBehind(event.seq)
             is DeviceChannelEvent.Typing -> setTyping(event.on, event.contactId)

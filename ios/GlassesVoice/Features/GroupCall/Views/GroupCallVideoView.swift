@@ -16,7 +16,7 @@ import SwiftUI
 struct GroupCallVideoView: View {
     /// Менеджер звонка.
     let manager: GroupCallManager
-    /// Участник (`<member_id>:<device_no>`); nil — моё видео.
+    /// Полная identity участника в LiveKit, nil для моего видео.
     let identity: String?
 
     /// Дорожка камеры или пусто.

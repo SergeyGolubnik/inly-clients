@@ -111,6 +111,46 @@ class GroupChatViewModelTest {
         )
     }
 
+    /** Удаление группы: кадра конца нет, история доступна, вход и оба вида звонка недоступны. */
+    @Test
+    fun deletedGroupKeepsCallHistoryAndIgnoresLateParticipants() = runTest {
+        groups.entry = entry(GroupRole.MEMBER)
+        // На момент удаления комнаты в журнале уже есть запись после тайм-аута ОС.
+        val journal = object : CallJournal by NoCallJournal {
+            override val entries = MutableStateFlow(listOf(CallJournalEntry(CALL, GROUP_CHAT, false, CREATED_AT, null)))
+        }
+        calls.mutableActive.value = mapOf(GROUP to callInfo(listOf("m2")))
+        // До исключения плашка видна.
+        val model = model(journal).also { collect(it) }
+        assertEquals(CALL, model.uiState.value.groupCallBanner?.callId)
+        groups.entry = null
+        assertNull(model.uiState.value.groupCallBanner)
+        calls.mutableActive.value = mapOf(GROUP to callInfo(listOf("m2", "m3")))
+        // Запоздалый кадр не отменяет потерю доступа.
+        val state = model.uiState.value
+        assertFalse(state.canGroupCall)
+        assertNull(state.groupCallBanner)
+        assertEquals("call-$CALL", state.entries.filterIsInstance<ChatEntry.Call>().single().id)
+    }
+
+    /** Исключение во время разговора: после выхода плашка из старого снимка не появляется. */
+    @Test
+    fun removedWhileInCallDoesNotOfferRejoinOnLeave() = runTest {
+        groups.entry = entry(GroupRole.MEMBER)
+        // Я в комнате со вторым участником.
+        val room = callInfo(listOf("m1", "m2"))
+        calls.mutableActive.value = mapOf(GROUP to room)
+        calls.mutableState.value = GroupCallState(GroupCallState.Phase.LIVE, room)
+        // Разговор идёт, пока чат остаётся открытым.
+        val model = model().also { collect(it) }
+        assertTrue(model.uiState.value.canGroupCall)
+        groups.entry = null
+        calls.mutableState.value = GroupCallState(GroupCallState.Phase.ENDED, room)
+        assertFalse(model.uiState.value.canGroupCall)
+        assertNull(model.uiState.value.groupCallBanner)
+        assertNull(model().also { collect(it) }.uiState.value.groupCallBanner)
+    }
+
     /** Истечение звонка ОС не добавляет строку активной комнаты, даже если баннер скрыт после входа. */
     @Test
     fun timedOutCallOnlyAppearsAfterRoomEnds() = runTest {
@@ -163,7 +203,7 @@ class GroupChatViewModelTest {
         calls.mutableActive.value = mapOf(GROUP to callInfo(participants = listOf("m2")))
 
         // Когда: чат с контактом открыт.
-        val model = personalModel().also { collect(it) }
+        val model = model(chatId = ChatRig.CHAT).also { collect(it) }
 
         // Тогда: кнопок звонка в группе и плашки нет.
         assertFalse(model.uiState.value.canGroupCall)
@@ -393,9 +433,9 @@ class GroupChatViewModelTest {
         assertTrue(row(model, "m10").mentionsMe)
     }
 
-    /** Чат группы над фейками. */
-    private fun model(journal: CallJournal = NoCallJournal): ChatViewModel = ChatViewModel(
-        contactId = GROUP_CHAT,
+    /** Чат над фейками: группа или личный диалог с теми же сервисами. */
+    private fun model(journal: CallJournal = NoCallJournal, chatId: String = GROUP_CHAT): ChatViewModel = ChatViewModel(
+        contactId = chatId,
         deps = ChatDependencies(
             communication = rig.communication,
             preferences = rig.preferences,
@@ -412,37 +452,6 @@ class GroupChatViewModelTest {
             groupCalls = calls,
         ),
         env = rig.environment(),
-    )
-
-    /** Личный чат над теми же фейками: звонка в группе у него быть не может. */
-    private fun personalModel(): ChatViewModel = ChatViewModel(
-        contactId = ChatRig.CHAT,
-        deps = ChatDependencies(
-            communication = rig.communication,
-            preferences = rig.preferences,
-            avatars = FakeAvatarService(),
-            chat = ChatServices(
-                messages = rig.messages,
-                preferences = rig.chatPrefs,
-                preparer = rig.preparer,
-                recorder = rig.recorder,
-                player = rig.player,
-                groups = groups,
-            ),
-            groupCalls = calls,
-        ),
-        env = rig.environment(),
-    )
-
-    /** Идущий звонок группы [GROUP]: участники — `member_id`s из сервера. */
-    private fun callInfo(participants: List<String>, video: Boolean = false) = GroupCallInfo(
-        id = CALL,
-        groupId = GROUP,
-        video = video,
-        startedBy = "m2",
-        startedAt = CREATED_AT,
-        ended = false,
-        participants = participants,
     )
 
     /** Подписка на состояние чата: без неё `stateIn` не собирает ленту. */
@@ -467,59 +476,67 @@ class GroupChatViewModelTest {
         senderMemberId = sender,
         senderName = name,
     )
-
-    /** Участник [id] с ролью [role]; [contactId] — моя строка контакта, если он мой контакт. */
-    private fun member(id: String, role: GroupRole, contactId: String? = null, me: Boolean = false) =
-        GroupMember(id, role, contactId = contactId, me = me, avatarVersion = null, devices = listOf(1))
-
-    /** Группа «Семья»: m1 — я, m2 — мой контакт Боб, m3 и m4 — незнакомые. */
-    private fun entry(role: GroupRole) = GroupEntry(
-        group = Group(
-            id = GROUP,
-            title = GROUP_TITLE,
-            photoVersion = null,
-            myRole = role,
-            myMemberId = "m1",
-            joinApproval = false,
-            muted = false,
-            memberCount = MEMBERS,
-            createdAt = CREATED_AT,
-        ),
-        members = listOf(
-            member("m1", role, contactId = null, me = true),
-            member("m2", GroupRole.MEMBER, contactId = "chat-2"),
-            member("m3", GroupRole.MEMBER),
-            member("m4", GroupRole.MEMBER),
-        ),
-    )
-
-    /** Значения тестов и фейк групп. */
-    companion object {
-        /** id группы в протоколе. */
-        const val GROUP = "g1"
-
-        /** id идущего звонка группы. */
-        const val CALL = "c-1"
-
-        /** Ключ чата группы в истории. */
-        const val GROUP_CHAT = "g:g1"
-
-        /** Название группы. */
-        const val GROUP_TITLE = "Семья"
-
-        /** Участников по данным сервера. */
-        const val MEMBERS = 3
-
-        /** Время сообщений теста, секунды. */
-        const val CREATED_AT = 1_700_000_000L
-
-        /** С какого знака начинается «@Имя» в тексте «Привет @…». */
-        const val AT = 7
-
-        /** Длина отрезка «@Аня», знаки. */
-        const val ANYA_LENGTH = 4
-
-        /** Длина отрезка «@Боря», знаки. */
-        const val BORIS_LENGTH = 5
-    }
 }
+
+/** id группы в протоколе. */
+private const val GROUP = "g1"
+
+/** id идущего звонка группы. */
+private const val CALL = "c-1"
+
+/** Ключ чата группы в истории. */
+private const val GROUP_CHAT = "g:g1"
+
+/** Название группы. */
+private const val GROUP_TITLE = "Семья"
+
+/** Участников по данным сервера. */
+private const val MEMBERS = 3
+
+/** Время сообщений теста, секунды. */
+private const val CREATED_AT = 1_700_000_000L
+
+/** С какого знака начинается «@Имя» в тексте «Привет @…». */
+private const val AT = 7
+
+/** Длина отрезка «@Аня», знаки. */
+private const val ANYA_LENGTH = 4
+
+/** Длина отрезка «@Боря», знаки. */
+private const val BORIS_LENGTH = 5
+
+/** Участник [id] с ролью [role]; [contactId] — моя строка контакта, если он мой контакт. */
+private fun member(id: String, role: GroupRole, contactId: String? = null, me: Boolean = false) =
+    GroupMember(id, role, contactId = contactId, me = me, avatarVersion = null, devices = listOf(1))
+
+/** Группа «Семья»: m1 — я, m2 — мой контакт Боб, m3 и m4 — незнакомые. */
+private fun entry(role: GroupRole) = GroupEntry(
+    group = Group(
+        id = GROUP,
+        title = GROUP_TITLE,
+        photoVersion = null,
+        myRole = role,
+        myMemberId = "m1",
+        joinApproval = false,
+        muted = false,
+        memberCount = MEMBERS,
+        createdAt = CREATED_AT,
+    ),
+    members = listOf(
+        member("m1", role, contactId = null, me = true),
+        member("m2", GroupRole.MEMBER, contactId = "chat-2"),
+        member("m3", GroupRole.MEMBER),
+        member("m4", GroupRole.MEMBER),
+    ),
+)
+
+/** Идущий звонок группы [GROUP]: участники — `member_id`s из сервера. */
+private fun callInfo(participants: List<String>, video: Boolean = false) = GroupCallInfo(
+    id = CALL,
+    groupId = GROUP,
+    video = video,
+    startedBy = "m2",
+    startedAt = CREATED_AT,
+    ended = false,
+    participants = participants,
+)

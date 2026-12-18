@@ -14,6 +14,12 @@ import Foundation
 struct GroupCallError: Error, Equatable {
     /// Код ошибки.
     let code: String
+    /// HTTP-статус, если получен ответ.
+    var status: Int?
+    /// Прямой отказ сервера останавливает передачу сразу, даже когда нет стандартного JSON.
+    var deniesAccess: Bool {
+        ["group_forbidden", "group_not_found", "unauthorized"].contains(code) || [401, 403, 404, 410].contains(status ?? 0)
+    }
     /// Нет сети или ответ не разобрать.
     static let network = GroupCallError(code: "network")
 }

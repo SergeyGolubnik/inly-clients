@@ -348,6 +348,7 @@ public class DesktopGraph(
                     onConnected = {
                         requestLabels()
                         channels.onConnected()
+                        groupCallWatch.onConnected()
                     },
                     onChannelPost = { id -> channels.onPostChanged(id) },
                     onChannelKeyNeeded = { id -> channels.onKeyNeeded(id) },

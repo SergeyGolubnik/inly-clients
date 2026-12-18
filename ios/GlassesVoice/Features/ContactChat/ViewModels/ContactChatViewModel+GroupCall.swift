@@ -30,7 +30,8 @@ extension ContactChatViewModel {
 
     /// Комната остаётся активной и после тайм-аута CallKit, и когда я уже вошёл (плашка скрыта).
     var activeGroupCall: GroupCallInfo? {
-        guard let groupID else { return nil }
+        // После удаления группы или исключения кадр конца может уже не прийти (ERR-0160).
+        guard canGroupCall, let groupID else { return nil }
         return groupCalls?.manager.active[groupID.lowercased()]
     }
 
@@ -53,6 +54,9 @@ extension ContactChatViewModel {
     /// Войти в идущий звонок по плашке «Войти»: системный звонок и комната — в ринге.
     func joinGroupCall() {
         guard let groupID, let banner = groupCallBanner else { return }
-        Task { await groupCalls?.join(callID: banner.callID, groupID: groupID, video: banner.video) }
+        Task {
+            guard groupCallBanner?.callID == banner.callID else { return }
+            _ = await groupCalls?.join(callID: banner.callID, groupID: groupID, video: banner.video)
+        }
     }
 }

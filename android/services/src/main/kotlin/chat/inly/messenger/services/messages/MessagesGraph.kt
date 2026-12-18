@@ -178,7 +178,16 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
         onKeysChanged = e2e::keysChanged,
         onGroupChanged = { id -> config.scope.launch { groups.refresh(id) } },
         groupTimer = groups::timer,
-        onConnected = { channels.onConnected() },
+        onConnected = { id ->
+            channels.onConnected()
+            // Групповой звонок может быть свёрнут или идти поверх другого чата.
+            val live = graph.groupCalls.state.value.takeIf { it.busy }?.call?.groupId
+            // Плашка нужна только открытой группе.
+            val opened = id?.takeIf { groups.groups.value.any { it.group.id == id && !it.group.isChannel } }
+            listOfNotNull(live, opened).distinct().forEach { group ->
+                config.scope.launch { graph.groupCalls.refreshActive(group) }
+            }
+        },
         onChannelPost = { id -> channels.onPostChanged(id) },
         onChannelKeyNeeded = { id -> channels.onKeyNeeded(id) },
     )

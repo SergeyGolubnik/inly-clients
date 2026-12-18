@@ -194,6 +194,22 @@ class MessagesSyncerTest {
         assertNull(rig.prefs.prefs.value.pinnedMessages[CHAT])
     }
 
+    /** При восстановлении канала состав и звонок сверяются только для открытой группы. */
+    @Test
+    fun helloChecksMembershipAndCallInOpenGroup() = runTest(dispatcher) {
+        rig.service.activate()
+        runCurrent()
+        rig.transport.open()
+        rig.service.openChat("g:family")
+        rig.transport.receive("""{"type":"hello","seq":0,"presence":[]}""")
+        advanceUntilIdle()
+        rig.service.openChat(CHAT)
+        rig.transport.receive("""{"type":"hello","seq":0,"presence":[]}""")
+        advanceUntilIdle()
+        assertEquals(listOf("family"), rig.groupRefreshes)
+        assertEquals(listOf("family", null), rig.connectedGroups)
+    }
+
     /** «Забери ленту» запускает синхронизацию, только если курсор сервера впереди; `hello` кладёт присутствие. */
     @Test
     fun channelFramesTriggerSyncAndPresence() = runTest(dispatcher) {

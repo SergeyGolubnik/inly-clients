@@ -92,7 +92,7 @@ class GroupCallRinger(
         if (kind == KIND_MISSED) {
             scope.launch {
                 stopRing(callId, CallEndReason.RING_TIMEOUT)
-                showMissed()
+                showMissed(callId)
             }
         } else {
             scope.launch { onIncoming(callId, groupId, data[FIELD_VIDEO] == "1" || data[FIELD_VIDEO] == "true") }
@@ -162,7 +162,10 @@ class GroupCallRinger(
         val call = state.call
         when {
             state.phase == GroupCallState.Phase.LIVE && call != null -> {
+                // Ключ соединения Telecom.
                 val key = key(call.id)
+                // Снимаем пропуск при первом LIVE, включая поздний вход через плашку.
+                if (liveKey != key || !serviceRunning) cancelMissed(call.id)
                 if (liveKey != key) {
                     // Плашка во время звона использует уже существующее входящее соединение Telecom.
                     liveKey = key
@@ -222,7 +225,12 @@ class GroupCallRinger(
             .cancel(callId, NotificationIds.GROUP_CALL_INCOMING_NOTIFICATION)
     }
 
-    private fun showMissed() {
+    /** Повторный FCM после подключения или выхода не должен вернуть пропуск в шторку. */
+    private fun showMissed(callId: String) {
+        // Звонок мог перейти в LIVE раньше, чем пришёл пуш о тайм-ауте.
+        val state = groupCalls().state.value
+        if (state.phase == GroupCallState.Phase.LIVE && state.call?.id == callId) return
+        if (journal?.entries?.value?.any { it.id == callId && it.answered } == true) return
         NotificationChannels.ensure(context)
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
@@ -233,7 +241,13 @@ class GroupCallRinger(
             .setCategory(Notification.CATEGORY_MISSED_CALL)
             .setAutoCancel(true)
             .build()
-        manager.notify(NotificationIds.GROUP_CALL_MISSED_NOTIFICATION, notification)
+        manager.notify(callId, NotificationIds.GROUP_CALL_MISSED_NOTIFICATION, notification)
+    }
+
+    /** Пропуски других комнат остаются, даже если они в той же группе. */
+    internal fun cancelMissed(callId: String) {
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(callId, NotificationIds.GROUP_CALL_MISSED_NOTIFICATION)
     }
 
     /** Кнопка уведомления без иконки. */

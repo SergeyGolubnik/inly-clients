@@ -27,6 +27,7 @@ import chat.inly.messenger.services.backend.dto.FeedResponseDto
 import chat.inly.messenger.services.channels.ChannelKeyChannel
 import chat.inly.messenger.services.groupcall.GroupCallKey
 import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
+import chat.inly.messenger.services.groupcall.GroupCallKeyRing
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.GroupDto
 import chat.inly.messenger.services.groups.GroupInviteDto
@@ -365,6 +366,67 @@ class GroupSealedTest {
         bobServer.pages += MessageFeedPage(listOf(item("m2", ALICE_M, forgedEnvelope)), 2, false)
         bobSealed.feed(1, 50)
         assertEquals(1, got.size)
+    }
+
+    /** Смена ключа аккаунта между двумя входами в звонок, реальное шифрование конвертов libsignal. */
+    @Test
+    fun `после замены телефона ключ звонка открывается только на новом устройстве без контакта`() = runTest {
+        // Общий каталог открытых ключей.
+        val all = mutableMapOf<String, KeysUploadDto>()
+        // Алиса знает только member_id Бори.
+        val directory = Keys("alice", all, members = mapOf(BOB_M to "bob"))
+        // Отправитель со сквозным кэшем на оба входа.
+        val alice = E2eEngine(E2eStore(Memory()), directory) { 1_000L }
+        fun phone() = E2eEngine(E2eStore(Memory()), Keys("bob", all)) { 1_000L }
+        // Первый телефон Бори.
+        val old = phone()
+        assertTrue(alice.ready())
+        assertTrue(old.ready())
+        // В группе участники без контактных адресов.
+        val group = GroupDirectory(Groups { view(ALICE_M, emptyMap()) }, alice, null)
+        // Транспорт запоминает исходящие конверты.
+        val server = FakeMessagesBackend()
+        // Тот же путь отправки, что у менеджера звонка.
+        val keys = GroupCallKeyChannel()
+        SealedMessagesBackend(server, alice, groups = group, callKeys = keys)
+        // Первый ключ кадров.
+        val key = GroupCallKey(GROUP, CALL, ALICE_M, "$ALICE_M:1", ByteArray(32) { 1 }, 0)
+        // У Бори адрес Алисы тоже групповой.
+        val sender = GroupRecipient(ALICE_M, null).address(GROUP)
+        suspend fun deliver(value: GroupCallKey): EnvelopeInDto {
+            assertTrue(keys.send(value, listOf(BOB_M)))
+            // При смене телефона у аккаунта остаётся номер libsignal 1.
+            val sent = checkNotNull(server.sent.last().envelopes).single()
+            assertEquals(1, sent.deviceNo)
+            return EnvelopeInDto(sent.type, sent.body, 1)
+        }
+        assertTrue(old.open(sender, false, deliver(key)) != null)
+        // Ротация для оставшегося участника не тратит ещё одну связку.
+        assertTrue(keys.send(key.copy(index = 1), listOf(BOB_M), newcomers = emptySet()))
+        assertEquals(1, directory.memberAsks.size)
+        // Проверим отказ при чужой подписи, когда старый сеанс ещё доступен.
+        val previous = all.getValue("bob")
+        // Кадр keys_changed без контакта не придёт.
+        val fresh = phone()
+        assertTrue(fresh.ready())
+        // Новый ключ после выхода старого телефона.
+        val next = key.copy(key = ByteArray(32) { 2 }, index = 2)
+        // Невалидная связка не должна приводить к повторному использованию старого сеанса.
+        val current = all.getValue("bob")
+        all["bob"] = current.copy(signedPrekey = previous.signedPrekey)
+        assertTrue(!keys.send(next, listOf(BOB_M)))
+        assertTrue(!keys.send(next, listOf(BOB_M), newcomers = emptySet()))
+        assertEquals(2, server.sent.size)
+        all["bob"] = current
+        // Одна и та же копия зашифрованного сообщения у двух телефонов.
+        val envelope = deliver(next)
+        assertTrue(old.open(sender, false, envelope) == null)
+        // Новый телефон открывает его без ручного сброса кэша.
+        val plain = checkNotNull(fresh.open(sender, false, envelope))
+        // Получен именно новый ключ.
+        val content = BackendJson.format.decodeFromString(E2eContent.serializer(), plain.decodeToString())
+        assertTrue(GroupCallKeyRing.material(next) == content.k)
+        assertEquals(List(4) { "$GROUP/$BOB_M" }, directory.memberAsks)
     }
 
     @Test

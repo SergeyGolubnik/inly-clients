@@ -194,7 +194,7 @@ paths:
       tags: [device]
       summary: Восстановить учётную запись по резервной фразе на новом телефоне (C-0050, ADR-069)
       description: 'Новый ключ устройства получает прежний device_id телефона. Подпись над `inly-recover-v1\n<challenge>\n<public_key>\n<recovery_id>`.
-        Прежние токены, сокеты, пуши, ключи E2E и привязанные компьютеры гасятся, фраза погашена — protocol/recovery.md.'
+        Прежние токены, допуски к групповым звонкам, сокеты, пуши, ключи E2E и привязанные компьютеры гасятся, фраза погашена — protocol/recovery.md.'
       security: []
       requestBody:
         required: true
@@ -290,7 +290,7 @@ paths:
       tags: [device]
       summary: Передать учётную запись новому телефону (C-0065, ADR-070)
       description: 'Как POST /v1/auth/recover, но по токену старого телефона: device_id получает ключ из заявки; прежние токены, сокеты, пуши,
-        ключи E2E, привязанные компьютеры гасятся. Резервная фраза остаётся. Пакет `kind: transfer` сохраняется для нового телефона.'
+        ключи E2E, допуски к групповым звонкам и привязанные компьютеры гасятся. Резервная фраза остаётся. Пакет `kind: transfer` сохраняется для нового телефона.'
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -2980,7 +2980,8 @@ paths:
       operationId: deleteGroup
       tags: [groups]
       summary: Удалить группу (owner)
-      description: 'Стирает группу целиком (сообщения, жалобы, фото); участникам — кадр group_changed, GET вернёт 404.'
+      description: 'Завершает групповой звонок для всех и закрывает комнату LiveKit. Стирает группу целиком
+        (сообщения, жалобы, фото). Участникам — кадр group_changed, GET вернёт 404.'
       parameters:
       - name: id
         in: path
@@ -3260,7 +3261,8 @@ paths:
       tags: [groups]
       summary: Удалить участника (свой member_id — выйти)
       description: 'admin удаляет только member; владелец выходит только после передачи владения — 409 owner_must_transfer. Последний
-        участник — группа стирается (group_deleted: true).'
+        участник — группа стирается (group_deleted: true). Уходящий теряет доступ к комнате LiveKit,
+        остальные продолжают звонок (group-calls.md).'
       parameters:
       - name: id
         in: path
@@ -3818,7 +3820,7 @@ paths:
       tags: [groups]
       summary: Начать групповой звонок или войти в идущий (C-0071, ADR-078)
       description: 'group-calls.md. 201 — новый звонок (звон участникам, кадр group_call), 200 — в группе уже идёт звонок
-        (это вход, kind не меняется) или повтор по client_id. Десктоп — 403 group_call_forbidden.'
+        (это вход, kind не меняется) или повтор по client_id в той же группе. Десктоп — 403 group_call_forbidden.'
       parameters:
       - name: id
         in: path
@@ -3869,6 +3871,11 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_full]}}}]}
+        '410':
+          description: group_call_ended
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [group_call_ended]}}}]}
         '503':
           description: groups_off | group_calls_off
           content:
@@ -6627,7 +6634,7 @@ components:
     GroupCall:
       type: object
       description: Групповой звонок (C-0071, ADR-078; protocol/group-calls.md)
-      required: [id, group_id, kind, started_by, started_at, ended_at, participants, max_participants]
+      required: [id, group_id, kind, started_by, started_at, ended_at, participants, identities, max_participants]
       properties:
         id: {type: string, format: uuid, description: 'Id звонка = имя комнаты LiveKit'}
         group_id: {type: string, format: uuid}
@@ -6641,6 +6648,12 @@ components:
           maxItems: 6
           uniqueItems: true
           items: {type: string, format: uuid}
+        identities:
+          type: array
+          description: 'Полные identity допущенных телефонов для шифрования, в порядке participants (ADR-085).'
+          maxItems: 6
+          uniqueItems: true
+          items: {type: string, pattern: '^[0-9a-f-]{36}:[1-9][0-9]*$'}
         max_participants: {type: integer, description: 'Предел комнаты (GROUP_CALL_MAX = 6)'}
       additionalProperties: false
     GroupCallCreateRequest:
@@ -6657,8 +6670,8 @@ components:
       properties:
         call: {$ref: '#/components/schemas/GroupCall'}
         lk_url: {type: string, description: 'wss://inly.chat/lk (LIVEKIT_URL)'}
-        token: {type: string, description: 'JWT LiveKit на 1 ч: комната = call.id, публиковать и подписываться'}
-        identity: {type: string, pattern: '^[0-9a-f-]{36}:[0-9]+$', description: 'Моя identity в комнате — <member_id>:<device_no>; она же participantId ключа E2EE'}
+        token: {type: string, description: 'JWT LiveKit на 1 ч для call.id. Действует только в рамках текущего допуска по group-calls.md.'}
+        identity: {type: string, pattern: '^[0-9a-f-]{36}:[0-9]+$', description: 'Моя identity в комнате — <member_id>:<номер подключения телефона>, она же participantId ключа E2EE. Номер меняется при замене телефона в этой комнате.'}
         ice_servers:
           type: array
           description: 'Наш coturn с кредами TURN, как IceServers.ice_servers у 1:1'

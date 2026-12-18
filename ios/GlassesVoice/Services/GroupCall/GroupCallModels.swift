@@ -29,10 +29,12 @@ struct GroupCallInfo: Equatable, Sendable {
     let ended: Bool
     /// Кто сейчас в комнате (member_id).
     let participants: [String]
+    /// Полные identity в том же порядке, что и участники.
+    let identities: [String]
     /// Предел участников.
     var maxParticipants = GroupCallInfo.max
 
-    /// Разбор `GroupCall`; nil — нет id или группы.
+    /// Разбор `GroupCall`. Неполный или неоднозначный состав не подтверждает передачу.
     init?(json object: [String: Any]) {
         guard let id = (object["id"] as? String)?.lowercased(), let group = (object["group_id"] as? String)?.lowercased() else { return nil }
         self.id = id
@@ -41,13 +43,21 @@ struct GroupCallInfo: Equatable, Sendable {
         startedBy = (object["started_by"] as? String)?.lowercased() ?? ""
         startedAt = Date(timeIntervalSince1970: (object["started_at"] as? NSNumber)?.doubleValue ?? 0)
         ended = (object["ended_at"] as? NSNumber) != nil
-        participants = (object["participants"] as? [String] ?? []).map { $0.lowercased() }
+        guard let members = object["participants"] as? [String], let entries = object["identities"] as? [String] else { return nil }
+        participants = members.map { $0.lowercased() }
+        identities = entries.map { $0.lowercased() }
+        guard participants.count <= Self.max, Set(participants).count == participants.count,
+              identities.map(groupCallMember) == participants else { return nil }
+        for (member, entry) in zip(participants, identities) {
+            guard !member.isEmpty, let number = Int(entry.dropFirst(member.count + 1)), number > 0,
+                  entry == "\(member):\(number)" else { return nil }
+        }
         maxParticipants = (object["max_participants"] as? NSNumber)?.intValue ?? Self.max
     }
 
     /// Звонок из готовых значений (тесты).
     init(id: String, groupID: String, video: Bool = false, startedBy: String = "", startedAt: Date = Date(timeIntervalSince1970: 0),
-         ended: Bool = false, participants: [String] = []) {
+         ended: Bool = false, participants: [String] = [], identities: [String] = []) {
         self.id = id
         self.groupID = groupID
         self.video = video
@@ -55,5 +65,6 @@ struct GroupCallInfo: Equatable, Sendable {
         self.startedAt = startedAt
         self.ended = ended
         self.participants = participants
+        self.identities = identities
     }
 }

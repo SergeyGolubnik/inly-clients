@@ -244,6 +244,70 @@ final class GroupSealedTests: XCTestCase {
         XCTAssertNil(SealedMessagesBackend.callKey(forged, entry, groupID: nil))
     }
 
+    /// Вера не в контактах. После переноса libsignal по-прежнему адресуется устройству 1,
+    /// хотя у нового телефона в LiveKit другая identity. Обычная смена ключа не расходует новые связки.
+    func testReturningMemberGetsCallKeyOnNewPhoneOnly() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        alice.members = [veraM: "vera"]
+        let old = Member(server, "vera")
+        for member in [alice, Member(server, "bob"), old] { _ = await member.engine.ready() }
+        let directory = Groups()
+        directory.view = view(aliceM, [bobM: "c-bob"])
+        let outbox = FakeMessagesBackend()
+        let sender = SealedMessagesBackend(inner: outbox, engine: alice.engine, secure: alice.memory)
+        sender.groups = GroupsService(backend: directory, engine: alice.engine, fileURL: nil)
+        let keys = GroupCallKeyChannel()
+        sender.callKeys = keys
+        let ring = GroupCallKeyRing(groupID: group, callID: "call", identity: "\(aliceM):2")
+        ring.serverMembers([ring.identity, "\(bobM):1", "\(veraM):1"], refreshed: true)
+        let first = try XCTUnwrap(ring.joined(["\(bobM):1", "\(veraM):1"]))
+        let sent = await keys.send(first)
+        XCTAssertTrue(sent)
+        ring.sent(first)
+        let original = try XCTUnwrap(outbox.sent.last?.envelopes?.first { $0.memberID == veraM })
+        let address = GroupRecipient(memberID: aliceM, contactID: nil).address(group)
+        let earlier = try XCTUnwrap(item("first", sender: aliceM, original).envelope)
+        XCTAssertNotNil(old.engine.open(contactID: address, outgoing: false, earlier))
+        let rotation = try XCTUnwrap(ring.serverMembers([ring.identity, "\(veraM):1"], refreshed: false))
+        let rotated = await keys.send(rotation)
+        XCTAssertTrue(rotated)
+        XCTAssertEqual(alice.memberAsks.count, 1)
+
+        // Как при восстановлении по фразе или commit: та же учётная запись, совершенно новая связка.
+        let next = Member(server, "vera")
+        let oldSigned = try XCTUnwrap(server.kyber["vera:1"]?.first)
+        server.prekeys["vera:1"] = nil
+        server.kyber["vera:1"] = nil
+        _ = await next.engine.ready()
+        let beforeReturn = try XCTUnwrap(ring.serverMembers([ring.identity], refreshed: false))
+        XCTAssertTrue(beforeReturn.members.isEmpty)
+        XCTAssertNil(ring.left("\(veraM):1"))
+        ring.serverMembers([ring.identity, "\(veraM):2"], refreshed: true)
+        let returned = try XCTUnwrap(ring.joined(["\(veraM):2"]))
+        // Неподходящая подпись в новой связке не даёт права воспользоваться старым сеансом.
+        server.kyber["vera:1"]?.insert(oldSigned, at: 0)
+        let invalid = await keys.send(returned)
+        XCTAssertFalse(invalid)
+        // И на следующей смене ключа без новых входов запрет продолжает действовать.
+        server.kyber["vera:1"]?.insert(oldSigned, at: 0)
+        let repeated = await sender.sendCallKey(returned.key, to: returned.members, newcomers: [])
+        XCTAssertFalse(repeated)
+        XCTAssertEqual(outbox.sent.count, 2)
+        let delivered = await keys.send(returned)
+        XCTAssertTrue(delivered)
+        XCTAssertEqual(alice.memberAsks, Array(repeating: "\(group)/\(veraM)", count: 4))
+        let envelope = try XCTUnwrap(outbox.sent.last?.envelopes?.first)
+        XCTAssertEqual(envelope.deviceNo, 1)
+        let incoming = try item("return", sender: aliceM, envelope)
+        let encrypted = try XCTUnwrap(incoming.envelope)
+        XCTAssertNil(old.engine.open(contactID: address, outgoing: false, encrypted))
+        let plain = try XCTUnwrap(next.engine.open(contactID: address, outgoing: false, encrypted))
+        let content = try JSONDecoder().decode(E2eContent.self, from: plain)
+        XCTAssertTrue(SealedMessagesBackend.callKey(content, incoming, groupID: group) == beforeReturn.key)
+    }
+
     /// Отправка группе: конверт каждому участнику; Боря и Вера читают, чужая группа — заглушка.
     func testGroupMessageSealedPerMemberAndOpenedWithName() async throws {
         let server = E2eEngineTests.KeyServer()

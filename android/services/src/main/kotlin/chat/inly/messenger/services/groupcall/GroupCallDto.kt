@@ -12,7 +12,9 @@ package chat.inly.messenger.services.groupcall
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** `GroupCall`. */
+/** `GroupCall`.
+ * @property identities полные identity в порядке списка participants.
+ */
 @Serializable
 internal data class GroupCallDto(
     val id: String,
@@ -21,7 +23,8 @@ internal data class GroupCallDto(
     @SerialName("started_by") val startedBy: String,
     @SerialName("started_at") val startedAt: Long,
     @SerialName("ended_at") val endedAt: Long? = null,
-    val participants: List<String> = emptyList(),
+    val participants: List<String>,
+    val identities: List<String>,
     @SerialName("max_participants") val maxParticipants: Int = GroupCallInfo.MAX,
 ) {
     fun model(): GroupCallInfo = GroupCallInfo(
@@ -32,6 +35,7 @@ internal data class GroupCallDto(
         startedAt = startedAt,
         ended = endedAt != null,
         participants = participants.map { it.lowercase() },
+        identities = identities.map { it.lowercase() },
         maxParticipants = maxParticipants,
     )
 

@@ -35,7 +35,11 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     var myName: () -> String? = { nil }
     /// Канал ключей кадров групповых звонков (C-0071): входящие `call_key` — туда, исходящие — отсюда.
     var callKeys: GroupCallKeyChannel? {
-        didSet { callKeys?.sender = { [weak self] key, members in await self?.sendCallKey(key, to: members) ?? false } }
+        didSet {
+            callKeys?.sender = { [weak self] change in
+                await self?.sendCallKey(change.key, to: change.members, newcomers: change.newcomers) ?? false
+            }
+        }
     }
     /// Ключи эпох каналов (C-0073): входящие `channel_key` — туда (только от автора), исходящие — отсюда пачками.
     var channelKeys: ChannelKeyChannel? {
@@ -127,13 +131,13 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Ключ кадров группового звонка (C-0071, ADR-078): сервисное `call_key`, тихое и адресное — конверты только
     /// устройствам участников `members`, без моих устройств; ни в ленту, ни в историю. true — сервер принял.
-    func sendCallKey(_ key: GroupCallKey, to members: [String]) async -> Bool {
+    func sendCallKey(_ key: GroupCallKey, to members: [String], newcomers: Set<String>? = nil) async -> Bool {
         let content = E2eContent(group: key.groupID, svc: Self.svcCallKey, call: key.callID, callIdentity: key.identity,
                                  callKey: key.key.base64EncodedString(), callKeyIndex: key.index)
         var message = OutgoingMessage(clientID: UUID().uuidString.lowercased(), contactID: GroupChat.key(key.groupID), text: "")
         message.only = members
         do {
-            _ = try await sealedGroup(key.groupID, content, only: Set(members)) { envelopes in
+            _ = try await sealedGroup(key.groupID, content, only: Set(members), callKeyNewcomers: newcomers ?? Set(members)) { envelopes in
                 var copy = message
                 copy.envelopes = envelopes
                 return try await self.inner.send(copy)
@@ -329,6 +333,7 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     /// заново, один повтор. Открыто группы не пишут: не вышло — ошибка сети.
     @discardableResult
     private func sealedGroup<T>(_ groupID: String, _ content: E2eContent, only: Set<String>? = nil, toSelf: Bool? = nil,
+                                callKeyNewcomers: Set<String>? = nil,
                                 _ send: ([E2eEnvelopeOut]) async throws -> T) async throws -> T {
         let bytes = try JSONEncoder().encode(content)
         for attempt in 0..<2 {
@@ -336,7 +341,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             // Адресное (`only`, C-0071): только эти участники и без моих устройств.
             let recipients = only.map { set in all.filter { set.contains($0.memberID.lowercased()) } } ?? all
             // Свои устройства — если `toSelf` (ключи канала, C-0073), иначе только у неадресного.
-            guard let envelopes = await engine.sealGroup(groupID: groupID, recipients, bytes, toSelf: toSelf ?? (only == nil)) else {
+            guard let envelopes = await engine.sealGroup(groupID: groupID, recipients, bytes, toSelf: toSelf ?? (only == nil),
+                                                        callKeyNewcomers: callKeyNewcomers) else {
                 throw MessageFailure.network("group seal")
             }
             do {

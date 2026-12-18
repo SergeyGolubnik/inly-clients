@@ -20,6 +20,7 @@ package chat.inly.messenger.services.groupcall
  * @property ended звонок закончился.
  * @property participants member_id тех, кто сейчас в комнате.
  * @property maxParticipants предел комнаты.
+ * @property identities полные identity телефонов в том же порядке, что и participants.
  */
 public data class GroupCallInfo(
     val id: String,
@@ -30,6 +31,7 @@ public data class GroupCallInfo(
     val ended: Boolean,
     val participants: List<String>,
     val maxParticipants: Int = MAX,
+    val identities: List<String> = emptyList(),
 ) {
     /** Значения звонка. */
     public companion object {
@@ -44,7 +46,7 @@ public data class GroupCallInfo(
  * @property call звонок.
  * @property url адрес LiveKit (`wss://…/lk`).
  * @property token токен комнаты.
- * @property identity моя identity `<member_id>:<device_no>`.
+ * @property identity моя identity `<member_id>:<номер подключения телефона>`.
  * @property iceServers наш TURN.
  */
 public data class GroupCallJoin(
@@ -89,5 +91,5 @@ public data class GroupCallKey(
     override fun hashCode(): Int = (callId.hashCode() * 31 + identity.hashCode()) * 31 + index
 }
 
-/** member_id из identity `<member_id>:<device_no>`. */
+/** member_id из identity `<member_id>:<номер подключения телефона>`. */
 public fun memberOf(identity: String): String = identity.substringBefore(':').lowercase()

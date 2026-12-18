@@ -10,6 +10,7 @@ package chat.inly.messenger.calls
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import chat.inly.messenger.app.InlyApplication
@@ -26,6 +27,54 @@ import java.util.UUID
 /** Проверка на устройстве с системным менеджером уведомлений. */
 @RunWith(AndroidJUnit4::class)
 class GroupCallNotificationTest {
+    /** ERR-0152: две комнаты одной группы не должны затирать или снимать пропуски друг друга. */
+    @Test
+    fun lateJoinClearsOnlyItsOwnMissedNotification() {
+        // Используем канал и обработчик настоящего приложения, каждый раз с новыми id.
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as InlyApplication
+        // Сверяем именно системную шторку.
+        val manager = app.getSystemService(NotificationManager::class.java)
+        // Одна и та же группа для двух независимых звонков.
+        val group = UUID.randomUUID().toString()
+        // Первый звонок останется пропущенным, во второй войдём поздно.
+        val (missed, joined) = List(2) { UUID.randomUUID().toString() }
+        // Только теги этой проверки.
+        val tags = setOf(missed, joined)
+        // Входящие события через рабочий обработчик.
+        val ringer = app.container.groupCallRinger
+        try {
+            for (id in tags) {
+                assertTrue(
+                    ringer.onData(
+                        mapOf("inly_kind" to "group_call_missed", "inly_group_id" to group, "inly_call_id" to id),
+                    ),
+                )
+            }
+            awaitMissed(manager, tags, tags)
+            ringer.cancelMissed(joined)
+            awaitMissed(manager, tags, setOf(missed))
+        } finally {
+            tags.forEach { manager.cancel(it, NotificationIds.GROUP_CALL_MISSED_NOTIFICATION) }
+        }
+    }
+
+    /** Системная служба публикует и снимает уведомления асинхронно. */
+    private fun awaitMissed(manager: NotificationManager, tags: Set<String>, expected: Set<String>) {
+        // Ожидаем обновления только своих уведомлений.
+        val deadline = SystemClock.elapsedRealtime() + 5_000L
+        do {
+            // Сторонние уведомления тест не трогает.
+            val actual = manager.activeNotifications
+                .filter { it.id == NotificationIds.GROUP_CALL_MISSED_NOTIFICATION && it.tag in tags }
+                .mapNotNull { it.tag }.toSet()
+            if (actual == expected || SystemClock.elapsedRealtime() >= deadline) {
+                assertEquals(expected, actual)
+                return
+            }
+            SystemClock.sleep(50L)
+        } while (true)
+    }
+
     /** Аудио и видео принимаются только действием пользователя. */
     @Test
     fun incomingBeforeServiceHasTwoExplicitActions() {

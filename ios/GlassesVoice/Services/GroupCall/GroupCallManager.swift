@@ -33,7 +33,7 @@ final class GroupCallManager {
 
     /// Участник комнаты (кроме меня).
     struct Participant: Equatable, Identifiable {
-        /// Участник комнаты `<member_id>:<device_no>`.
+        /// Полная identity участника комнаты LiveKit.
         let identity: String
         /// Участник группы (member_id).
         let memberID: String
@@ -96,10 +96,20 @@ final class GroupCallManager {
     private let now: () -> Date
     /// Ключи этого звонка.
     private var ring: GroupCallKeyRing?
+    /// Проверка передачи не зависит от получения событий LiveKit и веб-сокета Inly.
+    @ObservationIgnored private var lease: GroupCallMediaLease?
     /// Ключи кадров для LiveKit.
     private var provider: BaseKeyProvider?
     /// События комнаты.
     private var events: GroupCallRoomEvents?
+    /// Попытка входа владеет комнатой до выхода. Старая задача не должна закрыть следующую комнату.
+    @ObservationIgnored private var entryID: UUID?
+    /// Пока HTTP в пути, id комнаты может быть ещё неизвестен. Запоминаем концы только до ответа.
+    @ObservationIgnored private var endedDuringRequest: [UUID: Set<String>] = [:]
+    /// Кадр со свежим составом может обогнать билет входа.
+    @ObservationIgnored private var updatesDuringEntry: [String: GroupCallInfo] = [:]
+    /// Свежий кадр или новый запрос отменяет применение запоздалого состава из HTTP.
+    @ObservationIgnored private var refreshRequests: [String: UUID] = [:]
     /// Ключи, пришедшие до входа в комнату (новичок узнаёт их раньше, чем LiveKit подключился).
     private var early: [GroupCallKey] = []
     /// С какого момента я в комнате (для журнала).
@@ -158,6 +168,7 @@ final class GroupCallManager {
     func setMicrophone(_ on: Bool) {
         guard let room else { return }
         Task { @MainActor [weak self] in
+            guard self?.room === room, !on || self?.lease?.valid == true else { return }
             do {
                 _ = try await room.localParticipant.setMicrophone(enabled: on)
             } catch {
@@ -171,6 +182,7 @@ final class GroupCallManager {
     func setCamera(_ on: Bool) {
         guard let room else { return }
         Task { @MainActor [weak self] in
+            guard self?.room === room, !on || self?.lease?.valid == true else { return }
             _ = try? await room.localParticipant.setCamera(enabled: on)
             self?.snapshot()
         }
@@ -222,31 +234,69 @@ final class GroupCallManager {
 
     // MARK: - Кадры и баннер
 
-    /// Звонок группы при открытии чата (`GET …/calls/active`).
+    /// Звонок группы при открытии чата и переподключении (`GET …/calls/active`).
     func refreshActive(groupID: String) async {
         let previous = active[groupID]
+        let previousEntry = entryID
+        let requestID = UUID()
+        refreshRequests[groupID] = requestID
+        endedDuringRequest[requestID] = []
+        defer {
+            endedDuringRequest[requestID] = nil
+            if refreshRequests[groupID] == requestID { refreshRequests[groupID] = nil }
+        }
+        let latest: GroupCallInfo?
         do {
-            let latest = try await backend.active(groupID: groupID)
-            // За время запроса мог прийти более свежий кадр сокета.
-            guard active[groupID] == previous else { return }
-            active[groupID] = latest?.ended == true ? nil : latest
+            latest = try await backend.active(groupID: groupID)
+        } catch let error as GroupCallError where error.deniesAccess {
+            latest = nil
         } catch {
             // Ошибка сети не означает, что комнату закрыли.
+            return
+        }
+        // За время запроса мог прийти более свежий кадр сокета.
+        guard refreshRequests[groupID] == requestID, active[groupID] == previous else { return }
+        if call?.groupID == groupID, previousEntry != entryID { return }
+        if let latest, endedDuringRequest[requestID]?.contains(latest.id) == true { return }
+        if let previous, call?.id == previous.id, busy, latest?.id != previous.id || latest?.ended == true {
+            onEnded(groupID: groupID, callID: previous.id)
+        }
+        if let latest, !latest.ended {
+            active[groupID] = latest
+            updateParticipants(latest)
+        } else {
+            active[groupID] = nil
         }
     }
 
     /// Кадр `group_call`: звонок начался или сменился состав.
     func onCall(_ info: GroupCallInfo) {
         if info.ended { return onEnded(groupID: info.groupID, callID: info.id) }
+        refreshRequests[info.groupID] = nil
         active[info.groupID] = info
-        if call?.id == info.id { call = info }
+        if phase == .connecting, call == nil { updatesDuringEntry[info.id] = info }
+        updateParticipants(info)
+    }
+
+    /// Событие сразу сужает допуск. Поздний кадр не возвращает ушедшему доступ к новому ключу.
+    private func updateParticipants(_ info: GroupCallInfo) {
+        guard let ring, ring.callID == info.id, ring.groupID == info.groupID else { return }
+        if phase == .live || lease?.valid == true, !info.identities.contains(ring.identity) {
+            return onEnded(groupID: info.groupID, callID: info.id)
+        }
+        lease?.invalidateRequest()
+        call = info
+        distribute(ring.serverMembers(info.identities, refreshed: false))
     }
 
     /// Кадр `group_call_ended` (или пуш): звонок закончился.
     func onEnded(groupID: String, callID: String) {
+        for requestID in endedDuringRequest.keys { endedDuringRequest[requestID]?.insert(callID) }
         if active[groupID]?.id == callID { active[groupID] = nil }
         onRingStop?(callID, .ringTimeout)
-        if ring?.callID == callID || (phase == .connecting && call?.id == callID) { _ = close(.ended, error: Self.endedError) }
+        guard call?.id == callID, call?.groupID == groupID else { return }
+        if busy { close(.ended, error: Self.endedError) }
+        else if error == Self.connectError { error = Self.endedError }
     }
 
     /// Кадр `call_answered_elsewhere` с id группового звонка: звон здесь гасится.
@@ -268,23 +318,35 @@ final class GroupCallManager {
         error = nil
         participants = []
         early = []
+        updatesDuringEntry = [:]
+        let attempt = UUID()
+        entryID = attempt
+        endedDuringRequest[attempt] = []
+        defer { endedDuringRequest[attempt] = nil }
         let join: GroupCallJoin
         do {
             join = try await request()
         } catch {
+            guard entryID == attempt else { return false }
+            entryID = nil
+            updatesDuringEntry = [:]
             self.error = (error as? GroupCallError)?.code ?? GroupCallError.network.code
             phase = .ended
             AppLog.shared.note(.talk, "звонок группы: сервер не пустил (\(self.error ?? "?"))")
             return false
         }
-        guard phase == .connecting else {
-            AppLog.shared.note(.talk, "звонок группы: вход прерван (\(phase))")
+        guard entryID == attempt else { return false }
+        guard !join.call.ended, endedDuringRequest[attempt]?.contains(join.call.id) != true else {
+            close(.ended, error: Self.endedError)
             return false
         }
-        active[join.call.groupID] = join.call
-        call = join.call
+        let current = updatesDuringEntry[join.call.id] ?? join.call
+        updatesDuringEntry = [:]
+        active[current.groupID] = current
+        call = current
         identity = join.identity
         if await connect(join, video: video, systemAudio: systemAudio) { return true }
+        guard entryID == attempt else { return false }
         _ = close(.ended, error: Self.connectError)
         await backend.leave(callID: join.call.id)
         return false
@@ -297,11 +359,15 @@ final class GroupCallManager {
         // Ключ по участнику: режим — только конструктором; материал — base64 из `k` (как Android).
         let keyProvider = BaseKeyProvider(isSharedKey: false)
         provider = keyProvider
-        keyProvider.setKey(key: keyRing.mine.material, participantId: keyRing.identity, index: Int32(keyRing.mine.index))
+        guard install(keyRing.mine, on: keyProvider) else { return false }
         for key in early where keyRing.accept(key) { apply(key) }
         early = []
         configureAudio(systemAudio: systemAudio, video: video)
-        let observer = GroupCallRoomEvents { [weak self] event in self?.onRoom(event) }
+        let observer = GroupCallRoomEvents { [weak self, weak keyRing] event in
+            // События старого делегата могли уже уйти в очередь до disconnect.
+            guard let self, let keyRing, self.ring === keyRing else { return }
+            self.onRoom(event)
+        }
         events = observer
         let created = Room(delegate: observer, roomOptions: RoomOptions(adaptiveStream: true, dynacast: true,
                                                                         encryptionOptions: EncryptionOptions(keyProvider: keyProvider)))
@@ -313,23 +379,50 @@ final class GroupCallManager {
             AppLog.shared.note(.talk, "звонок группы: комната не подключилась (\(error.localizedDescription))")
             return false
         }
-        guard room === created else { return false }
+        guard room === created else {
+            // Если connect завершился после отмены, убедиться, что старое подключение закрыто.
+            await created.disconnect()
+            return false
+        }
+        // Во время connect могли отозвать вход. Билет и события сами по себе не разрешают публикацию.
+        let check = mediaLease(for: keyRing)
+        lease = check
+        guard await check.start(), check.valid, room === created else { return false }
         phase = .live
         liveSince = now()
         snapshot()
         AppLog.shared.note(.talk, "звонок группы: в комнате, участников \(created.remoteParticipants.count)")
-        await send(keyRing.mine, to: GroupCallKeyRing.recipients(identities(created), me: keyRing.identity))
+        distribute(keyRing.joined(identities(created)))
         // Микрофон и камера — после входа: первый раз iOS спрашивает разрешение, ключи и состав не ждут ответа.
         Task { @MainActor [weak self] in
+            guard self?.room === created, check.valid else { return }
             do {
                 _ = try await created.localParticipant.setMicrophone(enabled: true)
             } catch {
                 AppLog.shared.note(.talk, "звонок группы: микрофон не включился (\(error.localizedDescription))")
             }
+            guard self?.room === created, check.valid else { return }
             if video { _ = try? await created.localParticipant.setCamera(enabled: true) }
             self?.snapshot()
         }
         return true
+    }
+
+    /// По свежему снимку меняем ключи сразу, независимо от занятости канала рассылки.
+    private func mediaLease(for keyRing: GroupCallKeyRing) -> GroupCallMediaLease {
+        GroupCallMediaLease(backend: backend, groupID: keyRing.groupID, callID: keyRing.callID, identity: keyRing.identity) {
+            [weak self] info in
+            guard let self, self.ring === keyRing else { return }
+            self.refreshRequests[info.groupID] = nil
+            if self.active[info.groupID] != info { self.active[info.groupID] = info }
+            if self.call != info { self.call = info }
+            self.distribute(keyRing.serverMembers(info.identities, refreshed: true))
+        } onLoss: { [weak self] revoked in
+            guard let self, self.ring === keyRing else { return }
+            if !revoked { AppLog.shared.note(.talk, "звонок группы: истёк срок проверки состава") }
+            // Задержавшийся REST leave может закрыть следующий вход в тот же звонок.
+            self.onEnded(groupID: keyRing.groupID, callID: keyRing.callID)
+        }
     }
 
     /// Аудиосессия: под CallKit — вручную (движок звука ждёт `didActivate`), иначе — LiveKit сам.
@@ -346,16 +439,25 @@ final class GroupCallManager {
     @discardableResult
     private func close(_ next: Phase, error: String?) -> String? {
         let callID = ring?.callID ?? call?.id
-        noteJournal()
+        entryID = nil
+        lease?.stop()
+        lease = nil
         if let room {
-            events?.muted = true
+            // disconnect сначала посылает leave через сигналинг. До него закрываем старый ключ
+            // неразосланным случайным и независимо останавливаем захват каждой дорожки.
+            if let ring, let provider { _ = install(ring.rotate(), on: provider) }
+            for publication in room.localParticipant.localAudioTracks + room.localParticipant.localVideoTracks {
+                if let track = publication.track { Task { try? await track.stop() } }
+            }
             Task { await room.disconnect() }
         }
+        noteJournal()
         room = nil
         events = nil
         provider = nil
         ring = nil
         early = []
+        updatesDuringEntry = [:]
         if callID != nil || phase != .idle {
             phase = next
             participants = []
@@ -380,10 +482,16 @@ final class GroupCallManager {
     private func onRoom(_ event: GroupCallRoomEvents.Event) {
         switch event {
         case .joined(let who):
-            // Новичку — мой текущий ключ (group-calls.md, шаг 2).
-            if let mine = ring?.mine { Task { await send(mine, to: [groupCallMember(who)]) } }
+            guard phase == .live, let room, identities(room).contains(who) else { return }
+            distribute(ring?.joined([who]))
         case .left(let who):
-            rotate(after: who)
+            // HTTP, начатый до выхода, не подтверждает следующий вход с тем же member_id.
+            if let ring { refreshRequests[ring.groupID] = nil }
+            lease?.invalidateRequest()
+            distribute(ring?.left(who))
+        case .revoked:
+            if let call { onEnded(groupID: call.groupID, callID: call.id) }
+            return
         case .lost:
             guard room != nil, let callID = close(.ended, error: Self.connectError) else { return }
             Task { await backend.leave(callID: callID) }
@@ -394,19 +502,26 @@ final class GroupCallManager {
         snapshot()
     }
 
-    /// Участник ушёл: мой новый ключ `i + 1` — оставшимся, через 1 с шифрование переключается на него (ушедший новые
-    /// кадры не расшифрует; старый индекс у получателей ещё в кольце).
-    private func rotate(after who: String) {
-        guard let keyRing = ring, let keyProvider = provider, let room else { return }
-        keyRing.forget(who)
-        let next = keyRing.rotate()
+    /// Ключ и индекс проверяем до публикации и до рассылки. SDK обновляет также уже идущие дорожки.
+    private func install(_ key: GroupCallKey, on provider: BaseKeyProvider) -> Bool {
+        let index = Int32(key.index)
+        provider.setKey(key: key.material, participantId: key.identity, index: index)
+        provider.setCurrentKeyIndex(index)
+        return provider.getCurrentKeyIndex() == index && provider.exportKey(participantId: key.identity, index: index) == Data(key.material.utf8)
+    }
+
+    /// Новичку — текущий ключ. При выходе переключаем индекс до первой приостановки задачи.
+    private func distribute(_ change: GroupCallKeyRing.Distribution?) {
+        guard let change, let keyRing = ring else { return }
+        if change.rotated {
+            guard let provider, install(change.key, on: provider) else {
+                return onEnded(groupID: keyRing.groupID, callID: keyRing.callID)
+            }
+        }
+        guard !change.members.isEmpty else { return }
         Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.send(next, to: GroupCallKeyRing.recipients(self.identities(room), me: keyRing.identity))
-            try? await Task.sleep(for: GroupCallKeyRing.switchDelay)
-            guard self.ring === keyRing else { return }
-            keyProvider.setKey(key: next.material, participantId: keyRing.identity, index: Int32(next.index))
-            keyProvider.setCurrentKeyIndex(Int32(next.index))
+            guard let self, self.ring === keyRing, self.lease?.valid == true else { return }
+            await self.send(change)
         }
     }
 
@@ -414,7 +529,7 @@ final class GroupCallManager {
     private func receive(_ key: GroupCallKey) {
         guard let ring else {
             // Ключ звонка, в который я сейчас вхожу, может прийти раньше комнаты.
-            if call?.id == key.callID {
+            if phase == .connecting, call?.id == key.callID, call?.groupID == key.groupID {
                 early.append(key)
                 if early.count > Self.earlyLimit { early.removeFirst() }
             }
@@ -431,10 +546,12 @@ final class GroupCallManager {
     }
 
     /// Разослать ключ участникам.
-    private func send(_ key: GroupCallKey, to members: [String]) async {
-        guard !members.isEmpty else { return }
-        if !(await keys.send(key, to: members)) {
-            AppLog.shared.note(.talk, "звонок группы: ключ \(key.index) не разослан (\(members.count))")
+    private func send(_ change: GroupCallKeyRing.Distribution) async {
+        guard !change.members.isEmpty, let ring, ring.mine == change.key else { return }
+        if await keys.send(change) {
+            ring.sent(change)
+        } else {
+            AppLog.shared.note(.talk, "звонок группы: ключ \(change.key.index) не разослан (\(change.members.count))")
         }
     }
 

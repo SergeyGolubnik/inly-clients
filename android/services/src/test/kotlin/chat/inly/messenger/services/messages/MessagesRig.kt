@@ -75,6 +75,12 @@ internal class MessagesRig(
     /** Сколько раз просили обновить контакты. */
     var contactRefreshes: Int = 0
 
+    /** Запросы состава и сверки открытой группы после восстановления канала. */
+    val groupRefreshes = mutableListOf<String>()
+
+    /** Группа на экране при каждом подключении, null в личном чате. */
+    val connectedGroups = mutableListOf<String?>()
+
     /** Канал устройства. */
     val channel = DeviceChannel(
         transport = transport,
@@ -93,6 +99,8 @@ internal class MessagesRig(
             myLanguage = { myLanguage },
             knowsContact = { it !in unknownContacts },
             onUnknownSender = { contactRefreshes += 1 },
+            onGroupChanged = { groupRefreshes += it },
+            onConnected = { connectedGroups += it },
             isUnmetered = { unmetered },
             isAvailable = { available },
         ),

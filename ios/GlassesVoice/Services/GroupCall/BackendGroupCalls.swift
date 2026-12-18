@@ -62,7 +62,9 @@ final class BackendGroupCalls: GroupCallsBackend {
         guard let client = client() else { throw GroupCallError.network }
         let reply: BackendSessionClient.CallsReply
         do { reply = try await client.callsRequest(method, path, body: body) } catch { throw GroupCallError.network }
-        guard (200..<300).contains(reply.status) else { throw GroupCallError(code: reply.object["code"] as? String ?? "http_\(reply.status)") }
+        guard (200..<300).contains(reply.status) else {
+            throw GroupCallError(code: reply.object["code"] as? String ?? "http_\(reply.status)", status: reply.status)
+        }
         return reply.object
     }
 }

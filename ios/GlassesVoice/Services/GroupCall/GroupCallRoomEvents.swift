@@ -19,6 +19,8 @@ final class GroupCallRoomEvents: RoomDelegate, @unchecked Sendable {
         case joined(String)
         /// Участник вышел (identity).
         case left(String)
+        /// Сервер отключил меня или закрыл комнату, в том числе при недоступном сокете Inly.
+        case revoked
         /// Связь с комнатой потеряна не по моей воле.
         case lost
         /// Изменилось состояние участников (перерисовать).
@@ -27,8 +29,6 @@ final class GroupCallRoomEvents: RoomDelegate, @unchecked Sendable {
 
     /// Получатель на главном акторе.
     private let handler: @MainActor (Event) -> Void
-    /// Выход по моей воле: «связь потеряна» не сообщать.
-    var muted = false
 
     /// Делегат с получателем.
     init(handler: @escaping @MainActor (Event) -> Void) {
@@ -52,7 +52,12 @@ final class GroupCallRoomEvents: RoomDelegate, @unchecked Sendable {
 
     /// Комната отключилась.
     func room(_ room: Room, didDisconnectWithError error: LiveKitError?) {
-        if !muted { emit(.lost) }
+        emit(Self.disconnectEvent(for: error?.type))
+    }
+
+    /// Штатный отзыв доступа и обрыв сети по-разному завершают окно звонка.
+    static func disconnectEvent(for reason: LiveKitErrorType?) -> Event {
+        reason == .duplicateIdentity || reason == .participantRemoved || reason == .roomDeleted ? .revoked : .lost
     }
 
     /// Кто говорит.

@@ -180,9 +180,14 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         channelViewOf(channel, data, notice)
     }.stateIn(scope, SharingStarted.Eagerly, ChannelView())
 
-    /** Идущий звонок группы выбранного чата (C-0071 Ф7): плашка «Идёт звонок — ответьте с телефона»; `null` — нет. */
-    val selectedGroupCall: StateFlow<GroupCallInfo?> = combine(selected, graph.groupCallWatch.active) { id, active ->
-        GroupChat.groupId(id)?.lowercase()?.let(active::get)
+    /** После исключения ключ открытого чата остаётся, но группа больше недоступна для звонков (ERR-0160). */
+    private val callGroupId = selectedGroup
+        .map { entry -> entry?.group?.takeUnless { it.isChannel }?.id?.lowercase() }
+        .distinctUntilChanged()
+
+    /** Показываем плашку и запрашиваем состояние только для доступной группы. */
+    val selectedGroupCall: StateFlow<GroupCallInfo?> = combine(callGroupId, graph.groupCallWatch.active) { id, active ->
+        id?.let(active::get)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Ссылка приглашения для диалога «Пригласить». */
@@ -214,9 +219,9 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     val photos = MutableStateFlow<Map<String, AvatarPhoto>>(emptyMap())
 
     init {
-        // Открыт чат группы — спросить сервер, идёт ли в ней звонок (дальше состав обновляют кадры `group_call`).
+        // Сверять плашку при открытии чата и после восстановления связи, без запросов для каналов.
         scope.launch {
-            selected.collect { id -> GroupChat.groupId(id)?.let { groupId -> graph.groupCallWatch.refresh(groupId) } }
+            graph.groupCallWatch.watchSelection(callGroupId)
         }
         // Выбран канал (C-0073 Ф7): сбросить ошибку, догнать ленту и отметить прочитанным до последнего поста.
         scope.launch {

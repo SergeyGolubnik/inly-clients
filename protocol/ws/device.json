@@ -910,6 +910,7 @@
             "started_at",
             "ended_at",
             "participants",
+            "identities",
             "max_participants"
           ],
           "additionalProperties": true

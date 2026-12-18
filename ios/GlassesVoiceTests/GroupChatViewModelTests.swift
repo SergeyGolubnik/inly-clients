@@ -94,8 +94,8 @@ final class GroupChatViewModelTests: XCTestCase {
     }
 
     /// Ринг групповых звонков без LiveKit и CallKit: сервер — фейк `GroupCallTests.FakeBackend`, системного звонка нет.
-    private func ringer() -> GroupCallRinger {
-        let callsBackend = GroupCallTests.FakeBackend()
+    private func ringer(_ fake: GroupCallTests.FakeBackend? = nil) -> GroupCallRinger {
+        let callsBackend = fake ?? GroupCallTests.FakeBackend()
         return GroupCallRinger(manager: GroupCallManager(backend: callsBackend, keys: GroupCallKeyChannel()),
                                backend: callsBackend, callKit: { nil })
     }
@@ -176,6 +176,48 @@ final class GroupChatViewModelTests: XCTestCase {
         let personal = ContactChatViewModel(contactID: "c-bob", service: service)
         personal.groupCalls = calls
         XCTAssertNil(personal.groupCallBanner)
+    }
+
+    /// Исключение из открытой группы: кадра конца нет, опоздавшие состав и ответ сервера не возвращают «Войти».
+    func testRemovedMemberCannotJoinStaleCall() async {
+        let (model, _) = chat()
+        let callsBackend = GroupCallTests.FakeBackend()
+        let calls = ringer(callsBackend)
+        model.groupCalls = calls
+        await model.onAppear()
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, participants: [bobMember]))
+        XCTAssertEqual(model.groupCallBanner?.callID, callID)
+
+        groupsBackend.entry = nil
+        try? await groups.refresh(group)
+        XCTAssertFalse(model.canGroupCall)
+        XCTAssertNil(model.groupCallBanner)
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, participants: [bobMember, veraMember]))
+        XCTAssertNil(model.groupCallBanner)
+        callsBackend.current = GroupCallInfo(id: callID, groupID: group, participants: [veraMember])
+        await calls.manager.refreshActive(groupID: group)
+        XCTAssertNil(model.groupCallBanner)
+        model.joinGroupCall()
+        await model.onAppear()
+        XCTAssertNil(model.groupCallBanner)
+        XCTAssertTrue(callsBackend.calls.isEmpty)
+    }
+
+    /// После удаления группы кэш комнаты уже не должен скрывать состоявшийся разговор из истории.
+    func testDeletedGroupRestoresCallHistoryWithoutEndFrame() async throws {
+        let (model, _) = chat()
+        let calls = ringer()
+        model.groupCalls = calls
+        await model.onAppear()
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, participants: [bobMember, meMember]))
+        let start = Date(timeIntervalSince1970: 1_760_500_200)
+        service.record(RecentCall(id: callID, outgoing: false, viaLink: false, contactID: GroupChat.key(group),
+                                  createdAt: start, answeredAt: start, endedAt: start.addingTimeInterval(61)))
+        XCTAssertTrue(callRows(model).isEmpty)
+
+        try await groups.delete(group)
+        XCTAssertNil(model.groupCallBanner)
+        XCTAssertEqual(callRows(model).map(\.id), [callID])
     }
 
     /// Строки журнала группы: «Звонок в группе», если я был в нём, и «Пропущенный звонок в группе», если не вошёл.

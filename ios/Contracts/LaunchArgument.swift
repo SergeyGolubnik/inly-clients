@@ -44,6 +44,8 @@ enum LaunchArgument: String, CaseIterable {
     /// Групповой звонок сразу после запуска (`-groupCallProbe <group_id>`, `new` — новая группа без участников): вход в
     /// комнату LiveKit, 20 с в звонке, выход; итог — в журнал (C-0071 Ф5, проверка ядра без экранов).
     case groupCallProbe = "-groupCallProbe"
+    /// Продлить отладочный звонок для проверки позднего входа после 55 с (до двух минут).
+    case groupCallProbeSeconds = "-groupCallProbeSeconds"
     /// Чат с контактом «Anna» с демо-перепиской без сервера (2.0-B, Ф9): вкладка «Общение» и открытый чат —
     /// приёмка экрана чата в симуляторе и кадр магазина (`-demo -demoChat -stubBackend`).
     case demoChat = "-demoChat"

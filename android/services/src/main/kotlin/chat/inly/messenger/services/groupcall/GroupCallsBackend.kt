@@ -11,6 +11,8 @@
 package chat.inly.messenger.services.groupcall
 
 import chat.inly.messenger.services.backend.AuthorizedGateway
+import chat.inly.messenger.services.backend.BackendError
+import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.map
@@ -54,9 +56,15 @@ internal class HttpGroupCallsBackend(private val gateway: AuthorizedGateway) : G
     override suspend fun leave(callId: String): BackendResult<Unit> =
         gateway.call(POST, "$CALLS/$callId/leave", EMPTY, GroupCallOkDto.serializer()).map { }
 
-    override suspend fun active(groupId: String): BackendResult<GroupCallInfo?> =
-        gateway.call(GET, "$GROUPS/$groupId/calls/active", null, GroupCallActiveDto.serializer())
-            .map { it.call?.model() }
+    override suspend fun active(groupId: String): BackendResult<GroupCallInfo?> {
+        // Для бывшего участника доступной комнаты нет. При сбое сети оставляем последнее состояние.
+        val result = gateway.call(GET, "$GROUPS/$groupId/calls/active", null, GroupCallActiveDto.serializer())
+        val code = ((result as? BackendResult.Failure)?.error as? BackendError.Http)?.code
+        return when (code) {
+            BackendErrorCode.GROUP_NOT_FOUND, BackendErrorCode.GROUP_FORBIDDEN -> BackendResult.Success(null)
+            else -> result.map { it.call?.model() }
+        }
+    }
 
     private companion object {
         const val GROUPS = "v1/groups"

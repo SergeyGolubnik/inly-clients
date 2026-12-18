@@ -20,7 +20,7 @@ public class GroupCallKeyChannel {
 
     /** Отправка: ставит шифрование сообщений (адресное тихое, `only`). */
     @Volatile
-    internal var sender: (suspend (GroupCallKey, List<String>) -> Boolean)? = null
+    internal var sender: (suspend (GroupCallKey, List<String>, Set<String>) -> Boolean)? = null
 
     /** Ключи, пришедшие от участников (уже сверенные: identity начинается с member_id отправителя). */
     public val incoming: SharedFlow<GroupCallKey> = received.asSharedFlow()
@@ -30,9 +30,12 @@ public class GroupCallKeyChannel {
         received.tryEmit(key)
     }
 
-    /** Мой ключ [key] участникам [members] (member_id); `false` — не ушло. */
-    public suspend fun send(key: GroupCallKey, members: List<String>): Boolean =
-        members.isEmpty() || sender?.invoke(key, members) == true
+    /** Мой ключ [key] участникам [members]. У вошедших [newcomers] нужно проверить связку заново. */
+    public suspend fun send(
+        key: GroupCallKey,
+        members: List<String>,
+        newcomers: Set<String> = members.toSet(),
+    ): Boolean = members.isEmpty() || sender?.invoke(key, members, newcomers) == true
 
     private companion object {
         const val BUFFER = 64

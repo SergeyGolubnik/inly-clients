@@ -13,4 +13,5 @@
   (`services/.../config/`), iOS `ConfigKeys.swift` (`Shared/Services/Config/`). Получить:
   `openssl pkey -pubin -in cfg-2026-1.pub -outform DER | base64`.
 - Смена ключа: сгенерировать `cfg-YYYY-N` на сервере → открытый сюда и в оба приложения в слот запасного → релиз →
-  когда старые сборки ушли, на сервере `CONFIG_KEY_ID=cfg-YYYY-N` и `CONFIG_SIGNING_KEY=<путь>`, перезапуск.
+  проверить новый открытый ключ во всех поддерживаемых клиентах (ADR-084) → с подтверждением владельца на сервере
+  `CONFIG_KEY_ID=cfg-YYYY-N` и `CONFIG_SIGNING_KEY=<путь>`, перезапуск.

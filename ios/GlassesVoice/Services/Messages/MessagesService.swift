@@ -51,6 +51,10 @@ final class MessagesService {
     @ObservationIgnored var groups: GroupsService?
     /// Кадр group_changed (C-0051): группа изменилась — перечитать её (ставит контейнер).
     @ObservationIgnored var onGroupChanged: ((String) -> Void)?
+    /// Группа текущего звонка, даже если пользователь уже вышел из чата или ответил через CallKit.
+    @ObservationIgnored var currentCallGroupID: (() -> String?)?
+    /// После переподключения запросить актуальный звонок открытой группы и текущий разговор.
+    @ObservationIgnored var onGroupCallRefresh: ((String) -> Void)?
     /// Кадр channel_post (C-0073): перечитать посты канала.
     @ObservationIgnored var onChannelPost: ((String) -> Void)?
     /// Кадр channel_key_needed (C-0073): проверить заявки на ключ канала.
@@ -97,6 +101,16 @@ final class MessagesService {
         channel?.onEvent = { [weak self] event in self?.handle(event) }
         // Канал открылся (сеть вернулась): лента, затем очередь «не отправлено» (C-0033).
         channel?.onOpen = { [weak self] in
+            // За время обрыва могли исключить из группы или завершить звонок без доставки кадра.
+            let openGroup = GroupChat.groupID(self?.openChatID)
+            if let groupID = openGroup {
+                self?.onGroupChanged?(groupID)
+                self?.onGroupCallRefresh?(groupID)
+            }
+            if let inCall = self?.currentCallGroupID?(), inCall != openGroup {
+                self?.onGroupChanged?(inCall)
+                self?.onGroupCallRefresh?(inCall)
+            }
             Task {
                 await self?.sync()
                 await self?.resendPending()

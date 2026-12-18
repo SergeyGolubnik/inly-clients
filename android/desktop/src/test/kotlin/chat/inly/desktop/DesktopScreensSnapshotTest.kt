@@ -33,6 +33,7 @@ import chat.inly.desktop.ui.toggledReaction
 import chat.inly.messenger.models.groups.Group
 import chat.inly.messenger.models.groups.GroupKind
 import chat.inly.messenger.models.groups.GroupRole
+import chat.inly.messenger.services.groupcall.GroupCallInfo
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.groups.GroupFailure
 import chat.inly.messenger.services.channels.ChannelAttachment
@@ -357,6 +358,13 @@ class DesktopScreensSnapshotTest {
     @Test fun rendersGroupChat() {
         // Папка кадров модуля десктопа.
         val out = File("build/snapshots").apply { mkdirs() }
+        // Тот же звонок при доступной группе и при запоздалом кадре после исключения.
+        val call = GroupCallInfo(
+            id = "c1", groupId = "g1", video = false, startedBy = "m1", startedAt = 0L, ended = false,
+            participants = listOf("m1", "m2"),
+        )
+        fun hasBanner(scene: ImageComposeScene) =
+            scene.semanticsNodes().any { DesktopStrings.groupCallBar(2) in it.texts() }
         for (dark in listOf(true, false)) {
             // Тема кадра: тёмная и светлая.
             val theme = if (dark) "dark" else "light"
@@ -372,7 +380,7 @@ class DesktopScreensSnapshotTest {
                 )
             }
             // Идёт звонок группы (C-0071 Ф7): плашка «ответь с телефона» под шапкой.
-            render(File(out, "chat-group-call-$theme.png"), 660, 680, dark) {
+            render(File(out, "chat-group-call-$theme.png"), 660, 680, dark, inspect = { assertTrue(hasBanner(it)) }) {
                 ChatPane(
                     title = "Дача",
                     messages = groupMessages,
@@ -380,13 +388,10 @@ class DesktopScreensSnapshotTest {
                     isGroup = true,
                     subtitle = "3 участника",
                     senderTitle = { message -> if (message.outgoing) null else groupNames[message.senderMemberId] },
-                    groupCall = chat.inly.messenger.services.groupcall.GroupCallInfo(
-                        id = "c1", groupId = "g1", video = false, startedBy = "m1", startedAt = 0L, ended = false,
-                        participants = listOf("m1", "m2"),
-                    ),
+                    groupCall = call,
                 )
             }
-            render(File(out, "chat-group-left-$theme.png"), 660, 680, dark) {
+            render(File(out, "chat-group-left-$theme.png"), 660, 680, dark, inspect = { assertTrue(!hasBanner(it)) }) {
                 ChatPane(
                     title = "Дача",
                     messages = groupMessages,
@@ -394,6 +399,7 @@ class DesktopScreensSnapshotTest {
                     isGroup = true,
                     subtitle = DesktopStrings.noLongerMember,
                     canWrite = false,
+                    groupCall = call,
                     senderTitle = { message -> if (message.outgoing) null else groupNames[message.senderMemberId] },
                 )
             }
@@ -915,20 +921,21 @@ class DesktopScreensSnapshotTest {
     }
 
     /** Рисует [content] в кадр [width] × [height] и сохраняет PNG в [file]. */
-    private fun render(file: File, width: Int, height: Int, dark: Boolean, content: @Composable () -> Unit) {
+    private fun render(
+        file: File,
+        width: Int,
+        height: Int,
+        dark: Boolean,
+        inspect: (ImageComposeScene) -> Unit = {},
+        content: @Composable () -> Unit,
+    ) {
         // Фон окна под панелью: панель занимает не весь кадр (список — 300 dp из 660).
         val background = if (dark) InlyColors.dark.screenBackground else InlyColors.light.screenBackground
-        val scene = ImageComposeScene(width, height, Density(1f)) {
-            InlyDesktopTheme(darkTheme = dark) {
-                Box(Modifier.fillMaxSize().background(background)) {
-                    content()
-                }
+        renderSnapshot(file, width, height, dark, inspect) {
+            Box(Modifier.fillMaxSize().background(background)) {
+                content()
             }
         }
-        val png = scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes
-        scene.close()
-        file.writeBytes(png)
-        assertTrue("${file.name}: кадр пустой", file.length() > 1000)
     }
 
     /** Сообщение ленты для кадра. */

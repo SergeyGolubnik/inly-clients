@@ -155,6 +155,41 @@ final class MessagesDurabilityTests: XCTestCase {
         XCTAssertTrue(service.store.messages(for: contact).allSatisfy { $0.delivery == .sent })
     }
 
+    /// После обрыва сверяем права и звонок только для открытой группы.
+    func testReconnectRefreshesOpenGroupAndCall() {
+        let transport = FakeCallTransport()
+        let channel = DeviceChannel(transport: transport, ticket: { throw GroupFailure.network })
+        let service = MessagesService(backend: FakeMessagesBackend(), store: MessagesStore(fileURL: nil), channel: channel)
+        var groups: [String] = []
+        var calls: [String] = []
+        service.onGroupChanged = { groups.append($0) }
+        service.onGroupCallRefresh = { calls.append($0) }
+        service.openChatID = contact
+        transport.open()
+        service.openChatID = GroupChat.key("family")
+        transport.open()
+        service.openChatID = nil
+        transport.open()
+        XCTAssertEqual(groups, ["family"])
+        XCTAssertEqual(calls, ["family"])
+    }
+
+    /// При ответе из CallKit чата может не быть. Если чат тот же, сверять звонок дважды не нужно.
+    func testReconnectRefreshesLiveGroupEvenOutsideItsChat() {
+        let transport = FakeCallTransport()
+        let channel = DeviceChannel(transport: transport, ticket: { throw GroupFailure.network })
+        let service = MessagesService(backend: FakeMessagesBackend(), store: MessagesStore(fileURL: nil), channel: channel)
+        var calls: [String] = []
+        service.currentCallGroupID = { "family" }
+        service.onGroupCallRefresh = { calls.append($0) }
+        transport.open()
+        service.openChatID = GroupChat.key("family")
+        transport.open()
+        service.openChatID = GroupChat.key("friends")
+        transport.open()
+        XCTAssertEqual(calls, ["family", "family", "friends", "family"])
+    }
+
     /// С3: сеть пропала снова на втором сообщении — первое ушло, второе и третье ждут, третье не отправлялось.
     func test_С3_NetworkFailureAgainStopsTheQueue() async throws {
         let backend = FakeMessagesBackend()

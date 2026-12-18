@@ -18,7 +18,7 @@ struct GroupCallJoin: Equatable, Sendable {
     let url: String
     /// JWT комнаты на 1 ч.
     let token: String
-    /// Моя identity `<member_id>:<device_no>`.
+    /// Моя identity LiveKit `<member_id>:<порядковый номер телефона в комнате>`.
     let identity: String
     /// ICE-серверы звонка (coturn с кредами).
     let iceServers: [VideoIceConfig.Server]
@@ -27,7 +27,7 @@ struct GroupCallJoin: Equatable, Sendable {
     init?(json object: [String: Any]) {
         guard let callObject = object["call"] as? [String: Any], let call = GroupCallInfo(json: callObject),
               let url = object["lk_url"] as? String, let token = object["token"] as? String,
-              let identity = (object["identity"] as? String)?.lowercased() else { return nil }
+              let identity = (object["identity"] as? String)?.lowercased(), call.identities.contains(identity) else { return nil }
         self.call = call
         self.url = url
         self.token = token

@@ -107,6 +107,8 @@ extension BackendSessionClient {
         // Запрос с JSON и токеном.
         var request = URLRequest(url: Self.requestURL(base: baseURL, path: path))
         request.httpMethod = method
+        // Подтверждение права передачи действует только по свежему ответу Inly.
+        if path.hasSuffix("/calls/active") { request.cachePolicy = .reloadIgnoringLocalCacheData }
         request.timeoutInterval = BackendEndpoint.requestTimeoutSeconds
         request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

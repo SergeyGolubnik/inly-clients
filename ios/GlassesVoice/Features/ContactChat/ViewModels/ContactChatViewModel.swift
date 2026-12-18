@@ -670,7 +670,7 @@ final class ContactChatViewModel {
             try? await groups?.refresh(groupID)
             // Идущий звонок группы — раз на открытие; дальше состав обновляют кадры `group_call` (C-0071). Ключ в `active` —
             // id группы нижним регистром, как в кадрах и в журнале звонков.
-            await groupCalls?.manager.refreshActive(groupID: groupID.lowercased())
+            if canGroupCall { await groupCalls?.manager.refreshActive(groupID: groupID.lowercased()) }
         }
         if let messages {
             firstUnreadID = messages.store.messages(for: contactID).first(where: \.isUnread)?.id
