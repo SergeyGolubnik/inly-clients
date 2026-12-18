@@ -34,6 +34,8 @@ import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationResult
 import chat.inly.messenger.services.communication.CommunicationService
 import chat.inly.messenger.services.communication.CommunicationState
+import chat.inly.messenger.services.groupcall.GroupCallInfo
+import chat.inly.messenger.services.groupcall.GroupCalls
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.groups.GroupsService
@@ -45,6 +47,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -72,6 +75,7 @@ import java.util.Locale
  * @property locale язык интерфейса: названия языков.
  * @property zone часовой пояс: время последнего сообщения.
  * @param channelPostTimes время последнего поста каждого канала для сортировки чатов.
+ * @property groupCalls известные активные комнаты для подписи группы.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public class ChatsViewModel(
@@ -84,6 +88,7 @@ public class ChatsViewModel(
     private val locale: () -> Locale = Locale::getDefault,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     channelPostTimes: Flow<Map<String, Long>> = chat.channels?.lastPostTimes ?: flowOf(emptyMap()),
+    private val groupCalls: GroupCalls? = null,
 ) : ViewModel() {
     /** Фото контактов: загружаются по мере появления контактов и версий фото, не блокируя список. */
     private val photos: Flow<Map<String, AvatarPhoto>> = communication.state
@@ -107,8 +112,15 @@ public class ChatsViewModel(
     /** Запрос поиска по чатам и сообщениям; пусто — поиска нет. */
     private val query = MutableStateFlow("")
 
-    /** Группы для списка (C-0051); пусто — сборка без групп или групп нет. */
-    private val groupSource: Flow<List<GroupEntry>> = groups?.groups ?: flowOf(emptyList())
+    /** Сверка звонков относится к одному показу вкладки. */
+    private var groupRefresh: Job? = null
+
+    /** Состав звонка меняется независимо от каталога групп и сообщений. */
+    private val groupSource = combine(
+        groups?.groups ?: flowOf(emptyList()),
+        groupCalls?.active ?: flowOf(emptyMap()),
+        ::GroupRows,
+    )
 
     /** Показываем список сразу, пока с диска читаются времена постов. */
     private val extras: Flow<Extras> =
@@ -209,7 +221,31 @@ public class ChatsViewModel(
     public fun onAppear() {
         notice.value = null
         viewModelScope.launch { communication.refresh() }
-        viewModelScope.launch { groups?.refresh() }
+        groupRefresh?.cancel()
+        groupRefresh = viewModelScope.launch {
+            groups?.refresh()
+            refreshKnownCalls()
+        }
+    }
+
+    /** Уход с вкладки прерывает сверку комнат. */
+    public fun onDisappear() {
+        groupRefresh?.cancel()
+        groupRefresh = null
+    }
+
+    /** После паузы сверить только известные комнаты в доступных группах. */
+    private suspend fun refreshKnownCalls() {
+        // Пока ждём ответ одной комнаты, другую группу могли удалить или звонок в ней мог закончиться.
+        val calls = groupCalls ?: return
+        val directory = groups ?: return
+        for (id in calls.active.value.keys) {
+            // Идентификаторы в active хранятся в нижнем регистре.
+            val available = directory.groups.value.any {
+                !it.group.isChannel && it.group.id.equals(id, ignoreCase = true)
+            }
+            if (available && id in calls.active.value) calls.refreshActive(id)
+        }
     }
 
     /** Повторить загрузку списка после отказа. */
@@ -243,8 +279,10 @@ public class ChatsViewModel(
             .filterNot { it.blocked }
             .map { contact -> contactRow(contact, labels, photoMap, messages, chatPrefs) to contactActivity(contact) }
         // Лента канала хранится отдельно от истории сообщений группы.
-        val groupRows = own.groups.map { entry ->
-            groupRow(entry, messages, chatPrefs) to groupActivity(entry, messages, own.postTimes[entry.group.id])
+        val groupRows = own.groups.entries.map { entry ->
+            // Звонок влияет только на подпись, порядок остаётся по сообщениям и постам.
+            val row = groupRow(entry, messages, chatPrefs, own.groups.calls[entry.group.id.lowercase()])
+            row to groupActivity(entry, messages, own.postTimes[entry.group.id])
         }
         // Строки контактов и групп в общем порядке: закрепы, затем последняя активность.
         val all = (contactRows + groupRows)
@@ -256,7 +294,7 @@ public class ChatsViewModel(
             .map { (row, _) -> row }
         // Имена чатов по id: фильтр списка и блок «Сообщения» (включая архив, удалённые контакты и группы).
         val names = state.contacts.associate { contact -> contact.id to nameOf(labels[contact.id]) } +
-            own.groups.associate { entry -> GroupChat.key(entry.group.id) to UiText.Raw(entry.group.title) }
+            own.groups.entries.associate { entry -> GroupChat.key(entry.group.id) to UiText.Raw(entry.group.title) }
         // Запрос поиска без пробелов по краям.
         val needle = own.search.trim()
         // Строки: при поиске — только совпадения по имени (архивные вместе с остальными), иначе без архива.
@@ -271,7 +309,7 @@ public class ChatsViewModel(
             messageResults = messageResultsOf(messages, names, needle),
             showsSearch = state.contacts.size > SEARCH_THRESHOLD ||
                 messages.chats.isNotEmpty() ||
-                own.groups.isNotEmpty(),
+                own.groups.entries.isNotEmpty(),
         )
     }
 
@@ -308,7 +346,12 @@ public class ChatsViewModel(
      * Строка группы [entry]: название, подпись, время, непрочитанные, закреп, «без звука» (C-0051) и значок «@»
      * у непрочитанного упоминания меня (C-0052).
      */
-    private fun groupRow(entry: GroupEntry, messages: MessagesState, chatPrefs: ChatPrefs): ChatRow {
+    private fun groupRow(
+        entry: GroupEntry,
+        messages: MessagesState,
+        chatPrefs: ChatPrefs,
+        call: GroupCallInfo?,
+    ): ChatRow {
         // Ключ чата группы: под ним лежат её сообщения.
         val key = GroupChat.key(entry.group.id)
         // Часы и язык на момент сборки строки.
@@ -319,9 +362,10 @@ public class ChatsViewModel(
         return ChatRow(
             id = key,
             title = UiText.Raw(entry.group.title),
-            // Неотправленный текст важнее подписи; у канала без черновика — «Канал · N подписчиков»
-            // даже при последнем сообщении, у обычной группы — последнее сообщение или число участников.
-            subtitle = draftPreview(chatPrefs.drafts[key])
+            // Активный звонок важнее черновика и обычного превью. У каналов звонков нет.
+            subtitle = call?.takeUnless { entry.group.isChannel }?.let {
+                UiText.Res(R.string.groupCall_bannerAndroid, it.participants.size)
+            } ?: draftPreview(chatPrefs.drafts[key])
                 ?: if (entry.group.isChannel) {
                     channelChatSubtitle(entry.group.subscriberCount)
                 } else {
@@ -392,6 +436,14 @@ public class ChatsViewModel(
     }
 
     /**
+     * В списке видны только группы из каталога, даже если комната осталась в памяти после исключения.
+     *
+     * @property entries доступные группы и каналы.
+     * @property calls активные звонки по идентификатору группы.
+     */
+    private data class GroupRows(val entries: List<GroupEntry>, val calls: Map<String, GroupCallInfo>)
+
+    /**
      * Сообщение над списком, вопрос об удалении, запрос поиска и группы: вместе они — одно изменение вкладки.
      *
      * @property notice сообщение пользователю над списком; `null` — нет.
@@ -404,7 +456,7 @@ public class ChatsViewModel(
         val notice: UiText?,
         val deleting: ChatDeleteCandidate?,
         val search: String,
-        val groups: List<GroupEntry>,
+        val groups: GroupRows,
         val postTimes: Map<String, Long>,
     )
 }

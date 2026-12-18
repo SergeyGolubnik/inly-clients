@@ -197,4 +197,45 @@ final class CommunicationViewModelTests: XCTestCase {
         XCTAssertFalse(actions.contains(L10n.Chat.listDelete), "a group chat has no «Delete chat»")
         XCTAssertTrue(actions.contains(L10n.Chat.listMute))
     }
+
+    /// Подпись звонка не двигает строку. Сверяем только известные комнаты доступных групп.
+    func testKnownRoomPreviewAndReturnToList() async throws {
+        let server = FakeGroupsServer()
+        let id = FakeGroupsServer.groupID
+        let group = ChatGroup(id: id, title: "Семья", photoVersion: nil, myRole: .member,
+                              myMemberID: "me", joinApproval: true, muted: false, memberCount: 3, createdAt: Date())
+        server.entry = GroupEntry(group: group, members: [])
+        let groups = GroupsService(backend: server, engine: nil, fileURL: nil)
+        let backend = GroupCallTests.FakeBackend()
+        let manager = GroupCallManager(backend: backend, keys: GroupCallKeyChannel())
+        model = CommunicationViewModel(service: service, calls: engine, features: features, navigation: navigation,
+                                       groups: groups, groupCalls: manager)
+        await model.onAppear()
+        let key = GroupChat.key(id)
+        let original = row(key)
+        var reads = 0
+        backend.beforeReply = { reads += 1 }
+        await model.refreshKnownCalls()
+        XCTAssertEqual(reads, 0)
+        manager.onCall(GroupCallInfo(id: "other", groupID: "missing", participants: ["a"]))
+        manager.onCall(GroupCallInfo(id: "live", groupID: id, participants: ["a", "b"]))
+        XCTAssertEqual(row(key).subtitle, L10n.GroupCall.banner(2))
+        XCTAssertEqual(row(key).lastActivity, original.lastActivity)
+        backend.current = GroupCallInfo(id: "live", groupID: id, participants: ["a"])
+        await model.refreshKnownCalls()
+        XCTAssertEqual(row(key).subtitle, L10n.GroupCall.banner(1))
+        XCTAssertEqual(reads, 1)
+        backend.current = nil
+        await model.refreshKnownCalls()
+        XCTAssertEqual(row(key), original)
+        XCTAssertEqual(reads, 2)
+        let channel = ChatGroup(id: id, title: "Канал", photoVersion: nil, myRole: .owner, myMemberID: "me",
+                                joinApproval: false, muted: false, memberCount: 3, createdAt: Date(), kind: .channel)
+        server.entry = GroupEntry(group: channel, members: [])
+        try await groups.refresh(id)
+        manager.onCall(GroupCallInfo(id: "old", groupID: id, participants: ["a"]))
+        await model.refreshKnownCalls()
+        XCTAssertEqual(row(key).subtitle, ContactRowModel(group: channel).subtitle)
+        XCTAssertEqual(reads, 2)
+    }
 }

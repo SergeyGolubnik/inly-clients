@@ -42,9 +42,12 @@ extension CallKitBridge: CXProviderDelegate {
             prepareAudioSession()
             if groupCalls.contains(action.callUUID) {
                 // Групповой (C-0071): вход в комнату — у менеджера групповых звонков.
-                let group = groupDelegate
+                guard let answer = groupDelegate?.groupAnswer(id: action.callUUID) else {
+                    action.fail()
+                    return
+                }
                 Task { @MainActor in
-                    if await group?.groupAnswer(id: action.callUUID) == true { action.fulfill() } else { action.fail() }
+                    if await answer.value { action.fulfill() } else { action.fail() }
                 }
                 return
             }

@@ -28,6 +28,7 @@ import kotlinx.collections.immutable.persistentMapOf
  * @property comments комментарии канала включены.
  * @property waitingKey нет ключа текущей эпохи: писать нельзя, новые посты не откроются.
  * @property posts посты канала по порядку `num` (старые сверху).
+ * @property scrollToPostId перейти к отправленному посту, как только он появится в ленте.
  * @property draft черновик нового поста или правки.
  * @property error текст отказа последней операции; `null` — ошибки нет.
  * @property commentsBranch открытая ветка комментариев; `null` — ветка закрыта.
@@ -44,6 +45,7 @@ public data class ChannelUiState(
     val comments: Boolean = false,
     val waitingKey: Boolean = false,
     val posts: ImmutableList<Post> = persistentListOf(),
+    val scrollToPostId: String? = null,
     val draft: String = "",
     val error: UiText? = null,
     val commentsBranch: CommentsBranch? = null,

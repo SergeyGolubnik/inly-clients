@@ -37,6 +37,7 @@ internal class InlyConnection(val key: String) : Connection() {
     /** Применяет состояние, о котором движок сообщил до создания соединения. */
     fun apply(state: TelecomBridge.PendingState) {
         when (state) {
+            TelecomBridge.PendingState.Ringing -> Unit // setup уже вызвал setRinging
             TelecomBridge.PendingState.Active -> setActive()
             TelecomBridge.PendingState.OnHold -> setOnHold()
             is TelecomBridge.PendingState.Ended -> {

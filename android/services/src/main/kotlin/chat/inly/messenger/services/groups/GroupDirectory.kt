@@ -20,6 +20,9 @@ import chat.inly.messenger.services.e2e.E2eContent
 import chat.inly.messenger.services.e2e.E2eEngine
 import chat.inly.messenger.services.e2e.GroupRecipient
 import chat.inly.messenger.services.messages.GroupTimerChange
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,6 +75,12 @@ internal class GroupDirectory(
     private val state = MutableStateFlow(load())
     override val groups: StateFlow<List<GroupEntry>> = state.asStateFlow()
 
+    /** Заявки не входят в GroupEntry, поэтому одинаковый снимок тоже важен. */
+    override val refreshed = MutableSharedFlow<String?>()
+
+    /** Сброс плашки и незавершённых запросов при смене членства. */
+    var onMembershipChanged: ((String) -> Unit)? = null
+
     /** Таймер исчезающих группы сменился (C-0068): графы пишут строку в ленту группы. */
     @Volatile
     var onTimerChanged: ((GroupTimerChange) -> Unit)? = null
@@ -113,11 +122,26 @@ internal class GroupDirectory(
             is BackendResult.Failure -> return@withLock fail(reply.error)
             is BackendResult.Success -> reply.value
         }
-        val entries = list.mapNotNull { dto ->
-            (backend.get(dto.id) as? BackendResult.Success)?.value?.let(::entryOf)
-        }
+        val entries = list.mapNotNull { dto -> loadListedGroup(dto) }
+        currentCoroutineContext().ensureActive()
         publish(entries)
         GroupResult.Done(Unit)
+    }.also { result ->
+        if (result is GroupResult.Done) refreshed.emit(null)
+    }
+
+    /** Список подтвердил членство. При обрыве запроса состава берём прежних участников только для того же членства. */
+    private suspend fun loadListedGroup(dto: GroupDto): GroupEntry? {
+        currentCoroutineContext().ensureActive()
+        return when (val details = backend.get(dto.id)) {
+            is BackendResult.Success -> entryOf(details.value)
+            is BackendResult.Failure -> {
+                if (details.error != BackendError.Network) return null
+                // Роль и идентификатор участника берём из свежего списка.
+                val group = dto.toGroup()
+                find(group.id)?.takeIf { it.group.myMemberId == group.myMemberId }?.copy(group = group)
+            }
+        }
     }
 
     override suspend fun refresh(groupId: String): GroupResult<Unit> = lock.withLock {
@@ -135,6 +159,9 @@ internal class GroupDirectory(
                 fail(reply.error)
             }
         }
+    }.also { result ->
+        // Вне lock: подписчик может сам обратиться к каталогу.
+        if (result is GroupResult.Done) refreshed.emit(groupId)
     }
 
     override suspend fun create(title: String, contactIds: List<String>): GroupResult<String> =
@@ -316,6 +343,10 @@ internal class GroupDirectory(
     private fun publish(entries: List<GroupEntry>) {
         val sorted = entries.sortedBy { it.group.createdAt }
         val before = state.value.associate { it.group.id to it.group.disappearS }
+        // До публикации нового каталога сбрасываем старые комнаты, в том числе при полной синхронизации.
+        val current = sorted.mapTo(mutableSetOf()) { it.group.id }
+        for (id in before.keys) if (id !in current) onMembershipChanged?.invoke(id)
+        for (id in current) if (id !in before) onMembershipChanged?.invoke(id)
         for (entry in sorted) {
             val group = entry.group
             if (group.disappearS == (before[group.id] ?: 0)) continue

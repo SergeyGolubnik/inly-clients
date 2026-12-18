@@ -278,14 +278,7 @@ final class AppContainer {
         let groupCallsBackend = BackendGroupCalls(client: { [clients] in clients.makeBackendClient() })
         let groupCallManager = GroupCallManager(backend: groupCallsBackend, keys: groupCallKeys)
         groupCallManager.onJournal = { [weak communication] call in communication?.record(call) }
-        messages.currentCallGroupID = { [weak groupCallManager] in
-            guard let groupCallManager, groupCallManager.busy else { return nil }
-            return groupCallManager.call?.groupID
-        }
-        messages.onGroupCallRefresh = { [weak groupCallManager, weak messages] id in
-            guard messages?.currentCallGroupID?() == id || messages?.groups?.find(id)?.group.kind == .group else { return }
-            Task { await groupCallManager?.refreshActive(groupID: id) }
-        }
+        Self.wireGroupCalls(groupCallManager, messages: messages)
         weak var groupCalls: GroupCallRinger?
         messages.onAccount = { [weak linkedDevices, weak communication, weak messages, weak phonePhotos, clients, calls] event in
             switch event {
@@ -433,6 +426,25 @@ final class AppContainer {
         messages.onUnknownSender = { [weak communication] in Task { await communication?.refresh() } }
         communication.onContactDeleted = { [weak store] id in store?.clear(contactID: id) }
         return messages
+    }
+
+    /// При переподключении и одобрении заявки сверяем комнату, даже если чат не открывали заново.
+    static func wireGroupCalls(_ manager: GroupCallManager, messages: MessagesService) {
+        messages.currentCallGroupID = { [weak manager] in
+            guard let manager, manager.busy else { return nil }
+            return manager.call?.groupID
+        }
+        messages.onGroupCallRefresh = { [weak manager, weak messages] id in
+            Task {
+                guard let messages, messages.currentCallGroupID?() == id ||
+                      (GroupChat.groupID(messages.openChatID) == id && messages.groups?.find(id)?.group.kind == .group) else { return }
+                await manager?.refreshActive(groupID: id)
+            }
+        }
+        messages.groups?.onMembershipChanged = { [weak messages, weak manager] id, joined in
+            manager?.invalidateBanner(groupID: id)
+            if joined, GroupChat.groupID(messages?.openChatID) == id { messages?.onGroupCallRefresh?(id) }
+        }
     }
 
     /// Уведомления: пуш о сообщении — лента сразу, касание — чат контакта, ответ — отправка без открытия приложения.

@@ -26,6 +26,8 @@ struct ChatMessageView: View {
     var videoNoteURL: URL?
     /// Наборы стикеров на устройстве (картинка стикера в ленте, C-0072); nil — только эмодзи.
     var stickers: StickerStore?
+    /// Довести ленту до появившейся кнопки голосования.
+    var onShowVoteButton: () -> Void = {}
     /// Намерение.
     let onAction: (ChatMessageAction) -> Void
 
@@ -266,7 +268,7 @@ struct ChatMessageView: View {
     private var card: AnyView? {
         guard let poll = row.poll else { return linkCard }
         return AnyView(ChatPollCard(poll: poll, onVote: { onAction(.votePoll($0)) },
-                                    onVoters: { onAction(.showPollVoters) }))
+                                    onVoters: { onAction(.showPollVoters) }, onShowVoteButton: onShowVoteButton))
     }
 
     /// Карточка превью ссылки под текстом (C-0053); nil — превью нет.

@@ -137,6 +137,7 @@ internal object InlyViewModelFactory {
                 avatars = container.services.avatars,
                 chat = container.services.chat,
                 groups = container.services.chat.groups,
+                groupCalls = container.services.groupCalls,
             )
         }
         initializer {

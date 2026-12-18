@@ -196,7 +196,7 @@ public class DesktopGraph(
             backend = HttpGroupsBackend(httpBackend.gateway),
             engine = e2e.engine,
             snapshot = FileGroupSnapshot(File(dataDir, "groups.json")),
-        )
+        ).apply { onMembershipChanged = groupCallWatch::forget }
     }
 
     /** Ключи эпох каналов (C-0073 Ф7): приходят `channel_key` от автора и в пакете истории телефона. */

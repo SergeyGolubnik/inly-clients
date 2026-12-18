@@ -105,8 +105,71 @@ class ChannelViewModelTest {
 
         // Тогда: ядро получило пост, а поле ввода очищено.
         assertEquals(listOf("send Привет parent=null"), actions.calls)
+        assertEquals("new", viewModel.uiState.value.scrollToPostId)
         assertEquals("", viewModel.uiState.value.draft)
         assertNull(viewModel.uiState.value.error)
+    }
+
+    /** История, в том числе свои посты, и входящие не заменяют цель отправки и не повторяют её. */
+    @Test
+    fun scrollWaitsForSentPostAndIsConsumedOnce() = runTest {
+        // Канал открывается со старой публикацией автора.
+        val history = post(id = "old").copy(mine = true)
+        actions.posts.value = listOf(history)
+        // Автор начинает с чтения своей истории.
+        val viewModel = collect(role = GroupRole.OWNER, comments = true)
+        assertNull(viewModel.uiState.value.scrollToPostId)
+
+        viewModel.onDraftChange("Новый")
+        viewModel.onSend()
+        advanceUntilIdle()
+        viewModel.onPostScrolled("old")
+        advanceUntilIdle()
+        assertEquals("new", viewModel.uiState.value.scrollToPostId)
+
+        // Ответ пришёл раньше ленты, а в ней после своего уже есть чужой пост.
+        actions.posts.value = listOf(history, post("new", num = 9).copy(mine = true), post("other", num = 10))
+        advanceUntilIdle()
+        assertEquals("new", viewModel.uiState.value.scrollToPostId)
+        viewModel.onPostScrolled("new")
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.scrollToPostId)
+
+        viewModel.onAppear()
+        actions.posts.value += post("incoming", num = 11)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.scrollToPostId)
+    }
+
+    /** Обновление ленты до ответа само не вызывает переход. */
+    @Test
+    fun scrollFollowsSuccessfulSendEvenWhenPostIsAlreadyVisible() = runTest {
+        actions.sendGate = CompletableDeferred()
+        // Отправка началась до появления поста в ленте.
+        val viewModel = collect(role = GroupRole.OWNER, comments = true)
+        viewModel.onDraftChange("Пост")
+        viewModel.onSend()
+        advanceUntilIdle()
+        actions.posts.value = listOf(post("new", num = 9).copy(mine = true))
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.scrollToPostId)
+        actions.sendGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("new", viewModel.uiState.value.scrollToPostId)
+    }
+
+    /** Правка старого поста сохраняет позицию чтения. */
+    @Test
+    fun editingDoesNotRequestScroll() = runTest {
+        actions.posts.value = listOf(post("old").copy(mine = true))
+        // Автор правит свою предыдущую публикацию.
+        val viewModel = collect(role = GroupRole.OWNER, comments = true)
+        viewModel.onEdit("old")
+        viewModel.onDraftChange("Исправление")
+        viewModel.onSend()
+        advanceUntilIdle()
+        assertEquals(listOf("edit old Исправление"), actions.calls)
+        assertNull(viewModel.uiState.value.scrollToPostId)
     }
 
     /** Поздний ответ отправки не затирает новый черновик, набранный до его прихода. */
@@ -284,6 +347,7 @@ class ChannelViewModelTest {
 
         // Тогда: в ядро ушла одна отправка комментария.
         assertEquals(1, actions.calls.count { it.startsWith("send ") })
+        assertNull(viewModel.uiState.value.scrollToPostId)
     }
 
     /** Комментарий уходит с parentId; поздний ответ не затирает черновик открытой уже другой ветки. */
@@ -438,6 +502,7 @@ class ChannelViewModelTest {
         // Тогда: в ядро ушла загрузка и пост с вложением без текста.
         assertTrue(actions.calls.any { it.startsWith("upload ") })
         assertTrue(actions.calls.contains("send  parent=null attachment=att-1"))
+        assertEquals("new", viewModel.uiState.value.scrollToPostId)
         assertNull(viewModel.uiState.value.pendingPhoto)
         assertNull(viewModel.uiState.value.error)
     }
@@ -481,6 +546,7 @@ class ChannelViewModelTest {
         advanceUntilIdle()
 
         // Тогда: ошибка в состоянии, черновик и фото сохранены для повтора.
+        assertNull(viewModel.uiState.value.scrollToPostId)
         assertNotNull(viewModel.uiState.value.error)
         assertEquals("Черновик", viewModel.uiState.value.draft)
         assertNotNull(viewModel.uiState.value.pendingPhoto)

@@ -105,6 +105,8 @@ final class GroupCreateViewModelTests: XCTestCase {
         XCTAssertFalse(join.isMember)
         await join.join()
         XCTAssertEqual(join.stage, .pending)
+        XCTAssertEqual(join.title, "Семья")
+        XCTAssertEqual(InlyAvatar.initials(of: join.title), "С")
         XCTAssertNil(opened, "a request waits for an admin — no chat yet")
     }
 

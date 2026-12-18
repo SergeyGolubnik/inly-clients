@@ -64,6 +64,12 @@ internal class FakeGroupCalls : GroupCalls {
         mutableState.update { it.copy(micOn = on) }
     }
 
+    /** Системный ответ приходит отдельно от нажатия. */
+    override suspend fun toggleSpeaker(callId: String): Boolean {
+        calls += "speaker $callId"
+        return succeeds
+    }
+
     override fun setCamera(on: Boolean) {
         calls += "camera $on"
         mutableState.update { it.copy(cameraOn = on) }

@@ -1,7 +1,7 @@
 /*
  * GroupCallNotificationTest.kt
  * Inly Android · App · Групповые звонки
- * Что делает: проверяет, что входящий голосовой и видеозвонок публикуются до запуска foreground-сервиса.
+ * Что делает: проверяет публикацию входящих звонков и возврат из уведомления идущего звонка.
  * Зачем: регрессия ERR-0140 — Android отвергал CallStyle, а автоматическое открытие ответа недопустимо.
  * Связи: GroupCallRinger, NotificationManager.
  */
@@ -10,10 +10,17 @@ package chat.inly.messenger.calls
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import chat.inly.messenger.app.InlyApplication
+import chat.inly.messenger.app.call.CallActivity
+import chat.inly.messenger.app.call.CallIntents
+import chat.inly.messenger.app.call.CallNotifications
+import chat.inly.messenger.app.call.GroupCallActivity
+import chat.inly.messenger.app.call.GroupCallIntents
 import chat.inly.messenger.app.session.NotificationChannels
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.constants.NotificationIds
@@ -27,6 +34,24 @@ import java.util.UUID
 /** Проверка на устройстве с системным менеджером уведомлений. */
 @RunWith(AndroidJUnit4::class)
 class GroupCallNotificationTest {
+    /** ERR-0220: даже с одинаковыми именами возврат ведёт в своё окно и не инициирует вход. */
+    @Test
+    fun ongoingOpensCurrentCallWithoutJoiningAgain() {
+        // Оба уведомления создаём до проверки, чтобы заметить совпадение PendingIntent.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val group = CallNotifications.ongoing(context, "Inly Test", isGroup = true)
+        val direct = CallNotifications.ongoing(context, "Inly Test", isGroup = false)
+        // Ищем уже созданный интент по компоненту и действию без обновления его параметров.
+        val flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        val open = Intent(context, GroupCallActivity::class.java).setAction(CallIntents.ACTION_OPEN)
+        assertNull(GroupCallIntents.launchOf(open))
+        assertTrue(group.contentIntent.isActivity)
+        assertEquals(PendingIntent.getActivity(context, CallNotifications.CODE_OPEN, open, flags), group.contentIntent)
+        open.setClass(context, CallActivity::class.java)
+        assertTrue(direct.contentIntent.isActivity)
+        assertEquals(PendingIntent.getActivity(context, CallNotifications.CODE_OPEN, open, flags), direct.contentIntent)
+    }
+
     /** ERR-0152: две комнаты одной группы не должны затирать или снимать пропуски друг друга. */
     @Test
     fun lateJoinClearsOnlyItsOwnMissedNotification() {

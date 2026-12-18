@@ -36,7 +36,7 @@ object CallNotifications {
     private const val CODE_HANG_UP = 13
 
     /** Номер PendingIntent касания уведомления. */
-    private const val CODE_OPEN = 14
+    internal const val CODE_OPEN = 14
 
     /** Показывает входящий звонок от [name]: [withVideo] — с камерой. */
     fun showIncoming(context: Context, name: String, withVideo: Boolean) {
@@ -67,9 +67,15 @@ object CallNotifications {
         context.getSystemService(NotificationManager::class.java).cancel(NotificationIds.CALL_INCOMING_NOTIFICATION)
     }
 
-    /** Уведомление идущего звонка с собеседником [name] для foreground-сервиса. */
-    fun ongoing(context: Context, name: String): Notification {
+    /** Уведомление идущего звонка для foreground-сервиса. */
+    fun ongoing(context: Context, name: String, isGroup: Boolean): Notification {
         NotificationChannels.ensure(context)
+        // После Back показываем окно владельца звонка без повторного подключения.
+        val open = if (isGroup) {
+            GroupCallIntents.openScreen(context, CODE_OPEN)
+        } else {
+            CallIntents.openScreen(context, code = CODE_OPEN)
+        }
         // Построитель уведомления.
         val builder = Notification.Builder(context, NotificationChannels.SESSION)
             .setSmallIcon(InlyIcon.CALL.resId)
@@ -78,7 +84,7 @@ object CallNotifications {
             .setCategory(Notification.CATEGORY_CALL)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setContentIntent(CallIntents.openScreen(context, code = CODE_OPEN))
+            .setContentIntent(open)
         // Кнопка уведомления «Завершить».
         val hangUp = CallIntents.broadcast(context, CallIntents.ACTION_HANG_UP, CODE_HANG_UP)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

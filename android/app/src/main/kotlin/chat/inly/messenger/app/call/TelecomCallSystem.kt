@@ -69,7 +69,7 @@ class TelecomCallSystem(private val context: Context) : CallSystem {
     /** Входящий: просьба `addNewIncomingCall`. */
     override fun reportIncoming(key: String, name: String, video: Boolean): Boolean {
         if (!registered) return false
-        TelecomBridge.pending.remove(key)
+        TelecomBridge.pending[key] = TelecomBridge.PendingState.Ringing
         // Поля просьбы к Telecom: аккаунт, адрес и данные звонка.
         val extras = Bundle().apply {
             putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, addressOf(key))
@@ -79,10 +79,14 @@ class TelecomCallSystem(private val context: Context) : CallSystem {
             telecom?.addNewIncomingCall(account, extras)
             telecom != null
         } catch (failure: SecurityException) {
+            TelecomBridge.pending.remove(key, TelecomBridge.PendingState.Ringing)
             AppLog.note("системный звонок: входящий не принят (${failure.javaClass.simpleName})")
             false
         }
     }
+
+    /** Включая быстрый ответ до создания InlyConnection и до изменения режима Android. */
+    internal fun hasIncoming(key: String): Boolean = TelecomBridge.pending[key] == TelecomBridge.PendingState.Ringing
 
     /** Фокус держит Telecom: соединение звонка создано и переведено в «идёт». */
     override fun holdsAudioFocus(key: String): Boolean =

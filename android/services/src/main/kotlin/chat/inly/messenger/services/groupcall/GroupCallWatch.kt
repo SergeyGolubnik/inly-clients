@@ -55,6 +55,16 @@ internal class GroupCallWatch(private val backend: GroupCallsBackend) {
         connection.update { it + 1 }
     }
 
+    /** После отзыва ответ на старый запрос не должен вернуть комнату даже при повторном вступлении. */
+    fun forget(groupId: String) {
+        // Идентификаторы в карте и в очереди запросов нормализованы.
+        val key = groupId.lowercase()
+        synchronized(pending) {
+            pending.remove(key)
+            mutableActive.update { it - key }
+        }
+    }
+
     /** Сверять только открытую группу. Закрытие чата отменяет её запрос. */
     suspend fun watchSelection(groupIds: Flow<String?>) {
         combine(groupIds, connection) { groupId, _ -> groupId }

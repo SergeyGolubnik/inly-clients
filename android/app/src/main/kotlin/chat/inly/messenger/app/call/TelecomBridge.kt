@@ -12,6 +12,8 @@
 
 package chat.inly.messenger.app.call
 
+import android.telecom.Connection
+import chat.inly.messenger.services.audio.route.AudioEndpointKind
 import chat.inly.messenger.services.audio.route.TelecomAudioRoute
 import chat.inly.messenger.services.call.CallSystemListener
 import java.util.concurrent.ConcurrentHashMap
@@ -37,7 +39,17 @@ internal object TelecomBridge {
 
     init {
         // Маршрут звука во время звонка — через соединение Telecom (C-0012: на Samsung иначе «Динамик» не включался).
-        TelecomAudioRoute.request = { kind -> connections.values.firstOrNull()?.route(kind) ?: false }
+        TelecomAudioRoute.request = { kind ->
+            connections.values.singleOrNull { !it.key.startsWith(GROUP_PREFIX) }?.route(kind) ?: false
+        }
+    }
+
+    /** Только своё активное соединение. null разрешает штатный AudioSwitch, false запрещает обход Telecom. */
+    fun routeGroup(key: String, kind: AudioEndpointKind): Boolean? {
+        // Нет ни своего, ни чужого системного звонка. У комнаты может работать AudioSwitch.
+        val connection = connections[key] ?: return if (connections.isEmpty()) null else false
+        return pending[key] == PendingState.Active && connection.state == Connection.STATE_ACTIVE &&
+            connection.route(kind)
     }
 
     /** Состояние, о котором движок сообщил, пока соединения ещё не было. */
@@ -45,6 +57,9 @@ internal object TelecomBridge {
 
     /** Состояние звонка, о котором движок сообщил системе. */
     sealed interface PendingState {
+        /** Входящий принят Telecom, соединение может ещё создаваться. */
+        data object Ringing : PendingState
+
         /** Разговор идёт. */
         data object Active : PendingState
 

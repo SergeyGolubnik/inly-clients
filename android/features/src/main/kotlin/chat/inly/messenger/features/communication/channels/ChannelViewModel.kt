@@ -135,6 +135,7 @@ public class ChannelViewModel(
      * @property editingId пост, который правится.
      * @property pendingPhoto выбранное фото нового поста; `null` — фото не приложено.
      * @property posting идёт подготовка, загрузка или отправка поста.
+     * @property scrollToPostId успешно отправленный пост до подтверждения прокрутки.
      * @property media файлы вложений ленты: id → путь (`null` — недоступен).
      */
     private data class Local(
@@ -146,6 +147,7 @@ public class ChannelViewModel(
         val editingId: String? = null,
         val pendingPhoto: ChannelUiState.PendingPhoto? = null,
         val posting: Boolean = false,
+        val scrollToPostId: String? = null,
         val media: Map<String, String?> = emptyMap(),
     )
 
@@ -284,11 +286,19 @@ public class ChannelViewModel(
             )
         ) {
             is GroupResult.Done -> {
-                local.update { current -> afterSend(current, sentDraft, editing = null, sentPhoto = photo) }
+                local.update { current ->
+                    afterSend(current, sentDraft, editing = null, sentPhoto = photo)
+                        .copy(scrollToPostId = result.value.id)
+                }
                 photo?.localFile?.let(files::remove)
             }
             is GroupResult.Failed -> local.update { it.copy(error = result.failure.channelText()) }
         }
+    }
+
+    /** Лента дошла до [postId]. Позднее подтверждение не отменяет переход к следующему посту. */
+    public fun onPostScrolled(postId: String) {
+        local.update { if (it.scrollToPostId == postId) it.copy(scrollToPostId = null) else it }
     }
 
     /** Приложить выбранное фото [uri] к новому посту: подготовка и показ в композере. */
@@ -590,6 +600,7 @@ public class ChannelViewModel(
             editingId = own.editingId,
             pendingPhoto = own.pendingPhoto,
             posting = own.posting,
+            scrollToPostId = own.scrollToPostId,
             media = own.media.toImmutableMap(),
         )
     }

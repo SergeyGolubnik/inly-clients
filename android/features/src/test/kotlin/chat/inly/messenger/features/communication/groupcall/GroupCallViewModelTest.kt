@@ -157,6 +157,28 @@ class GroupCallViewModelTest {
         assertTrue(model.uiState.value.closed)
     }
 
+    /** Отказ и повторный запрос не меняют подсветку, выбор микрофона и состав. */
+    @Test
+    fun speakerFollowsConfirmedRouteOnly() = runTest {
+        // Во время входа управление маршрутом ещё не доступно.
+        val model = model().also { collect(it) }
+        model.onToggleSpeaker()
+        assertTrue(calls.calls.isEmpty())
+        calls.mutableState.value = live()
+        calls.succeeds = false
+        assertFalse(model.onToggleSpeaker())
+        calls.succeeds = true
+        assertTrue(model.onToggleSpeaker())
+        assertFalse(model.uiState.value.speakerOn)
+        calls.mutableState.value = live(listOf(participant("m2:1", "m2"))).copy(speakerOn = true)
+        assertTrue(model.uiState.value.speakerOn)
+        assertFalse(model.uiState.value.micOn)
+        assertTrue(model.onToggleSpeaker())
+        calls.mutableState.value = live()
+        assertFalse(model.uiState.value.speakerOn)
+        assertEquals(List(3) { "speaker $CALL" }, calls.calls)
+    }
+
     /** Кнопки зовут движок: микрофон, камера, смена камеры и выход. */
     @Test
     fun controlsCallEngine() = runTest {

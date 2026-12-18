@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +43,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -237,11 +240,41 @@ private fun ChannelMenu(state: ChannelUiState, viewModel: ChannelViewModel) {
     )
 }
 
+/** Пока вкладка скрыта, новые посты меняют индексы. Восстанавливаем тот же пост с тем же отступом. */
+@Composable
+private fun rememberChannelList(posts: List<ChannelUiState.Post>): LazyListState = rememberSaveable(
+    saver = listSaver(
+        save = { list: LazyListState ->
+            // Сохраняем ключ из видимого кадра и запасной индекс на случай отсутствия поста.
+            val index = list.firstVisibleItemIndex
+            val key = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.key
+            listOf(key, index, list.firstVisibleItemScrollOffset)
+        },
+        restore = { (key, index, offset) ->
+            // При холодном старте лента может быть ещё пуста.
+            val current = posts.indexOfFirst { it.id == key }
+            LazyListState(if (current >= 0) current else index as Int, offset as Int)
+        },
+    ),
+) { LazyListState() }
+
 /** Лента постов снизу вверх, как чат; пусто — подсказка. */
 @Composable
 private fun ChannelFeed(state: ChannelUiState, viewModel: ChannelViewModel, modifier: Modifier = Modifier) {
     // Посты в порядке показа снизу вверх: у `reverseLayout` новый пост — первый элемент.
     val reversed = state.posts.asReversed()
+    // Сохраняем позицию чтения при обновлениях и возврате на экран.
+    val list = rememberChannelList(reversed)
+    // Ответ отправки и обновление ленты приходят независимо. Новейший пост уже может быть чужим.
+    val target = state.scrollToPostId
+    // Пока строки нет, запрос остаётся в модели.
+    val index = target?.let { id -> reversed.indexOfFirst { it.id == id } }
+    LaunchedEffect(target, index) {
+        if (target != null && index != null && index >= 0) {
+            list.scrollToItem(index)
+            viewModel.onPostScrolled(target)
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         if (reversed.isEmpty()) {
             InlyHintText(
@@ -251,6 +284,7 @@ private fun ChannelFeed(state: ChannelUiState, viewModel: ChannelViewModel, modi
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            state = list,
             reverseLayout = true,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(InlySpacing.s),
             verticalArrangement = Arrangement.spacedBy(InlySpacing.s),

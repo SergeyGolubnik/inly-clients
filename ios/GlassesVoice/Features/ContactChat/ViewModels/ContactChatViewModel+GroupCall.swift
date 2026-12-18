@@ -26,7 +26,7 @@ struct GroupCallBanner: Equatable {
 /// Звонок в чате группы.
 extension ContactChatViewModel {
     /// Можно звонить в группе: это чат группы, я всё ещё её участник и звонки группы есть в сборке.
-    var canGroupCall: Bool { groupID != nil && groupEntry != nil && groupCalls != nil }
+    var canGroupCall: Bool { groupEntry?.group.kind == .group && groupCalls != nil }
 
     /// Комната остаётся активной и после тайм-аута CallKit, и когда я уже вошёл (плашка скрыта).
     var activeGroupCall: GroupCallInfo? {

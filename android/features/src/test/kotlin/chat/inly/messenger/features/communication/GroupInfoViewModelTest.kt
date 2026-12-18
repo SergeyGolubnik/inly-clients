@@ -35,8 +35,11 @@ import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.testing.FakeCommunicationPreferences
 import chat.inly.messenger.services.testing.FakeCommunicationService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
@@ -47,6 +50,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -194,6 +198,70 @@ class GroupInfoViewModelTest {
         // Тогда: группа покинута, экран закрывается.
         assertTrue("leave" in groups.calls)
         assertTrue(viewModel.uiState.value.isFinished)
+    }
+
+    /** Заявка не меняет состав группы. Уход с экрана прекращает запросы. */
+    @Test
+    fun requestChangesWithoutRosterChange() = runTest {
+        // Экран владельца уже открыт, обновление другой группы его не касается.
+        val viewModel = collect()
+        viewModel.onAppear()
+        advanceUntilIdle()
+        groups.requests = listOf(GroupJoinRequest("r1", null, NOW))
+        groups.refreshed.emit("other")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.requests.isEmpty())
+        groups.refreshed.emit(GROUP_ID)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.requests.size)
+
+        // Второй админ отклонил заявку. Повторно расшифровывать жалобы не нужно.
+        groups.requests = emptyList()
+        groups.refreshed.emit(null)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.requests.isEmpty())
+        assertEquals(1, groups.calls.count { it == "reports" })
+        viewModel.onDisappear()
+        groups.refreshed.emit(GROUP_ID)
+        advanceUntilIdle()
+        assertEquals(3, groups.calls.count { it == "requests" })
+    }
+
+    /** После снятия роли старый список недоступен даже до следующего кадра. */
+    @Test
+    fun demotionClearsRequestsAndBlocksStaleDecision() = runTest {
+        groups.requests = listOf(GroupJoinRequest("r1", null, NOW))
+        // Снятие роли происходит в открытом листе.
+        val viewModel = collect()
+        viewModel.onAppear()
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.requests.size)
+        groups.entry = entry(GroupRole.MEMBER)
+        viewModel.onDecide("r1", true)
+        groups.refreshed.emit(GROUP_ID)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.requests.isEmpty())
+        assertTrue(groups.calls.none { it.startsWith("decide") })
+        assertEquals(1, groups.calls.count { it == "requests" })
+        viewModel.onDisappear()
+    }
+
+    /** Закрытый экран игнорирует ответ, даже если сеть не поддерживает отмену. */
+    @Test
+    fun lateRequestDoesNotRepopulateClosedSheet() = runTest {
+        // Запрос ушёл до закрытия, но его ответ всё ещё в пути.
+        val gate = CompletableDeferred<Unit>()
+        groups.requests = listOf(GroupJoinRequest("r1", null, NOW))
+        groups.beforeReply = { withContext(NonCancellable) { gate.await() } }
+        // До ответа информация о группе больше не видна.
+        val viewModel = collect()
+        viewModel.onAppear()
+        advanceUntilIdle()
+        assertTrue("requests" in groups.calls)
+        viewModel.onDisappear()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.requests.isEmpty())
     }
 
     /** Жалоба «удалить» зовёт разбор с `delete` и уходит из списка. */
@@ -349,6 +417,9 @@ class GroupInfoViewModelTest {
 
     /** Группы в памяти: одна группа с участниками, заявки и жалобы по заказу теста. */
     private class FakeInfoGroups : GroupsService {
+        /** Событие каталога без обязательной смены состава. */
+        override val refreshed = MutableSharedFlow<String?>()
+
         /** Список групп каталога: публикуется при смене группы. */
         private val state = MutableStateFlow<List<GroupEntry>>(emptyList())
 
@@ -361,6 +432,9 @@ class GroupInfoViewModelTest {
 
         /** Заявки, которые вернёт сервер. */
         var requests: List<GroupJoinRequest> = emptyList()
+
+        /** Задержка уже сформированного ответа. */
+        var beforeReply: suspend () -> Unit = {}
 
         /** Жалобы, которые вернёт сервер. */
         var reports: List<GroupReport> = emptyList()
@@ -448,10 +522,8 @@ class GroupInfoViewModelTest {
             answerValue("join", GroupJoin.Joined(GROUP_ID))
 
         /** Заявки: заготовленный список. */
-        override suspend fun requests(groupId: String): GroupResult<List<GroupJoinRequest>> = answerValue(
-            "requests",
-            requests,
-        )
+        override suspend fun requests(groupId: String): GroupResult<List<GroupJoinRequest>> =
+            answerValue("requests", requests).also { beforeReply() }
 
         /** Решение по заявке: записывается вызов. */
         override suspend fun decide(groupId: String, requestId: String, approve: Boolean): GroupResult<Unit> =

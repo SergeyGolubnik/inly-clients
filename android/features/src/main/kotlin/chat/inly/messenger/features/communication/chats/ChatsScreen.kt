@@ -74,7 +74,7 @@ public fun ChatsScreen(
     // Вкладка снова на виду: контакты обновляются (собеседник мог погасить код или сменить фото).
     LifecycleStartEffect(viewModel) {
         viewModel.onAppear()
-        onStopOrDispose { }
+        onStopOrDispose { viewModel.onDisappear() }
     }
     ChatsContent(
         state = state,

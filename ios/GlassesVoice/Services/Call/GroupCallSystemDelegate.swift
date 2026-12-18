@@ -14,8 +14,8 @@ import Foundation
 /// Получатель действий CallKit по групповым звонкам.
 @MainActor
 protocol GroupCallSystemDelegate: AnyObject {
-    /// «Ответить»: войти в звонок; false — не вышло.
-    func groupAnswer(id: UUID) async -> Bool
+    /// «Ответить»: занять системный звонок синхронно, затем дождаться входа в комнату.
+    func groupAnswer(id: UUID) -> Task<Bool, Never>?
     /// «Завершить» / «Отклонить» на системном экране, гарнитуре, часах.
     func groupEnd(id: UUID)
     /// Микрофон на системном экране.

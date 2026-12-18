@@ -75,6 +75,18 @@ class GroupCallWatchTest {
         assertNull(watch.active.value["g1"])
     }
 
+    /** Смена членства сбрасывает незавершённый запрос, даже если комната ещё жива. */
+    @Test fun previousMembershipCannotRestoreCall() = runBlocking {
+        watch.onCall(call("c1"))
+        backend.answer = BackendResult.Success(call("c1"))
+        backend.beforeReply = { watch.forget("G1") }
+        assertEquals(false, watch.refresh("g1"))
+        assertNull(watch.active.value["g1"])
+        backend.beforeReply = {}
+        watch.refresh("g1")
+        assertEquals("c1", watch.active.value["g1"]?.id)
+    }
+
     /** Отказ сети сохраняет последнее известное состояние. */
     @Test fun refreshFollowsServer() = runBlocking {
         backend.answer = BackendResult.Success(call("c1"))

@@ -56,6 +56,45 @@ final class GroupInfoViewModelTests: XCTestCase {
         XCTAssertFalse(server.calls.contains { $0.contains("/requests") }, "no admin routes for a member")
     }
 
+    /// Заявка не меняет ни состав, ни роль. Список обновляется прямо в открытом листе.
+    func testNewRequestWhileGroupIsUnchangedAndLossOfRights() async throws {
+        server.entry = FakeInfoGroups.makeEntry(role: .owner)
+        await model.load()
+        XCTAssertTrue(model.requestRows.isEmpty)
+        let refreshed = expectation(description: "same roster, new request")
+        server.requests = [["id": "request", "contact_id": "c1"]]
+        server.onRequests = { refreshed.fulfill() }
+        try await groups.refresh(FakeInfoGroups.groupID)
+        await fulfillment(of: [refreshed], timeout: 2)
+        XCTAssertEqual(model.requestRows, [.init(id: "request", name: "Анна")])
+        server.entry = FakeInfoGroups.makeEntry(role: .member)
+        try await groups.refresh(FakeInfoGroups.groupID)
+        XCTAssertTrue(model.requestRows.isEmpty)
+        XCTAssertTrue(model.reportRows.isEmpty)
+        let count = server.calls.count
+        await model.decide("request", approve: true)
+        await model.resolve("report", action: "dismiss")
+        model.stopObserving()
+        server.entry = FakeInfoGroups.makeEntry(role: .admin)
+        try await groups.refresh(FakeInfoGroups.groupID)
+        await Task.yield()
+        XCTAssertEqual(server.calls.count, count)
+    }
+
+    /// Утрата прав между GET и его ответом: не показывать старый список и не читать жалобы.
+    func testLateRequestReplyAfterDemotion() async {
+        server.entry = FakeInfoGroups.makeEntry(role: .admin)
+        server.requests = [["id": "request"]]
+        server.onRequests = { [unowned self] in
+            server.entry = FakeInfoGroups.makeEntry(role: .member)
+            try? await groups.refresh(FakeInfoGroups.groupID)
+        }
+        await model.load()
+        XCTAssertFalse(model.canManage)
+        XCTAssertTrue(model.requestRows.isEmpty)
+        XCTAssertFalse(server.calls.contains { $0.hasSuffix("/reports") })
+    }
+
     /// Владелец видит «Передать владение» у другого участника и «Снять админа» у админа.
     func testOwnerSeesTransferOwnership() async {
         server.entry = FakeInfoGroups.makeEntry(role: .owner)
@@ -252,6 +291,8 @@ private final class FakeInfoGroups: GroupsBackend {
     var leaveFailure: GroupFailure?
     /// Заявки на вступление.
     var requests: [[String: Any]] = []
+    /// Действие до возврата заявок.
+    var onRequests: (() async -> Void)?
     /// Жалобы.
     var reports: [[String: Any]] = []
     /// Вызовы по порядку.
@@ -299,7 +340,10 @@ private final class FakeInfoGroups: GroupsBackend {
     func call(_ method: String, _ path: String, _ body: [String: Any]?) async throws -> [String: Any] {
         calls.append("\(method) \(path)")
         if let failure { throw failure }
-        if path.hasSuffix("/requests") { return ["requests": requests] }
+        if path.hasSuffix("/requests") {
+            await onRequests?()
+            return ["requests": requests]
+        }
         if path.hasSuffix("/reports") { return ["reports": reports] }
         if path.contains("/reports/"), let action = body?["action"] as? String {
             resolveActions.append(action)

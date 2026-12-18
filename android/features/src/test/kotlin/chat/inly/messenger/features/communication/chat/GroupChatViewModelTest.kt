@@ -111,6 +111,34 @@ class GroupChatViewModelTest {
         )
     }
 
+    /** Одобрение в открытой истории даёт ровно одну сверку комнаты без автоматического входа. */
+    @Test
+    fun approvalRefreshesRoomOnlyWhileChatIsOpen() = runTest {
+        // Пока моя заявка на рассмотрении, доступна только история.
+        val model = model().also { collect(it) }
+        model.onAppear()
+        assertTrue(calls.calls.isEmpty())
+        assertNull(model.uiState.value.groupCallBanner)
+
+        // Состав звонка не менялся, поэтому кадра group_call нет.
+        groups.entry = entry(GroupRole.MEMBER)
+        assertEquals(listOf("refreshActive $GROUP"), calls.calls)
+        calls.mutableActive.value = mapOf(GROUP to callInfo(listOf("m2", "m3")))
+        assertEquals(2, model.uiState.value.groupCallBanner?.count)
+        groups.entry = entry(GroupRole.ADMIN)
+        assertEquals(1, calls.calls.size)
+
+        // Повторная потеря и восстановление доступа, затем уход с экрана.
+        groups.entry = null
+        assertNull(model.uiState.value.groupCallBanner)
+        groups.entry = entry(GroupRole.MEMBER)
+        assertEquals(2, calls.calls.size)
+        model.onDisappear()
+        groups.entry = null
+        groups.entry = entry(GroupRole.MEMBER)
+        assertEquals(2, calls.calls.size)
+    }
+
     /** Удаление группы: кадра конца нет, история доступна, вход и оба вида звонка недоступны. */
     @Test
     fun deletedGroupKeepsCallHistoryAndIgnoresLateParticipants() = runTest {

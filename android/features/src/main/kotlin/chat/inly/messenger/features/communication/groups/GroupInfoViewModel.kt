@@ -31,10 +31,19 @@ import chat.inly.messenger.services.groups.GroupReport
 import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.groups.GroupsService
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,6 +99,9 @@ public class GroupInfoViewModel(
     /** События экрана: окна, вопросы, заявки, жалобы, ссылка и ошибка. */
     private val local = MutableStateFlow(Local())
 
+    /** Только видимый экран слушает изменения заявок и жалоб. */
+    private var moderation: Job? = null
+
     /** Состояние «Инфо о группе». */
     public val uiState: StateFlow<GroupInfoUiState> =
         combine(groups.groups, communication.state, preferences.prefs, local) { entries, state, labels, own ->
@@ -108,10 +120,25 @@ public class GroupInfoViewModel(
     /** Экран открылся: группа перечитывается, у админа — ещё заявки и жалобы. */
     public fun onAppear() {
         local.update { it.copy(error = null) }
-        viewModelScope.launch {
+        moderation?.cancel()
+        moderation = viewModelScope.launch {
             groups.refresh(groupId)
-            loadModeration()
+            groups.groups.map { entryOf(it)?.group?.myRole?.canManage == true }
+                .distinctUntilChanged()
+                .collectLatest { canManage ->
+                    if (canManage) {
+                        observeModeration()
+                    } else {
+                        local.update { it.copy(requests = emptyList(), reports = emptyList()) }
+                    }
+                }
         }
+    }
+
+    /** Закрытие окна отменяет и незаконченные запросы модерации. */
+    public fun onDisappear() {
+        moderation?.cancel()
+        moderation = null
     }
 
     /** «Без звука»: мои пуши по группе выключаются. */
@@ -207,6 +234,7 @@ public class GroupInfoViewModel(
 
     /** Заявка на вступление принята или отклонена; разобранная заявка уходит из списка. */
     public fun onDecide(requestId: String, approve: Boolean) {
+        if (entryOf(groups.groups.value)?.group?.myRole?.canManage != true) return
         run({ groups.decide(groupId, requestId, approve) }) {
             local.update { own -> own.copy(requests = own.requests.filterNot { it.id == requestId }) }
         }
@@ -214,6 +242,7 @@ public class GroupInfoViewModel(
 
     /** Жалоба разобрана: `delete` — удалить сообщение, `remove` — участника, `dismiss` — отклонить. */
     public fun onResolve(reportId: String, action: String) {
+        if (entryOf(groups.groups.value)?.group?.myRole?.canManage != true) return
         run({ groups.resolve(groupId, reportId, action) }) {
             local.update { own -> own.copy(reports = own.reports.filterNot { it.id == reportId }) }
         }
@@ -272,13 +301,22 @@ public class GroupInfoViewModel(
         }
     }
 
-    /** Заявки и жалобы видны владельцу и админу. */
-    private suspend fun loadModeration() {
-        // Моя роль в группе на этот момент.
-        val myRole = entryOf(groups.groups.value)?.group?.myRole ?: return
-        if (!myRole.canManage) return
-        (groups.requests(groupId) as? GroupResult.Done)?.let { done -> local.update { it.copy(requests = done.value) } }
-        (groups.reports(groupId) as? GroupResult.Done)?.let { done -> local.update { it.copy(reports = done.value) } }
+    /** Расшифровка жалоб сама может перечитать группу. Повторно запрашиваем только заявки. */
+    private suspend fun observeModeration() = coroutineScope {
+        launch {
+            // Читать жалобы один раз при открытии или получении прав.
+            val reports = groups.reports(groupId) as? GroupResult.Done ?: return@launch
+            currentCoroutineContext().ensureActive()
+            local.update { it.copy(reports = reports.value) }
+        }
+        groups.refreshed.filter { it == null || it == groupId }
+            .onStart { emit(groupId) }
+            .collectLatest {
+                // Только ответ для последнего изменения, пока лист виден и права действуют.
+                val requests = groups.requests(groupId) as? GroupResult.Done ?: return@collectLatest
+                currentCoroutineContext().ensureActive()
+                local.update { it.copy(requests = requests.value) }
+            }
     }
 
     /** Выполняет операцию [block] с признаком занятости; итог — [then], отказ — текстом. */
@@ -329,8 +367,9 @@ public class GroupInfoViewModel(
             disappearS = entry.group.disappearS,
             disappearSheet = own.disappearSheet,
             members = members.toImmutableList(),
-            requests = own.requests.map { request -> requestOf(request, labels) }.toImmutableList(),
-            reports = own.reports.map(::reportOf).toImmutableList(),
+            requests = own.requests.takeIf { myRole.canManage }.orEmpty()
+                .map { request -> requestOf(request, labels) }.toImmutableList(),
+            reports = own.reports.takeIf { myRole.canManage }.orEmpty().map(::reportOf).toImmutableList(),
             // Активная ссылка: созданная здесь или с сервера (видна и после повторного входа, C-0051).
             inviteUrl = if (own.inviteRevoked) null else own.inviteUrl ?: entry.group.inviteUrl,
             shareUrl = own.inviteUrl,

@@ -44,6 +44,7 @@
     <string name="groupCall_youAndroid">Du</string>
     <string name="groupCall_cameraAndroid">Kamera</string>
     <string name="groupCall_switchCameraAndroid">Kamera wechseln</string>
+    <string name="groupCall_routeFailedAndroid">Audioausgabe konnte nicht gewechselt werden</string>
     <string name="groupCall_leaveAndroid">Verlassen</string>
     <string name="groupCall_connectingMemberAndroid">Verbindet…</string>
     <string name="groupCall_fullAndroid">Im Anruf sind schon 6 Personen</string>

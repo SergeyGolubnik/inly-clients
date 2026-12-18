@@ -642,9 +642,72 @@ final class GroupCallTests: XCTestCase {
         XCTAssertEqual(system.events.last, "answer")
         XCTAssertEqual(system.ids, [push.uuid, push.uuid])
         XCTAssertTrue(backend.calls.isEmpty)
-        _ = await ringer.groupAnswer(id: push.uuid)
+        _ = await ringer.groupAnswer(id: push.uuid)?.value
         XCTAssertEqual(backend.calls, ["join \(callID)"])
         ringer.stopRing(callID: callID, reason: .ringTimeout)
+    }
+
+    /// Ответ занял попытку ещё до первого await. Отбой до запуска задачи отменяет вход.
+    func testAnswerEndedBeforeJoinCannotStartMedia() async throws {
+        let backend = FakeBackend()
+        let manager = GroupCallManager(backend: backend, keys: GroupCallKeyChannel())
+        let system = FakeCallSystemUI()
+        let ringer = GroupCallRinger(manager: manager, backend: backend, callKit: { system })
+        let push = GroupCallIncomingPush(callID: callID, groupID: group)
+        ringer.incoming(push) {}
+        let answer = try XCTUnwrap(ringer.groupAnswer(id: push.uuid))
+        ringer.groupAudioActivated()
+        XCTAssertNil(ringer.groupAnswer(id: push.uuid))
+        ringer.groupEnd(id: push.uuid)
+        let joined = await answer.value
+        XCTAssertFalse(joined)
+        XCTAssertTrue(backend.calls.isEmpty)
+        XCTAssertFalse(manager.busy)
+    }
+
+    /// Колбэк до билета ждёт допуска. Повторный запуск и удержание не отменяют выбор микрофона.
+    func testEarlyCallKitActivationWaitsForAdmissionAndRespectsMute() {
+        let audio = GroupCallSystemAudio(id: UUID())
+        var events: [Bool] = []
+        audio.setActive(true)
+        audio.microphoneRequested = false
+        audio.ready { events.append($0) }
+        audio.setActive(true)
+        XCTAssertEqual(events, [true])
+        audio.setActive(false)
+        audio.setActive(true)
+        XCTAssertFalse(audio.microphoneRequested)
+        audio.end()
+        audio.setActive(true)
+        XCTAssertEqual(events, [true, false, true, false])
+    }
+
+    /// Система успела забрать звук до получения билета. Ждём новую активацию.
+    func testDeactivationDuringJoinAndWarmReentry() {
+        let id = UUID()
+        let first = GroupCallSystemAudio(id: id)
+        var events: [Bool] = []
+        first.setActive(true)
+        first.setActive(false)
+        first.ready { events.append($0) }
+        XCTAssertTrue(events.isEmpty)
+        first.setActive(true)
+        first.end()
+        let next = GroupCallSystemAudio(id: id)
+        next.ready { events.append($0) }
+        first.setActive(true)
+        XCTAssertEqual(events, [true, false])
+        next.setActive(true)
+        XCTAssertEqual(events, [true, false, true])
+    }
+
+    /// После отказа или сброса запоздалый допуск уже не запускает движок.
+    func testEndedAudioIgnoresDelayedAdmission() {
+        let audio = GroupCallSystemAudio(id: UUID())
+        audio.setActive(true)
+        audio.end()
+        audio.ready { _ in XCTFail("ended call enabled audio") }
+        XCTAssertFalse(audio.active)
     }
 
     /// Плашка после тайм-аута: новый UUID для CallKit, тот же id комнаты для сервера.

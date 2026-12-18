@@ -49,8 +49,15 @@ class InlyConnectionService : ConnectionService() {
         connectionManagerPhoneAccount: PhoneAccountHandle?,
         request: ConnectionRequest?,
     ) {
+        request?.let { TelecomBridge.pending.remove(callKey(it), TelecomBridge.PendingState.Ringing) }
         AppLog.note("системный звонок: входящее соединение не создано")
     }
+
+    /** Для отказа и для принятого соединения Telecom может вложить данные запроса (ERR-0048). */
+    private fun callKey(request: ConnectionRequest): String =
+        request.extras?.getString(TelecomCallSystem.EXTRA_KEY)
+            ?: request.extras?.getBundle(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS)
+                ?.getString(TelecomCallSystem.EXTRA_KEY).orEmpty()
 
     /** Соединение по просьбе [request]: ключ и имя лежат в её дополнительных полях. */
     private fun connectionOf(request: ConnectionRequest, ringing: Boolean): Connection {
@@ -60,9 +67,7 @@ class InlyConnectionService : ConnectionService() {
         // (нет режима разговора и Bluetooth).
         val extras = request.extras
         val nested = extras?.getBundle(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS)
-        val extraKey = extras?.getString(TelecomCallSystem.EXTRA_KEY)
-        val nestedKey = nested?.getString(TelecomCallSystem.EXTRA_KEY)
-        val key = (extraKey ?: nestedKey).orEmpty()
+        val key = callKey(request)
         val extraName = extras?.getString(TelecomCallSystem.EXTRA_NAME)
         val nestedName = nested?.getString(TelecomCallSystem.EXTRA_NAME)
         val name = (extraName ?: nestedName).orEmpty()

@@ -40,6 +40,9 @@ public interface GroupCalls {
     /** Микрофон. */
     public fun setMicrophone(on: Boolean)
 
+    /** Переключить громкую связь текущего звонка, дождаться подтверждения Android. */
+    public suspend fun toggleSpeaker(callId: String): Boolean
+
     /** Камера. */
     public fun setCamera(on: Boolean)
 

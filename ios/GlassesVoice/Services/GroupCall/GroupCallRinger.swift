@@ -40,7 +40,9 @@ final class GroupCallRinger: GroupCallSystemDelegate {
     /// Ожидание конца звона по UUID.
     private var watches: [UUID: Task<Void, Never>] = [:]
     /// UUID системного звонка, в котором я сейчас (входящий = id звонка, исходящий — новый).
-    private var current: UUID?
+    private var current: GroupCallSystemAudio? {
+        didSet { oldValue?.end() }
+    }
 
     /// Звон с менеджером, сервером и мостом CallKit.
     init(manager: GroupCallManager, backend: GroupCallsBackend, callKit: @escaping () -> (any GroupCallSystemUI)?,
@@ -61,7 +63,7 @@ final class GroupCallRinger: GroupCallSystemDelegate {
         let id = push.uuid
         let name = groupTitle(push.groupID) ?? L10n.Call.incomingUnknownName
         bridge.markGroup(id)
-        if manager.busy || ringing[id] != nil {
+        if current != nil || manager.busy || ringing[id] != nil {
             // Уже в звонке или этот звон уже идёт: системе нужен звонок — показать и сразу закончить.
             bridge.reportIncoming(id: id, name: name, handle: GroupChat.key(push.groupID)) { _ in
                 if self.ringing[id] == nil { bridge.reportEnded(id: id, reason: .busy) }
@@ -138,8 +140,8 @@ final class GroupCallRinger: GroupCallSystemDelegate {
     func start(groupID: String, video: Bool) async -> Bool {
         guard let bridge = callKit() else { return await manager.start(groupID: groupID, video: video) }
         let id = UUID()
-        return await systemCall(bridge, id: id, groupID: groupID, video: video) { [manager] in
-            await manager.start(groupID: groupID, video: video, systemAudio: true)
+        return await systemCall(bridge, id: id, groupID: groupID, video: video) { [manager] audio in
+            await manager.start(groupID: groupID, video: video, systemAudio: audio)
         }
     }
 
@@ -148,7 +150,7 @@ final class GroupCallRinger: GroupCallSystemDelegate {
         guard let bridge = callKit() else { return await manager.join(callID: callID, video: video) }
         if let id = UUID(uuidString: callID), ringing[id] != nil {
             // Звон и его таймер снимает groupAnswer, когда CallKit примет запрос.
-            guard !manager.busy else { return false }
+            guard current == nil, !manager.busy else { return false }
             do {
                 try await bridge.requestGroupAnswer(id: id)
                 return true
@@ -157,24 +159,28 @@ final class GroupCallRinger: GroupCallSystemDelegate {
             }
         }
         // После тайм-аута входящий UUID уже завершён в CallKit. У комнаты остаётся исходный callID.
-        return await systemCall(bridge, id: UUID(), groupID: groupID, video: video) { [manager] in
-            await manager.join(callID: callID, video: video, systemAudio: true)
+        return await systemCall(bridge, id: UUID(), groupID: groupID, video: video) { [manager] audio in
+            await manager.join(callID: callID, video: video, systemAudio: audio)
         }
     }
 
     /// Исходящий системный звонок вокруг входа в комнату.
-    private func systemCall(_ bridge: any GroupCallSystemUI, id: UUID, groupID: String, video: Bool, enter: () async -> Bool) async -> Bool {
-        guard !manager.busy else { return false }
+    private func systemCall(_ bridge: any GroupCallSystemUI, id: UUID, groupID: String, video: Bool, enter: (GroupCallSystemAudio) async -> Bool) async -> Bool {
+        guard current == nil, !manager.busy else { return false }
+        // didActivate может прийти ещё до возврата из startOutgoing.
+        let audio = GroupCallSystemAudio(id: id)
+        current = audio
         bridge.markGroup(id)
         do {
             try await bridge.startOutgoing(id: id, name: groupTitle(groupID) ?? L10n.Call.incomingUnknownName, handle: GroupChat.key(groupID))
         } catch {
+            if current === audio { current = nil }
             return false
         }
+        guard current === audio else { return false }
         if video { bridge.reportVideo(id: id, hasVideo: true) }
-        current = id
-        guard await enter() else {
-            if current == id {
+        guard await enter(audio), current === audio else {
+            if current === audio {
                 current = nil
                 bridge.reportEnded(id: id, reason: .error)
             }
@@ -186,21 +192,26 @@ final class GroupCallRinger: GroupCallSystemDelegate {
 
     /// Менеджер закончил звонок (выход, конец, обрыв): системе — «Завершить».
     private func systemLeft() {
-        guard let id = current else { return }
+        guard let id = current?.id else { return }
         current = nil
         callKit()?.requestEnd(id: id)
     }
 
     // MARK: - GroupCallSystemDelegate
 
-    /// «Ответить» на системном экране: вход в комнату.
-    func groupAnswer(id: UUID) async -> Bool {
-        guard let entry = ringing[id] else { return false }
+    /// Занять звонок до выхода из делегата: следующее событие уже может включать звук.
+    func groupAnswer(id: UUID) -> Task<Bool, Never>? {
+        guard current == nil, !manager.busy, let entry = ringing[id] else { return nil }
         drop(id)
-        current = id
-        let ok = await manager.join(callID: entry.push.callID, video: entry.push.video, systemAudio: true)
-        if !ok, current == id { current = nil }
-        return ok
+        let audio = GroupCallSystemAudio(id: id)
+        current = audio
+        return Task {
+            guard current === audio else { return false }
+            let ok = await manager.join(callID: entry.push.callID, video: entry.push.video, systemAudio: audio)
+            guard current === audio else { return false }
+            if !ok { current = nil }
+            return ok
+        }
     }
 
     /// «Завершить» / «Отклонить»: звонит — отказ, в звонке — выход.
@@ -210,28 +221,29 @@ final class GroupCallRinger: GroupCallSystemDelegate {
             Task { await manager.decline(callID: entry.push.callID) }
             return
         }
-        guard current == id else { return }
+        guard current?.id == id else { return }
         current = nil
-        Task { await manager.leave() }
+        if manager.busy { Task { await manager.leave() } }
     }
 
     /// Микрофон на системном экране.
     func groupMute(id: UUID, muted: Bool) {
-        guard current == id else { return }
+        guard current?.id == id else { return }
+        current?.microphoneRequested = !muted
         manager.setMicrophone(!muted)
     }
 
     /// Звук звонка включён системой.
-    func groupAudioActivated() { manager.audioActivated() }
+    func groupAudioActivated() { current?.setActive(true) }
 
     /// Звук звонка выключен системой.
-    func groupAudioDeactivated() { manager.audioDeactivated() }
+    func groupAudioDeactivated() { current?.setActive(false) }
 
     /// Демон CallKit сбросил звонки: звон забыт, из звонка — выход.
     func groupReset() {
         for id in Array(ringing.keys) { drop(id) }
         guard current != nil else { return }
         current = nil
-        Task { await manager.leave() }
+        if manager.busy { Task { await manager.leave() } }
     }
 }

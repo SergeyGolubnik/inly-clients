@@ -10,6 +10,7 @@
 //  Связи: GroupsBackend, E2eEngine (копия жалобы); пользуется SealedMessagesBackend; аналог на Android — GroupDirectory.kt.
 //
 
+import Combine
 import Foundation
 import Observation
 
@@ -30,6 +31,21 @@ final class GroupsService {
     @ObservationIgnored private let newID: () -> String
     /// Таймер исчезающих группы сменился (C-0068): контейнер пишет строку в ленту группы.
     @ObservationIgnored var onTimerChanged: ((GroupTimerChange) -> Void)?
+    /// Исключение или вступление: сведения о звонке из предыдущего членства устарели.
+    @ObservationIgnored var onMembershipChanged: ((String, Bool) -> Void)?
+    /// Даже при прежнем составе группы могли измениться заявки. nil — обновлён весь каталог.
+    private let refreshed = PassthroughSubject<String?, Never>()
+    /// Очерёдность чтений каталога и отдельных групп. Поздний GET не возвращает отозванные права.
+    @ObservationIgnored private var revision = 0
+    /// Последнее чтение всего каталога.
+    @ObservationIgnored private var listRevision = 0
+    /// Более свежие чтения и локальные удаления отдельных групп.
+    @ObservationIgnored private var groupRevisions: [String: Int] = [:]
+
+    /// Обновления одной группы, пока открыт лист управления.
+    func observeRefresh(_ groupID: String, _ action: @escaping () -> Void) -> AnyCancellable {
+        refreshed.filter { $0 == nil || $0 == groupID }.sink { _ in action() }
+    }
 
     /// Запоминает сервер, движок и файл снимка; снимок читается сразу.
     init(backend: GroupsBackend, engine: E2eEngine?, fileURL: URL?, newID: @escaping () -> String = { UUID().uuidString.lowercased() }) {
@@ -80,19 +96,42 @@ final class GroupsService {
 
     /// Перечитать все группы с сервера.
     func refresh() async throws {
+        revision += 1
+        let request = revision
+        listRevision = request
         let ids = try await backend.list()
         var entries: [GroupEntry] = []
-        for id in ids { if let entry = try? await backend.get(id) { entries.append(entry) } }
-        publish(entries)
+        for id in ids {
+            guard listRevision == request else { return }
+            do {
+                entries.append(try await backend.get(id))
+            } catch GroupFailure.network {
+                // Список подтвердил членство. Обрыв при чтении состава не означает исключение.
+                if let known = find(id) { entries.append(known) }
+            } catch {
+                // Явный отказ важнее списка. Снимок этой группы больше недоступен.
+                continue
+            }
+        }
+        try Task.checkCancellation()
+        guard listRevision == request else { return }
+        // Перечитанное по group_changed после старта списка уже актуальнее снимка списка.
+        groupRevisions = groupRevisions.filter { $0.value > request }
+        publish(entries.filter { groupRevisions[$0.group.id] == nil } + groups.filter { groupRevisions[$0.group.id] != nil })
     }
 
     /// Перечитать одну группу (кадр group_changed); меня в ней нет — убрать из списка (история остаётся).
     func refresh(_ groupID: String) async throws {
+        revision += 1
+        let request = revision
+        groupRevisions[groupID] = request
         do {
             let fresh = try await backend.get(groupID)
-            publish(groups.filter { $0.group.id != groupID } + [fresh])
+            guard groupRevisions[groupID] == request else { return }
+            publish(groups.filter { $0.group.id != groupID } + [fresh], changed: groupID)
         } catch GroupFailure.notFound {
-            publish(groups.filter { $0.group.id != groupID })
+            guard groupRevisions[groupID] == request else { return }
+            publish(groups.filter { $0.group.id != groupID }, changed: groupID)
             throw GroupFailure.notFound
         }
     }
@@ -159,7 +198,7 @@ final class GroupsService {
     func leave(_ groupID: String) async throws {
         guard let me = find(groupID)?.group.myMemberID else { throw GroupFailure.notFound }
         _ = try await backend.call("DELETE", "v1/groups/\(groupID)/members/\(me)", nil)
-        publish(groups.filter { $0.group.id != groupID })
+        removeFromCatalog(groupID)
     }
 
     /// Роль участника; `.owner` — передать владение.
@@ -171,7 +210,14 @@ final class GroupsService {
     /// Удалить группу (владелец).
     func delete(_ groupID: String) async throws {
         _ = try await backend.call("DELETE", "v1/groups/\(groupID)", nil)
-        publish(groups.filter { $0.group.id != groupID })
+        removeFromCatalog(groupID)
+    }
+
+    /// После подтверждённого выхода или удаления не применяем ответы предыдущих чтений.
+    private func removeFromCatalog(_ groupID: String) {
+        revision += 1
+        groupRevisions[groupID] = revision
+        publish(groups.filter { $0.group.id != groupID }, changed: groupID)
     }
 
     /// Новая ссылка `https://inly.chat/g/<код>` (прежняя гаснет).
@@ -271,9 +317,14 @@ final class GroupsService {
 
     /// Новый список — в память и на диск. Таймер исчезающих сменился (C-0068) — `onTimerChanged`: строка в ленте
     /// группы; группа, которую я ещё не знал, — только если таймер включён.
-    private func publish(_ entries: [GroupEntry]) {
+    private func publish(_ entries: [GroupEntry], changed: String? = nil) {
         let before = Dictionary(groups.map { ($0.group.id, $0.group.disappearTimer) }, uniquingKeysWith: { a, _ in a })
         groups = entries.sorted { $0.group.createdAt < $1.group.createdAt }
+        let current = Set(groups.map(\.group.id))
+        for id in current.symmetricDifference(before.keys) {
+            onMembershipChanged?(id, current.contains(id))
+        }
+        refreshed.send(changed)
         for group in groups.map(\.group) where group.disappearTimer != (before[group.id] ?? 0) {
             let mine = group.disappearBy != nil && group.disappearBy == group.myMemberID
             onTimerChanged?(GroupTimerChange(groupID: group.id, seconds: group.disappearTimer, byMemberID: group.disappearBy, mine: mine))

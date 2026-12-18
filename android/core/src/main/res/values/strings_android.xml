@@ -73,6 +73,7 @@
     <string name="groupCall_youAndroid">You</string>
     <string name="groupCall_cameraAndroid">Camera</string>
     <string name="groupCall_switchCameraAndroid">Switch camera</string>
+    <string name="groupCall_routeFailedAndroid">Could not switch audio output</string>
     <string name="groupCall_leaveAndroid">Leave</string>
     <string name="groupCall_connectingMemberAndroid">Connecting…</string>
     <string name="groupCall_fullAndroid">The call already has 6 people</string>

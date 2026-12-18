@@ -38,6 +38,7 @@ struct CommunicationScreen: View {
                 content
             }
             .refreshable { await viewModel.refresh() }
+            .task { await viewModel.refreshKnownCalls() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ContactRoute.self) { route in
                 if let groupID = GroupChat.groupID(route.contactID), let groups = container.messages.groups,

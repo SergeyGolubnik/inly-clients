@@ -12,17 +12,20 @@
 package chat.inly.messenger.services.groupcall
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.SystemClock
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.call.CallEndReason
 import chat.inly.messenger.models.call.CallJournalEntry
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.audio.route.AudioEndpointKind
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.call.CallJournal
 import io.livekit.android.ConnectOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.RoomOptions
+import io.livekit.android.audio.AudioSwitchHandler
 import io.livekit.android.e2ee.BaseKeyProvider
 import io.livekit.android.e2ee.E2EEManager
 import io.livekit.android.e2ee.E2EEOptions
@@ -79,6 +82,29 @@ public class GroupCallManager internal constructor(
     /** Слушатель конца звонка и ответа на другом устройстве: гасит звон (ConnectionService, уведомление). */
     @Volatile
     public var onRingStop: ((callId: String, reason: CallEndReason) -> Unit)? = null
+
+    /** Для входящего режимом и маршрутом владеет Telecom, даже пока соединение создаётся. */
+    @Volatile
+    public var hasIncomingTelecom: (callId: String) -> Boolean = { false }
+
+    /** Запрос по id, null — нет соединения Telecom, false — нельзя менять маршрут. */
+    @Volatile
+    public var routeTelecom: (String, AudioEndpointKind) -> Boolean? = { _, _ -> null }
+
+    /** Маршрут текущего входа в комнату. */
+    @Volatile
+    private var speaker: GroupCallSpeaker? = null
+
+    /** Подписка на изменения аудиовыхода. */
+    private var routeObserver: Job? = null
+
+    /** Запрос с уже закрытого экрана не должен попасть в следующий звонок. */
+    override suspend fun toggleSpeaker(callId: String): Boolean {
+        // Проверяем id перед запросом и экземпляр комнаты перед показом ошибки.
+        val current = speaker ?: return false
+        if (state.value.call?.id != callId || state.value.phase != GroupCallState.Phase.LIVE) return false
+        return current.toggle() || speaker !== current
+    }
 
     private val lock = Mutex()
     private var room: Room? = null
@@ -173,7 +199,10 @@ public class GroupCallManager internal constructor(
         runCatching { track.switchCamera(position = if (backCamera) CameraPosition.BACK else CameraPosition.FRONT) }
     }
 
-    /** Звонок группы [groupId] при открытии чата (`GET …/calls/active`). */
+    /** Смена членства сбрасывает плашку. За завершение медиа отвечает проверка допуска. */
+    internal fun forgetActive(groupId: String) = watch.forget(groupId)
+
+    /** Звонок группы [groupId] при открытии чата и повторном вступлении. */
     override suspend fun refreshActive(groupId: String) {
         // Обновление плашки не даёт разрешения публиковать или раздавать ключ.
         watch.refresh(groupId)
@@ -276,13 +305,21 @@ public class GroupCallManager internal constructor(
             check(keyProvider.install(keyRing.mine))
             installed = keyRing.mine
             keyRing.known().forEach(::apply)
-            val created = LiveKit.create(context, RoomOptions(e2eeOptions = E2EEOptions(keyProvider = keyProvider)))
+            // До connect и до первого LIVE: AudioSwitch иначе сохранит звон и вернёт его при disconnect.
+            val audio = context.getSystemService(AudioManager::class.java)
+            // Настройки относятся только к этой комнате, включая повторный вход после выхода.
+            val created = LiveKit.create(
+                context,
+                RoomOptions(e2eeOptions = E2EEOptions(keyProvider = keyProvider)),
+                groupCallAudio(hasIncomingTelecom(join.call.id), audio.mode),
+            )
             room = created
             events = scope.launch { created.events.collect(::onRoomEvent) }
             created.connect(join.url, join.token, join.connectionOptions())
             currentCoroutineContext().ensureActive()
             if (!confirm(created, keyRing)) return false
             currentCoroutineContext().ensureActive()
+            observeSpeaker(created, audio, join.call.id)
             mutableState.update { it.copy(phase = GroupCallState.Phase.LIVE) }
             liveSince = now()
             backCamera = false
@@ -343,6 +380,20 @@ public class GroupCallManager internal constructor(
         }
     }
 
+    /** Наблюдаем только подтверждённый системный маршрут до выхода из этой комнаты. */
+    private fun observeSpeaker(created: Room, audio: AudioManager, callId: String) {
+        // Только владелец маршрута этой комнаты вправе переключать устройство.
+        val current = GroupCallSpeaker(audio, created.audioHandler as? AudioSwitchHandler) { kind ->
+            if (room === created) routeTelecom(callId, kind) else false
+        }
+        speaker = current
+        routeObserver = scope.launch {
+            current.changes(context.mainExecutor).collect { on ->
+                mutableState.update { if (speaker === current) it.copy(speakerOn = on) else it }
+            }
+        }
+    }
+
     /** Закрывает комнату; возвращает id звонка, если он был. Вызывать под [lock]. */
     private fun close(phase: GroupCallState.Phase, error: String?): String? {
         val callId = ring?.callId ?: mutableState.value.call?.id
@@ -354,6 +405,9 @@ public class GroupCallManager internal constructor(
         publication = null
         installed = null
         attempt = null
+        speaker = null
+        routeObserver?.cancel()
+        routeObserver = null
         events?.cancel()
         events = null
         room?.let { current ->
@@ -368,7 +422,8 @@ public class GroupCallManager internal constructor(
         noteJournal()
         if (callId != null || mutableState.value.phase != GroupCallState.Phase.IDLE) {
             mutableState.value = mutableState.value.copy(
-                phase = phase, participants = emptyList(), micOn = false, cameraOn = false, error = error,
+                phase = phase, participants = emptyList(), micOn = false, cameraOn = false,
+                speakerOn = false, error = error,
             )
         }
         return callId

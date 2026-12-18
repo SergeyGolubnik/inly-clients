@@ -59,25 +59,29 @@ final class CommunicationViewModel {
     private let messages: MessagesService?
     /// Группы (C-0051); nil — группы выключены (строки групп и «Новая группа» не показываются).
     let groups: GroupsService?
+    /// Состав активных комнат для подписи под названием группы.
+    private let groupCalls: GroupCallManager?
 
     /// Сколько недавних показывать на вкладке.
     static let recentLimit = 5
 
     /// Модель над сервисами; без побочных эффектов (загрузка — `onAppear`).
     init(service: CommunicationService, calls: CallEngine, features: ServerFeatures, navigation: AppNavigation,
-         messages: MessagesService? = nil, groups: GroupsService? = nil) {
+         messages: MessagesService? = nil, groups: GroupsService? = nil, groupCalls: GroupCallManager? = nil) {
         self.service = service
         self.calls = calls
         self.features = features
         self.navigation = navigation
         self.messages = messages
         self.groups = groups
+        self.groupCalls = groupCalls
     }
 
     /// Модель над контейнером приложения.
     convenience init(container: AppContainer) {
         self.init(service: container.communication, calls: container.calls, features: container.features,
-                  navigation: container.navigation, messages: container.messages, groups: container.messages.groups)
+                  navigation: container.navigation, messages: container.messages, groups: container.messages.groups,
+                  groupCalls: container.groupCalls.manager)
         avatars = container.avatars
         lastPostDate = { [weak container] id in container?.channels?.lastPostDate(id) }
         notificationsDenied = { [push = container.push] in push.permission == .denied }
@@ -173,7 +177,8 @@ final class CommunicationViewModel {
                                    archived: service.store.archived.contains(key),
                                    hasMention: Self.hasMention(in: messages?.store.messages(for: key) ?? [],
                                                                me: entry.group.myMemberID),
-                                   lastPostAt: entry.group.isChannel ? lastPostDate(entry.group.id) : nil)
+                                   lastPostAt: entry.group.isChannel ? lastPostDate(entry.group.id) : nil,
+                                   callParticipants: groupCalls?.active[entry.group.id]?.participants.count)
         }
         return contactRows + groupRows
     }
@@ -241,6 +246,17 @@ final class CommunicationViewModel {
         await service.refresh()
         await messages?.sync()
         try? await groups?.refresh()
+        await refreshKnownCalls()
+    }
+
+    /// При возврате к списку сверяем только известные комнаты в доступных группах.
+    func refreshKnownCalls() async {
+        guard let groups, let groupCalls else { return }
+        for id in groupCalls.active.keys {
+            guard !Task.isCancelled else { return }
+            guard groups.find(id)?.group.kind == .group, groupCalls.active[id] != nil else { continue }
+            await groupCalls.refreshActive(groupID: id)
+        }
     }
 
     /// «Позвонить по ссылке».

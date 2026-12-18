@@ -114,10 +114,8 @@ final class GroupCallManager {
     private var early: [GroupCallKey] = []
     /// С какого момента я в комнате (для журнала).
     private var liveSince: Date?
-    /// Звук ведёт CallKit (`didActivate`/`didDeactivate`); false — LiveKit настраивает аудиосессию сам.
-    private var systemAudio = false
-    /// Аудиосессия CallKit сейчас включена.
-    private var audioActive = false
+    /// Системная попытка до выхода из комнаты. Без CallKit сессию ведёт LiveKit.
+    @ObservationIgnored private var systemAudio: GroupCallSystemAudio?
 
     /// Менеджер с сервером и каналом ключей.
     init(backend: GroupCallsBackend, keys: GroupCallKeyChannel, now: @escaping () -> Date = Date.init) {
@@ -130,14 +128,14 @@ final class GroupCallManager {
     // MARK: - Вход и выход
 
     /// Начать звонок в группе или войти в идущий; `systemAudio` — звук ведёт CallKit.
-    func start(groupID: String, video: Bool, systemAudio: Bool = false) async -> Bool {
+    func start(groupID: String, video: Bool, systemAudio: GroupCallSystemAudio? = nil) async -> Bool {
         await enter(video: video, systemAudio: systemAudio) { [backend] in
             try await backend.start(groupID: groupID, clientID: UUID().uuidString.lowercased(), video: video)
         }
     }
 
     /// Войти в звонок (баннер, ответ на звон).
-    func join(callID: String, video: Bool, systemAudio: Bool = false) async -> Bool {
+    func join(callID: String, video: Bool, systemAudio: GroupCallSystemAudio? = nil) async -> Bool {
         await enter(video: video, systemAudio: systemAudio) { [backend] in try await backend.join(callID: callID) }
     }
 
@@ -166,15 +164,20 @@ final class GroupCallManager {
 
     /// Микрофон.
     func setMicrophone(_ on: Bool) {
-        guard let room else { return }
+        systemAudio?.microphoneRequested = on
+        guard let room, phase == .live, !on || systemAudio?.active != false else { return }
         Task { @MainActor [weak self] in
-            guard self?.room === room, !on || self?.lease?.valid == true else { return }
+            guard let self, self.room === room else { return }
+            if let audio = self.systemAudio {
+                guard !audio.ended, audio.microphoneRequested == on, !on || audio.active else { return }
+            }
+            guard !on || self.lease?.valid == true else { return }
             do {
                 _ = try await room.localParticipant.setMicrophone(enabled: on)
             } catch {
                 AppLog.shared.note(.talk, "звонок группы: микрофон не переключился (\(error.localizedDescription))")
             }
-            self?.snapshot()
+            self.snapshot()
         }
     }
 
@@ -198,8 +201,8 @@ final class GroupCallManager {
     /// Динамик ↔ трубка (видеозвонок начинается с динамика).
     func setSpeaker(_ on: Bool) {
         speakerOn = on
-        if systemAudio {
-            guard audioActive else { return }
+        if let systemAudio {
+            guard systemAudio.active else { return }
             try? AVAudioSession.sharedInstance().overrideOutputAudioPort(on ? .speaker : .none)
         } else {
             AudioManager.shared.isSpeakerOutputPreferred = on
@@ -215,24 +218,31 @@ final class GroupCallManager {
 
     // MARK: - CallKit
 
-    /// CallKit включил аудиосессию звонка: звук LiveKit можно запускать.
-    func audioActivated() {
-        guard systemAudio else { return }
-        audioActive = true
-        do { try AudioManager.shared.setEngineAvailability(.default) } catch {
-            AppLog.shared.note(.audio, "звонок группы: звук не включился (\(error.localizedDescription))")
+    /// Комната уже допущена. CallKit может включать и выключать звук много раз.
+    private func updateSystemAudio(_ active: Bool) {
+        guard let audio = systemAudio, let room else { return }
+        if active {
+            guard phase == .live, lease?.valid == true else { return }
         }
+        do {
+            try AudioManager.shared.setEngineAvailability(active ? .default : .none)
+        } catch {
+            AppLog.shared.note(.audio, "звонок группы: ошибка движка звука (\(error.localizedDescription))")
+            return
+        }
+        guard active else { return }
         if speakerOn { try? AVAudioSession.sharedInstance().overrideOutputAudioPort(.speaker) }
-    }
-
-    /// CallKit выключил аудиосессию: звук LiveKit останавливается.
-    func audioDeactivated() {
-        guard systemAudio else { return }
-        audioActive = false
-        try? AudioManager.shared.setEngineAvailability(.none)
+        if audio.microphoneRequested, !room.localParticipant.isMicrophoneEnabled() { setMicrophone(true) }
     }
 
     // MARK: - Кадры и баннер
+
+    /// Доступ к группе изменился. Поздний ответ от прежнего членства не должен вернуть плашку.
+    func invalidateBanner(groupID: String) {
+        refreshRequests[groupID] = nil
+        // Состоянием моей комнаты управляет сверка допуска, а не каталог чатов.
+        if !busy || call?.groupID != groupID { active[groupID] = nil }
+    }
 
     /// Звонок группы при открытии чата и переподключении (`GET …/calls/active`).
     func refreshActive(groupID: String) async {
@@ -307,7 +317,7 @@ final class GroupCallManager {
     // MARK: - Комната
 
     /// Вход: билет сервера, затем комната; false — не вышло (`error` — почему).
-    private func enter(video: Bool, systemAudio: Bool, _ request: () async throws -> GroupCallJoin) async -> Bool {
+    private func enter(video: Bool, systemAudio: GroupCallSystemAudio?, _ request: () async throws -> GroupCallJoin) async -> Bool {
         guard !busy else {
             AppLog.shared.note(.talk, "звонок группы: уже в звонке (\(phase))")
             return false
@@ -353,7 +363,7 @@ final class GroupCallManager {
     }
 
     /// Подключение к комнате LiveKit; false — не вышло (закрывает вызывающий).
-    private func connect(_ join: GroupCallJoin, video: Bool, systemAudio: Bool) async -> Bool {
+    private func connect(_ join: GroupCallJoin, video: Bool, systemAudio: GroupCallSystemAudio?) async -> Bool {
         let keyRing = GroupCallKeyRing(groupID: join.call.groupID, callID: join.call.id, identity: join.identity)
         ring = keyRing
         // Ключ по участнику: режим — только конструктором; материал — base64 из `k` (как Android).
@@ -362,7 +372,7 @@ final class GroupCallManager {
         guard install(keyRing.mine, on: keyProvider) else { return false }
         for key in early where keyRing.accept(key) { apply(key) }
         early = []
-        configureAudio(systemAudio: systemAudio, video: video)
+        guard configureAudio(systemAudio: systemAudio, video: video) else { return false }
         let observer = GroupCallRoomEvents { [weak self, weak keyRing] event in
             // События старого делегата могли уже уйти в очередь до disconnect.
             guard let self, let keyRing, self.ring === keyRing else { return }
@@ -387,24 +397,19 @@ final class GroupCallManager {
         // Во время connect могли отозвать вход. Билет и события сами по себе не разрешают публикацию.
         let check = mediaLease(for: keyRing)
         lease = check
-        guard await check.start(), check.valid, room === created else { return false }
+        guard await check.start(), check.valid, room === created, systemAudio?.ended != true else { return false }
         phase = .live
         liveSince = now()
         snapshot()
         AppLog.shared.note(.talk, "звонок группы: в комнате, участников \(created.remoteParticipants.count)")
         distribute(keyRing.joined(identities(created)))
-        // Микрофон и камера — после входа: первый раз iOS спрашивает разрешение, ключи и состав не ждут ответа.
-        Task { @MainActor [weak self] in
-            guard self?.room === created, check.valid else { return }
-            do {
-                _ = try await created.localParticipant.setMicrophone(enabled: true)
-            } catch {
-                AppLog.shared.note(.talk, "звонок группы: микрофон не включился (\(error.localizedDescription))")
-            }
-            guard self?.room === created, check.valid else { return }
-            if video { _ = try? await created.localParticipant.setCamera(enabled: true) }
-            self?.snapshot()
+        // Не ждём didActivate внутри ответа: CallKit может прислать его только после fulfill.
+        if let systemAudio {
+            systemAudio.ready { [weak self] active in self?.updateSystemAudio(active) }
+        } else {
+            setMicrophone(true)
         }
+        if video { setCamera(true) }
         return true
     }
 
@@ -426,13 +431,19 @@ final class GroupCallManager {
     }
 
     /// Аудиосессия: под CallKit — вручную (движок звука ждёт `didActivate`), иначе — LiveKit сам.
-    private func configureAudio(systemAudio: Bool, video: Bool) {
+    private func configureAudio(systemAudio: GroupCallSystemAudio?, video: Bool) -> Bool {
+        guard systemAudio?.ended != true else { return false }
         self.systemAudio = systemAudio
-        audioActive = false
         speakerOn = video
-        AudioManager.shared.audioSession.isAutomaticConfigurationEnabled = !systemAudio
+        AudioManager.shared.audioSession.isAutomaticConfigurationEnabled = systemAudio == nil
         AudioManager.shared.isSpeakerOutputPreferred = video
-        try? AudioManager.shared.setEngineAvailability(systemAudio ? .none : .default)
+        do {
+            try AudioManager.shared.setEngineAvailability(systemAudio == nil ? .default : .none)
+            return true
+        } catch {
+            AppLog.shared.note(.audio, "звонок группы: не удалось подготовить звук (\(error.localizedDescription))")
+            return false
+        }
     }
 
     /// Закрывает комнату; возвращает id звонка, если он был.
@@ -442,6 +453,8 @@ final class GroupCallManager {
         entryID = nil
         lease?.stop()
         lease = nil
+        systemAudio?.end()
+        systemAudio = nil
         if let room {
             // disconnect сначала посылает leave через сигналинг. До него закрываем старый ключ
             // неразосланным случайным и независимо останавливаем захват каждой дорожки.

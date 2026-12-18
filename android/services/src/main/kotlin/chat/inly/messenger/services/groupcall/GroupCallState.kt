@@ -18,6 +18,7 @@ package chat.inly.messenger.services.groupcall
  * @property participants другие участники в комнате.
  * @property micOn мой микрофон включён.
  * @property cameraOn моя камера включена.
+ * @property speakerOn Android подтвердил громкую связь.
  * @property error код ошибки сервера (`group_call_full`, `group_call_ended`…) или `connect` — LiveKit не подключился.
  */
 public data class GroupCallState(
@@ -28,6 +29,7 @@ public data class GroupCallState(
     val micOn: Boolean = false,
     val cameraOn: Boolean = false,
     val error: String? = null,
+    val speakerOn: Boolean = false,
 ) {
     /** Фаза звонка. */
     public enum class Phase {

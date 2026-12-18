@@ -47,6 +47,7 @@
     <string name="groupCall_youAndroid">Вы</string>
     <string name="groupCall_cameraAndroid">Камера</string>
     <string name="groupCall_switchCameraAndroid">Сменить камеру</string>
+    <string name="groupCall_routeFailedAndroid">Не удалось переключить звук</string>
     <string name="groupCall_leaveAndroid">Выйти</string>
     <string name="groupCall_connectingMemberAndroid">Подключается…</string>
     <string name="groupCall_fullAndroid">В звонке уже 6 человек</string>

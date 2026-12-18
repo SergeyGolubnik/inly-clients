@@ -167,7 +167,11 @@ struct ContactChatScreen: View {
                                     .accessibilityAddTraits(.isButton)
                                     .accessibilityAction { viewModel.showInChat(messageID: row.id) }
                             } else {
-                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row), stickers: viewModel.stickers) { action in
+                                ChatMessageView(row: row, videoNoteURL: viewModel.videoNoteURL(row), stickers: viewModel.stickers,
+                                                onShowVoteButton: {
+                                    // Высота изменилась без смены id. Сдвинуть только обрезанную часть пузыря (ERR-0230).
+                                    proxy.scrollTo(entry.id)
+                                }) { action in
                                     Task { await viewModel.perform(action, on: row) }
                                 }
                             }

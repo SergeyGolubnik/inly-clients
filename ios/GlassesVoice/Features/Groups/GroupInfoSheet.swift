@@ -54,6 +54,7 @@ struct GroupInfoSheet: View {
             }
         }
         .task { await viewModel.load() }
+        .onDisappear { viewModel.stopObserving() }
         .sheet(isPresented: $viewModel.showsAddMembers) {
             GroupInfoAddMembersSheet(viewModel: viewModel)
         }

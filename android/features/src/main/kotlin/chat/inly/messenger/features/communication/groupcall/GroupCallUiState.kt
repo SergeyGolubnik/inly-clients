@@ -28,6 +28,7 @@ import kotlinx.collections.immutable.persistentListOf
  * @property tiles плитки сетки: я первым, за мной участники (не больше комнаты).
  * @property micOn мой микрофон включён.
  * @property cameraOn моя камера включена.
+ * @property speakerOn громкая связь подтверждена системой.
  * @property error отказ: «В звонке уже 6 человек» или «Не удалось подключиться к звонку»; `null` — отказа нет.
  */
 @Immutable
@@ -39,6 +40,7 @@ public data class GroupCallUiState(
     val tiles: ImmutableList<Tile> = persistentListOf(),
     val micOn: Boolean = false,
     val cameraOn: Boolean = false,
+    val speakerOn: Boolean = false,
     val error: UiText? = null,
 ) {
     /**

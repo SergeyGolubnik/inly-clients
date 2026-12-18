@@ -668,15 +668,16 @@ final class ContactChatViewModel {
         // Группа: свежие название, состав и мои права (кадр group_changed мог прийти в списке).
         if let groupID {
             try? await groups?.refresh(groupID)
-            // Идущий звонок группы — раз на открытие; дальше состав обновляют кадры `group_call` (C-0071). Ключ в `active` —
-            // id группы нижним регистром, как в кадрах и в журнале звонков.
-            if canGroupCall { await groupCalls?.manager.refreshActive(groupID: groupID.lowercased()) }
+            // За время запроса пользователь мог уже открыть другой чат.
+            guard !Task.isCancelled else { return }
         }
         if let messages {
             firstUnreadID = messages.store.messages(for: contactID).first(where: \.isUnread)?.id
             if composerText.isEmpty { composerText = messages.store.draft(for: contactID) }
             messages.openChatID = contactID
         }
+        // Пока GET в пути, повторное вступление уже должно видеть открытый чат (ERR-0221).
+        if canGroupCall, let groupID { await groupCalls?.manager.refreshActive(groupID: groupID.lowercased()) }
         if let id = pendingMessageID {
             pendingMessageID = nil
             showMessage(id)

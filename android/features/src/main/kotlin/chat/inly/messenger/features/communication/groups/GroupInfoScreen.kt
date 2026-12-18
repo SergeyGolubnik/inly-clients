@@ -76,7 +76,7 @@ public fun GroupInfoScreen(
     LaunchedEffect(state.isFinished) { if (state.isFinished) onBack() }
     LifecycleStartEffect(viewModel) {
         viewModel.onAppear()
-        onStopOrDispose { }
+        onStopOrDispose { viewModel.onDisappear() }
     }
     // Системный выбор приложений для ссылки группы.
     val context = LocalContext.current

@@ -61,7 +61,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             backend = HttpGroupsBackend(graph.httpBackend.gateway),
             engine = e2e.engine,
             snapshot = FileGroupSnapshot(File(graph.appContext.filesDir, GROUPS_FILE)),
-        )
+        ).apply { onMembershipChanged = { id -> graph.groupCalls.forgetActive(id) } }
     }
 
     /** Каналы (C-0073, ADR-080): лента постов, шифр ключом эпохи, раздача ключей автором. */

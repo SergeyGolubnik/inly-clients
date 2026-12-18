@@ -43,6 +43,10 @@ object GroupCallIntents {
     /** Войти в идущий звонок [callId] (плашка «Идёт звонок»). */
     fun join(context: Context, callId: String): Intent = screen(context, ACTION_JOIN).putExtra(EXTRA_CALL_ID, callId)
 
+    /** Вернуть окно живой комнаты без повторного входа, ответа и запроса разрешений. */
+    fun openScreen(context: Context, code: Int): PendingIntent =
+        PendingIntent.getActivity(context, code, screen(context, CallIntents.ACTION_OPEN), FLAGS)
+
     /** Кнопка «Ответить» уведомления: окно откроется, спросит микрофон и примет звонок. */
     fun answer(context: Context, callId: String): PendingIntent = PendingIntent.getActivity(
         context,

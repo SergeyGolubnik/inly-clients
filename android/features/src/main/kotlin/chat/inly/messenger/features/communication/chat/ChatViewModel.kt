@@ -31,10 +31,12 @@ import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
 import chat.inly.messenger.services.stickers.StickerStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -67,6 +69,9 @@ public class ChatViewModel(
 
     /** id группы по ключу чата `g:<id>`; `null` — личный чат. */
     private val groupId: String? = GroupChat.groupId(contactId)
+
+    /** Сверка звонка нужна только видимому чату, включая восстановление доступа по заявке. */
+    private var groupObservation: Job? = null
 
     /** Поле ввода, ответ и изменение. */
     public val composer: ChatComposer = ChatComposer(ctx)
@@ -123,9 +128,7 @@ public class ChatViewModel(
 
     /** Группа чата: меня в ней больше нет — `null` (каталог убрал её после `group_changed`). */
     private val group: Flow<GroupEntry?> = deps.groups?.let { groups ->
-        groups.groups.map { entries ->
-            entries.firstOrNull { it.group.id == groupId }?.also { groupTitle = it.group.title }
-        }
+        groups.groups.map { entries -> entries.firstOrNull { it.group.id == groupId } }
     } ?: flowOf(null)
 
     /** Последнее известное название группы: каталог убрал группу — шапка не становится «Контакт Inly» (C-0066). */
@@ -159,7 +162,10 @@ public class ChatViewModel(
         local,
     ) { contacts, labels, messages, prefs, state ->
         ChatInputs(contacts, labels, messages, prefs, state, VoiceRecordingState(), VoicePlayback())
-    }.combine(group) { inputs, entry -> inputs.copy(group = entry, groupTitle = groupTitle) }
+    }.combine(group) { inputs, entry ->
+        if (entry != null) groupTitle = entry.group.title
+        inputs.copy(group = entry, groupTitle = groupTitle)
+    }
         .combine(videoNoteState) { inputs, note ->
             inputs.copy(videoNoteRecording = note, videoNotesAvailable = deps.videoNotes != null)
         }
@@ -247,19 +253,26 @@ public class ChatViewModel(
             composerText = local.value.composerText.ifEmpty { deps.chatPrefs.prefs.value.drafts[contactId].orEmpty() },
         )
         deps.messages.openChat(contactId)
+        groupObservation?.cancel()
+        groupObservation = groupId?.let { id ->
+            viewModelScope.launch {
+                deps.groups?.refresh(id)
+                // Одобрение меняет членство, но не состав комнаты. Кадр group_call может не прийти.
+                group.map { entry -> entry?.group?.takeUnless { it.isChannel }?.myMemberId }
+                    .distinctUntilChanged()
+                    .collectLatest { member -> if (member != null) deps.groupCalls?.refreshActive(id) }
+            }
+        }
         viewModelScope.launch {
             deps.communication.refresh()
             deps.messages.sync()
-            // Группа: состав, название и «меня удалили» — свежие с сервера; идущий звонок — раз на открытие (C-0071).
-            groupId?.let { id ->
-                deps.groups?.refresh(id)
-                deps.groupCalls?.refreshActive(id)
-            }
         }
     }
 
     /** Экран ушёл: запись отменена, проигрывание остановлено, чат закрыт, черновик сохранён. */
     public fun onDisappear() {
+        groupObservation?.cancel()
+        groupObservation = null
         if (deps.recorder.state.value.isRecording) voice.onCancel()
         if (local.value.videoNoteActive) videoNote.onCancel()
         deps.player.stop()

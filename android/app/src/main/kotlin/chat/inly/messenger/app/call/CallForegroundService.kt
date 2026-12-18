@@ -6,7 +6,7 @@
  * звонок идёт, в том числе при выключенном экране, и показывает уведомление «Идёт звонок» с «Завершить».
  * Зачем: без сервиса Android останавливает запись в фоне; тип `phoneCall` — для самоуправляемых звонков (Telecom).
  * Если система не дала `phoneCall` (нет живого вызова Telecom), сервис берёт только `microphone`.
- * Связи: запускает и останавливает CallCoordinator с видимого экрана; уведомление — CallNotifications; не путать с
+ * Связи: запускают и останавливают CallCoordinator и GroupCallRinger; уведомление — CallNotifications; не путать с
  * LiveSessionService (разговор с ассистентом и перевод).
  */
 
@@ -31,7 +31,7 @@ class CallForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Имя собеседника из интента запуска.
         val name = intent?.getStringExtra(EXTRA_NAME).orEmpty()
-        promote(name)
+        promote(name, isGroup = intent?.getBooleanExtra(EXTRA_GROUP, false) == true)
         // Процесс убит — без звонка сервис не нужен.
         return START_NOT_STICKY
     }
@@ -43,9 +43,9 @@ class CallForegroundService : Service() {
     }
 
     /** Поднимает сервис в foreground; отказ системы не роняет звонок. */
-    private fun promote(name: String) {
+    private fun promote(name: String, isGroup: Boolean) {
         // Готовое уведомление.
-        val notification = CallNotifications.ongoing(this, name)
+        val notification = CallNotifications.ongoing(this, name, isGroup)
         try {
             startWith(notification, withPhoneCall = true)
         } catch (failure: SecurityException) {
@@ -90,14 +90,19 @@ class CallForegroundService : Service() {
         /** Ключ имени собеседника в интенте запуска. */
         private const val EXTRA_NAME = "name"
 
+        /** Какой экран открывать из уведомления общей службы. */
+        private const val EXTRA_GROUP = "group"
+
         /**
          * Запускает сервис для звонка с [name]. Вызывать с видимого экрана или из ответа на нажатие уведомления.
          *
          * @return `false` — система отказала; звонок тогда идёт, пока приложение на экране.
          */
-        fun start(context: Context, name: String): Boolean = try {
+        fun start(context: Context, name: String, isGroup: Boolean = false): Boolean = try {
             context.startForegroundService(
-                Intent(context, CallForegroundService::class.java).putExtra(EXTRA_NAME, name),
+                Intent(context, CallForegroundService::class.java)
+                    .putExtra(EXTRA_NAME, name)
+                    .putExtra(EXTRA_GROUP, isGroup),
             )
             true
         } catch (failure: IllegalStateException) {

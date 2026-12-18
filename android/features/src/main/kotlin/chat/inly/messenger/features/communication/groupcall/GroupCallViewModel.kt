@@ -78,6 +78,14 @@ public class GroupCallViewModel(
         calls.setMicrophone(!calls.state.value.micOn)
     }
 
+    /** Меняется только выход. Подсветка приходит с подтверждением от Android. */
+    public suspend fun onToggleSpeaker(): Boolean {
+        // Во время подключения ещё нет маршрута.
+        val state = calls.state.value
+        if (state.phase != GroupCallState.Phase.LIVE) return true
+        return state.call?.let { calls.toggleSpeaker(it.id) } ?: false
+    }
+
     /** Камера включить или выключить (разрешение спрашивает экран). */
     public fun onToggleCamera() {
         calls.setCamera(!calls.state.value.cameraOn)
@@ -112,6 +120,7 @@ public class GroupCallViewModel(
             tiles = tiles.toImmutableList(),
             micOn = micShown(state),
             cameraOn = state.cameraOn,
+            speakerOn = state.speakerOn,
             error = if (state === initial) null else errorOf(state.error),
         )
     }

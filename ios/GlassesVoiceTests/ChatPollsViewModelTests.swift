@@ -147,6 +147,36 @@ final class ChatPollsViewModelTests: XCTestCase {
         XCTAssertEqual(messages.store.message(id: "p1", contactID: chatKey)?.poll?.choices(of: meMember), [1])
     }
 
+    /// Несколько ответов и отзыв меняют итог в том же пузыре и оставляют черновик в поле сообщения.
+    func testMultiVoteAndRetractionPreserveDraft() async throws {
+        let (model, messages, backend) = chat()
+        await model.onAppear()
+        insertPoll(messages, multi: true)
+        model.composerText = "До встречи"
+
+        // Состояние карточки после ответа сервера.
+        func card() throws -> ChatPollUi {
+            let message = try XCTUnwrap(messages.store.message(id: "p1", contactID: chatKey))
+            return try XCTUnwrap(ChatPollUi.card(of: message, myMemberID: meMember))
+        }
+
+        await model.votePoll(messageID: "p1", choices: [0, 2])
+        let voted = try card()
+        XCTAssertEqual(voted.options.map(\.mine), [true, false, true])
+        XCTAssertEqual(voted.votersCount, 1)
+        XCTAssertTrue(voted.showResults)
+
+        await model.retractVote(messageID: "p1")
+        let retracted = try card()
+        XCTAssertEqual(retracted.options.map(\.mine), [false, false, false])
+        XCTAssertEqual(retracted.votersCount, 0)
+        XCTAssertFalse(retracted.showResults)
+        XCTAssertEqual(backend.sent.map(\.choices), [[0, 2], []])
+        XCTAssertTrue(backend.sent.allSatisfy { $0.pollID == "p1" && $0.silent })
+        XCTAssertEqual(messages.store.messages(for: chatKey).count, 1)
+        XCTAssertEqual(model.composerText, "До встречи")
+    }
+
     /// (г) Закрытый опрос голосов не принимает; чужой опрос закрыть нельзя, свой — можно после вопроса.
     func testClosedAndForeignPollRights() async throws {
         let (model, messages, messagesBackend) = chat()

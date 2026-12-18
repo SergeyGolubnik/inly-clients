@@ -108,11 +108,12 @@ struct ContactRowModel: Identifiable, Equatable {
         return message.outgoing ? L10n.Chat.previewYou(snippet) : snippet
     }
 
-    /// Строка чата группы (C-0051): ключ `g:<id>`, название и инициалы из названия, подпись — «печатает…»,
+    /// Строка чата группы (C-0051): ключ `g:<id>`, название и инициалы из названия, подпись — «Идёт звонок», «печатает…»,
     /// «Черновик: …», превью последнего сообщения, иначе «N участников»; звонить и удалять чат у группы нельзя.
     /// `hasMention` — меня упомянули в непрочитанном (C-0052); `lastPostAt` — последний пост канала (C-0076).
     init(group: ChatGroup, lastMessage: ChatMessage? = nil, unread: Int = 0, typing: Bool = false, draft: String? = nil,
-         pinnedAt: Date? = nil, archived: Bool = false, hasMention: Bool = false, lastPostAt: Date? = nil) {
+         pinnedAt: Date? = nil, archived: Bool = false, hasMention: Bool = false, lastPostAt: Date? = nil,
+         callParticipants: Int? = nil) {
         id = GroupChat.key(group.id)
         title = group.title
         initials = InlyAvatar.initials(of: group.title)
@@ -125,7 +126,9 @@ struct ContactRowModel: Identifiable, Equatable {
         self.hasMention = hasMention
         muted = group.muted
         isGroup = true
-        if typing {
+        if !group.isChannel, let callParticipants {
+            subtitle = L10n.GroupCall.banner(callParticipants)
+        } else if typing {
             subtitle = L10n.Chat.headerTyping
         } else if let draft, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             subtitle = L10n.Chat.previewDraft(ChatMessageRow.snippet(draft))

@@ -59,6 +59,9 @@ class GroupCallRinger(
     /** Ключ Telecom идущего группового звонка; `null` — не идёт. */
     @Volatile
     private var liveKey: String? = null
+
+    /** Последний LIVE, сообщённый Telecom. Запуск foreground-сервиса может потребовать отдельного повтора. */
+    private var activeKey: String? = null
     private var serviceRunning = false
     private var started = false
 
@@ -70,6 +73,8 @@ class GroupCallRinger(
         if (started) return
         started = true
         val manager = groupCalls()
+        manager.hasIncomingTelecom = { id -> callSystem.hasIncoming(key(id)) }
+        manager.routeTelecom = { id, kind -> TelecomBridge.routeGroup(key(id), kind) }
         manager.onRingStop = { id, reason -> scope.launch { stopRing(id, reason) } }
         TelecomBridge.groupListener = object : CallSystemListener {
             override fun onAnswer(key: String) = answer(key.removePrefix(TelecomBridge.GROUP_PREFIX))
@@ -165,18 +170,26 @@ class GroupCallRinger(
                 // Ключ соединения Telecom.
                 val key = key(call.id)
                 // Снимаем пропуск при первом LIVE, включая поздний вход через плашку.
-                if (liveKey != key || !serviceRunning) cancelMissed(call.id)
+                val firstLive = activeKey != key
+                if (firstLive) cancelMissed(call.id)
                 if (liveKey != key) {
                     // Плашка во время звона использует уже существующее входящее соединение Telecom.
                     liveKey = key
                     if (takeRing(call.id) == null) callSystem.reportOutgoing(key, title(call.groupId))
                 }
-                callSystem.reportActive(key)
-                if (!serviceRunning) serviceRunning = CallForegroundService.start(context, title(call.groupId))
+                // Только после подтверждения комнаты. Снимки микрофона и состава не должны снимать удержание.
+                if (firstLive) {
+                    activeKey = key
+                    callSystem.reportActive(key)
+                }
+                if (!serviceRunning) {
+                    serviceRunning = CallForegroundService.start(context, title(call.groupId), isGroup = true)
+                }
             }
             state.phase == GroupCallState.Phase.ENDED || state.phase == GroupCallState.Phase.IDLE -> {
                 liveKey?.let { callSystem.reportEnded(it, CallEndReason.HANGUP_CALLER, local = true) }
                 liveKey = null
+                activeKey = null
                 if (serviceRunning) {
                     CallForegroundService.stop(context)
                     serviceRunning = false

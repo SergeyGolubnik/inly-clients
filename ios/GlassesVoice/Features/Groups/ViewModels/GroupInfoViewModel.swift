@@ -11,6 +11,7 @@
 //  GroupInfoSheet; GroupInfoViewModelTests.
 //
 
+import Combine
 import Foundation
 import Observation
 
@@ -152,6 +153,12 @@ final class GroupInfoViewModel {
     private(set) var requestRows: [RequestRow] = []
     /// Открытые жалобы (владелец и админы).
     private(set) var reportRows: [ReportRow] = []
+    /// Подписка существует только при открытом листе.
+    @ObservationIgnored private var groupUpdates: AnyCancellable?
+    /// Поздняя выдача списка не должна затереть решение или вернуть данные после потери прав.
+    @ObservationIgnored private var requestsID: UUID?
+    /// Расшифровка жалобы сама может перечитать группу при поиске автора. Она не запускает себя повторно.
+    @ObservationIgnored private var reportsID: UUID?
 
     /// Модель над сервисами; без побочных эффектов (загрузка — `load`).
     init(groupID: String, groups: GroupsService, communication: CommunicationService,
@@ -297,23 +304,72 @@ final class GroupInfoViewModel {
 
     /// Появление листа: перечитать группу, затем заявки и жалобы (если я админ).
     func load() async {
+        stopObserving()
         try? await groups.refresh(groupID)
+        guard !Task.isCancelled else { return }
         hasLoaded = true
+        groupUpdates = groups.observeRefresh(groupID) { [weak self] in
+            self?.groupRefreshed()
+        }
         await reloadModeration()
     }
 
-    /// Перечитать заявки и жалобы: только владельцу и админам.
-    func reloadModeration() async {
-        guard let entry, entry.group.myRole.canManage else {
+    /// Закрытие листа отменяет наблюдение и применение ещё не полученных ответов.
+    func stopObserving() {
+        groupUpdates = nil
+        requestsID = nil
+        reportsID = nil
+    }
+
+    /// Кадр заявки не меняет ни состав, ни роль. Список обновляем и при одинаковом снимке группы.
+    private func groupRefreshed() {
+        guard let id = beginModeration() else { return }
+        Task { [weak self] in
+            guard let self, requestsID == id else { return }
+            await reloadRequests(id)
+            if requestsID == id, reportsID == nil { await reloadReports() }
+        }
+    }
+
+    /// Новый снимок замещает старый. При потере прав скрываем данные до следующей выдачи роли.
+    private func beginModeration() -> UUID? {
+        guard canManage else {
+            requestsID = nil
+            reportsID = nil
             requestRows = []
             reportRows = []
-            return
+            return nil
         }
-        requestRows = ((try? await groups.requests(groupID)) ?? []).map { request in
+        let id = UUID()
+        requestsID = id
+        return id
+    }
+
+    /// Перечитать заявки и жалобы: только владельцу и админам.
+    private func reloadModeration() async {
+        guard groupUpdates != nil, let id = beginModeration() else { return }
+        await reloadRequests(id)
+        if requestsID == id { await reloadReports() }
+    }
+
+    /// В списке остаётся ответ последнего запроса с действующими правами.
+    private func reloadRequests(_ id: UUID) async {
+        let requests = (try? await groups.requests(groupID)) ?? []
+        guard requestsID == id, canManage else { return }
+        requestRows = requests.map { request in
             RequestRow(id: request.id, name: request.contactID.flatMap { communication.store.label(for: $0) }
                        ?? L10n.Groups.requestUnknown)
         }
-        reportRows = ((try? await groups.reports(groupID)) ?? []).map { report in
+    }
+
+    /// Первый показ или явное действие с жалобами.
+    private func reloadReports() async {
+        guard groupUpdates != nil, canManage else { return }
+        let id = UUID()
+        reportsID = id
+        let reports = (try? await groups.reports(groupID)) ?? []
+        guard reportsID == id, canManage else { return }
+        reportRows = reports.map { report in
             ReportRow(id: report.id, text: report.text ?? L10n.Groups.reportUnreadable,
                       reason: Self.reasonText(report.reason))
         }
@@ -389,12 +445,14 @@ final class GroupInfoViewModel {
 
     /// «Принять» / «Отклонить» заявку.
     func decide(_ requestID: String, approve: Bool) async {
+        guard canManage else { return }
         await perform { try await groups.decide(groupID, requestID: requestID, approve: approve) }
         await reloadModeration()
     }
 
     /// Разобрать жалобу: `delete` — удалить сообщение, `remove` — удалить участника, `dismiss` — отклонить.
     func resolve(_ reportID: String, action: String) async {
+        guard canManage else { return }
         await perform { try await groups.resolve(groupID, reportID: reportID, action: action) }
         await reloadModeration()
     }

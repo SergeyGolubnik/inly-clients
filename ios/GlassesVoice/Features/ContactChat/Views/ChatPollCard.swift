@@ -22,6 +22,8 @@ struct ChatPollCard: View {
     let onVote: ([Int]) -> Void
     /// Касание числа голосов — список проголосовавших.
     let onVoters: () -> Void
+    /// После первого изменения выбора лента должна показать выросшую карточку целиком.
+    var onShowVoteButton: () -> Void = {}
 
     /// Отмеченные варианты до «Голосовать»: в опросе с несколькими ответами отмечаются локально.
     @State private var picked: Set<Int> = []
@@ -51,6 +53,10 @@ struct ChatPollCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { picked = mine }
+        .onChange(of: picked) { previous, current in
+            guard poll.multi, poll.canVote, previous == mine, current != mine else { return }
+            onShowVoteButton()
+        }
         // Итог пришёл или голос применился: отмеченное — мой голос из ядра.
         .onChange(of: poll) { _, _ in picked = mine }
         .accessibilityElement(children: .contain)

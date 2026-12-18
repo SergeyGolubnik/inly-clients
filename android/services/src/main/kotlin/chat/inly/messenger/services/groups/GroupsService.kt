@@ -16,7 +16,9 @@ import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Группа с участниками.
@@ -170,6 +172,9 @@ public data class GroupReport(
 public interface GroupsService {
     /** Мои группы (с диска сразу, потом с сервера). */
     public val groups: StateFlow<List<GroupEntry>>
+
+    /** Обновление группы, даже если изменились только заявки. `null` — весь каталог. */
+    public val refreshed: Flow<String?> get() = emptyFlow()
 
     /** Перечитать все группы с сервера. */
     public suspend fun refresh(): GroupResult<Unit>

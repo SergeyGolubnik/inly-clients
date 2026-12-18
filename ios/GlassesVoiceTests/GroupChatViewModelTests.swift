@@ -203,6 +203,106 @@ final class GroupChatViewModelTests: XCTestCase {
         XCTAssertTrue(callsBackend.calls.isEmpty)
     }
 
+    /// Исключение, заявка и одобрение без переоткрытия чата и без нового кадра звонка.
+    func testReadmissionRefreshesOnlyOpenChatAndDoesNotJoin() async throws {
+        let (model, messages) = chat()
+        let backend = GroupCallTests.FakeBackend()
+        let calls = ringer(backend)
+        messages.groups = groups
+        AppContainer.wireGroupCalls(calls.manager, messages: messages)
+        model.groupCalls = calls
+        await model.onAppear()
+        let old = GroupCallInfo(id: callID, groupID: group, participants: [bobMember])
+        calls.manager.onCall(old)
+        groupsBackend.entry = nil
+        try await groups.refresh()
+        XCTAssertNil(calls.manager.active[group])
+        calls.manager.onCall(old)
+        model.joinGroupCall()
+        XCTAssertNil(model.groupCallBanner)
+        XCTAssertFalse(model.canGroupCall)
+        let read = expectation(description: "active room after approval")
+        backend.current = GroupCallInfo(id: callID, groupID: group, participants: [bobMember, veraMember])
+        backend.beforeReply = { read.fulfill() }
+        groupsBackend.entry = entry(role: .member)
+        try await groups.refresh(group)
+        XCTAssertTrue(model.canGroupCall)
+        XCTAssertNil(model.groupCallBanner, "the old roster cannot stand in for the new reply")
+        await fulfillment(of: [read], timeout: 2)
+        XCTAssertEqual(model.groupCallBanner, GroupCallBanner(callID: callID, count: 2, video: false))
+        XCTAssertTrue(backend.calls.isEmpty, "approval does not join the room")
+        calls.manager.onEnded(groupID: group, callID: callID)
+        XCTAssertNil(model.groupCallBanner)
+        model.onDisappear()
+        groupsBackend.entry = nil
+        try await groups.refresh()
+        groupsBackend.entry = entry(role: .member)
+        try await groups.refresh(group)
+        await Task.yield()
+        XCTAssertNil(calls.manager.active[group])
+    }
+
+    /// Успешный список, обрыв при получении состава и затем подтверждённое исключение.
+    func testPartialDirectoryFailureKeepsKnownCallUntilDenial() async throws {
+        let (model, messages) = chat()
+        let calls = ringer(GroupCallTests.FakeBackend())
+        messages.groups = groups
+        AppContainer.wireGroupCalls(calls.manager, messages: messages)
+        model.groupCalls = calls
+        groupsBackend.entry = entry(role: .member)
+        try await groups.refresh()
+        calls.manager.onCall(GroupCallInfo(id: callID, groupID: group, participants: [bobMember]))
+        groupsBackend.detailFailure = .network
+        try await groups.refresh()
+        XCTAssertEqual(model.groupCallBanner?.callID, callID)
+        groupsBackend.detailFailure = .notFound
+        try await groups.refresh()
+        XCTAssertFalse(model.canGroupCall)
+        XCTAssertNil(calls.manager.active[group])
+    }
+
+    /// Отменённая загрузка группы не помечает её открытой поверх нового диалога.
+    func testCancelledAppearanceDoesNotReplaceNextChat() async {
+        let (model, messages) = chat()
+        groupsBackend.entry = entry(role: .member)
+        groupsBackend.beforeReply = {
+            messages.openChatID = "next"
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        let appearance = Task { await model.onAppear() }
+        await appearance.value
+        XCTAssertEqual(messages.openChatID, "next")
+    }
+
+    /// Исключение опережает старые ответы комнаты, группы и списка групп.
+    func testRemovalInvalidatesDelayedRoomAndGroupSnapshots() async throws {
+        let (model, messages) = chat()
+        let backend = GroupCallTests.FakeBackend()
+        let calls = ringer(backend)
+        messages.groups = groups
+        AppContainer.wireGroupCalls(calls.manager, messages: messages)
+        model.groupCalls = calls
+        await model.onAppear()
+        backend.current = GroupCallInfo(id: callID, groupID: group, participants: [bobMember])
+        backend.waitForReply = { [unowned self] in
+            groupsBackend.entry = nil
+            try? await groups.refresh(group)
+        }
+        await calls.manager.refreshActive(groupID: group)
+        XCTAssertNil(calls.manager.active[group])
+        XCTAssertFalse(model.canGroupCall)
+        for fullList in [false, true] {
+            groupsBackend.entry = entry(role: .member)
+            groupsBackend.beforeReply = { [unowned self] in
+                groupsBackend.entry = nil
+                try? await groups.refresh(group)
+            }
+            if fullList { try await groups.refresh() } else { try await groups.refresh(group) }
+            XCTAssertFalse(model.canGroupCall)
+            XCTAssertNil(model.groupCallBanner)
+        }
+    }
+
     /// После удаления группы кэш комнаты уже не должен скрывать состоявшийся разговор из истории.
     func testDeletedGroupRestoresCallHistoryWithoutEndFrame() async throws {
         let (model, _) = chat()
@@ -470,6 +570,10 @@ final class GroupChatViewModelTests: XCTestCase {
 private final class ChatGroups: GroupsBackend {
     /// Группа для `GET /v1/groups/{id}`; nil — меня в ней нет.
     var entry: GroupEntry?
+    /// Однократное изменение состава после чтения, до получения ответа.
+    var beforeReply: (() async -> Void)?
+    /// Список доступен, но чтение состава не удалось.
+    var detailFailure: GroupFailure?
     /// Жалобы: путь и тело запроса.
     private(set) var reports: [(path: String, body: [String: Any]?)] = []
 
@@ -478,7 +582,11 @@ private final class ChatGroups: GroupsBackend {
 
     /// Группа с участниками или `group_not_found`.
     func get(_ id: String) async throws -> GroupEntry {
+        if let detailFailure { throw detailFailure }
         guard let entry, entry.group.id == id else { throw GroupFailure.notFound }
+        let action = beforeReply
+        beforeReply = nil
+        await action?()
         return entry
     }
 
