@@ -271,9 +271,19 @@ final class ChannelViewModel {
         _ = await perform { try await channels.react(groupID, postID: post.id, emoji: selection) }
     }
 
-    /// Показать ветку, пока комментарии разрешены.
+    /// Ветка доступна, пока комментарии разрешены; под удалённым постом — только если остались ответы (ERR-0363).
+    func canOpenComments(_ post: ChannelPost) -> Bool {
+        comments && (!post.deleted || post.commentCount > 0)
+    }
+
+    /// Пост ветки удалён: ответы можно читать, написать новый нельзя (ERR-0363).
+    func isReadOnlyThread(_ parentID: String) -> Bool {
+        posts.contains { $0.id == parentID && $0.deleted }
+    }
+
+    /// Показать доступную ветку.
     func openComments(_ post: ChannelPost) {
-        guard comments, !post.deleted else { return }
+        guard canOpenComments(post) else { return }
         commentError = nil
         openThread = Thread(id: post.id)
     }
@@ -287,7 +297,7 @@ final class ChannelViewModel {
     /// Отправить комментарий от любого участника по идентификатору поста.
     func sendComment(_ draft: String, parentID: String) async -> Bool {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return false }
+        guard !text.isEmpty, !isReadOnlyThread(parentID) else { return false }
         guard comments else {
             commentError = L10n.Channels.errorCommentsOff
             return false

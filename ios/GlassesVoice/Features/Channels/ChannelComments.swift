@@ -42,7 +42,7 @@ struct ChannelComments: View {
                         InlyStatusText(text: status, kind: .warning)
                             .padding(.horizontal, InlySpacing.screenPadding)
                     }
-                    if viewModel.comments {
+                    if viewModel.comments, !viewModel.isReadOnlyThread(parentID) {
                         ChannelScreen.Composer(draft: $draft, prompt: L10n.Channels.commentPrompt, actionTitle: L10n.Chat.composerSend,
                                         disabled: viewModel.waitingKey || viewModel.isActing) {
                             let text = draft
@@ -63,6 +63,7 @@ struct ChannelComments: View {
     /// Отказ отправки или причина недоступности поля.
     private var statusText: String? {
         if !viewModel.comments { return L10n.Channels.errorCommentsOff }
+        if viewModel.isReadOnlyThread(parentID) { return L10n.Channels.postDeleted }
         if let error = viewModel.commentError { return error }
         return viewModel.waitingKey ? L10n.Channels.waitingKey : nil
     }

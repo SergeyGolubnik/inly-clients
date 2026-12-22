@@ -159,16 +159,14 @@ struct ChannelScreen: View {
     private func postCard(_ post: ChannelPost) -> some View {
         VStack(alignment: .leading, spacing: InlySpacing.s) {
             PostContent(post: post, fallbackAuthor: viewModel.authorName(for: post), viewModel: viewModel)
-            if !post.deleted {
-                if !post.reactions.isEmpty { reactionBar(post) }
-                if viewModel.comments {
-                    Button {
-                        viewModel.openComments(post)
-                    } label: {
-                        Label(L10n.Channels.commentCount(post.commentCount), sova: InlySymbol.message)
-                    }
-                    .buttonStyle(.inlySecondary)
+            if !post.deleted, !post.reactions.isEmpty { reactionBar(post) }
+            if viewModel.canOpenComments(post) {
+                Button {
+                    viewModel.openComments(post)
+                } label: {
+                    Label(L10n.Channels.commentCount(post.commentCount), sova: InlySymbol.message)
                 }
+                .buttonStyle(.inlySecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

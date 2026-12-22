@@ -84,6 +84,31 @@ final class ChannelViewModelTests: XCTestCase {
         XCTAssertTrue(model.posts.isEmpty)
     }
 
+    /// Под удалённым постом чужие ответы читаются, новый не отправляется; пустая ветка закрыта (ERR-0363).
+    func testDeletedPostThreadIsReadOnly() async throws {
+        let (model, backend) = try await makeModel(role: .subscriber, comments: true)
+        for (num, count) in [(1, 1), (2, 0)] {
+            var post = ChannelPostDTO(id: "post-\(num)", clientID: "c\(num)", num: num, seq: num, authorMemberID: "gone",
+                                      parentID: nil, ep: 1, body: nil, attachmentIDs: [], createdAt: 1)
+            post.deletedAt = 2
+            post.commentCount = count
+            backend.created.append(post)
+        }
+        backend.created.append(ChannelPostDTO(id: "reply", clientID: "r", num: 3, seq: 3, authorMemberID: "other",
+                                              parentID: "post-1", ep: 1, body: "", attachmentIDs: [], createdAt: 3))
+        await model.load()
+        let kept = try XCTUnwrap(model.posts.first { $0.id == "post-1" })
+        let empty = try XCTUnwrap(model.posts.first { $0.id == "post-2" })
+        model.openComments(empty)
+        XCTAssertNil(model.openThread)
+        model.openComments(kept)
+        XCTAssertEqual(model.openThread?.id, "post-1")
+        XCTAssertEqual(model.replies(to: "post-1").map(\.id), ["reply"])
+        let sent = await model.sendComment("Hi", parentID: "post-1")
+        XCTAssertFalse(sent)
+        XCTAssertEqual(backend.created.count, 3)
+    }
+
     func testLoadSyncsAndMarksOnlyLatestPostRead() async throws {
         let (model, backend) = try await makeModel(role: .owner, comments: true)
         let post = try await backend.create(FakeGroupsServer.groupID, clientID: "post", ep: 1, body: "",
