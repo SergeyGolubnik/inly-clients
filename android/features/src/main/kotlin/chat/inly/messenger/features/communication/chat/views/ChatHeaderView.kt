@@ -12,8 +12,11 @@
 package chat.inly.messenger.features.communication.chat.views
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,13 +44,17 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentList
 
 /** Шапка чата по состоянию [state]; действия уходят в [actions]. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (state.isSearching) {
             SearchRow(state.searchText.orEmpty(), actions)
         } else {
+            // При вводе оставляем место для сообщений: компактная шапка без ряда быстрых действий.
+            val expanded = state.simpleMode && !WindowInsets.isImeVisible
             InlyChatTopBar(
+                wrapTitle = expanded,
                 title = state.header.name.resolve() + if (state.header.disappearing) TIMER_MARK else "",
                 initials = state.header.initials,
                 backLabel = stringResource(R.string.common_action_close),
@@ -78,6 +85,7 @@ internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modi
                     MoreMenu(state = state, actions = actions)
                 },
             )
+            if (expanded) SimpleChatBar(state = state, actions = actions, phrases = arrivalPhrases())
         }
         // Звонок в группе идёт: плашка «Идёт звонок · N» с «Войти» (C-0071).
         state.groupCallBanner?.let { banner -> ChatGroupCallBanner(banner = banner, onJoin = actions.onJoinGroupCall) }
@@ -112,7 +120,7 @@ private fun SearchRow(text: String, actions: ChatHeaderActions) {
 @Composable
 private fun MoreMenu(state: ChatUiState, actions: ChatHeaderActions) {
     // Меню открыто.
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(actions) { mutableStateOf(false) }
     InlyIconButton(
         icon = InlyIcon.MORE,
         contentDescription = stringResource(R.string.chat_menu_more),
@@ -133,6 +141,19 @@ private fun MoreMenu(state: ChatUiState, actions: ChatHeaderActions) {
 @Composable
 private fun chatItems(state: ChatUiState, actions: ChatHeaderActions, close: () -> Unit): ImmutableList<InlyMenuItem> =
     buildList {
+        state.arrivalTarget?.let { target ->
+            for (phrase in arrivalPhrases()) {
+                add(
+                    InlyMenuItem(
+                        title = stringResource(R.string.chat_arrival_send, phrase),
+                        onClick = { actions.onArrival(target, phrase) },
+                    ),
+                )
+            }
+        }
+        if (state.canShop) {
+            add(InlyMenuItem(title = stringResource(R.string.chat_shopping_title), onClick = actions.onShopping))
+        }
         if (state.canChangeTimer) {
             add(
                 InlyMenuItem(
@@ -154,6 +175,14 @@ private fun chatItems(state: ChatUiState, actions: ChatHeaderActions, close: () 
             ),
         )
     }.toPersistentList()
+
+/** В языках без различия рода достаточно одного варианта фразы о прибытии. */
+@Composable
+private fun arrivalPhrases(): List<String> = listOf(
+    stringResource(R.string.chat_arrival_home),
+    stringResource(R.string.chat_arrival_arrived),
+    stringResource(R.string.chat_arrival_arrivedFemale),
+).distinct()
 
 /** Подпись пункта меню: «Исчезающие сообщения · 7 дней» — текущий срок чата (C-0068). */
 @Composable

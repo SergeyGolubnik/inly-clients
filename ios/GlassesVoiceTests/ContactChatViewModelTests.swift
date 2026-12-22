@@ -125,6 +125,38 @@ final class ContactChatViewModelTests: XCTestCase {
         XCTAssertNil(messages.openChatID)
     }
 
+    /// Быстрое сообщение не забирает цитату и черновик, не уходит дважды или после смены адресата.
+    func testArrivalPreservesDraftAndValidatesOpenChat() async throws {
+        let outbox = FakeMessagesBackend()
+        let (model, messages) = chatModel(backend: outbox)
+        defer { messages.cleaner.stop() }
+        await model.onAppear()
+        let phrase = try XCTUnwrap(model.arrivalPhrases.first)
+        XCTAssertEqual(phrase, L10n.Chat.arrivalHome)
+        XCTAssertEqual(model.arrivalPhrases.count, Set(model.arrivalPhrases).count)
+        messages.openChatID = "elsewhere"
+        await model.sendArrival(phrase)
+        XCTAssertTrue(outbox.sent.isEmpty)
+        messages.openChatID = model.contactID
+        let incoming = ChatMessage(id: "m1", contactID: model.contactID, outgoing: false, text: "OK?", createdAt: Date())
+        messages.store.insert(incoming)
+        model.reply(ChatMessageRow(message: incoming, peerName: "Anna", replied: nil))
+        model.composerText = "draft"
+        await model.sendArrival(phrase)
+        await model.sendArrival(phrase)
+        XCTAssertEqual(outbox.sent.count, 1)
+        XCTAssertEqual(outbox.sent.first?.contactID, model.contactID)
+        XCTAssertNil(outbox.sent.first?.replyTo)
+        XCTAssertEqual(model.replyingToID, incoming.id)
+        XCTAssertEqual(model.composerText, "draft")
+        XCTAssertEqual(messages.store.draft(for: model.contactID), "draft")
+        try await service.setBlocked(true, contactID: model.contactID)
+        XCTAssertTrue(model.arrivalPhrases.isEmpty)
+        try await service.setBlocked(false, contactID: model.contactID)
+        model.onDisappear()
+        XCTAssertTrue(model.arrivalPhrases.isEmpty)
+    }
+
     /// Копировать — видимый текст сообщения; перевода по касанию в Inly нет (ADR-025).
     func testCopyTakesTheVisibleText() async throws {
         let messagesBackend = FakeMessagesBackend()

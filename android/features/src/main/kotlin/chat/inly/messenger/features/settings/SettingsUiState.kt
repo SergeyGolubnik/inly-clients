@@ -25,6 +25,8 @@ import chat.inly.messenger.services.settings.AppAppearance
  * @property showsNotificationSettings строка «Открыть настройки телефона»: уведомления выключены там.
  * @property deleteState ход «Удалить мои данные».
  * @property confirmsDelete открыт вопрос «Удалить данные?».
+ * @property simpleMode показывать крупные карточки на вкладке чатов.
+ * @property chatsLoaded настройки чатов прочитаны с диска.
  * @property appearance тема оформления (раздел «Оформление»).
  */
 @Immutable
@@ -36,4 +38,6 @@ public data class SettingsUiState(
     val deleteState: SettingsDeleteState = SettingsDeleteState.Idle,
     val confirmsDelete: Boolean = false,
     val appearance: AppAppearance = AppAppearance.SYSTEM,
+    val simpleMode: Boolean = false,
+    val chatsLoaded: Boolean = false,
 )

@@ -31,6 +31,7 @@ import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessagesTuning
+import chat.inly.messenger.models.messages.ShoppingList
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.PeerPresence
 import kotlinx.collections.immutable.ImmutableList
@@ -65,6 +66,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         val canCall = groupId == null && contact != null && !contact.blocked && !contact.deleted
         val messagesEnabled = env.messagesEnabled()
         val canWrite = messagesEnabled && if (groupId == null) canCall else group != null
+        val canShop = allowsShopping(group, canWrite)
         // Таймер исчезающих (C-0068) чата и право его менять.
         val timer = timerOf(group, disappearTimer)
         val canChangeTimer = canChangeTimer(group)
@@ -106,7 +108,26 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             scheduleSheet = inputs.local.schedule.sheet,
             scheduledList = inputs.local.schedule.list,
             rescheduleId = inputs.local.schedule.rescheduleId,
+            simpleMode = inputs.chatPrefs.simpleMode,
+            arrivalTarget = arrivalTarget(canWrite, group),
+            canShop = canShop,
+            shopping = shopping(messages, canShop, inputs.local.shoppingOpen),
         )
+    }
+
+    /** Сводим операции только пока список открыт. */
+    private fun shopping(messages: List<ChatMessage>, allowed: Boolean, open: Boolean): ShoppingList? =
+        if (allowed && open) ShoppingList.from(messages) else null
+
+    /** Меню передаёт ключ именно того чата, для которого было показано. */
+    private fun arrivalTarget(canWrite: Boolean, group: GroupEntry?): String? =
+        contactId.takeIf { canWrite && (groupId == null || group?.allowsArrival(contactId) == true) }
+
+    /** Покупки доступны только участникам обычной группы, открытой сейчас. */
+    private fun allowsShopping(entry: GroupEntry?, canWrite: Boolean): Boolean {
+        // У покинутой группы и в личном чате нет записи в каталоге.
+        val group = entry?.group ?: return false
+        return canWrite && !group.isChannel && group.chatKey == contactId
     }
 
     /**

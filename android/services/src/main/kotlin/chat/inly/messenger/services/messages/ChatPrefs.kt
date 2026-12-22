@@ -20,6 +20,8 @@ import chat.inly.messenger.models.messages.AutoDownloadPolicy
  * @property pinnedMessages закреплённые сообщения (C-0056): id контакта → id сообщений по порядку закрепа.
  * @property pinnedChats закреплённые чаты списка по порядку закрепа.
  * @property archivedChats чаты в архиве списка «Чаты» (только на этом телефоне).
+ * @property simpleMode показывать крупные карточки избранных вместо списка при открытии вкладки.
+ * @property favorites локальные ключи чатов в порядке выбора, независимо от закрепов.
  * @property autoDownload правила автозагрузки вложений.
  * @property linkPreviews строить превью ссылок при отправке (C-0053; локально, по умолчанию включено).
  * @property videoNoteMode кнопка записи пишет видеокружок, а не голосовое (C-0054; последний выбор, локально).
@@ -33,6 +35,8 @@ public data class ChatPrefs(
     val autoDownload: AutoDownloadPolicy = AutoDownloadPolicy(),
     val linkPreviews: Boolean = true,
     val videoNoteMode: Boolean = false,
+    val simpleMode: Boolean = false,
+    val favorites: List<String> = emptyList(),
 )
 
 /** Закрепы после закрепа/открепа [messageId] в чате [contactId]: новый — в конец, пустой список убирается. */

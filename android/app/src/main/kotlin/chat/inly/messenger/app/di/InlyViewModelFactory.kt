@@ -132,6 +132,8 @@ internal object InlyViewModelFactory {
     private fun InitializerViewModelFactoryBuilder.communicationViewModels(container: AppContainer) {
         initializer {
             ChatsViewModel(
+                callLauncher = container.services.callLauncher,
+                personalCall = container.services.calls.state,
                 communication = container.services.communication,
                 preferences = container.services.communicationPrefs,
                 avatars = container.services.avatars,
@@ -239,7 +241,7 @@ internal object InlyViewModelFactory {
     /**
      * Фабрика, отдающая кадру «Общения» каталог каналов для выбора экрана (C-0073).
      *
-     * @property delegate базовая фабрика ViewModel приложения.
+     * @param delegate базовая фабрика ViewModel приложения.
      * @property channelGroups каталог групп: по нему видно, что чат — канал.
      * @property channelsAvailable сервис каналов есть в сборке.
      */
@@ -288,6 +290,7 @@ internal object InlyViewModelFactory {
         appearance = container.services.appearance,
         push = container.services.push,
         eraser = container.services.dataEraser,
+        chats = container.services.chat.preferences,
     )
 
     /** ViewModel набора звонка (блок F): контакт — из аргументов маршрута, без аргумента — звонок по ссылке. */

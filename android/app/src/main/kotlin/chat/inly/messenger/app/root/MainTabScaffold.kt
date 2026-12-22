@@ -29,6 +29,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import chat.inly.messenger.app.entry.GroupLinkInbox
 import chat.inly.messenger.app.navigation.AppNavHost
 import chat.inly.messenger.app.navigation.AppRoute
@@ -175,8 +176,7 @@ private fun NavigationRequests(
     }
     LaunchedEffect(requestedChat) {
         val contactId = requestedChat ?: return@LaunchedEffect // чат, который просят открыть
-        openTab(AppTab.CHATS)
-        navController.navigate(AppRoute.Chat(contactId)) { launchSingleTop = true }
+        navController.openRequestedChat(contactId)
         onChatHandled()
     }
     LaunchedEffect(requestedCall) {
@@ -188,6 +188,19 @@ private fun NavigationRequests(
     LaunchedEffect(requestsShare) {
         if (requestsShare) navController.navigate(AppRoute.Share) { launchSingleTop = true }
     }
+}
+
+/** Уведомление адресовано конкретному чату. Восстановление вкладки с singleTop оставляет модель прежнего чата. */
+private fun NavHostController.openRequestedChat(contactId: String) {
+    // Повторное касание в том же чате сохраняет позицию прокрутки и ввод.
+    val current = currentBackStackEntry
+    if (current?.destination?.hasRoute<AppRoute.Chat>() == true &&
+        current.toRoute<AppRoute.Chat>().contactId == contactId
+    ) {
+        return
+    }
+    // Другая группа или контакт получают новую запись со своим ViewModelStore. Назад ведёт к списку.
+    navigate(AppRoute.Chat(contactId)) { popUpTo<AppRoute.Chats>() }
 }
 
 /**

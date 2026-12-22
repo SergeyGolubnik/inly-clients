@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -50,7 +50,7 @@ internal class StoredChatPreferences(
     private val store: DataStore<Preferences>,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
-) : ChatPreferences {
+) : ChatPreferences, SimpleModePreferences by StoredSimpleModePreferences(store, scope, io) {
     /** Текущие данные. */
     private val _prefs = MutableStateFlow(ChatPrefs())
 
@@ -58,33 +58,41 @@ internal class StoredChatPreferences(
     override val prefs: StateFlow<ChatPrefs> = _prefs.asStateFlow()
 
     init {
-        // Чтение с диска — один раз при старте; до него поток отдаёт пустые данные с isLoaded = false.
+        // Обновления других настроек не должны затирать черновики в памяти.
         scope.launch(io) {
-            // Записи настроек или пустые при ошибке диска.
-            val stored = store.data.catch { error ->
+            store.data.catch { error ->
                 if (error !is IOException) throw error
                 emit(emptyPreferences())
-            }.first()
-            _prefs.update { current ->
-                current.copy(
-                    isLoaded = true,
-                    // Данные чатов, записанные до чтения, не теряются: словари дополняются сохранёнными.
-                    drafts = decode(stored[DRAFTS], STRING_MAP).orEmpty() + current.drafts,
-                    pinnedMessages = storedPins(stored) + current.pinnedMessages,
-                    pinnedChats = decode(stored[PINNED_CHATS], STRING_LIST) ?: current.pinnedChats,
-                    archivedChats = decode(stored[ARCHIVED_CHATS], STRING_LIST).orEmpty().toSet() +
-                        current.archivedChats,
-                    autoDownload = AutoDownloadPolicy(
-                        photos = AutoDownloadRule.fromWire(stored[AUTO_PHOTOS], AutoDownloadRule.ALWAYS),
-                        videos = AutoDownloadRule.fromWire(stored[AUTO_VIDEOS], AutoDownloadRule.WIFI),
-                        documents = AutoDownloadRule.fromWire(stored[AUTO_DOCUMENTS], AutoDownloadRule.WIFI),
-                    ),
-                    linkPreviews = stored[LINK_PREVIEWS] ?: current.linkPreviews,
-                    videoNoteMode = stored[VIDEO_NOTE_MODE] ?: current.videoNoteMode,
-                )
+            }.distinctUntilChangedBy { StoredSimpleModePreferences.snapshot(it) }.collect { stored ->
+                _prefs.update { current ->
+                    // Остальные настройки читаются с диска один раз, как и до C-0114.
+                    val loaded = if (current.isLoaded) current else current.loadInitial(stored)
+                    loaded.copy(
+                        simpleMode = stored[StoredSimpleModePreferences.ENABLED] ?: false,
+                        favorites = StoredSimpleModePreferences.favorites(stored),
+                    )
+                }
             }
         }
     }
+
+    /** Первая загрузка локальных данных. */
+    private fun ChatPrefs.loadInitial(stored: Preferences): ChatPrefs = copy(
+        isLoaded = true,
+        // Данные чатов, записанные до чтения, не теряются: словари дополняются сохранёнными.
+        drafts = decode(stored[DRAFTS], STRING_MAP).orEmpty() + drafts,
+        pinnedMessages = storedPins(stored) + pinnedMessages,
+        pinnedChats = decode(stored[PINNED_CHATS], STRING_LIST) ?: pinnedChats,
+        archivedChats = decode(stored[ARCHIVED_CHATS], STRING_LIST).orEmpty().toSet() +
+            archivedChats,
+        autoDownload = AutoDownloadPolicy(
+            photos = AutoDownloadRule.fromWire(stored[AUTO_PHOTOS], AutoDownloadRule.ALWAYS),
+            videos = AutoDownloadRule.fromWire(stored[AUTO_VIDEOS], AutoDownloadRule.WIFI),
+            documents = AutoDownloadRule.fromWire(stored[AUTO_DOCUMENTS], AutoDownloadRule.WIFI),
+        ),
+        linkPreviews = stored[LINK_PREVIEWS] ?: linkPreviews,
+        videoNoteMode = stored[VIDEO_NOTE_MODE] ?: videoNoteMode,
+    )
 
     /** Черновик: пустой убирает запись. */
     override fun setDraft(contactId: String, text: String) {
@@ -187,6 +195,7 @@ internal class StoredChatPreferences(
 
     /** Убирает данные чата. */
     override fun forget(contactId: String) {
+        setFavorite(contactId, favorite = false)
         // Данные после очистки.
         val current = _prefs.updateAndGet { prefs ->
             prefs.copy(

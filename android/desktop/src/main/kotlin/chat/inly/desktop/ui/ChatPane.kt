@@ -152,6 +152,12 @@ fun ChatPane(
     onSendScheduledNow: (String) -> Unit = {},
     onDeleteScheduled: (String) -> Unit = {},
     onPollVote: (String, List<Int>) -> Unit = { _, _ -> },
+    shoppingKey: String? = null,
+    arrivalKey: String? = null,
+    onArrival: (String, String) -> Unit = { _, _ -> },
+    onArrivalRetry: (ChatMessage) -> Unit = {},
+    onShopping: (String, chat.inly.messenger.models.messages.ShoppingChange) -> Unit = { _, _ -> },
+    onShoppingRetry: (String, List<String>) -> Unit = { _, _ -> },
     onPollClose: (String) -> Unit = {},
     focusMessageId: String? = null,
     onFocusHandled: () -> Unit = {},
@@ -165,6 +171,8 @@ fun ChatPane(
     groupCall: chat.inly.messenger.services.groupcall.GroupCallInfo? = null,
     stickers: StickerStore? = null,
     onSendSticker: (ChatSticker) -> Unit = {},
+    chatId: String? = title,
+    simpleMode: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -198,13 +206,14 @@ fun ChatPane(
     val feed = remember(messages) { messages.filterNot { it.isUnsent } }
     val scheduled = remember(messages) { scheduledOf(messages) }
     // Черновик (C-0046): свой у каждого чата, сохраняется в настройках и возвращается при открытии чата.
-    var draft by remember(title) { mutableStateOf(initialDraft) }
+    var draft by remember(chatId) { mutableStateOf(initialDraft) }
     // Выбранные в «@»-списке участники (C-0052): по ним при отправке ищутся «@Имя» в тексте.
-    var picked by remember(title) { mutableStateOf(listOf<MentionCandidate>()) }
+    var picked by remember(chatId) { mutableStateOf(listOf<MentionCandidate>()) }
     // Диалог имени: открыт кнопкой «Переименовать» в шапке; введённое имя уходит в onRename.
-    var renameOpen by remember(title) { mutableStateOf(false) }
+    var renameOpen by remember(chatId) { mutableStateOf(false) }
+    var shoppingOpen by remember(shoppingKey) { mutableStateOf(false) }
     // Подтверждение выхода из группы (C-0051): открыто кнопкой «Выйти из группы» в шапке.
-    var leaveOpen by remember(title) { mutableStateOf(false) }
+    var leaveOpen by remember(chatId) { mutableStateOf(false) }
     // Положение ленты: плашка закрепа прокручивает к сообщению.
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -214,7 +223,7 @@ fun ChatPane(
         // Шапка чата: аватарка и имя слева, иконки «Позвонить», «Видео», «Переименовать» справа (C-0063).
         // В группе (C-0051) под названием — «N участников», а справа вместо звонков — «Выйти из группы».
         Row(
-            modifier = Modifier.fillMaxWidth().height(InlySize.markHeader + InlySpacing.s)
+            modifier = Modifier.fillMaxWidth().heightIn(min = InlySize.markHeader + InlySpacing.s)
                 .padding(start = InlySpacing.l, end = InlySpacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
@@ -241,11 +250,19 @@ fun ChatPane(
                     )
                 }
             }
+            if (!simpleMode && canWrite && arrivalKey != null && !shoppingOpen) ArrivalMenu(arrivalKey, onArrival)
             if (!isGroup) {
                 DesktopIconButton(DesktopIcon.CALL, DesktopStrings.call, onCall, colors.accent)
                 DesktopIconButton(DesktopIcon.VIDEO, DesktopStrings.videoCall, onVideoCall, colors.accent)
                 DesktopIconButton(DesktopIcon.RENAME, DesktopStrings.rename, { renameOpen = true }, colors.accent)
+            } else if (canWrite && simpleMode) {
+                androidx.compose.runtime.key(chatId) { SimpleGroupMenu { leaveOpen = true } }
             } else if (canWrite) {
+                if (shoppingKey != null) {
+                    TextButton(onClick = { shoppingOpen = true }) {
+                        Text(DesktopStrings.shopping, color = colors.accent, maxLines = 1)
+                    }
+                }
                 // Выход из группы: подтверждение появляется полосой над полем ввода, как отказ сети.
                 TextButton(
                     onClick = { leaveOpen = true },
@@ -261,6 +278,19 @@ fun ChatPane(
             }
         }
         HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
+        if (shoppingOpen && shoppingKey != null && isGroup && canWrite) {
+            ShoppingPane(
+                list = remember(messages) { chat.inly.messenger.models.messages.ShoppingList.from(messages) },
+                onChange = { onShopping(shoppingKey, it) },
+                onRetry = { onShoppingRetry(shoppingKey, it) },
+                onDismiss = { shoppingOpen = false },
+                disappearing = disappearing,
+            )
+            return@Column
+        }
+        if (simpleMode && canWrite) {
+            SimpleChatActions(arrivalKey, onArrival, shoppingKey.takeIf { isGroup }) { shoppingOpen = true }
+        }
         PinnedBar(
             pinned = pinned,
             onShow = { id ->
@@ -284,6 +314,7 @@ fun ChatPane(
             isGroup = isGroup,
             senderTitle = senderTitle,
             peerName = title.takeUnless { isGroup },
+            onArrivalRetry = onArrivalRetry.takeIf { arrivalKey != null && canWrite },
             myMemberId = myMemberId,
             onOpenLink = onOpenLink,
             onPollVote = onPollVote,
@@ -381,6 +412,7 @@ private fun ChatFeed(
     isGroup: Boolean = false,
     senderTitle: (ChatMessage) -> String? = { null },
     peerName: String? = null,
+    onArrivalRetry: ((ChatMessage) -> Unit)? = null,
     myMemberId: String? = null,
     onOpenLink: (String) -> Unit = {},
     onPollVote: (String, List<Int>) -> Unit = { _, _ -> },
@@ -454,6 +486,7 @@ private fun ChatFeed(
                         isPinned = isPinned,
                         senderName = senderName,
                         reactions = reactions,
+                        onArrivalRetry = onArrivalRetry,
                         myMemberId = myMemberId,
                         onOpenLink = onOpenLink,
                         onPollVote = { choices -> onPollVote(message.id, choices) },
@@ -479,6 +512,7 @@ private fun MessageBubble(
     isPinned: Boolean = false,
     senderName: String? = null,
     reactions: String? = null,
+    onArrivalRetry: ((ChatMessage) -> Unit)? = null,
     myMemberId: String? = null,
     onOpenLink: (String) -> Unit = {},
     onPollVote: (List<Int>) -> Unit = {},
@@ -581,6 +615,7 @@ private fun MessageBubble(
                 }
                 MessageMeta(message = message, isPinned = isPinned, modifier = Modifier.align(Alignment.End))
             }
+            if (message.arrival) ArrivalStatus(message, onArrivalRetry)
             // Сводка реакций участников под пузырём: «👍 2 ❤️ 1» (C-0051).
             if (reactions != null) {
                 Text(
@@ -619,6 +654,7 @@ private fun MessageMeta(message: ChatMessage, isPinned: Boolean, modifier: Modif
         Text(TimeLabels.clock(message.createdAt), style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = tint, maxLines = 1)
         if (message.outgoing) {
             val icon = when {
+                message.waitingForNetwork -> DesktopIcon.SENDING
                 message.delivery == MessageDelivery.FAILED -> DesktopIcon.FAILED
                 message.delivery == MessageDelivery.SENDING -> DesktopIcon.SENDING
                 message.deliveredAt != null || message.readAt != null -> DesktopIcon.DELIVERED

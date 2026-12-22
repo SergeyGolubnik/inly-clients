@@ -69,6 +69,13 @@ final class MessagesStore {
             return
         }
         archive = loaded
+        // Если приложение закрылось между записью и ответом, повтор с тем же client_id безопасен.
+        for (chat, rows) in loaded.chats {
+            for (index, row) in rows.enumerated() where (row.shop != nil || row.arrival == true) && row.outgoing && row.delivery == .sending {
+                archive.chats[chat]?[index].delivery = .failed
+                archive.chats[chat]?[index].failureCode = "network"
+            }
+        }
     }
 
     /// Файл истории по умолчанию: Application Support/Messages/history.json.
@@ -165,7 +172,7 @@ final class MessagesStore {
                 archive.chats[contactID]![match].apply(item)
                 if let oldFile, archive.chats[contactID]![match].attachment?.localFile == nil { files?.remove(oldFile) }
                 // Правка своего с другого моего устройства пришла с телом — квитанция.
-                if item.outgoing, item.text != nil { copies.append(archive.chats[contactID]![match]) }
+                if item.outgoing, item.text != nil || item.shop != nil { copies.append(archive.chats[contactID]![match]) }
             } else if item.skipped || (item.expiresAt.flatMap { at in now.map { at <= $0 } } ?? false) {
                 // Неизвестное сервисное или исчезающее, истёкшее до прихода (C-0068): мимо истории, квитанция — да.
                 dropped.append(item.id)
@@ -181,6 +188,7 @@ final class MessagesStore {
         for contactID in Set(items.compactMap(\.contactID)) {
             archive.chats[contactID]?.sort { $0.createdAt < $1.createdAt }
             applyPolls(contactID, votes[contactID] ?? [])
+            compactShopping(contactID)
         }
         archive.cursor = max(archive.cursor, next)
         scheduleSave()
@@ -292,6 +300,7 @@ final class MessagesStore {
             }
             guard changed else { continue }
             archive.chats[contactID] = list.sorted { $0.createdAt < $1.createdAt }
+            compactShopping(contactID)
         }
         scheduleSave()
     }
@@ -326,11 +335,29 @@ final class MessagesStore {
 
     // MARK: - Внутреннее
 
-    /// Не больше `MessagesTuning.maxMessagesPerChat` сообщений в чате: старые уходят.
+    /// После подтверждения удаления сохраняем метку и очередь, но стираем прежние названия.
+    func compactShopping(_ contactID: String) {
+        guard GroupChat.isGroup(contactID), let rows = archive.chats[contactID] else { return }
+        let removed = Set(rows.compactMap { row -> String? in
+            guard row.delivery == .sent, !row.deleted, row.shop?.removed == true else { return nil }
+            return row.shop?.id
+        })
+        guard !removed.isEmpty else { return }
+        archive.chats[contactID]?.removeAll { row in
+            guard let shop = row.shop, shop.removed != true, row.delivery == .sent else { return false }
+            return removed.contains(shop.id)
+        }
+    }
+
+    /// Лимит ленты не должен вытеснить создание покупки или удалить сообщения из-за правок списка.
     private func trim(_ contactID: String) {
-        guard let count = archive.chats[contactID]?.count, count > MessagesTuning.maxMessagesPerChat else { return }
-        removeFiles(of: Array(archive.chats[contactID]?.prefix(count - MessagesTuning.maxMessagesPerChat) ?? []))
-        archive.chats[contactID]?.removeFirst(count - MessagesTuning.maxMessagesPerChat)
+        guard let rows = archive.chats[contactID], rows.count > MessagesTuning.maxMessagesPerChat else { return }
+        let feed = rows.filter { $0.shop == nil }
+        guard feed.count > MessagesTuning.maxMessagesPerChat else { return }
+        let gone = Array(feed.prefix(feed.count - MessagesTuning.maxMessagesPerChat))
+        removeFiles(of: gone)
+        let ids = Set(gone.map(\.id))
+        archive.chats[contactID]?.removeAll { ids.contains($0.id) }
     }
 
     /// Удаляет файлы вложений этих сообщений.
@@ -378,5 +405,5 @@ final class MessagesStore {
 /// Признак непрочитанного.
 extension ChatMessage {
     /// Чужое, не удалённое и ещё не прочитанное мной; сервисная строка таймера непрочитанной не бывает.
-    var isUnread: Bool { !outgoing && !deleted && readAt == nil && !isService }
+    var isUnread: Bool { !outgoing && !deleted && readAt == nil && !isService && shop == nil }
 }

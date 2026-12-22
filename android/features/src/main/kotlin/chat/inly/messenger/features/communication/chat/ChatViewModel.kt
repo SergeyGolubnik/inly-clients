@@ -100,6 +100,12 @@ public class ChatViewModel(
     /** Опросы групп (C-0070): создать, проголосовать, отозвать голос, закрыть, список проголосовавших. */
     public val polls: ChatPolls = ChatPolls(ctx, pollState)
 
+    /** Быстрые сообщения текущего чата. */
+    internal val arrival = ChatArrival(ctx)
+
+    /** Покупки этой группы. */
+    internal val shopping = ChatShopping(ctx)
+
     /** Лист стикеров открыт (C-0072). */
     private val stickerSheet = MutableStateFlow(false)
 
@@ -246,6 +252,7 @@ public class ChatViewModel(
 
     /** Экран появился: «Новые сообщения», черновик, чат открыт (входящие прочитаны), свежие контакты и лента. */
     public fun onAppear() {
+        arrival.visible = true
         // Сообщения чата на момент открытия.
         val messages = deps.messages.state.value.messages(contactId)
         local.value = local.value.copy(
@@ -271,6 +278,7 @@ public class ChatViewModel(
 
     /** Экран ушёл: запись отменена, проигрывание остановлено, чат закрыт, черновик сохранён. */
     public fun onDisappear() {
+        arrival.visible = false
         groupObservation?.cancel()
         groupObservation = null
         if (deps.recorder.state.value.isRecording) voice.onCancel()

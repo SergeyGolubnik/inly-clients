@@ -16,6 +16,7 @@ import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendEndpoint
+import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.AckRequestDto
 import chat.inly.messenger.services.backend.dto.BackendJson
@@ -58,6 +59,8 @@ internal class HttpMessagesBackend(
 
     /** Отправка; пустое вложение без текста тоже допустимо — текст уходит пустой строкой. */
     override suspend fun send(message: OutgoingMessage): BackendResult<SentMessage> {
+        // Даже без обёртки E2EE быстрый текст не должен попасть в HTTP.
+        if (message.arrival && message.envelopes.isNullOrEmpty()) return BackendResult.Failure(BackendError.Malformed)
         // Тело запроса по контракту.
         val body = BackendJson.format.encodeToString(
             SendRequestDto.serializer(),
@@ -95,7 +98,9 @@ internal class HttpMessagesBackend(
         contactId: String,
         mentions: List<ChatMention>,
         linkPreview: LinkPreview?,
+        requireSealed: Boolean,
     ): BackendResult<Unit> {
+        if (requireSealed) return BackendResult.Failure(BackendError.Malformed)
         // Тело правки.
         val body = BackendJson.format.encodeToString(EditRequestDto.serializer(), EditRequestDto(text))
         return gateway.send(PATCH, "${BackendEndpoint.MESSAGES}/$id", body, binary = false).map { }

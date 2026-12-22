@@ -13,6 +13,26 @@ import Foundation
 
 /// Идентификаторы доступности элементов интерфейса; значения — часть контракта с UI-тестами, менять нельзя.
 enum AccessibilityID {
+    /// Переключатель простого режима на вкладке настроек.
+    static let simpleMode = "simple.mode"
+    /// Показать обычный список.
+    static let simpleAll = "simple.all"
+    /// Вернуться к карточкам.
+    static let simpleFavorites = "simple.favorites"
+    /// Выбрать избранное.
+    static let simpleChoose = "simple.choose"
+    /// Завершить выбор.
+    static let simpleDone = "simple.done"
+    /// Контакт или группа в списке выбора.
+    static let simpleOption = "simple.option"
+    /// Открыть чат карточки.
+    static let simpleOpen = "simple.open"
+    /// Аудиозвонок с карточки.
+    static let simpleCall = "simple.call"
+    /// Открыть меню фраз.
+    static let simpleArrival = "simple.arrival"
+    /// Открыть покупки.
+    static let simpleShopping = "simple.shopping"
     /// Вкладка «Разговор» в панели вкладок.
     static let tabConversation = "tab.conversation"
     /// Вкладка «Общение» в панели вкладок (2.0).

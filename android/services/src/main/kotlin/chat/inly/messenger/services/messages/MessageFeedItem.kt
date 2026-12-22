@@ -53,6 +53,7 @@ import chat.inly.messenger.services.backend.dto.EnvelopeInDto
  * @property sticker стикер из содержимого (`st`, C-0072).
  * @property pollAction голос или закрытие опроса (`svc: "vote"`/`"poll_close"`): не в ленту, а в опрос.
  * @property skipped неизвестное сервисное (`svc`): в ленту не попадает, квитанция — как обычно.
+ * @property shop тихое изменение списка покупок группы (C-0112).
  */
 internal data class MessageFeedItem(
     val id: String,
@@ -87,6 +88,7 @@ internal data class MessageFeedItem(
     val poll: ChatPoll? = null,
     val pollAction: PollAction? = null,
     val sticker: ChatSticker? = null,
+    val shop: chat.inly.messenger.models.messages.ShoppingChange? = null,
 ) {
     /**
      * Когда исчезает: `created_at` сервера + срок (ADR-075); `null` — не исчезает. Отложенное (C-0069) до доставки не
@@ -95,5 +97,5 @@ internal data class MessageFeedItem(
     val expiresAt: Long? get() = disappearS?.takeIf { it > 0 && deliverAt == null }?.let { createdAt + it }
 
     /** Есть что показать: текст, вложение или строка таймера. */
-    val hasBody: Boolean get() = text != null || attachment != null || disappearSet != null
+    val hasBody: Boolean get() = text != null || attachment != null || disappearSet != null || shop != null
 }

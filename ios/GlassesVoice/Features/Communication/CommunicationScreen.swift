@@ -21,6 +21,8 @@ struct CommunicationScreen: View {
     let container: AppContainer
     /// Модель вкладки.
     @State private var viewModel: CommunicationViewModel
+    /// Текущий раздел простого режима.
+    @State private var simplePage = SimpleChats.Page.favorites
     /// Открыть настройки уведомлений Inly в iOS.
     @Environment(\.openURL) private var openURL
 
@@ -34,9 +36,22 @@ struct CommunicationScreen: View {
     var body: some View {
         NavigationStack(path: $viewModel.path) {
             InlyScreenScaffold {
-                header
-                content
+                chatList
             }
+            .id(simplePage)
+            .safeAreaInset(edge: .bottom) {
+                if viewModel.showsSimpleChats && simplePage == .choose {
+                    Button { simplePage = .favorites } label: {
+                        Text(L10n.Common.actionDone)
+                            .inlyFont(.headline)
+                            .frame(minHeight: InlySize.minTapHeight)
+                    }
+                    .buttonStyle(.inlyPrimary(.wide))
+                    .padding(.horizontal, InlySpacing.s)
+                    .accessibilityIdentifier(AccessibilityID.simpleDone)
+                }
+            }
+            .onChange(of: viewModel.service.store.simpleMode) { _, _ in simplePage = .favorites }
             .refreshable { await viewModel.refresh() }
             .task { await viewModel.refreshKnownCalls() }
             .toolbar(.hidden, for: .navigationBar)
@@ -47,7 +62,10 @@ struct CommunicationScreen: View {
                                                              files: container.messages.store.files,
                                                              contactLabel: { container.communication.store.label(for: $0) }))
                 } else {
+                    // При замене чата из уведомления глубина стека та же. Новый маршрут должен получить свою
+                    // @State-модель, иначе в шапке и в кнопке звонка остаётся предыдущая группа (ERR-0243).
                     ContactChatScreen(viewModel: ContactChatViewModel(container: container, contactID: route.contactID, messageID: route.messageID))
+                        .id(route)
                 }
             }
         }
@@ -90,6 +108,33 @@ struct CommunicationScreen: View {
         }
     }
 
+    /// Временный просмотр всех чатов не меняет выбор и настройки.
+    @ViewBuilder
+    private var chatList: some View {
+        if viewModel.showsSimpleChats && simplePage != .all {
+            reachabilityBanner
+            if viewModel.service.loadFailure != nil {
+                InlyInlineBanner(symbol: InlySymbol.errorCircle, message: L10n.Communication.loadFailed,
+                                 actionTitle: L10n.Communication.actionRetry, tone: .warning) {
+                    Task { await viewModel.refresh() }
+                }
+            }
+            SimpleChats(model: viewModel, page: $simplePage)
+        } else {
+            if viewModel.service.store.simpleMode && simplePage == .all {
+                Button { simplePage = .favorites } label: {
+                    Label(L10n.Simple.favorites, sova: InlySymbol.voiceCancel)
+                        .inlyFont(.headline)
+                        .frame(minHeight: InlySize.minTapHeight)
+                }
+                .buttonStyle(.inlySecondary(fullWidth: true))
+                .accessibilityIdentifier(AccessibilityID.simpleFavorites)
+            }
+            header
+            content
+        }
+    }
+
     /// Шапка «Чаты» и справа «+» (как в WhatsApp; владелец 15.10): одна кнопка вместо «Позвонить по ссылке» и «Добавить
     /// контакт»; в пустом состоянии и при выключенных звонках «+» нет — там свои большие кнопки или карточка.
     private var header: some View {
@@ -121,7 +166,7 @@ struct CommunicationScreen: View {
     /// Состояние вкладки.
     @ViewBuilder
     private var content: some View {
-        if !viewModel.isAvailable {
+        if viewModel.showsCallsUnavailable {
             InlyErrorCard(message: L10n.Communication.unavailable) { EmptyView() }
         } else if let failure = viewModel.loadFailureText {
             InlyErrorCard(message: failure) {

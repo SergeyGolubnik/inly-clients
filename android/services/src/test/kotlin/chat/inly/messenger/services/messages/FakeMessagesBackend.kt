@@ -108,6 +108,7 @@ internal class FakeMessagesBackend : MessagesBackend {
         contactId: String,
         mentions: List<ChatMention>,
         linkPreview: LinkPreview?,
+        requireSealed: Boolean,
     ): BackendResult<Unit> {
         edits.add(id to text)
         return action()

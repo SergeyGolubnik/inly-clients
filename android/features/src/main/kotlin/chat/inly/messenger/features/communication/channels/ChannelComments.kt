@@ -40,7 +40,8 @@ import java.time.ZoneId
 private const val COMMENT_SEPARATOR = " · "
 
 /**
- * Ветка комментариев [branch]: список, поле ввода при [commentsEnabled]; [onSend] отправляет черновик.
+ * Ветка комментариев [branch]: список и поле ввода при [commentsEnabled], если пост не удалён;
+ * [onSend] отправляет черновик.
  */
 @Composable
 internal fun ChannelCommentsSheet(
@@ -75,7 +76,9 @@ internal fun ChannelCommentsSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (commentsEnabled) {
+        if (branch.readOnly) {
+            InlyHintText(text = stringResource(R.string.channels_post_deleted))
+        } else if (commentsEnabled) {
             InlyComposer(
                 text = branch.draft,
                 onTextChange = onDraftChange,

@@ -29,6 +29,8 @@ import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.services.call.CallLauncher
+import chat.inly.messenger.services.call.CallState
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationResult
@@ -70,6 +72,8 @@ import java.util.Locale
  * @property preferences метки контактов на телефоне.
  * @property avatars фото контактов.
  * @property chat сообщения и закрепы чатов: последнее сообщение, непрочитанные, порядок списка.
+ * @param personalCall состояние личного звонка для доступности кнопки на карточке.
+ * @param callLauncher штатный запуск личного аудиозвонка, как на экране набора.
  * @property groups группы (C-0051): строки в списке и «Без звука»; `null` — сборка без групп (тесты).
  * @property wallClock часы телефона: «был в сети» считается от них.
  * @property locale язык интерфейса: названия языков.
@@ -83,6 +87,8 @@ public class ChatsViewModel(
     private val preferences: CommunicationPreferences,
     private val avatars: AvatarService,
     private val chat: ChatServices,
+    callLauncher: CallLauncher,
+    personalCall: StateFlow<CallState>,
     private val groups: GroupsService? = null,
     private val wallClock: WallClock = WallClock { System.currentTimeMillis() / MILLIS_PER_SECOND },
     private val locale: () -> Locale = Locale::getDefault,
@@ -141,6 +147,16 @@ public class ChatsViewModel(
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             ChatsUiState(),
         )
+
+    /** Управление карточками и начало звонка с них. */
+    internal val simple = SimpleChatActions(
+        chat.preferences,
+        communication,
+        callLauncher,
+        personalCall,
+        groupCalls?.state,
+        viewModelScope,
+    )
 
     /** Закрепить чат [id] вверху списка или открепить; больше трёх закрепить нельзя — об этом сообщается. */
     public fun onTogglePin(id: String) {
@@ -301,7 +317,12 @@ public class ChatsViewModel(
         val rows = if (needle.isEmpty()) all.filterNot { it.isArchived } else all.filter { matches(it.title, needle) }
         // Архив при поиске не показывается: найденные чаты уже в общем списке.
         val archived = if (needle.isEmpty()) all.filter { it.isArchived } else emptyList()
+        // Поиск в обычном списке не должен скрывать избранное или менять его порядок.
+        val choices = all.filter { chatPrefs.simpleMode && it.canFavorite && !it.isArchived }.associateBy { it.id }
         return ChatsUiState(
+            simpleMode = chatPrefs.simpleMode,
+            choices = choices.values.toImmutableList(),
+            favorites = chatPrefs.favorites.mapNotNull(choices::get).toImmutableList(),
             rows = rows.toImmutableList(),
             archived = archived.toImmutableList(),
             isLoaded = state.isLoaded,
@@ -338,6 +359,7 @@ public class ChatsViewModel(
             unread = messages.unread(contact.id),
             isPinned = contact.id in chatPrefs.pinnedChats,
             isMuted = contact.muted,
+            canFavorite = !contact.deleted,
             isArchived = contact.id in chatPrefs.archivedChats,
         )
     }
@@ -376,6 +398,7 @@ public class ChatsViewModel(
             unread = messages.unread(key),
             isPinned = key in chatPrefs.pinnedChats,
             isMuted = entry.group.muted,
+            canFavorite = !entry.group.isChannel,
             isArchived = key in chatPrefs.archivedChats,
             hasMention = mentionOf(entry, messages),
         )

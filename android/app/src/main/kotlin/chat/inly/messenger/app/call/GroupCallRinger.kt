@@ -18,6 +18,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import chat.inly.messenger.app.messages.MessageIntents
 import chat.inly.messenger.app.session.NotificationChannels
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.constants.NotificationIds
@@ -93,11 +94,12 @@ class GroupCallRinger(
         if (kind != KIND_CALL && kind != KIND_MISSED) return false
         val callId = data[FIELD_CALL_ID]?.lowercase()?.takeIf { it.length == UUID_LENGTH } ?: return true
         val groupId = data[FIELD_GROUP_ID]?.lowercase() ?: return true
+        if (kind == KIND_MISSED && !GROUP_UUID.matches(groupId)) return true
         start()
         if (kind == KIND_MISSED) {
             scope.launch {
                 stopRing(callId, CallEndReason.RING_TIMEOUT)
-                showMissed(callId)
+                showMissed(callId, groupId)
             }
         } else {
             scope.launch { onIncoming(callId, groupId, data[FIELD_VIDEO] == "1" || data[FIELD_VIDEO] == "true") }
@@ -239,7 +241,7 @@ class GroupCallRinger(
     }
 
     /** Повторный FCM после подключения или выхода не должен вернуть пропуск в шторку. */
-    private fun showMissed(callId: String) {
+    private fun showMissed(callId: String, groupId: String) {
         // Звонок мог перейти в LIVE раньше, чем пришёл пуш о тайм-ауте.
         val state = groupCalls().state.value
         if (state.phase == GroupCallState.Phase.LIVE && state.call?.id == callId) return
@@ -247,11 +249,20 @@ class GroupCallRinger(
         NotificationChannels.ensure(context)
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
+        // Android не различает PendingIntent по extras. Каждому пропуску нужен свой переход только в чат.
+        val open = PendingIntent.getActivity(
+            context,
+            NotificationIds.GROUP_CALL_MISSED_NOTIFICATION,
+            MessageIntents.openChat(context, GroupChat.key(groupId)).setIdentifier(callId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        // Текст пропуска без имени группы на экране блокировки.
         val notification = Notification.Builder(context, NotificationIds.CALLS_CHANNEL)
             .setSmallIcon(InlyIcon.CALL.resId)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.groupCall_missedAndroid))
             .setCategory(Notification.CATEGORY_MISSED_CALL)
+            .setContentIntent(open)
             .setAutoCancel(true)
             .build()
         manager.notify(callId, NotificationIds.GROUP_CALL_MISSED_NOTIFICATION, notification)
@@ -293,6 +304,9 @@ class GroupCallRinger(
         private const val KIND_CALL = "group_call"
         private const val KIND_MISSED = "group_call_missed"
         private const val UUID_LENGTH = 36
+
+        /** Только канонический UUID группы может стать адресатом перехода из пропуска. */
+        private val GROUP_UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         private const val ID_PREFIX = 8
 
         /** Звон гаснет сам (`GROUP_CALL_RING_S` сервера). */

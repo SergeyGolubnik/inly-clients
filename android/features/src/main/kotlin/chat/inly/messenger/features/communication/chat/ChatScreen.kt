@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +53,7 @@ import chat.inly.messenger.features.communication.chat.views.ChatScheduleSheet
 import chat.inly.messenger.features.communication.chat.views.ChatScheduledSheet
 import chat.inly.messenger.features.communication.chat.views.ChatSendSheet
 import chat.inly.messenger.features.communication.chat.views.ChatSheetActions
+import chat.inly.messenger.features.communication.chat.views.ChatShoppingSheet
 import chat.inly.messenger.features.communication.chat.views.ChatStickerSheet
 import chat.inly.messenger.features.communication.chat.views.ChatTimeline
 import chat.inly.messenger.features.communication.chat.views.ChatViewerHost
@@ -140,6 +142,23 @@ public fun ChatScreen(
         onScrollHandled = viewModel.search::onScrollHandled,
         modifier = modifier,
     )
+    ShoppingSheetHost(viewModel, state)
+}
+
+/** Привязываем редактирование к выбранному чату, даже при переходе из уведомления. */
+@Composable
+private fun ShoppingSheetHost(viewModel: ChatViewModel, state: ChatUiState) {
+    state.shopping?.let { list ->
+        key(viewModel.contactId) {
+            ChatShoppingSheet(
+                list = list,
+                hasTimer = state.disappearTimer > 0,
+                onChange = viewModel.shopping::change,
+                onRetry = viewModel.shopping::retry,
+                onDismiss = viewModel.shopping::dismiss,
+            )
+        }
+    }
 }
 
 /**

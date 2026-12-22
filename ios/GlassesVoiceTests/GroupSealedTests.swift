@@ -124,6 +124,31 @@ final class GroupSealedTests: XCTestCase {
         return try await sealed.feed(since: 0, limit: 50).items[0]
     }
 
+    /// Не отправляем фразу только части семьи. После появления ключей повтор получает оба конверта.
+    func testArrivalRequiresEveryMember() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        alice.members = [veraM: "vera"]
+        let bob = Member(server, "bob")
+        _ = await bob.engine.ready()
+        let directory = Groups()
+        directory.view = view(aliceM, [bobM: "c-bob"])
+        let transport = FakeMessagesBackend()
+        let sealed = SealedMessagesBackend(inner: transport, engine: alice.engine, secure: alice.memory)
+        sealed.groups = GroupsService(backend: directory, engine: alice.engine, fileURL: nil)
+        let message = OutgoingMessage(clientID: "f33", contactID: GroupChat.key(group), text: "Home", arrival: true)
+        do {
+            _ = try await sealed.send(message)
+            XCTFail("Для Веры нет конверта")
+        } catch MessageFailure.server(let code, _) { XCTAssertEqual(code, "e2e_required") }
+        XCTAssertTrue(transport.sent.isEmpty)
+        let vera = Member(server, "vera")
+        _ = await vera.engine.ready()
+        _ = try await sealed.send(message)
+        XCTAssertEqual(Set(transport.sent.first?.envelopes?.compactMap(\.memberID) ?? []), [bobM, veraM])
+    }
+
     /// Упоминания (C-0052): в шифрованном содержимом `m`; получатель видит только годные.
     func testMentionsTravelInsideEnvelope() async throws {
         let server = E2eEngineTests.KeyServer()

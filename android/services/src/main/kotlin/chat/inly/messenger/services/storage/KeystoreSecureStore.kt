@@ -42,6 +42,9 @@ internal class KeystoreSecureStore(context: Context) : SecureStore {
     /** Замок: к хранилищу обращаются из разных корутин. */
     private val lock = Any()
 
+    /** Сбой Keystore не должен удалить признак запрета регистрации при его проверке. */
+    override fun contains(key: String): Boolean = synchronized(lock) { preferences.contains(key) }
+
     /** Читает и расшифровывает значение; нечитаемая запись удаляется и считается отсутствующей. */
     override fun get(key: String): String? = synchronized(lock) {
         // Зашифрованное значение как оно лежит в файле.

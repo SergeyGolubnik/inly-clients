@@ -467,6 +467,23 @@ final class GroupChatViewModelTests: XCTestCase {
         XCTAssertNotNil(report.body?["envelopes"], "the copy goes to the owner and admins")
     }
 
+    /// После ухода из группы или в канале открытое меню не может отправить быструю фразу.
+    func testArrivalRequiresActiveOrdinaryGroup() async throws {
+        let (model, messages) = chat()
+        defer { messages.cleaner.stop() }
+        await model.onAppear()
+        let phrase = try XCTUnwrap(model.arrivalPhrases.first)
+        groupsBackend.entry?.group.kind = .channel
+        try await groups.refresh(group)
+        XCTAssertTrue(model.arrivalPhrases.isEmpty)
+        await model.sendArrival(phrase)
+        groupsBackend.entry = nil
+        _ = try? await groups.refresh(group)
+        XCTAssertTrue(model.arrivalPhrases.isEmpty)
+        await model.sendArrival(phrase)
+        XCTAssertTrue(messagesBackend.sent.isEmpty)
+    }
+
     /// Меня удалили: композера нет, подпись «Вы больше не участник», история видна, экран не закрывается.
     func testLeftGroupKeepsHistoryAndBlocksComposer() async throws {
         groupsBackend.entry = nil

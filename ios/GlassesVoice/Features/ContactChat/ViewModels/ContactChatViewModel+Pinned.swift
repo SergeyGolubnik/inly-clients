@@ -20,7 +20,7 @@ extension ContactChatViewModel {
     var pinnedMessages: [(id: String, text: String)] {
         (service.store.pinnedMessages[contactID] ?? [])
             .compactMap { id in messages?.store.message(id: id, contactID: contactID) }
-            .filter { !$0.deleted }
+            .filter { !$0.deleted && !$0.isUnsent }
             .sorted { $0.createdAt > $1.createdAt }
             .map { ($0.id, Self.pinSnippet($0)) }
     }

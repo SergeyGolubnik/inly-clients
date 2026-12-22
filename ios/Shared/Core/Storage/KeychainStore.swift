@@ -74,6 +74,29 @@ struct KeychainStore: SecureStoring {
         if added != errSecSuccess { report("добавление", account, added) }  // журнал
     }
 
+    /// Подтверждённое удаление аккаунта: только ключи транспорта и копии в сервисе этой установки.
+    /// Для динамических имён сеансов и вложений запрашиваем только атрибуты, без содержимого.
+    func removeDeletedAccountKeys() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecSuccess, let rows = result as? [[String: Any]] {
+            for row in rows {
+                guard let account = row[kSecAttrAccount as String] as? String, account.hasPrefix("e2e.") else { continue }
+                set("", for: account)
+            }
+        } else if status != errSecItemNotFound {
+            report("поиск ключей", "e2e", status)  // журнал
+        }
+        set("", for: StorageKeys.Keychain.backupKey)
+        set("", for: StorageKeys.Keychain.backupPhraseWrap)
+    }
+
     /// Пишет сбой операции Keychain в журнал (без значения секрета).
     private func report(_ operation: String, _ account: String, _ status: OSStatus) {
         AppLog.trace(.error, "Keychain: \(operation) «\(account)» не удалось (OSStatus \(status))")

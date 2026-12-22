@@ -65,6 +65,12 @@ struct SettingsScreen: View {
                     DeveloperSettingsSections(viewModel: viewModel, focusedSecret: $focusedSecret)
                 }
                 #endif
+                Section {
+                    Toggle(L10n.Simple.mode, isOn: Bindable(container.communication.store).simpleMode)
+                        .accessibilityIdentifier(AccessibilityID.simpleMode)
+                } footer: {
+                    Text(L10n.Simple.hint)
+                }
                 SettingsCommunicationSection(displayName: Bindable(container.communication.store).displayName,
                                              startsOnSpeaker: Bindable(container.communication.store).callStartsOnSpeaker,
                                              showsMessages: container.features.messagesAvailable) {
@@ -79,11 +85,13 @@ struct SettingsScreen: View {
                     SettingsProfilePhotoRow(viewModel: ProfilePhotoViewModel(container: container))
                 }
                 // Перенос на новый телефон — рядом со «Связанными устройствами» (C-0065): учётная запись уходит на новый.
-                Section {
-                    Button {
-                        isTransferPresented = true
-                    } label: {
-                        Label(L10n.Transfer.settingsRow, sova: InlySymbol.phone)
+                if viewModel.deleteState != .done {
+                    Section {
+                        Button {
+                            isTransferPresented = true
+                        } label: {
+                            Label(L10n.Transfer.settingsRow, sova: InlySymbol.phone)
+                        }
                     }
                 }
                 SettingsNotificationsSection(isTipsEnabled: $viewModel.isPushTipsEnabled, footer: viewModel.notificationsFooter,
@@ -92,14 +100,17 @@ struct SettingsScreen: View {
                 SettingsAppearanceSection(appearance: $viewModel.appearance)
                 SettingsHelpSection(reviewURL: viewModel.reviewURL, onOpenGuide: viewModel.openGuide)
                 if let lockSettings { SettingsLockSection(viewModel: lockSettings) }
-                SettingsRecoverySection(viewModel: recoverySettings)
-                SettingsBackupSection(backup: backup)
+                if viewModel.deleteState != .done {
+                    SettingsRecoverySection(viewModel: recoverySettings)
+                    SettingsBackupSection(backup: backup)
+                }
                 SettingsPrivacySection(policyURL: viewModel.privacyURL, onUnlockDeveloper: viewModel.unlockDeveloper)
                 if viewModel.showsMyDataSection {
                     SettingsMyDataSection(deleteTitle: viewModel.deleteState.buttonTitle,
                                           canDelete: viewModel.canDeleteData,
                                           isConfirmationPresented: $viewModel.isDeleteConfirmationPresented,
-                                          onDelete: viewModel.requestDeletion, onConfirm: viewModel.confirmDeletion)
+                                          onDelete: viewModel.requestDeletion, onConfirm: viewModel.confirmDeletion,
+                                          accountDeleted: viewModel.deleteState == .done)
                 }
             }
             .inlyFormBackdrop()
@@ -119,7 +130,7 @@ struct SettingsScreen: View {
             viewModel.loadSecretDrafts()
         }
         // Состояние резервной фразы (C-0050): грузим на экране — у секции формы задача могла не запуститься (ERR-0085).
-        .task { await recoverySettings.load() }
+        .task { if viewModel.deleteState != .done { await recoverySettings.load() } }
         // Ввод кода-пароля на весь экран (C-0047).
         .fullScreenCover(item: Binding(get: { pinFlow }, set: { lockSettings?.flow = $0 })) { flow in
             if let lockSettings { PinFlowScreen(flow: flow, viewModel: lockSettings) }

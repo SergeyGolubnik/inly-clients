@@ -412,6 +412,7 @@ final class AppContainer {
         let messages = MessagesService(backend: backend, store: store, channel: channel)
         messages.onKeysChanged = { [weak e2e] contactID in e2e?.forgetDevices(contactID ?? E2eEngine.selfName) }
         messages.groups = groups
+        groups?.onGroupRemoved = communication.store.removedGroup
         // Исчезающие (C-0068): таймер группы — открытое поле группы, его смена — строка в ленте группы.
         messages.groupTimer = { [weak groups] id in groups?.timer(id) ?? 0 }
         groups?.onTimerChanged = { [weak store] change in store?.noteGroupTimer(change, now: Date()) }

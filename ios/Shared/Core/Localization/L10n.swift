@@ -82,6 +82,8 @@ enum L10n {
         "settings.data.deleting",
         "settings.data.footer",
         "settings.data.header",
+        "settings.data.unconfirmed",
+        "settings.data.afterDeletion",
         "settings.help.header",
         "settings.help.onboarding",
         "settings.help.rateApp",
@@ -733,6 +735,26 @@ enum L10n {
         "chat.poll.closeConfirm",
         "chat.poll.closed",
         "chat.poll.votersTitle",
+        "chat.shopping.title",
+        "chat.shopping.empty",
+        "chat.shopping.hint",
+        "chat.shopping.prompt",
+        "chat.shopping.add",
+        "chat.shopping.need",
+        "chat.shopping.bought",
+        "chat.shopping.check",
+        "chat.shopping.uncheck",
+        "chat.shopping.remove",
+        "chat.shopping.sending",
+        "chat.shopping.pending",
+        "chat.shopping.limit",
+        "chat.shopping.timer",
+        "chat.arrival.home",
+        "chat.arrival.arrived",
+        "chat.arrival.arrivedFemale",
+        "chat.arrival.send",
+        "chat.arrival.waiting",
+        "chat.arrival.readGroup",
         "chat.sticker.button",
         "chat.sticker.recent",
         "channels.kind",
@@ -784,6 +806,17 @@ enum L10n {
         "channels.action.delete",
         "channels.role.subscriber",
         "channels.member.unknown",
+        "simple.mode",
+        "simple.hint",
+        "simple.favorites",
+        "simple.choose",
+        "simple.all",
+        "simple.empty",
+        "simple.none",
+        "simple.open",
+        "simple.unread",
+        "simple.callName",
+        "simple.arrivalHint",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -883,7 +916,7 @@ enum L10n {
         static var controlMute: String { Localizer.string("call.control.mute") }
         /// Звонок: кнопка «Видео» на панели — включить или выключить свою камеру (en: «Video»)
         static var controlVideo: String { Localizer.string("call.control.video") }
-        /// Причина: баланс закончился (en: «Your balance ran out»)
+        /// Звонок завершён, можно перезвонить (en: «The call ended. You can call again.»)
         static var endedBalanceEmpty: String { Localizer.string("call.ended.balanceEmpty") }
         /// Кнопка «Заблокировать» гостя по ссылке (на 24 ч) (en: «Block for 24 hours»)
         static var endedBlockGuest: String { Localizer.string("call.ended.blockGuest") }
@@ -911,7 +944,7 @@ enum L10n {
         static var endedUnreachable: String { Localizer.string("call.ended.unreachable") }
         /// Причина: не открыл ссылку (en: «They haven't opened the link yet. It works for another hour.»)
         static var endedWaitTimeout: String { Localizer.string("call.ended.waitTimeout") }
-        /// Ошибка: не хватает баланса на перевод (en: «Not enough balance for the call»)
+        /// Ошибка при начале звонка (en: «Couldn’t start the call. Try again later.»)
         static var failureBalance: String { Localizer.string("call.failure.balance") }
         /// Ошибка: звонок уже завершён (en: «This call has already ended»)
         static var failureCallEnded: String { Localizer.string("call.failure.callEnded") }
@@ -1005,7 +1038,7 @@ enum L10n {
         static var waitingSubtitle: String { Localizer.string("call.waiting.subtitle") }
         /// Ожидание собеседника по ссылке — CallWaitingView (en: «Waiting for the other person…»)
         static var waitingTitle: String { Localizer.string("call.waiting.title") }
-        /// Предупреждение: баланс заканчивается (en: «Balance is running out — top up your account»)
+        /// Предупреждение о скором завершении звонка (en: «The call will end soon.»)
         static var warningBalance: String { Localizer.string("call.warning.balance") }
         /// Предупреждение: скоро технический предел звонка (en: «The call will end soon — you can call again»)
         static var warningEndsSoon: String { Localizer.string("call.warning.endsSoon") }
@@ -1117,6 +1150,18 @@ enum L10n {
     enum Chat {
         /// Чат: изменить / удалить не удалось (en: «Didn't work — check the connection and try again»)
         static var actionFailed: String { Localizer.string("chat.action.failed") }
+        /// Текст (en: «I’ve arrived»).
+        static var arrivalArrived: String { Localizer.string("chat.arrival.arrived") }
+        /// Текст (en: «I’ve arrived»).
+        static var arrivalArrivedFemale: String { Localizer.string("chat.arrival.arrivedFemale") }
+        /// Текст (en: «I’m home»).
+        static var arrivalHome: String { Localizer.string("chat.arrival.home") }
+        /// Текст (en: «Read receipts received»).
+        static var arrivalReadGroup: String { Localizer.string("chat.arrival.readGroup") }
+        /// Текст (en: «Send “%@”»).
+        static func arrivalSend(_ arg1: String) -> String { Localizer.format("chat.arrival.send", arg1) }
+        /// Текст (en: «Waiting for a connection · Tap to retry»).
+        static var arrivalWaiting: String { Localizer.string("chat.arrival.waiting") }
         /// Меню скрепки: камера (en: «Camera»)
         static var attachCamera: String { Localizer.string("chat.attach.camera") }
         /// Нет доступа к камере для вложения в чат (ERR-0241) (en: «Allow the camera in Settings → Inly to take photos and videos for chats»)
@@ -1391,6 +1436,34 @@ enum L10n {
         static var searchEmpty: String { Localizer.string("chat.search.empty") }
         /// Чат: поле поиска по сообщениям (en: «Search in chat»)
         static var searchPrompt: String { Localizer.string("chat.search.prompt") }
+        /// Текст (en: «Add item»).
+        static var shoppingAdd: String { Localizer.string("chat.shopping.add") }
+        /// Текст (en: «Bought»).
+        static var shoppingBought: String { Localizer.string("chat.shopping.bought") }
+        /// Текст (en: «Mark as bought»).
+        static var shoppingCheck: String { Localizer.string("chat.shopping.check") }
+        /// Текст (en: «What do we need?»).
+        static var shoppingEmpty: String { Localizer.string("chat.shopping.empty") }
+        /// Текст (en: «Everyone in this group can add items and check them off.»).
+        static var shoppingHint: String { Localizer.string("chat.shopping.hint") }
+        /// Текст (en: «Use up to %lld characters.»).
+        static func shoppingLimit(_ arg1: Int) -> String { Localizer.format("chat.shopping.limit", arg1) }
+        /// Текст (en: «To buy»).
+        static var shoppingNeed: String { Localizer.string("chat.shopping.need") }
+        /// Текст (en: «Some changes haven’t synced yet.»).
+        static var shoppingPending: String { Localizer.string("chat.shopping.pending") }
+        /// Текст (en: «Milk, 2 L»).
+        static var shoppingPrompt: String { Localizer.string("chat.shopping.prompt") }
+        /// Текст (en: «Remove “%@” for everyone?»).
+        static func shoppingRemove(_ arg1: String) -> String { Localizer.format("chat.shopping.remove", arg1) }
+        /// Текст (en: «Syncing…»).
+        static var shoppingSending: String { Localizer.string("chat.shopping.sending") }
+        /// Текст (en: «The chat timer doesn’t apply to this list.»).
+        static var shoppingTimer: String { Localizer.string("chat.shopping.timer") }
+        /// Общий список покупок группы (C-0112) (en: «Shopping list»)
+        static var shoppingTitle: String { Localizer.string("chat.shopping.title") }
+        /// Текст (en: «Move back to the list»).
+        static var shoppingUncheck: String { Localizer.string("chat.shopping.uncheck") }
         /// Чат: VoiceOver — доставлено (en: «Delivered»)
         static var statusDelivered: String { Localizer.string("chat.status.delivered") }
         /// Чат: VoiceOver — не отправлено (en: «Not sent»)
@@ -1977,9 +2050,9 @@ enum L10n {
         static var videoTitle: String { Localizer.string("onboarding.video.title") }
     }
 
-    /// Лист «Баланс»: пакеты и покупки.
+    /// Сообщение об ошибке в предпросмотре.
     enum Paywall {
-        /// «Пополнение пока недоступно. Проверьте связь и попробуйте ещё раз.» — PaywallCatalogueStatusCard, PaywallViewModel, SettingsMyDataSection (en: «Top-ups aren't available right now. Check your connection and try again.»)
+        /// Описание ошибки в предпросмотре SettingsMyDataSection (en: «Check your internet connection and try again.»)
         static var errorUnavailable: String { Localizer.string("paywall.error.unavailable") }
     }
 
@@ -2127,7 +2200,7 @@ enum L10n {
         static var appearancePicker: String { Localizer.string("settings.appearance.picker") }
         /// «Системная» — тема как в системе iPhone, AppAppearance+Display (en: «System»)
         static var appearanceSystemTitle: String { Localizer.string("settings.appearance.system.title") }
-        /// «Только для владельца: APP_TOKEN из .env на сервере даёт безлимит. Пусто — приложение само регистрирует устройство и получает стартовый баланс. Хранится в Keychain. Это не ключ OpenAI.» — DeveloperAppTokenSection (en: «Owner only: APP_TOKEN from .env on the server gives unlimited use. Empty — the app regi…»)
+        /// Автоматическая регистрация устройства и хранение токена (DEBUG) — DeveloperAppTokenSection (en: «Leave this field blank to let Inly register the device automatically. The token is stor…»)
         static var backendAppTokenFooter: String { Localizer.string("settings.backend.appToken.footer") }
         /// «Токен приложения» — DeveloperAppTokenSection (en: «App token»)
         static var backendAppTokenHeader: String { Localizer.string("settings.backend.appToken.header") }
@@ -2143,22 +2216,26 @@ enum L10n {
         static var backendUrlPlaceholder: String { Localizer.string("settings.backend.url.placeholder") }
         /// «Звонки» — Заголовок раздела Настроек: настройки звонков — SettingsCommunicationSection (en: «Calls»)
         static var callsHeader: String { Localizer.string("settings.calls.header") }
-        /// «Удалить мои данные на сервере» — SettingsDeleteState+Display (en: «Delete my data on the server»)
+        /// Переустановка после удаления аккаунта — SettingsMyDataSection (en: «Your chat history is still on this device. To create a new account, delete the Inly app…»)
+        static var dataAfterDeletion: String { Localizer.string("settings.data.afterDeletion") }
+        /// «Удалить аккаунт» — SettingsDeleteState+Display (en: «Delete account»)
         static var dataDelete: String { Localizer.string("settings.data.delete") }
-        /// «Сотрём ваш баланс и историю на сервере. Стартовые токены повторно не начислятся.» — SettingsMyDataSection (en: «Your balance and history on the server will be erased. Starting tokens won't be granted…»)
+        /// Последствия удаления данных аккаунта — SettingsMyDataSection (en: «Your account, contacts, invitations and profile photo will be permanently deleted from …»)
         static var dataDeleteConfirmMessage: String { Localizer.string("settings.data.deleteConfirm.message") }
-        /// «Удалить данные устройства на сервере?» — SettingsMyDataSection (en: «Delete this device’s data on the server?»)
+        /// «Удалить аккаунт Inly?» — SettingsMyDataSection (en: «Delete your Inly account?»)
         static var dataDeleteConfirmTitle: String { Localizer.string("settings.data.deleteConfirm.title") }
         /// «Не удалось: %@» — SettingsDeleteState+Display (en: «Failed: %@»)
         static func dataDeleteFailed(_ arg1: String) -> String { Localizer.format("settings.data.deleteFailed", arg1) }
-        /// «Данные удалены» — SettingsDeleteState+Display (en: «Data deleted»)
+        /// «Аккаунт удалён» — SettingsDeleteState+Display (en: «Account deleted»)
         static var dataDeleted: String { Localizer.string("settings.data.deleted") }
         /// «Удаляю…» — SettingsDeleteState+Display (en: «Deleting…»)
         static var dataDeleting: String { Localizer.string("settings.data.deleting") }
-        /// «Аккаунт не нужен. После удаления стартовые токены повторно не начисляются.» — SettingsMyDataSection (en: «No account needed. Starting tokens are not granted again after deletion.»)
+        /// Переписка на устройстве сохраняется — SettingsMyDataSection (en: «Deleting your account is permanent. Your chat history will stay on this device.»)
         static var dataFooter: String { Localizer.string("settings.data.footer") }
         /// «Мои данные» — SettingsMyDataSection (en: «My data»)
         static var dataHeader: String { Localizer.string("settings.data.header") }
+        /// Нет подтверждения удаления аккаунта — SettingsViewModel (en: «Deletion unconfirmed. Tap to retry.»)
+        static var dataUnconfirmed: String { Localizer.string("settings.data.unconfirmed") }
         /// «Подсказки» — SettingsHelpSection (en: «Tips»)
         static var helpHeader: String { Localizer.string("settings.help.header") }
         /// «Как пользоваться приложением» — SettingsHelpSection (en: «How to use the app»)
@@ -2237,6 +2314,32 @@ enum L10n {
         static var storageVideos: String { Localizer.string("settings.storage.videos") }
         /// Правило автозагрузки: только Wi‑Fi (en: «Wi‑Fi only»)
         static var storageWifi: String { Localizer.string("settings.storage.wifi") }
+    }
+
+    /// Раздел simple.
+    enum Simple {
+        /// Текст (en: «All chats»).
+        static var all: String { Localizer.string("simple.all") }
+        /// Текст (en: «Opens the list of phrases.»).
+        static var arrivalHint: String { Localizer.string("simple.arrivalHint") }
+        /// Текст (en: «Call %@»).
+        static func callName(_ arg1: String) -> String { Localizer.format("simple.callName", arg1) }
+        /// Текст (en: «Choose favorites»).
+        static var choose: String { Localizer.string("simple.choose") }
+        /// Текст (en: «Choose people and groups to show here.»).
+        static var empty: String { Localizer.string("simple.empty") }
+        /// Текст (en: «Favorites»).
+        static var favorites: String { Localizer.string("simple.favorites") }
+        /// Текст (en: «Choose favorites in Chats. Tap Call on a large card to start an audio call.»).
+        static var hint: String { Localizer.string("simple.hint") }
+        /// Простой режим на устройстве (C-0114) (en: «Simple mode»)
+        static var mode: String { Localizer.string("simple.mode") }
+        /// Текст (en: «No chats available yet.»).
+        static var none: String { Localizer.string("simple.none") }
+        /// Текст (en: «Open chat»).
+        static var `open`: String { Localizer.string("simple.open") }
+        /// Текст (en: «Unread: %lld»).
+        static func unread(_ arg1: Int) -> String { Localizer.format("simple.unread", arg1) }
     }
 
     /// Перенос на новый телефон по QR (C-0065, ADR-070).

@@ -10,8 +10,8 @@
     <string name="settings_language_open">App-Sprache</string>
     <!-- Подпись раздела «Язык»: язык интерфейса. -->
     <string name="settings_language_footer">Die Sprache der Oberfläche.</string>
-    <!-- Настройки, раздел «Мои данные»: что остаётся после удаления (UUID в защищённом хранилище телефона). -->
-    <string name="settings_data_footerAndroid">Die Gerätekennung ist eine zufällige UUID im geschützten Speicher des Telefons (kein Konto). Sie bleibt nach dem Löschen erhalten, das Startguthaben wird nicht erneut gutgeschrieben. Einstellungen, Notizen und Gedächtnis auf dem Telefon werden ebenfalls gelöscht.</string>
+    <!-- Настройки, раздел «Мои данные»: что стирается и что остаётся на телефоне. -->
+    <string name="settings_data_footerAndroid">Beim Löschen werden dein Konto und seine Daten vom Server entfernt. Chatverlauf und Einstellungen bleiben auf diesem Telefon, bis du Inly deinstallierst.</string>
     <!-- Настройки, раздел «Подсказки»: карточка Inly в Google Play (iOS — «в App Store»). -->
     <string name="settings_help_rateAppAndroid">Inly bei Google Play bewerten</string>
     <!-- Карточка контакта: вопрос перед «Удалить контакт» (у iOS подтверждение без текста; блок D паритета). -->

@@ -17,6 +17,7 @@ import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.e2e.LinkPreviewDto
 import chat.inly.messenger.services.e2e.MentionDto
+import chat.inly.messenger.services.e2e.ShoppingDto
 import chat.inly.messenger.services.e2e.StickerDto
 import chat.inly.messenger.services.e2e.StoredPollDto
 import kotlinx.serialization.Serializable
@@ -125,6 +126,8 @@ internal data class StoredAttachment(
  * @property deliverAt отложенное своё (C-0069): время доставки.
  * @property poll опрос группы с голосами (C-0070).
  * @property sticker стикер (C-0072).
+ * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property arrival локальный признак быстрой фразы, запрещает отправку без шифрования при повторе.
  */
 @Serializable
 internal data class StoredMessage(
@@ -161,6 +164,8 @@ internal data class StoredMessage(
     val deliverAt: Long? = null,
     val poll: StoredPollDto? = null,
     val sticker: StickerDto? = null,
+    val shop: ShoppingDto? = null,
+    val arrival: Boolean = false,
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -198,6 +203,8 @@ internal data class StoredMessage(
         deliverAt = deliverAt,
         poll = poll?.model(),
         sticker = sticker?.model(),
+        shop = shop?.model(),
+        arrival = arrival,
     )
 
     /** Запись сообщения из модели. */
@@ -244,6 +251,8 @@ internal data class StoredMessage(
             deliverAt = model.deliverAt,
             poll = model.poll?.let(StoredPollDto::of),
             sticker = model.sticker?.let(StickerDto::of),
+            shop = model.shop?.let(ShoppingDto::of),
+            arrival = model.arrival,
         )
     }
 }

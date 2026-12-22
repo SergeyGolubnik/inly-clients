@@ -69,6 +69,14 @@ final class ContactsStore {
         didSet { defaults.set(autoDownloadDocuments.rawValue, forKey: StorageKeys.Defaults.autoDownloadDocuments) }
     }
 
+    /// Крупные карточки на вкладке чатов. Выключение сохраняет выбор (C-0114).
+    var simpleMode: Bool {
+        didSet { defaults.set(simpleMode, forKey: StorageKeys.Defaults.chatSimpleMode) }
+    }
+    /// Ключи чатов в порядке выбора. Архив и закрепы хранятся отдельно.
+    private(set) var favorites: [String] {
+        didSet { defaults.set(favorites, forKey: StorageKeys.Defaults.chatFavorites) }
+    }
     /// Закреплённые чаты: id контакта → когда закреплён (свежие закрепы выше; Ф9c).
     private(set) var pinned: [String: Date]
     /// Чаты в архиве (не в общем списке; Ф9c).
@@ -101,6 +109,8 @@ final class ContactsStore {
         autoDownloadPhotos = AutoDownloadRule(rawValue: defaults.string(forKey: StorageKeys.Defaults.autoDownloadPhotos) ?? "") ?? .always
         autoDownloadVideos = AutoDownloadRule(rawValue: defaults.string(forKey: StorageKeys.Defaults.autoDownloadVideos) ?? "") ?? .wifi
         autoDownloadDocuments = AutoDownloadRule(rawValue: defaults.string(forKey: StorageKeys.Defaults.autoDownloadDocuments) ?? "") ?? .wifi
+        simpleMode = defaults.bool(forKey: StorageKeys.Defaults.chatSimpleMode)
+        favorites = defaults.stringArray(forKey: StorageKeys.Defaults.chatFavorites) ?? []
         pinned = (defaults.dictionary(forKey: StorageKeys.Defaults.chatPinned) as? [String: Double] ?? [:])
             .mapValues { Date(timeIntervalSince1970: $0) }
         archived = Set(defaults.stringArray(forKey: StorageKeys.Defaults.chatArchived) ?? [])
@@ -173,6 +183,18 @@ final class ContactsStore {
         let clean = Self.clean(label)
         if clean.isEmpty { labels[contactID] = nil } else { labels[contactID] = clean }
         defaults.set(labels, forKey: StorageKeys.Defaults.contactLabels)
+    }
+
+    /// Выбор и снятие избранного не меняют положение в обычном списке.
+    func setFavorite(_ selected: Bool, for id: String) {
+        guard favorites.contains(id) != selected else { return }
+        if selected { favorites.append(id) } else { favorites.removeAll { $0 == id } }
+    }
+
+    /// После удаления данных забываем локальный выбор и возвращаем обычный список.
+    func resetSimpleMode() {
+        favorites = []
+        simpleMode = false
     }
 
     /// Закрепляет чат (false — открепляет); false — предел `maxPinned` уже набран.
@@ -252,8 +274,19 @@ final class ContactsStore {
         defaults.set(pinned.mapValues(\.timeIntervalSince1970), forKey: StorageKeys.Defaults.chatPinned)
     }
 
+    /// При выходе из группы убрать быструю ссылку и освободить место для закрепа. История остаётся.
+    func removedGroup(_ id: String) {
+        let key = GroupChat.key(id)
+        setFavorite(false, for: key)
+        if pinned.removeValue(forKey: key) != nil { savePinned() }
+    }
+
     /// Забывает метки контактов, которых больше нет на сервере (удалены здесь или на другом устройстве).
     func prune(keeping ids: Set<String>) {
+        // Обновление контактов ничего не говорит о членстве в группах.
+        func knownChat(_ id: String) -> Bool { GroupChat.isGroup(id) || ids.contains(id) }
+        let keptFavorites = favorites.filter(knownChat)
+        if keptFavorites != favorites { favorites = keptFavorites }
         // Метки только существующих контактов.
         let kept = labels.filter { ids.contains($0.key) }
         if kept.count != labels.count {
@@ -261,17 +294,17 @@ final class ContactsStore {
             defaults.set(labels, forKey: StorageKeys.Defaults.contactLabels)
         }
         // Закрепы и архив — тоже только существующих.
-        let keptPins = pinned.filter { ids.contains($0.key) }
+        let keptPins = pinned.filter { knownChat($0.key) }
         if keptPins.count != pinned.count {
             pinned = keptPins
             savePinned()
         }
-        let keptPinnedMessages = pinnedMessages.filter { ids.contains($0.key) }
+        let keptPinnedMessages = pinnedMessages.filter { knownChat($0.key) }
         if keptPinnedMessages.count != pinnedMessages.count {
             pinnedMessages = keptPinnedMessages
             defaults.set(pinnedMessages, forKey: StorageKeys.Defaults.chatPinnedMessage)
         }
-        let keptArchived = archived.intersection(ids)
+        let keptArchived = archived.filter(knownChat)
         if keptArchived != archived {
             archived = keptArchived
             defaults.set(archived.sorted(), forKey: StorageKeys.Defaults.chatArchived)

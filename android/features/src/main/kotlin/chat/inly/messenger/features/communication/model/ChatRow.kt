@@ -27,6 +27,7 @@ import chat.inly.messenger.models.communication.AvatarPhoto
  * @property unread сколько непрочитанных чужих сообщений.
  * @property isPinned чат закреплён вверху списка.
  * @property isMuted чат «Без звука»: сообщения приходят без пуша.
+ * @property canFavorite действующий личный чат или обычная группа для простого режима.
  * @property isArchived чат в архиве: показывается в разделе «Архив», а не в основном списке.
  * @property hasMention у группы непрочитанное упоминание меня (`@Имя` или ответ на моё сообщение, C-0052).
  */
@@ -43,4 +44,5 @@ public data class ChatRow(
     val isMuted: Boolean = false,
     val isArchived: Boolean = false,
     val hasMention: Boolean = false,
+    val canFavorite: Boolean = false,
 )

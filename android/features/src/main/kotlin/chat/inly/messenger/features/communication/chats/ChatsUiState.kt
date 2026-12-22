@@ -26,6 +26,9 @@ import kotlinx.collections.immutable.persistentListOf
  * @property deleteCandidate чат, о котором открыт вопрос «Удалить чат с …?»; `null` — вопроса нет.
  * @property searchText запрос поиска по чатам и сообщениям; пусто — поиска нет.
  * @property messageResults найденные сообщения всех чатов; пусто — совпадений нет или запрос пуст.
+ * @property simpleMode простой режим включён в настройках.
+ * @property choices доступные для выбора чаты вне архива, независимо от строки поиска.
+ * @property favorites доступные карточки в порядке выбора пользователя.
  * @property showsSearch поле поиска нужно: контактов больше, чем помещается на экран, или есть хоть одна переписка.
  */
 @Immutable
@@ -38,6 +41,9 @@ public data class ChatsUiState(
     val searchText: String = "",
     val messageResults: ImmutableList<MessageSearchResult> = persistentListOf(),
     val showsSearch: Boolean = false,
+    val simpleMode: Boolean = false,
+    val choices: ImmutableList<ChatRow> = persistentListOf(),
+    val favorites: ImmutableList<ChatRow> = persistentListOf(),
 ) {
     /** Список пуст и загружен: показывается приглашение «Говорите с кем угодно на своём языке»; при поиске — нет. */
     val isEmpty: Boolean

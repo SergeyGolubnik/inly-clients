@@ -87,7 +87,7 @@ internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
 
 /** Опрос (C-0070): определение — из содержимого один раз, голоса копит MessagesStore; удалённое — без опроса. */
 private fun ChatMessage.withPoll(item: MessageFeedItem): ChatMessage =
-    copy(poll = if (item.deleted) null else poll ?: item.poll)
+    copy(poll = if (item.deleted) null else poll ?: item.poll, shop = shop ?: item.shop)
 
 /**
  * Тело сообщения после слияния: удалено у всех; вложение сервера; чужой текст изменён или пришёл впервые.
@@ -131,6 +131,10 @@ private fun ChatMessage.healed(item: MessageFeedItem, original: ChatMessage): Ch
     )
 }
 
+/** Покупка хранится без текста, но целиком восстановлена. */
+private fun ChatMessage.hasLocalBody(): Boolean =
+    shop != null || attachment != null || (text != null && text != SealedMessagesBackend.unreadable())
+
 /**
  * Тело из перенесённой истории [copy] для этого сообщения без тела: лента нового телефона могла прийти раньше пакета —
  * без конверта для этого устройства, то есть без текста (C-0066, С5 F24). Сообщение с телом не трогается; `null` —
@@ -138,9 +142,9 @@ private fun ChatMessage.healed(item: MessageFeedItem, original: ChatMessage): Ch
  */
 internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
     // Без тела: не удалено, нет вложения, текст пуст или заглушка «Не удалось расшифровать».
-    val empty = !deleted && attachment == null && (text == null || text == SealedMessagesBackend.unreadable())
+    val empty = !deleted && !hasLocalBody()
     // В пакете тело есть.
-    val hasBody = !copy.deleted && (copy.text != null || copy.attachment != null)
+    val hasBody = !copy.deleted && copy.hasLocalBody()
     if (!empty || !hasBody) return null
     return copy(
         text = copy.text,
@@ -154,5 +158,6 @@ internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
         disappearSet = disappearSet ?: copy.disappearSet,
         poll = poll ?: copy.poll,
         sticker = sticker ?: copy.sticker,
+        shop = copy.shop,
     )
 }

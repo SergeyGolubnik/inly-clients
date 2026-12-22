@@ -46,6 +46,37 @@ object DesktopStrings {
     /** Заголовок списка. */
     val chats: String get() = pick("Чаты", "Chats", "Chats")
 
+    /** Переключатель вида списка чатов на компьютере. */
+    val simpleMode: String get() = pick("Простой режим", "Simple mode", "Einfacher Modus")
+
+    /** Подсказка при включении простого режима. */
+    val simpleHint: String get() = pick(
+        "Выбери людей и группы для крупных карточек на этом компьютере.",
+        "Choose people and groups to show on large cards on this computer.",
+        "Wähle Personen und Gruppen für große Karten auf diesem Computer aus.",
+    )
+
+    /** Список избранных. */
+    val favorites: String get() = pick("Избранное", "Favorites", "Favoriten")
+
+    /** Переход к выбору карточек. */
+    val chooseFavorites: String get() = pick("Выбрать избранное", "Choose favorites", "Favoriten auswählen")
+
+    /** Возврат к обычному списку со всеми действиями. */
+    val allChats: String get() = pick("Все чаты", "All chats", "Alle Chats")
+
+    /** Помогает отличить одноимённую группу от личного чата. */
+    val group: String get() = pick("Группа", "Group", "Gruppe")
+
+    /** Подпись меню группы при чтении с экрана. */
+    val groupOptions: String get() = pick("Меню группы", "Group menu", "Gruppenmenü")
+
+    /** Действие карточки при чтении с экрана. */
+    val openChat: String get() = pick("Открыть чат", "Open chat", "Chat öffnen")
+
+    /** Число непрочитанных сообщений на карточке. */
+    fun unread(count: Int): String = pick("Непрочитанные · $count", "Unread · $count", "Ungelesen · $count")
+
     /** Поле поиска в списке чатов (C-0045). */
     val searchPrompt: String get() = pick("Поиск по чатам и сообщениям", "Search chats and messages", "Chats und Nachrichten suchen")
 
@@ -71,6 +102,40 @@ object DesktopStrings {
 
     /** Кнопка отправки сообщения. */
     val send: String get() = pick("Отправить", "Send", "Senden")
+
+    /** Быстрые сообщения и подтверждения доставки (C-0113). */
+    val arrivalMenu: String get() = pick("Фразы ▾", "Quick texts ▾", "Kurztexte ▾")
+
+    /** Варианты для языка отправителя. */
+    val arrivalPhrases: List<String> get() = when (language) {
+        "ru" -> listOf("Я дома", "Я доехал", "Я доехала")
+        "de" -> listOf("Ich bin zu Hause", "Ich bin angekommen")
+        else -> listOf("I’m home", "I’ve arrived")
+    }
+
+    /** Подпись с явным действием отправки. */
+    fun arrivalSend(text: String): String = pick("Отправить «$text»", "Send “$text”", "„$text“ senden")
+
+    /** Автоповтор при появлении связи. */
+    val arrivalWaiting: String get() = pick("Ждёт сети", "Waiting for connection", "Wartet auf Verbindung")
+
+    /** Отказ сервера. */
+    val arrivalFailed: String get() = pick("Не отправлено", "Not sent", "Nicht gesendet")
+
+    /** Идёт запрос. */
+    val arrivalSending: String get() = pick("Отправляется", "Sending", "Wird gesendet")
+
+    /** Принято сервером. */
+    val arrivalSent: String get() = pick("Отправлено", "Sent", "Gesendet")
+
+    /** Получена квитанция доставки. */
+    val arrivalDelivered: String get() = pick("Доставлено", "Delivered", "Zugestellt")
+
+    /** Прочитано собеседником. */
+    val arrivalRead: String get() = pick("Прочитано", "Read", "Gelesen")
+
+    /** Отчёты в группе могут быть включены не у всех. */
+    val arrivalGroupRead: String get() = pick("Есть отметки о прочтении", "Read receipts received", "Lesebestätigungen erhalten")
 
     /** Подсказка поля ввода. */
     val messageHint: String get() = pick("Сообщение", "Message", "Nachricht")
@@ -255,6 +320,35 @@ object DesktopStrings {
         val many = if (multi) " · ${pick("Несколько ответов", "Multiple answers", "Mehrere Antworten")}" else ""
         return kind + many + if (closed) " · ${pick("Опрос закрыт", "Poll closed", "Umfrage beendet")}" else ""
     }
+
+    /** Общий список обычной группы (C-0112). */
+    val shopping: String get() = pick("Покупки", "Shopping", "Einkaufsliste")
+    /** Пример позиции с количеством. */
+    val shoppingHint: String get() = pick("Молоко 2 л", "Milk 2 L", "Milch 2 l")
+    /** Действие быстрого ввода. */
+    val shoppingAdd: String get() = pick("Добавить", "Add", "Hinzufügen")
+    /** Пустой список группы. */
+    val shoppingEmpty: String get() = pick(
+        "Добавь первую покупку. Список могут менять все в группе.",
+        "Add the first item. Everyone in the group can edit this list.",
+        "Füge den ersten Artikel hinzu. Alle in der Gruppe können die Liste bearbeiten.",
+    )
+    /** Заголовок отмеченных позиций. */
+    val shoppingBought: String get() = pick("Куплено", "Bought", "Gekauft")
+    /** Заголовок оставшихся позиций. */
+    val shoppingNeeded: String get() = pick("Нужно купить", "To buy", "Noch zu kaufen")
+    /** Статус локальной очереди. */
+    val shoppingPending: String get() = pick("Ожидает отправки", "Waiting to send", "Wartet auf Versand")
+    /** Действие удаления. */
+    val shoppingRemove: String get() = pick("Удалить", "Delete", "Löschen")
+    /** Подтверждение удаления у всех. */
+    val shoppingConfirm: String get() = pick("Удалить у всех?", "Delete for everyone?", "Für alle löschen?")
+    /** Срок хранения при включённом таймере. */
+    val shoppingTimer: String get() = pick(
+        "Таймер сообщений не удаляет покупки.",
+        "The message timer does not delete shopping items.",
+        "Der Nachrichtentimer löscht keine Einkaufsartikel.",
+    )
 
     /** Число голосов опроса (`chat_poll_votes`); ноль — «Пока никто не голосовал». */
     fun pollVotes(count: Int): String = when {

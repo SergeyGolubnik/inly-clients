@@ -15,6 +15,7 @@ import chat.inly.messenger.services.audio.route.AudioEndpointKind.BUILTIN_EARPIE
 import chat.inly.messenger.services.audio.route.AudioEndpointKind.BUILTIN_SPEAKER
 import chat.inly.messenger.services.audio.route.AudioEndpointKind.WIRED_HEADSET
 import io.livekit.android.audio.NoAudioHandler
+import livekit.org.webrtc.PeerConnection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,6 +24,52 @@ import org.junit.Test
 
 /** Проверяем реальные настройки SDK без создания комнаты и нативного WebRTC. */
 class GroupCallAudioTest {
+    /** Ускоряем проверку активной пары, сохраняя штатный выбор сети и проверку резервных пар. */
+    @Test
+    fun stablePairChecksKeepNetworkSelectionDefaults() {
+        // Исходные параметры той же версии WebRTC.
+        val defaults = PeerConnection.RTCConfiguration(emptyList())
+        // Настройки общей PeerConnection при входе в группу.
+        val config = checkNotNull(groupCallConnectionOptions(emptyList()).rtcConfig)
+        assertEquals(900, config.stableWritableConnectionPingIntervalMs)
+        assertEquals(defaults.iceBackupCandidatePairPingInterval, config.iceBackupCandidatePairPingInterval)
+        assertEquals(defaults.networkPreference, config.networkPreference)
+        assertEquals(defaults.enableIceGatheringOnAnyAddressPorts, config.enableIceGatheringOnAnyAddressPorts)
+    }
+
+    /** При смене сети ускоряем проверку приёма на паре ICE, сохраняя выданные комнате маршруты. */
+    @Test
+    fun receivingTimeoutPreservesRoomIceServers() {
+        // Адреса обеих транспортных схем одного сервера.
+        val urls = listOf("turn:relay.invalid:3478?transport=udp", "turns:relay.invalid:443?transport=tcp")
+        // Настройки входа без настоящих данных доступа.
+        val options = groupCallConnectionOptions(listOf(GroupCallJoin.Ice(urls, null, null)))
+        // Проверяем конфигурацию, передаваемую в WebRTC через LiveKit.
+        val config = checkNotNull(options.rtcConfig)
+        assertEquals(800, config.iceConnectionReceivingTimeout)
+        assertEquals(urls, config.iceServers.single().urls)
+        assertEquals(options.iceServers, config.iceServers)
+    }
+
+    /** Повторный набор и Telecom используют разные аудионастройки, но один запрет на JNI-наблюдатель. */
+    @Test
+    fun repeatedRoomsSkipNativeNetworkMonitorOnly() {
+        // Набор, повтор, ответ Telecom и вход при занятом звуке.
+        val rooms = listOf(
+            groupCallOverrides(false, AudioManager.MODE_NORMAL) { false },
+            groupCallOverrides(false, AudioManager.MODE_NORMAL) { false },
+            groupCallOverrides(true, AudioManager.MODE_NORMAL) { false },
+            groupCallOverrides(false, AudioManager.MODE_IN_CALL) { false },
+        )
+        for (room in rooms) {
+            // Шифрование и фильтр интерфейсов остаются штатными.
+            val options = checkNotNull(room.peerConnectionFactoryOptions)
+            assertTrue(options.disableNetworkMonitor)
+            assertFalse(options.disableEncryption)
+            assertEquals(0, options.networkIgnoreMask)
+        }
+    }
+
     /** Ответ из шторки или с плашки, включая гонку с созданием соединения и переходом в ACTIVE. */
     @Test
     fun incomingNeverCachesTelecomMode() {
@@ -44,7 +91,11 @@ class GroupCallAudioTest {
     /** Исходящий, поздний вход и устройство без Telecom сохраняют штатную маршрутизацию LiveKit. */
     @Test
     fun idleModeWithoutIncomingUsesSdkDefaults() {
-        assertNull(groupCallAudio(incomingTelecom = false, AudioManager.MODE_NORMAL).audioOptions)
+        // В обычной комнате обработчик записи не меняет AudioSwitch.
+        val audio = checkNotNull(groupCallOverrides(false, AudioManager.MODE_NORMAL) { false }.audioOptions)
+        assertNull(audio.audioHandler)
+        assertFalse(audio.disableCommunicationModeWorkaround)
+        assertTrue(audio.javaAudioDeviceModuleCustomizer != null)
     }
 
     /** Возвращаем именно прежний выход, даже когда доступны сразу проводная и Bluetooth-гарнитура. */
@@ -83,7 +134,8 @@ class GroupCallAudioTest {
     /** В режиме Telecom не запускаются AudioSwitch и поддерживающее режим воспроизведение SDK. */
     private fun assertSystemAudio(incoming: Boolean, mode: Int) {
         // Оба параметра должны относиться к создаваемой комнате.
-        val audio = checkNotNull(groupCallAudio(incoming, mode).audioOptions)
+        val audio = checkNotNull(groupCallOverrides(incoming, mode) { false }.audioOptions)
+        assertTrue(audio.javaAudioDeviceModuleCustomizer != null)
         assertTrue(audio.audioHandler is NoAudioHandler)
         assertTrue(audio.disableCommunicationModeWorkaround)
     }

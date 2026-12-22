@@ -35,6 +35,7 @@ final class BackendSessionClientTests: XCTestCase {
         KeychainStore.set("", account: keys.deviceId)
         KeychainStore.set("", account: keys.token)
         KeychainStore.set("", account: keys.key)
+        try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appendingPathComponent(keys.deviceId + ".deletion"))
         StubURLProtocol.reset()
         super.tearDown()
     }
@@ -87,7 +88,7 @@ final class BackendSessionClientTests: XCTestCase {
         let keyBefore = try identity.publicKey()
         StubURLProtocol.handler = { request in
             switch (request.url?.path, request.value(forHTTPHeaderField: "Authorization")) {
-            case ("/v1/delete", "Bearer old"):
+            case ("/v1/log", "Bearer old"):
                 return Self.json(401, ["code": "device_revoked", "error": "Учётная запись перенесена."])
             case ("/v1/auth/challenge", nil):
                 return Self.json(200, ["challenge": "c-3", "expires_at": 0])
@@ -95,16 +96,16 @@ final class BackendSessionClientTests: XCTestCase {
                 return Self.json(401, ["code": "device_revoked", "error": "Учётная запись перенесена."])
             case ("/v1/auth/register", nil):
                 return Self.json(201, ["device_id": "new-id", "account_id": "new-id", "token": "new", "token_expires_at": 0])
-            case ("/v1/delete", "Bearer new"):
-                return Self.json(200, ["deleted": true])
+            case ("/v1/log", "Bearer new"):
+                return Self.json(200, ["stored": 0])
             default:
                 return Self.json(500, ["error": "unexpected \(request.url?.path ?? "")"])
             }
         }
-        try await client().deleteMyData()
+        try await client().postLog(entries: [], app: [:])
         // Отказ → вход прежним ключом → отказ входа → регистрация → повтор запроса.
         XCTAssertEqual(StubURLProtocol.paths,
-                       ["/v1/delete", "/v1/auth/challenge", "/v1/auth/token", "/v1/auth/challenge", "/v1/auth/register", "/v1/delete"])
+                       ["/v1/log", "/v1/auth/challenge", "/v1/auth/token", "/v1/auth/challenge", "/v1/auth/register", "/v1/log"])
         XCTAssertEqual(identity.deviceId, "new-id")
         // Ключ не менялся, и регистрация подписана им же: public_key в теле — прежний ключ.
         XCTAssertEqual(try identity.publicKey(), keyBefore)
@@ -113,6 +114,154 @@ final class BackendSessionClientTests: XCTestCase {
         XCTAssertEqual(sent["public_key"] as? String, keyBefore)
         XCTAssertEqual(sent["platform"] as? String, "ios")
         XCTAssertTrue(try Self.verify(sent["signature"] as? String, challenge: "c-3", subject: keyBefore, publicKey: keyBefore))
+    }
+
+    /// Без прежнего id нечего подтверждать. Нельзя создать новый аккаунт ради удаления.
+    func testDeletionRequiresExistingIdentity() async {
+        StubURLProtocol.handler = { _ in Self.json(200, ["deleted": true]) }
+        do {
+            try await client().deleteMyData()
+            XCTFail("No identity")
+        } catch {}
+        XCTAssertTrue(StubURLProtocol.paths.isEmpty)
+        XCTAssertFalse(identity.accountDeleted)
+        XCTAssertTrue(identity.allowsRegistration)
+    }
+
+    /// Отсутствие токена требует входа только под прежним id. Перезапуск не создаёт новый аккаунт.
+    func testDeletionRefreshesTokenAndSurvivesRelaunch() async throws {
+        identity.deviceId = "old-id"
+        StubURLProtocol.handler = { request in
+            switch (request.url?.path, request.value(forHTTPHeaderField: "Authorization")) {
+            case ("/v1/auth/challenge", nil): return Self.json(200, ["challenge": "c"])
+            case ("/v1/auth/token", nil): return Self.json(200, ["token": "fresh"])
+            case ("/v1/delete", "Bearer fresh"): return Self.json(200, ["deleted": true])
+            default: return Self.json(500, [:])
+            }
+        }
+        try await client().deleteMyData()
+        XCTAssertTrue(identity.accountDeleted)
+        XCTAssertNil(identity.deviceId)
+        XCTAssertNil(KeychainStore.get(account: keys.key))
+        XCTAssertNil(KeychainStore.get(account: keys.token))
+        identity = DeviceIdentity(keys: keys)
+        XCTAssertTrue(identity.accountDeleted)
+        do {
+            try await client().register()
+            XCTFail("Deleted identity must not register")
+        } catch {}
+        do {
+            try await identity.recover { ("other", "other") }
+            XCTFail("Cannot attach another account to the archive")
+        } catch {}
+        XCTAssertEqual(StubURLProtocol.paths, ["/v1/auth/challenge", "/v1/auth/token", "/v1/delete"])
+    }
+
+    /// Устройство могло быть отозвано при переносе. Ни повтор, ни фоновый вход не должны создавать аккаунт.
+    func testRevokedDuringDeletionNeverRegistersANewAccount() async {
+        identity.deviceId = "old-id"
+        identity.deviceToken = "old"
+        StubURLProtocol.handler = { request in
+            if request.url?.path == "/v1/auth/challenge" { return Self.json(200, ["challenge": "c"]) }
+            return Self.json(401, ["code": "device_revoked"])
+        }
+        do {
+            try await client().deleteMyData()
+            XCTFail("A transfer is not a confirmed deletion")
+        } catch {}
+        identity = DeviceIdentity(keys: keys)
+        XCTAssertFalse(identity.accountDeleted)
+        XCTAssertEqual(identity.deviceId, "old-id")
+        identity.clearToken(ifEqual: "old")
+        do {
+            try await client().register()
+            XCTFail("No new registration after a lost response")
+        } catch {}
+        XCTAssertEqual(StubURLProtocol.paths, ["/v1/auth/challenge", "/v1/auth/token", "/v1/auth/challenge", "/v1/auth/token"])
+        XCTAssertEqual(identity.deviceId, "old-id")
+    }
+
+    /// Пока ответ не подтверждён, сохраняются ключи и доступ действующего профиля. Можно повторить запрос.
+    func testUnconfirmedDeletionCanBeRetried() async throws {
+        identity.deviceId = "old-id"
+        identity.deviceToken = "old"
+        let original = try identity.publicKey()
+        for response in [Self.json(200, [:]), Self.json(200, ["deleted": false]), Self.json(200, ["deleted": 1]),
+                         Self.json(202, ["deleted": true]), Self.json(500, [:])] {
+            StubURLProtocol.handler = { request in
+                switch request.url?.path {
+                case "/v1/auth/challenge": return Self.json(200, ["challenge": "c"])
+                case "/v1/auth/token": return Self.json(200, ["token": "fresh"])
+                case "/v1/delete":
+                    XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer fresh")
+                    return response
+                default: return Self.json(500, [:])
+                }
+            }
+            do {
+                try await client().deleteMyData()
+                XCTFail("Unconfirmed")
+            } catch {}
+            XCTAssertFalse(identity.accountDeleted)
+            XCTAssertEqual(try identity.publicKey(), original)
+            XCTAssertEqual(identity.deviceToken, "old")
+        }
+        identity = DeviceIdentity(keys: keys)
+        identity.clearToken(ifEqual: "old")
+        StubURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/v1/auth/challenge": return Self.json(200, ["challenge": "c"])
+            case "/v1/auth/token": return Self.json(200, ["token": "fresh"])
+            case "/v1/delete": return Self.json(200, ["deleted": true])
+            default: return Self.json(500, [:])
+            }
+        }
+        let refreshed = try await client().register()
+        XCTAssertEqual(refreshed, "fresh")
+        try await client().deleteMyData()
+        XCTAssertTrue(identity.accountDeleted)
+        XCTAssertFalse(StubURLProtocol.paths.contains("/v1/auth/register"))
+    }
+
+    /// Параллельная авторизация и повторное удаление не получают доступ к изменяемой идентичности.
+    func testDeletionBlocksConcurrentLoginAndSecondRequest() async throws {
+        identity.deviceId = "old-id"
+        identity.deviceToken = "old"
+        _ = try identity.beginDeletion()
+        defer { identity.endDeletion() }
+        XCTAssertThrowsError(try identity.beginDeletion())
+        XCTAssertNil(identity.deviceToken)
+        do {
+            try await client().register()
+            XCTFail("Concurrent login")
+        } catch {}
+        XCTAssertTrue(StubURLProtocol.paths.isEmpty)
+    }
+
+    /// Тестовые сервисы изолированы. Удаляем транспорт и копию, не трогаем остальные записи.
+    func testDeletionKeyCleanupIsScopedToCurrentService() throws {
+        let local = KeychainStore(service: keys.deviceId)
+        let other = KeychainStore(service: keys.token)
+        let accounts = ["e2e.identity", "e2e.att.42", StorageKeys.Keychain.backupKey, StorageKeys.Keychain.backupPhraseWrap]
+        defer {
+            for store in [local, other] {
+                for key in accounts + ["unrelated"] { store.set("", for: key) }
+            }
+        }
+        for store in [local, other] {
+            for key in accounts + ["unrelated"] { store.set("test", for: key) }
+        }
+        identity = DeviceIdentity(keys: keys, cleanup: { local.removeDeletedAccountKeys() })
+        identity.deviceId = "old-id"
+        _ = try identity.beginDeletion()
+        defer { identity.endDeletion() }
+        XCTAssertEqual(local.string(for: "e2e.identity"), "test")
+        try identity.confirmDeletion()
+        for key in accounts {
+            XCTAssertNil(local.string(for: key))
+            XCTAssertEqual(other.string(for: key), "test")
+        }
+        XCTAssertEqual(local.string(for: "unrelated"), "test")
     }
 
     /// Новое устройство регистрируется по ключу: подпись над открытым ключом, id и токен сохраняются.

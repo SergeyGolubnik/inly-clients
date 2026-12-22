@@ -82,6 +82,10 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var poll: ChatPoll?
     /// Стикер (C-0072, ADR-079); `text` у него — эмодзи; nil — не стикер.
     var sticker: ChatSticker?
+    /// Тихое изменение списка покупок группы (C-0112).
+    var shop: ShoppingChange?
+    /// Локальная быстрая фраза. При повторе обязательны конверты, серверу этот признак не передаётся.
+    var arrival: Bool?
 
     /// Стикер для показа; nil — не стикер или удалено у всех.
     var displaySticker: ChatSticker? { deleted ? nil : sticker }
@@ -89,8 +93,8 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     /// Отложенное своё, ещё не отправленное сервером (C-0069): не в ленте чата, а в списке «Запланировано».
     var isScheduled: Bool { deliverAt != nil && !deleted }
 
-    /// Ещё не ушло к собеседнику: отложенное или удалённое до отправки (C-0069) — в ленте, списке чатов и поиске его нет.
-    var isUnsent: Bool { deliverAt != nil }
+    /// Покупки и отложенные сообщения скрыты из ленты, списка чатов и поиска.
+    var isUnsent: Bool { deliverAt != nil || shop != nil }
 
     /// Сервисная строка «таймер исчезающих изменён» (C-0068).
     var isService: Bool { disappearSet != nil }

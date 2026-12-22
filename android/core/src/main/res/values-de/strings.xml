@@ -74,11 +74,11 @@
     <string name="settings_storage_used">Dateien auf diesem Telefon</string>
     <string name="settings_storage_clear">Dateien löschen</string>
     <string name="settings_storage_clearConfirm">Alle Fotos, Videos und Dokumente aus Chats auf diesem Telefon löschen? Nachrichten bleiben; bereits geladene Dateien lassen sich nicht erneut laden.</string>
-    <string name="settings_data_delete">Meine Daten auf dem Server löschen</string>
-    <string name="settings_data_deleteConfirm_message">Dein Guthaben und dein Verlauf auf dem Server werden gelöscht. Startguthaben wird nicht erneut gutgeschrieben.</string>
-    <string name="settings_data_deleteConfirm_title">Daten dieses Geräts auf dem Server löschen?</string>
+    <string name="settings_data_delete">Konto löschen</string>
+    <string name="settings_data_deleteConfirm_message">Dein Konto und seine Daten werden dauerhaft vom Server gelöscht. Verknüpfte Computer werden getrennt. Der Chatverlauf bleibt auf diesem Telefon. Für einen Neustart installiere Inly neu. Dabei wird auch der lokale Verlauf gelöscht.</string>
+    <string name="settings_data_deleteConfirm_title">Dein Inly-Konto löschen?</string>
     <string name="settings_data_deleteFailed">Fehlgeschlagen: %1$s</string>
-    <string name="settings_data_deleted">Daten gelöscht</string>
+    <string name="settings_data_deleted">Konto gelöscht</string>
     <string name="settings_data_deleting">Wird gelöscht…</string>
     <string name="settings_data_header">Meine Daten</string>
     <string name="settings_help_header">Tipps</string>
@@ -773,4 +773,33 @@
     </plurals>
     <string name="channels_action_addSubscribers">Abonnenten hinzufügen</string>
     <string name="channels_action_invite">Kanallink</string>
+
+    <!-- C-0112 · Покупки в группе -->
+    <string name="simple_mode">Einfacher Modus</string>
+    <string name="simple_hint">Wähle deine Favoriten unter „Chats“. „Anrufen“ startet sofort einen Sprachanruf.</string>
+    <string name="simple_favorites">Favoriten</string>
+    <string name="simple_edit">Favoriten wählen</string>
+    <string name="simple_all">Alle Chats</string>
+    <string name="simple_empty">Wähle Personen und Gruppen für den Schnellzugriff auf diesem Handy.</string>
+    <string name="simple_no_chats">Füge einen Kontakt hinzu oder erstelle unter „Alle Chats“ eine Gruppe.</string>
+    <string name="simple_chat">Chat öffnen</string>
+    <string name="simple_chat_label">Chat mit %1$s öffnen</string>
+    <string name="simple_call_label">%1$s anrufen</string>
+    <string name="simple_unread">Ungelesene Nachrichten: %1$d</string>
+    <string name="chat_arrival_home">Ich bin zu Hause</string>
+    <string name="chat_arrival_arrived">Ich bin angekommen</string>
+    <string name="chat_arrival_arrivedFemale">@string/chat_arrival_arrived</string>
+    <string name="chat_arrival_send">„%1$s“ senden</string>
+    <string name="chat_arrival_waiting">Warte auf Verbindung · Zum Wiederholen tippen</string>
+    <string name="chat_arrival_readGroup">Lesebestätigungen erhalten</string>
+    <string name="chat_shopping_title">Einkaufsliste</string>
+    <string name="chat_shopping_timer">Der Nachrichtentimer löscht keine Einkaufsartikel.</string>
+    <string name="chat_shopping_hint">Milch, 2 l</string>
+    <string name="chat_shopping_empty">Trag den ersten Artikel ein. Alle in der Gruppe können diese Liste bearbeiten.</string>
+    <string name="chat_shopping_needed">Noch zu kaufen · %1$d</string>
+    <string name="chat_shopping_bought">Eingekauft · %1$d</string>
+    <string name="chat_shopping_pending">Noch nicht alle Änderungen sind synchronisiert</string>
+    <string name="chat_shopping_remove">Für alle aus der Liste entfernen?</string>
+    <string name="chat_shopping_edit_label">%1$s bearbeiten</string>
+    <string name="chat_shopping_remove_label">%1$s entfernen</string>
 </resources>

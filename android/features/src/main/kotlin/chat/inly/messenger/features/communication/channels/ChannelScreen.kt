@@ -337,7 +337,8 @@ private fun ChannelPostCard(
                     }
                 }
             }
-            if (comments && !post.deleted) {
+            // Под удалённым постом остаются чужие ответы — их можно читать (ERR-0363).
+            if (comments && (!post.deleted || post.commentCount > 0)) {
                 InlyQuietButton(
                     title = stringResource(R.string.channels_comments_button, post.commentCount),
                     onClick = { viewModel.openComments(post.id) },

@@ -29,6 +29,8 @@ import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.MessagesState
 import chat.inly.messenger.services.testing.FakeAttachmentPreparer
 import chat.inly.messenger.services.testing.FakeAvatarService
+import chat.inly.messenger.services.testing.FakeCallLauncher
+import chat.inly.messenger.services.testing.FakeCallService
 import chat.inly.messenger.services.testing.FakeChatPreferences
 import chat.inly.messenger.services.testing.FakeCommunicationPreferences
 import chat.inly.messenger.services.testing.FakeCommunicationService
@@ -459,6 +461,8 @@ class ChatsViewModelTest {
     private fun TestScope.groupModel(groups: FakeChatGroups): ChatsViewModel {
         // ViewModel под проверкой; часы и язык заданы тестом.
         val viewModel = ChatsViewModel(
+            callLauncher = FakeCallLauncher(),
+            personalCall = FakeCallService().state,
             communication = communication,
             preferences = preferences,
             avatars = avatars,
@@ -479,6 +483,8 @@ class ChatsViewModelTest {
     private fun TestScope.collect(): ChatsViewModel {
         // ViewModel под проверкой; часы и язык заданы тестом.
         val viewModel = ChatsViewModel(
+            callLauncher = FakeCallLauncher(),
+            personalCall = FakeCallService().state,
             communication = communication,
             preferences = preferences,
             avatars = avatars,

@@ -48,10 +48,12 @@ final class E2eEngine {
 
     /// Ключи на сервере есть и свежие; E2E выключено — false.
     func ready() async -> Bool {
+        // Локальную историю можно открывать после удаления, ключи для новой ленты не создаём.
+        guard !DeviceIdentity.shared.accountDeleted else { return false }
         let t = now()
         if t.timeIntervalSince(checkedAt) < Tuning.recheck, let enabled { return enabled }
         checkedAt = t
-        store.ensureIdentity()
+        DeviceIdentity.shared.withAccountKeys { store.ensureIdentity() }
         let signedAt = Double(store.meta("signed_at") ?? "") ?? 0
         let left: (prekeys: Int, kyber: Int)?
         do { left = try await backend.count() } catch E2eKeysFailure.off { return off() } catch { left = nil }
@@ -93,14 +95,26 @@ final class E2eEngine {
 
     /// Шифрует `plaintext` для чата; nil — шифровать некому (слать открыто).
     func seal(contactID: String, _ plaintext: Data) async -> [E2eEnvelopeOut]? {
-        guard await ready(), let peer = await devicesOf(contactID), !peer.isEmpty else { return nil }
+        try? await sealRequired(contactID: contactID, plaintext)
+    }
+
+    /// Быстрые фразы. Сбой запроса повторится при подключении, отсутствие ключей требует ручного повтора.
+    func sealRequired(contactID: String, _ plaintext: Data) async throws -> [E2eEnvelopeOut] {
+        let missing = MessageFailure.server(code: "e2e_required", status: 409)
+        guard await ready() else { throw enabled == false ? missing : MessageFailure.network("keys") }
+        guard let peer = await devicesOf(contactID) else { throw MessageFailure.network("bundles") }
+        guard !peer.isEmpty else {
+            forgetDevices(contactID)
+            throw missing
+        }
         let mine = await devicesOf(Self.selfName) ?? []
         do {
             return try peer.sorted().map { try envelope("peer", contactID, $0, plaintext) }
                 + mine.sorted().map { try envelope("self", Self.selfName, $0, plaintext) }
         } catch {
             AppLog.shared.note(.talk, "e2e: не зашифровано (\(type(of: error)))")
-            return nil
+            forgetDevices(contactID)
+            throw missing
         }
     }
 

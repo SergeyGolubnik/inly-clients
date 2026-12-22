@@ -14,6 +14,7 @@
 
 package chat.inly.messenger.features.communication.chats
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
+import chat.inly.messenger.designsystem.components.buttons.InlyLargeButton
 import chat.inly.messenger.designsystem.components.buttons.InlyQuietButton
 import chat.inly.messenger.designsystem.components.communication.InlySearchField
 import chat.inly.messenger.designsystem.components.content.InlyCard
@@ -48,9 +51,11 @@ import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.call.rememberMicrophoneGate
 import chat.inly.messenger.features.communication.chats.views.ChatsArchiveSection
 import chat.inly.messenger.features.communication.chats.views.ChatsListSection
 import chat.inly.messenger.features.communication.chats.views.ChatsMessageResultsSection
+import chat.inly.messenger.features.communication.chats.views.SimpleChats
 import chat.inly.messenger.features.communication.preview.CommunicationPreviewData
 import kotlinx.collections.immutable.persistentListOf
 
@@ -76,8 +81,29 @@ public fun ChatsScreen(
         viewModel.onAppear()
         onStopOrDispose { viewModel.onDisappear() }
     }
+    // «Все чаты» открывает привычный список, не сбрасывая выбор и переключатель режима.
+    var showAll by rememberSaveable(state.simpleMode) { mutableStateOf(false) }
+    BackHandler(enabled = state.simpleMode && showAll) { showAll = false }
+    if (state.simpleMode && !showAll) {
+        // Тот же системный запрос разрешения, что и у обычного экрана набора.
+        val microphone = rememberMicrophoneGate()
+        val canCall by viewModel.simple.available.collectAsStateWithLifecycle(initialValue = false)
+        SimpleChats(
+            canCall = canCall,
+            state = state,
+            onOpen = onOpenContact,
+            onCall = { id -> microphone { viewModel.simple.call(id) } },
+            onSelect = viewModel.simple::select,
+            onShowAll = { showAll = true },
+            onAdd = onAddContact,
+            onRetry = viewModel::onRetry,
+            modifier = modifier,
+        )
+        return
+    }
     ChatsContent(
         state = state,
+        onShowFavorites = { showAll = false },
         onAddContact = onAddContact,
         onCallByLink = onCallByLink,
         onOpenContact = onOpenContact,
@@ -120,9 +146,17 @@ internal fun ChatsContent(
     onToggleMute: (String) -> Unit = {},
     onToggleArchive: (String) -> Unit = {},
     onDelete: (String) -> Unit = {},
+    onShowFavorites: () -> Unit = {},
 ) {
     InlyScreenScaffold(modifier = modifier) {
         ChatsHeader(onAddContact = onAddContact, onCallByLink = onCallByLink, onNewGroup = onNewGroup)
+        if (state.simpleMode) {
+            InlyLargeButton(
+                title = stringResource(R.string.simple_favorites),
+                icon = InlyIcon.ARROW_LEFT,
+                onClick = onShowFavorites,
+            )
+        }
         if (state.showsSearch) {
             InlySearchField(
                 text = state.searchText,

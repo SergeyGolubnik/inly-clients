@@ -136,6 +136,14 @@ enum HistoryReader {
                                     }, uniquingKeysWith: { a, _ in a }),
                                     closed: poll["closed"] as? Bool ?? false)
         }
+        // Для списка из пакета действуют те же ограничения, что и при обычной доставке.
+        if let shop = object["shop"], !(shop is NSNull) {
+            guard GroupChat.isGroup(contactID), let fields = shop as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: fields),
+                  let change = try? JSONDecoder().decode(ShoppingChange.self, from: data),
+                  let valid = change.normalized else { return nil }
+            message.shop = valid
+        }
         // Стикер (C-0072) — `{p, i, e}`, как `st` в e2e.md.
         if let sticker = object["sticker"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: sticker) {
             message.sticker = (try? JSONDecoder().decode(ChatSticker.self, from: data))?.normalized

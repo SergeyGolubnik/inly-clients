@@ -18,13 +18,13 @@ import Observation
 @MainActor
 @Observable
 final class SettingsViewModel {
-    /// Состояние удаления данных устройства на сервере.
+    /// Состояние удаления аккаунта.
     enum DeleteState: Equatable {
         /// Ещё не удаляли.
         case idle
         /// Запрос отправлен.
         case deleting
-        /// Сервер забыл устройство.
+        /// Сервер подтвердил удаление аккаунта.
         case done
         /// Не удалось; `message` — текст ошибки.
         case failed(message: String)
@@ -47,8 +47,12 @@ final class SettingsViewModel {
 
     /// Настройки приложения.
     let settings: AppSettings
+    /// Избранное очищается после успешного удаления данных.
+    private let contacts: ContactsStore?
     /// Удаление данных устройства на сервере.
     private let dataEraser: any DeviceDataErasing
+    /// Закрыть канал и сохранить локальную историю.
+    private let onAccountDeleted: @MainActor () -> Void
     /// Идёт ли где-то разговор или перевод (удалять данные во время сессии нельзя).
     private let isAudioRunning: @MainActor () -> Bool
     /// Пуш-уведомления (nil — тесты без них; 26.09).
@@ -65,16 +69,21 @@ final class SettingsViewModel {
     init(settings: AppSettings,
          dataEraser: any DeviceDataErasing = BackendDeviceDataEraser(),
          isAudioRunning: @escaping @MainActor () -> Bool = { CallAudioActivity.isRunning },
-         push: PushService? = nil) {
+         push: PushService? = nil, contacts: ContactsStore? = nil,
+         onAccountDeleted: @escaping @MainActor () -> Void = {}) {
+        self.contacts = contacts
         self.push = push
         self.settings = settings
         self.dataEraser = dataEraser
+        self.onAccountDeleted = onAccountDeleted
         self.isAudioRunning = isAudioRunning
+        if dataEraser.accountDeleted { deleteState = .done }
     }
 
     /// Модель из контейнера зависимостей приложения.
     convenience init(container: AppContainer) {
-        self.init(settings: container.settings, push: container.push)
+        self.init(settings: container.settings, push: container.push, contacts: container.communication.store,
+                  onAccountDeleted: { [weak messages = container.messages] in messages?.deactivate() })
     }
 
     // MARK: - Видимость разделов
@@ -124,11 +133,12 @@ final class SettingsViewModel {
 
     /// Удалять можно: есть адрес сервера, это не владелец и нигде не идёт разговор или перевод.
     var canDeleteData: Bool {
-        settings.backendURL != nil && !settings.hasOwnerToken && !isAudioRunning()
+        deleteState != .done && deleteState != .deleting && settings.backendURL != nil && !settings.hasOwnerToken && !isAudioRunning()
     }
 
-    /// «Удалить мои данные»: показать подтверждение.
+    /// «Удалить аккаунт»: показать подтверждение.
     func requestDeletion() {
+        guard canDeleteData else { return }
         isDeleteConfirmationPresented = true
     }
 
@@ -137,19 +147,22 @@ final class SettingsViewModel {
         Task { await deleteMyData() }
     }
 
-    /// Просит сервер забыть устройство и запоминает итог.
+    /// Просит сервер удалить аккаунт и запоминает итог.
     func deleteMyData() async {
         // Кривой адрес в настройках — удаление не начинается; иначе свой адрес разработчика или текущий адрес
         // подписанного конфига (C-0010).
-        guard settings.backendURL != nil else { return }
+        guard canDeleteData else { return }
         let url = settings.developerBackendURL ?? ServerDirectory.shared.activeURL
         deleteState = .deleting
         do {
             try await dataEraser.eraseDeviceData(at: url)
+            onAccountDeleted()
+            contacts?.resetSimpleMode()
             deleteState = .done
-            log.note(.talk, "backend: данные устройства удалены")
+            log.note(.talk, "backend: аккаунт удалён")
         } catch {
-            deleteState = .failed(message: error.localizedDescription)
+            let message = error is BackendSessionClient.ClientError ? L10n.Settings.dataUnconfirmed : error.localizedDescription
+            deleteState = .failed(message: message)
             log.note(.error, "backend: удаление данных: \(error.localizedDescription)")
         }
     }

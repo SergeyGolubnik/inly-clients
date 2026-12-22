@@ -10,6 +10,7 @@
 
 package chat.inly.messenger.features.settings.preview
 
+import chat.inly.messenger.features.communication.preview.ChatPreviewServices
 import chat.inly.messenger.features.settings.SettingsUiState
 import chat.inly.messenger.features.settings.SettingsViewModel
 import chat.inly.messenger.services.backend.BackendResult
@@ -24,6 +25,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Данные превью Настроек. */
 internal object SettingsPreviewData {
+    /** Настройки чатов только в памяти. */
+    val chats = ChatPreviewServices.services.preferences
+
     /** Уведомления образца: система ещё не спрашивала, советы включены. */
     private val pushState = PushState(permission = PushPermission.NOT_DETERMINED)
 

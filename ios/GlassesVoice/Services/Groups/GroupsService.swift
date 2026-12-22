@@ -31,6 +31,8 @@ final class GroupsService {
     @ObservationIgnored private let newID: () -> String
     /// Таймер исчезающих группы сменился (C-0068): контейнер пишет строку в ленту группы.
     @ObservationIgnored var onTimerChanged: ((GroupTimerChange) -> Void)?
+    /// Убрать ссылку на покинутую группу с вкладки чатов.
+    @ObservationIgnored var onGroupRemoved: ((String) -> Void)?
     /// Исключение или вступление: сведения о звонке из предыдущего членства устарели.
     @ObservationIgnored var onMembershipChanged: ((String, Bool) -> Void)?
     /// Даже при прежнем составе группы могли измениться заявки. nil — обновлён весь каталог.
@@ -323,6 +325,7 @@ final class GroupsService {
         let current = Set(groups.map(\.group.id))
         for id in current.symmetricDifference(before.keys) {
             onMembershipChanged?(id, current.contains(id))
+            if !current.contains(id) { onGroupRemoved?(id) }
         }
         refreshed.send(changed)
         for group in groups.map(\.group) where group.disappearTimer != (before[group.id] ?? 0) {

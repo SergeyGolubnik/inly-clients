@@ -110,7 +110,7 @@ extension ContactChatViewModel {
             return label
         }
         let written = (messages?.store.messages(for: contactID) ?? [])
-            .last { $0.senderMemberID == memberID }?.senderName?
+            .last { !$0.isUnsent && $0.senderMemberID == memberID }?.senderName?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard let written, !written.isEmpty else { return L10n.Groups.memberUnknown }
         return written

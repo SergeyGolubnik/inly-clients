@@ -148,6 +148,10 @@ internal object ChatPreviewServices {
 
         override fun setArchivedChat(contactId: String, archived: Boolean) = Unit
 
+        override fun setSimpleMode(enabled: Boolean) = Unit
+
+        override fun setFavorite(contactId: String, favorite: Boolean) = Unit
+
         override fun setAutoDownload(policy: AutoDownloadPolicy) = Unit
         override fun setLinkPreviews(on: Boolean) = Unit
 

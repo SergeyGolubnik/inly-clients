@@ -15,16 +15,25 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import chat.inly.messenger.app.InlyApplication
+import chat.inly.messenger.app.MainActivity
 import chat.inly.messenger.app.call.CallActivity
 import chat.inly.messenger.app.call.CallIntents
 import chat.inly.messenger.app.call.CallNotifications
 import chat.inly.messenger.app.call.GroupCallActivity
 import chat.inly.messenger.app.call.GroupCallIntents
+import chat.inly.messenger.app.messages.MessageIntents
 import chat.inly.messenger.app.session.NotificationChannels
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.constants.NotificationIds
+import chat.inly.messenger.core.contracts.LaunchOption
+import chat.inly.messenger.models.call.CallJournalEntry
+import chat.inly.messenger.models.groups.GroupChat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,6 +89,73 @@ class GroupCallNotificationTest {
             awaitMissed(manager, tags, setOf(missed))
         } finally {
             tags.forEach { manager.cancel(it, NotificationIds.GROUP_CALL_MISSED_NOTIFICATION) }
+        }
+    }
+
+    /** ERR-0245: обе строки уже опубликованы, когда пользователь выбирает первую, затем вторую. */
+    @Test
+    fun missedCallsOpenTheirOwnChatsWithoutDialing() {
+        // Используем реальное окно, которое заменяет свой Intent в onNewIntent.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // Тот же контейнер, что у службы доставки.
+        val app = instrumentation.targetContext.applicationContext as InlyApplication
+        // Уведомления считываем из системной службы после публикации обоих.
+        val manager = app.getSystemService(NotificationManager::class.java)
+        // Разные группы и звонки, общие канал, номер уведомления и Activity.
+        val calls = List(2) { UUID.randomUUID().toString() to UUID.randomUUID().toString() }.toMap()
+        // Касание должно вернуть уже открытое окно.
+        val screen = instrumentation.startActivitySync(
+            Intent(app, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(LaunchOption.STUB_BACKEND.key, true)
+                .putExtra(LaunchOption.SKIP_ONBOARDING.key, true),
+        ) as MainActivity
+        // В группах без членства видна история, но скрыт ввод. Различаем их по направлению звонка.
+        val journal = app.container.services.chat.calls
+        // У первой группы в истории входящий, у второй исходящий.
+        val incoming = calls.keys.first()
+        // Проверяем содержимое экрана, так как новый Intent не гарантирует смену модели (ERR-0248).
+        val device = UiDevice.getInstance(instrumentation)
+        try {
+            for ((id, group) in calls) {
+                // Время в журнале хранится в секундах.
+                val now = System.currentTimeMillis() / 1_000L
+                journal.record(CallJournalEntry(id, GroupChat.key(group), id != incoming, now, null))
+                app.container.groupCallRinger.onData(
+                    mapOf("inly_kind" to "group_call_missed", "inly_group_id" to group, "inly_call_id" to id),
+                )
+            }
+            awaitMissed(manager, calls.keys, calls.keys)
+            for ((id, group) in calls) {
+                // Проверяем действие самой строки, а не заново собранный Intent.
+                val notice = manager.activeNotifications.single {
+                    it.id == NotificationIds.GROUP_CALL_MISSED_NOTIFICATION && it.tag == id
+                }.notification
+                assertEquals(Notification.CATEGORY_MISSED_CALL, notice.category)
+                assertTrue(notice.flags and Notification.FLAG_AUTO_CANCEL != 0)
+                assertTrue(notice.contentIntent.isActivity)
+                notice.contentIntent.send()
+                // Заголовок берём из тех же ресурсов, что и лента.
+                val title = if (id == incoming) {
+                    R.string.communication_chat_callIncoming
+                } else {
+                    R.string.communication_chat_callOutgoing
+                }
+                assertTrue(
+                    "Не открылся чат $group",
+                    device.wait(Until.hasObject(By.text(app.getString(title))), 5_000L),
+                )
+                instrumentation.runOnMainSync {
+                    assertEquals(GroupChat.key(group), MessageIntents.contactOf(screen.intent))
+                    assertNull(GroupCallIntents.launchOf(screen.intent))
+                }
+                assertFalse(app.container.groupCallRinger.isLive)
+            }
+        } finally {
+            calls.keys.forEach { manager.cancel(it, NotificationIds.GROUP_CALL_MISSED_NOTIFICATION) }
+            instrumentation.runOnMainSync { screen.finish() }
+            instrumentation.waitForIdleSync()
+            calls.values.forEach { journal.forget(GroupChat.key(it)) }
         }
     }
 

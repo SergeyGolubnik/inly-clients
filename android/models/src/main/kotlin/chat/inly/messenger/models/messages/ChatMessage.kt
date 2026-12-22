@@ -47,6 +47,8 @@ package chat.inly.messenger.models.messages
  *   `disappear_s`): новый срок, `0` — выключено; `null` — обычное сообщение.
  * @property deliverAt отложенное своё (C-0069, ADR-076): сервер отправит в это время, секунды Unix; `null` — уже
  * @property poll опрос группы (C-0070, ADR-077) с голосами; `null` — не опрос.
+ * @property shop тихое изменение списка группы (C-0112).
+ * @property arrival локальный признак быстрой фразы, запрещает отправку без шифрования при повторе.
  * @property sticker стикер (C-0072, ADR-079); `text` у него — эмодзи; `null` — не стикер.
  *   отправлено или обычное.
  */
@@ -82,18 +84,20 @@ public data class ChatMessage(
     val deliverAt: Long? = null,
     val poll: ChatPoll? = null,
     val sticker: ChatSticker? = null,
+    val shop: ShoppingChange? = null,
+    val arrival: Boolean = false,
 ) {
     /** Отложенное своё, ещё не отправленное сервером (C-0069): не в ленте чата, а в списке «Запланировано». */
     public val isScheduled: Boolean get() = deliverAt != null && !deleted
 
     /**
-     * Ещё не ушло к собеседнику: отложенное или удалённое до отправки (C-0069) — в ленте, списке чатов и поиске
+     * Скрыто из ленты: покупка, отложенное или удалённое до отправки (C-0069) — в ленте, списке чатов и поиске
      * его нет.
      */
-    public val isUnsent: Boolean get() = deliverAt != null
+    public val isUnsent: Boolean get() = deliverAt != null || shop != null
 
     /** Чужое, не удалённое и ещё не прочитанное мной; сервисная строка таймера непрочитанной не бывает. */
-    public val isUnread: Boolean get() = !outgoing && !deleted && readAt == null && !isService
+    public val isUnread: Boolean get() = !outgoing && !deleted && readAt == null && !isService && shop == null
 
     /** Сервисная строка «таймер исчезающих изменён» (C-0068). */
     public val isService: Boolean get() = disappearSet != null

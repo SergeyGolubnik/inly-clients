@@ -11,6 +11,7 @@
 //
 
 import XCTest
+import UserNotifications
 @testable import GlassesVoice
 
 /// Тесты вкладки «Общение».
@@ -43,6 +44,28 @@ final class CommunicationViewModelTests: XCTestCase {
         features.apply(BackendFeatures(json: ["features": ["calls": true, "messages": true, "attachments": true]]))
         navigation = AppNavigation()
         model = CommunicationViewModel(service: service, calls: engine, features: features, navigation: navigation)
+    }
+
+    /// Первый запуск без кэша: не показывать отказ до проверки, но не скрывать реальную недоступность.
+    func testCallsUnavailableOnlyAfterInitialCheck() async {
+        let client = BackendStub.client()
+        let directory = ServerDirectory(defaults: UserDefaults(suiteName: suite)!, fetch: { _ in nil }, defaultURL: client.baseURL)
+        let flags = ServerFeatures(client: { client }, directory: directory)
+        let chats = CommunicationViewModel(service: service, calls: engine, features: flags, navigation: navigation)
+        await chats.onAppear()
+        XCTAssertTrue(chats.isLoading)
+        XCTAssertFalse(chats.isAvailable)
+        XCTAssertFalse(chats.showsCallsUnavailable)
+
+        await flags.refresh()
+        XCTAssertFalse(chats.isLoading)
+        XCTAssertTrue(chats.showsCallsUnavailable)
+
+        flags.apply(BackendFeatures(json: ["features": ["calls": true]]))
+        XCTAssertTrue(chats.isAvailable)
+        XCTAssertFalse(chats.showsCallsUnavailable)
+        flags.apply(BackendFeatures(json: ["features": ["calls": false]]))
+        XCTAssertTrue(chats.showsCallsUnavailable)
     }
 
     /// Нет контактов и недавних — пустое состояние (только после загрузки).
@@ -82,6 +105,60 @@ final class CommunicationViewModelTests: XCTestCase {
         XCTAssertTrue(model.contactRows.first?.subtitle?.hasPrefix(L10n.Communication.chatCallOutgoing) == true)
         model.open(contactID: "c1")
         XCTAssertEqual(model.path, [ContactRoute(contactID: "c1")])
+    }
+
+    /// Касание уведомления меняет открытый чат. Адресат берётся только из группы, без автоматического вызова.
+    func testGroupNotificationReplacesChat() {
+        let notices = PushNotificationDelegate()
+        notices.onOpenChat = { [navigation] id in navigation?.openChat(contactID: id) }
+        let first = UUID().uuidString
+        let second = UUID().uuidString
+        model.open(contactID: GroupChat.key(first))
+        for (kind, id) in [("group_call_missed", second), ("group_message", first), ("group_call", second)] {
+            let payload = ["kind": kind, "group_id": id, "contact_id": UUID().uuidString, "call_id": UUID().uuidString]
+            notices.handleGroupTap(["inly": payload], action: UNNotificationDefaultActionIdentifier)
+            XCTAssertEqual(navigation.tab, .communication)
+            model.takePendingChat()
+            XCTAssertEqual(model.path, [ContactRoute(contactID: GroupChat.key(id))])
+            XCTAssertNil(navigation.pendingChatID)
+            XCTAssertNil(navigation.pendingCallID)
+            XCTAssertNil(model.sheet)
+        }
+    }
+
+    /// Чужое действие, личное сообщение или повреждённый id не должны подменить адресата.
+    func testGroupNotificationIgnoresUnrelatedActions() {
+        let notices = PushNotificationDelegate()
+        notices.onOpenChat = { _ in XCTFail("Неожиданный переход в чат") }
+        let id = UUID().uuidString
+        for action in [UNNotificationDismissActionIdentifier, MessageNotifications.replyActionID] {
+            notices.handleGroupTap(["inly": ["kind": "group_message", "group_id": id]], action: action)
+        }
+        for fields in [["kind": "group_call", "group_id": "bad"], ["kind": "group_call_missed", "call_id": id],
+                       ["kind": "message", "group_id": id], ["kind": "channel_post", "group_id": id]] {
+            notices.handleGroupTap(["inly": fields], action: UNNotificationDefaultActionIdentifier)
+        }
+    }
+
+    /// Повтор из «Недавних» до появления вкладки и при открытой другой группе приводит в чат по handle CallKit.
+    func testGroupRedialBeforeAndAfterAppearance() async {
+        let first = GroupChat.key(UUID().uuidString)
+        let second = GroupChat.key(UUID().uuidString)
+        navigation.openCall(contactID: first)
+        await model.onAppear()
+        XCTAssertEqual(model.path, [ContactRoute(contactID: first)])
+        for id in [second, first, first] {
+            navigation.openCall(contactID: id)
+            model.takePendingChat()
+            XCTAssertEqual(model.path, [ContactRoute(contactID: id)])
+            XCTAssertNil(model.sheet)
+            XCTAssertNil(navigation.pendingCallID)
+        }
+        navigation.openCall(contactID: "g:bad")
+        XCTAssertNil(navigation.pendingChatID)
+        XCTAssertNil(navigation.pendingCallID)
+        navigation.openCall(contactID: "c1")
+        XCTAssertEqual(navigation.takePendingCallID(), "c1")
     }
 
     /// Поиск по имени (метке) без учёта регистра.

@@ -21,6 +21,7 @@ import chat.inly.messenger.designsystem.components.communication.InlyMessageStat
 import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
 import chat.inly.messenger.features.communication.chat.model.ChatPollUi
 import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
+import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.models.messages.MessagesTuning
@@ -60,7 +61,7 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         replyToId = quote.replyToId,
         reaction = pairReaction(context),
         footnote = footnote(MessageFailure.fromCode(failureCode), context.maxFileBytes),
-        footnoteIsError = outgoing && delivery == MessageDelivery.FAILED,
+        footnoteIsError = outgoing && delivery == MessageDelivery.FAILED && !waitingForNetwork,
         isDeleted = deleted,
         copyText = if (deleted || poll != null || sticker != null) null else shown,
         attachment = picture.takeUnless { attachmentIsLinkImage },
@@ -222,7 +223,7 @@ private fun ChatMessage.quote(): UiText? = when {
 /** Галочки своего сообщения. */
 private fun ChatMessage.statusOf(): InlyMessageStatus = when (delivery) {
     MessageDelivery.SENDING -> InlyMessageStatus.SENDING
-    MessageDelivery.FAILED -> InlyMessageStatus.FAILED
+    MessageDelivery.FAILED -> if (waitingForNetwork) InlyMessageStatus.SENDING else InlyMessageStatus.FAILED
     MessageDelivery.SENT -> when {
         readAt != null -> InlyMessageStatus.READ
         deliveredAt != null -> InlyMessageStatus.DELIVERED
@@ -230,19 +231,32 @@ private fun ChatMessage.statusOf(): InlyMessageStatus = when (delivery) {
     }
 }
 
-/** Подпись галочек для TalkBack. */
+/** Сервис повторит доставку сам, когда восстановится соединение. */
+private val ChatMessage.waitingForNetwork: Boolean
+    get() = arrival && delivery == MessageDelivery.FAILED && failureCode == MessageFailure.NETWORK.code
+
+/** Подпись для TalkBack и видимый статус своей быстрой фразы. */
 private fun ChatMessage.statusLabel(): UiText = UiText.Res(
     when (statusOf()) {
-        InlyMessageStatus.SENDING -> R.string.chat_status_sending
+        InlyMessageStatus.SENDING -> if (waitingForNetwork) {
+            R.string.chat_arrival_waiting
+        } else {
+            R.string.chat_status_sending
+        }
         InlyMessageStatus.FAILED -> R.string.chat_status_failed
-        InlyMessageStatus.READ -> R.string.chat_status_read
+        InlyMessageStatus.READ -> if (arrival && GroupChat.isGroup(contactId)) {
+            R.string.chat_arrival_readGroup
+        } else {
+            R.string.chat_status_read
+        }
         InlyMessageStatus.DELIVERED -> R.string.chat_status_delivered
         else -> R.string.chat_status_sent
     },
 )
 
-/** Подпись под пузырём: причина «не отправлено»; `null` — подписи нет. */
+/** Для быстрой фразы статус всегда виден словами. Для остальных сообщений показываем только причину отказа. */
 private fun ChatMessage.footnote(failure: MessageFailure, maxFileBytes: Long): UiText? = when {
+    outgoing && arrival && !deleted && (waitingForNetwork || delivery != MessageDelivery.FAILED) -> statusLabel()
     outgoing && delivery == MessageDelivery.FAILED -> failure.sendText(maxFileBytes)
     else -> null
 }

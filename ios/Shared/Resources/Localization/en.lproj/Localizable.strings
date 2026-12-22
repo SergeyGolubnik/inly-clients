@@ -78,9 +78,9 @@
 /* «Голос и видео» — OnboardingPage+Display */
 "onboarding.video.title" = "Voice and video";
 
-/* ═══ paywall — Лист «Баланс»: пакеты и покупки ═══ */
-/* «Пополнение пока недоступно. Проверьте связь и попробуйте ещё раз.» — PaywallCatalogueStatusCard, PaywallViewModel, SettingsMyDataSection */
-"paywall.error.unavailable" = "Top-ups aren't available right now. Check your connection and try again.";
+/* ═══ paywall — Сообщение об ошибке в предпросмотре ═══ */
+/* Описание ошибки в предпросмотре SettingsMyDataSection */
+"paywall.error.unavailable" = "Check your internet connection and try again.";
 
 /* ═══ realtime — Соединение с моделью (Realtime) ═══ */
 /* Запасной текст ошибки соединения с моделью, если сервер не прислал описания. */
@@ -125,8 +125,8 @@
 "settings.storage.clear" = "Delete files";
 /* Вопрос перед удалением файлов */
 "settings.storage.clearConfirm" = "Delete all photos, videos and documents from chats on this iPhone? Messages stay; files that were already delivered can't be downloaded again.";
-/* «Только для владельца: APP_TOKEN из .env на сервере даёт безлимит. Пусто — приложение само регистрирует устройство и получает стартовый баланс. Хранится в Keychain. Это не ключ OpenAI.» — DeveloperAppTokenSection */
-"settings.backend.appToken.footer" = "Owner only: APP_TOKEN from .env on the server gives unlimited use. Empty — the app registers the device itself and gets the starting balance. Kept in the Keychain. This is not an OpenAI key.";
+/* Автоматическая регистрация устройства и хранение токена (DEBUG) — DeveloperAppTokenSection */
+"settings.backend.appToken.footer" = "Leave this field blank to let Inly register the device automatically. The token is stored in the keychain.";
 /* «Токен приложения» — DeveloperAppTokenSection */
 "settings.backend.appToken.header" = "App token";
 /* «APP_TOKEN с сервера» — DeveloperAppTokenSection */
@@ -139,22 +139,26 @@
 "settings.backend.url.invalid" = "The address must start with https:// and contain a server name.";
 /* Подсказка в поле адреса сервера (DEBUG): пример адреса — DeveloperBackendURLSection */
 "settings.backend.url.placeholder" = "https://api.example.com";
-/* «Удалить мои данные на сервере» — SettingsDeleteState+Display */
-"settings.data.delete" = "Delete my data on the server";
-/* «Сотрём ваш баланс и историю на сервере. Стартовые токены повторно не начислятся.» — SettingsMyDataSection */
-"settings.data.deleteConfirm.message" = "Your balance and history on the server will be erased. Starting tokens won't be granted again.";
-/* «Удалить данные устройства на сервере?» — SettingsMyDataSection */
-"settings.data.deleteConfirm.title" = "Delete this device’s data on the server?";
+/* «Удалить аккаунт» — SettingsDeleteState+Display */
+"settings.data.delete" = "Delete account";
+/* Последствия удаления данных аккаунта — SettingsMyDataSection */
+"settings.data.deleteConfirm.message" = "Your account, contacts, invitations and profile photo will be permanently deleted from Inly. All linked computers will be disconnected. Your recovery phrase will stop working and this device will lose its backup keys. Chats saved on this device will stay here.";
+/* «Удалить аккаунт Inly?» — SettingsMyDataSection */
+"settings.data.deleteConfirm.title" = "Delete your Inly account?";
 /* «Не удалось: %@» — SettingsDeleteState+Display */
 "settings.data.deleteFailed" = "Failed: %@";
-/* «Данные удалены» — SettingsDeleteState+Display */
-"settings.data.deleted" = "Data deleted";
+/* «Аккаунт удалён» — SettingsDeleteState+Display */
+"settings.data.deleted" = "Account deleted";
 /* «Удаляю…» — SettingsDeleteState+Display */
 "settings.data.deleting" = "Deleting…";
-/* «Аккаунт не нужен. После удаления стартовые токены повторно не начисляются.» — SettingsMyDataSection */
-"settings.data.footer" = "No account needed. Starting tokens are not granted again after deletion.";
+/* Переписка на устройстве сохраняется — SettingsMyDataSection */
+"settings.data.footer" = "Deleting your account is permanent. Your chat history will stay on this device.";
 /* «Мои данные» — SettingsMyDataSection */
 "settings.data.header" = "My data";
+/* Нет подтверждения удаления аккаунта — SettingsViewModel */
+"settings.data.unconfirmed" = "Deletion unconfirmed. Tap to retry.";
+/* Переустановка после удаления аккаунта — SettingsMyDataSection */
+"settings.data.afterDeletion" = "Your chat history is still on this device. To create a new account, delete the Inly app and reinstall it. Deleting the app erases your local chat history.";
 /* «Подсказки» — SettingsHelpSection */
 "settings.help.header" = "Tips";
 /* «Как пользоваться приложением» — SettingsHelpSection */
@@ -352,8 +356,8 @@
 /* Баннер звонка без перевода */
 /* Предупреждение: скоро технический предел звонка */
 "call.warning.endsSoon" = "The call will end soon — you can call again";
-/* Предупреждение: баланс заканчивается */
-"call.warning.balance" = "Balance is running out — top up your account";
+/* Предупреждение о скором завершении звонка */
+"call.warning.balance" = "The call will end soon.";
 /* Кнопка «Звук выкл.» */
 "call.control.mute" = "Mute";
 /* Кнопка «Завершить» */
@@ -430,8 +434,8 @@
 "call.ended.lostConnection" = "The connection dropped";
 /* Причина: технический предел длительности */
 "call.ended.maxDuration" = "The call reached its time limit — you can call again";
-/* Причина: баланс закончился */
-"call.ended.balanceEmpty" = "Your balance ran out";
+/* Звонок завершён, можно перезвонить */
+"call.ended.balanceEmpty" = "The call ended. You can call again.";
 /* Причина: сервер перезапускается */
 "call.ended.serverShutdown" = "The service restarted — please call again";
 /* Кнопка «Перезвонить» */
@@ -442,8 +446,8 @@
 "call.ended.blockGuest" = "Block for 24 hours";
 /* Ошибка: звонки выключены */
 "call.failure.callsOff" = "Calls are temporarily unavailable";
-/* Ошибка: не хватает баланса на перевод */
-"call.failure.balance" = "Not enough balance for the call";
+/* Ошибка при начале звонка */
+"call.failure.balance" = "Couldn’t start the call. Try again later.";
 /* Ошибка: язык недоступен для перевода */
 /* Ошибка: сервер на пределе ёмкости */
 "call.failure.serverBusy" = "Busy right now — try again in a minute";
@@ -963,7 +967,6 @@
 "chat.failure.tooMany" = "Too many messages — try again in a minute";
 /* Чат: сообщения выключены на сервере */
 "chat.failure.off" = "Messages are temporarily unavailable";
-/* Чат: на перевод не хватает токенов — оригинал остаётся */
 /* Чат: перевод сообщений выключен на сервере */
 /* Чат: перевод не удался */
 /* Чат: изменить / удалить не удалось */
@@ -1052,7 +1055,6 @@
 /* Звонок: реплика не отправлена (прочее) */
 "call.chat.notSent" = "Not sent";
 /* Звонок: реплика ушла без перевода */
-/* Звонок: реплика ушла без перевода — нет токенов */
 /* Пуш сервера «Новое сообщение» (loc-key, без имени и текста) */
 "push.message.new" = "New message in Inly";
 "push.mention.new" = "You were mentioned in a group";
@@ -1457,6 +1459,30 @@
 "chat.poll.closeConfirm" = "Stop the poll? No one will be able to vote anymore.";
 "chat.poll.closed" = "Poll closed";
 "chat.poll.votersTitle" = "Votes";
+
+/* Общий список покупок группы (C-0112) */
+"chat.shopping.title" = "Shopping list";
+"chat.shopping.empty" = "What do we need?";
+"chat.shopping.hint" = "Everyone in this group can add items and check them off.";
+"chat.shopping.prompt" = "Milk, 2 L";
+"chat.shopping.add" = "Add item";
+"chat.shopping.need" = "To buy";
+"chat.shopping.bought" = "Bought";
+"chat.shopping.check" = "Mark as bought";
+"chat.shopping.uncheck" = "Move back to the list";
+"chat.shopping.remove" = "Remove “%@” for everyone?";
+"chat.shopping.sending" = "Syncing…";
+"chat.shopping.pending" = "Some changes haven’t synced yet.";
+"chat.shopping.limit" = "Use up to %lld characters.";
+"chat.shopping.timer" = "The chat timer doesn’t apply to this list.";
+
+"chat.arrival.home" = "I’m home";
+"chat.arrival.arrived" = "I’ve arrived";
+"chat.arrival.arrivedFemale" = "I’ve arrived";
+"chat.arrival.send" = "Send “%@”";
+"chat.arrival.waiting" = "Waiting for a connection · Tap to retry";
+"chat.arrival.readGroup" = "Read receipts received";
+
 "chat.sticker.button" = "Stickers";
 "chat.sticker.recent" = "Recent";
 
@@ -1510,3 +1536,16 @@
 "channels.action.delete" = "Delete channel";
 "channels.role.subscriber" = "Subscriber";
 "channels.member.unknown" = "Subscriber";
+
+/* Простой режим на устройстве (C-0114) */
+"simple.mode" = "Simple mode";
+"simple.hint" = "Choose favorites in Chats. Tap Call on a large card to start an audio call.";
+"simple.favorites" = "Favorites";
+"simple.choose" = "Choose favorites";
+"simple.all" = "All chats";
+"simple.empty" = "Choose people and groups to show here.";
+"simple.none" = "No chats available yet.";
+"simple.open" = "Open chat";
+"simple.unread" = "Unread: %lld";
+"simple.callName" = "Call %@";
+"simple.arrivalHint" = "Opens the list of phrases.";

@@ -36,7 +36,6 @@ import chat.inly.messenger.services.groups.GroupJoinPreviewDto
 import chat.inly.messenger.services.groups.GroupMemberDto
 import chat.inly.messenger.services.groups.GroupReportDto
 import chat.inly.messenger.services.groups.GroupRequestDto
-import chat.inly.messenger.services.groups.GroupSnapshotFile
 import chat.inly.messenger.services.groups.GroupViewDto
 import chat.inly.messenger.services.groups.GroupsBackend
 import chat.inly.messenger.services.messages.FakeMessagesBackend
@@ -52,6 +51,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Единая группа для конвертов в этом наборе проверок. */
+private const val GROUP = "11111111-1111-1111-1111-111111111111"
+
+/** Проверки групповых конвертов. */
 class GroupSealedTest {
     private class Memory : SecureStore {
         private val map = mutableMapOf<String, String>()
@@ -146,17 +149,6 @@ class GroupSealedTest {
         private fun <T> unused(): BackendResult<T> = BackendResult.Failure(BackendError.Network)
     }
 
-    /** Снимок в памяти. */
-    private class Snapshot : GroupSnapshotFile {
-        var text: String? = null
-
-        override fun read(): String? = text
-
-        override fun write(text: String) {
-            this.text = text
-        }
-    }
-
     /** Группа глазами участника [myId]; [contactOf] — member_id → моя строка контакта. */
     private fun view(myId: String, contactOf: Map<String, String>) = GroupViewDto(
         group = GroupDto(id = GROUP, title = "Семья", myRole = roleOf(myId), myMemberId = myId),
@@ -172,18 +164,6 @@ class GroupSealedTest {
     )
 
     private fun roleOf(memberId: String) = if (memberId == ALICE_M) "owner" else "member"
-
-    /** Первая страница ленты [server] через обёртку с каталогом [dir]: единственная запись. */
-    private suspend fun opened(server: FakeMessagesBackend, engine: E2eEngine, dir: GroupDirectory, since: Long = 0) =
-        (SealedMessagesBackend(server, engine, groups = dir).feed(since, 50) as BackendResult.Success)
-            .value.items.single()
-
-    private fun item(id: String, sender: String, envelope: EnvelopeOutDto) = MessageFeedItem(
-        id = id, seq = 1, contactId = GroupChat.key(GROUP), outgoing = false, clientId = null, text = null,
-        sourceLanguage = null, targetLanguage = null, replyTo = null, forwarded = false, createdAt = 1, editedAt = null,
-        deleted = false, deliveredAt = null, readAt = null, reactionMine = null, reactionPeer = null, pinned = null,
-        attachment = null, envelope = EnvelopeInDto(envelope.type, envelope.body, 1), senderMemberId = sender,
-    )
 
     @Test
     fun `группа — конверт каждому участнику, контакту и не контакту, получатели расшифровывают с именем`() = runTest {
@@ -227,6 +207,12 @@ class GroupSealedTest {
         bobServer.pages += MessageFeedPage(listOf(forged), 2, false)
         val rejected = opened(bobServer, bob, otherDir, since = 1)
         assertEquals(SealedMessagesBackend.unreadable(), rejected.text)
+
+        // Тем же сеансом передаём тихое изменение. В другой группе оно не должно дать даже заглушки.
+        checkShopping(sealed, aliceServer, GROUP, BOB_M, otherKey) { envelope, key ->
+            bobServer.pages += MessageFeedPage(listOf(item("shop", ALICE_M, envelope).copy(contactId = key)), 3, false)
+            opened(bobServer, bob, bobDir, since = 2)
+        }
     }
 
     @Test
@@ -237,6 +223,12 @@ class GroupSealedTest {
         for (e in listOf(alice, bob)) assertTrue(e.ready())
         val aliceDir = GroupDirectory(Groups { view(ALICE_M, mapOf(BOB_M to "c-bob")) }, alice, null)
         val aliceServer = FakeMessagesBackend()
+        // В этой группе у Веры нет ключей. Быстрая фраза не должна уйти одному Боре.
+        val arrival = OutgoingMessage("a1", GroupChat.key(GROUP), "Home", null, null, false, null, arrival = true)
+        val sender = SealedMessagesBackend(aliceServer, alice, groups = aliceDir)
+        assertTrue(sender.send(arrival) is BackendResult.Failure)
+        assertTrue(aliceServer.sent.isEmpty())
+        // Проверка упоминания остаётся доступна для обычного сообщения.
         val text = "@Боря, смотри"
         // Второй отрезок — не с «@»: отбросится у получателя.
         val marks = listOf(ChatMention(BOB_M, 0, 5), ChatMention(VERA_M, 7, 3))
@@ -493,7 +485,8 @@ class GroupSealedTest {
     @Test
     fun `каталог — снимок переживает перезапуск, 404 убирает группу`() = runTest {
         var current: GroupViewDto? = view(BOB_M, mapOf(ALICE_M to "c-alice"))
-        val disk = Snapshot()
+        // Читается новым экземпляром каталога без обращения к сети.
+        val disk = MemoryGroupSnapshot()
         val dir = GroupDirectory(Groups { current }, null, disk)
         dir.refresh()
         assertEquals("Семья", dir.groups.value.single().group.title)
@@ -507,7 +500,6 @@ class GroupSealedTest {
     }
 
     private companion object {
-        const val GROUP = "11111111-1111-1111-1111-111111111111"
         const val ALICE_M = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
         const val BOB_M = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
         const val VERA_M = "cccccccc-cccc-cccc-cccc-cccccccccccc"
@@ -515,3 +507,44 @@ class GroupSealedTest {
         const val CALL = "dddddddd-dddd-dddd-dddd-dddddddddddd"
     }
 }
+
+/** Операция передаётся только в конверте своей группы. */
+private suspend fun checkShopping(
+    sealed: SealedMessagesBackend,
+    server: FakeMessagesBackend,
+    group: String,
+    member: String,
+    otherKey: String,
+    open: suspend (EnvelopeOutDto, String) -> MessageFeedItem,
+) {
+    // Запрос без открытого текста.
+    val change = chat.inly.messenger.models.messages.ShoppingChange.add("Milk")
+    val request = OutgoingMessage("k2", GroupChat.key(group), "", null, null, false, null, shop = change)
+    assertTrue(sealed.send(request) is BackendResult.Success)
+    // Эмуляция доставки конверта выбранному адресату.
+    val sent = server.sent.last()
+    assertTrue(sent.silent && sent.text.isEmpty())
+    // Только адресат может открыть свою копию.
+    val envelope = checkNotNull(sent.envelopes).single { it.memberId == member }
+    // Настоящий адрес группы.
+    val result = open(envelope, request.contactId)
+    assertEquals(change, result.shop)
+    assertNull(result.text)
+    // Перенос конверта в другую группу не создаёт строку.
+    val wrong = open(envelope, otherKey)
+    assertNull(wrong.shop)
+    assertTrue(wrong.skipped)
+}
+
+/** Первая страница ленты [server] через обёртку с каталогом [dir]: единственная запись. */
+private suspend fun opened(server: FakeMessagesBackend, engine: E2eEngine, dir: GroupDirectory, since: Long = 0) =
+    (SealedMessagesBackend(server, engine, groups = dir).feed(since, 50) as BackendResult.Success)
+        .value.items.single()
+
+/** Одна входящая запись с конвертом участника. */
+private fun item(id: String, sender: String, envelope: EnvelopeOutDto) = MessageFeedItem(
+    id = id, seq = 1, contactId = GroupChat.key(GROUP), outgoing = false, clientId = null, text = null,
+    sourceLanguage = null, targetLanguage = null, replyTo = null, forwarded = false, createdAt = 1, editedAt = null,
+    deleted = false, deliveredAt = null, readAt = null, reactionMine = null, reactionPeer = null, pinned = null,
+    attachment = null, envelope = EnvelopeInDto(envelope.type, envelope.body, 1), senderMemberId = sender,
+)

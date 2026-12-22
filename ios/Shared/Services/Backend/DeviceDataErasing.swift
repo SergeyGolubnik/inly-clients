@@ -10,14 +10,19 @@
 
 import Foundation
 
-/// Удаляет данные этого устройства на сервере Inly.
+/// Удаляет аккаунт с основного устройства.
 protocol DeviceDataErasing {
+    /// Удаление подтверждено и сохранено в этой установке.
+    var accountDeleted: Bool { get }
     /// Просит сервер по адресу `baseURL` забыть устройство; ошибка сети или сервера — исключение.
     func eraseDeviceData(at baseURL: URL) async throws
 }
 
 /// Удаление данных устройства на сервере Inly.
 struct BackendDeviceDataEraser: DeviceDataErasing {
+    /// Удаление запоминается и после перезапуска приложения.
+    var accountDeleted: Bool { DeviceIdentity.shared.accountDeleted }
+
     /// Клиент по токену устройства (пустой токен владельца) просит сервер забыть устройство.
     func eraseDeviceData(at baseURL: URL) async throws {
         // Клиент без токена владельца: удаляется запись именно этого устройства.

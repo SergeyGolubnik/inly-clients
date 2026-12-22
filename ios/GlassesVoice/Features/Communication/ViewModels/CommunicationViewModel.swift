@@ -111,13 +111,16 @@ final class CommunicationViewModel {
     /// Звонки включены на сервере.
     var isAvailable: Bool { features.callsAvailable }
 
+    /// До первой проверки доступность неизвестна (ERR-0358).
+    var showsCallsUnavailable: Bool { !features.isAwaitingInitialConfig && !isAvailable }
+
     /// Ни контактов, ни групп — пустое состояние с двумя кнопками (после первой загрузки).
     var showsEmptyState: Bool {
         service.hasLoaded && service.contacts.isEmpty && (groups?.groups.isEmpty ?? true)
     }
 
-    /// Идёт первая загрузка.
-    var isLoading: Bool { service.isLoading && !service.hasLoaded }
+    /// Ждём начальный конфиг или первую загрузку контактов.
+    var isLoading: Bool { features.isAwaitingInitialConfig || (service.isLoading && !service.hasLoaded) }
 
     /// Текст ошибки загрузки (только пока список ни разу не загрузился).
     var loadFailureText: String? {
@@ -136,6 +139,38 @@ final class CommunicationViewModel {
             return rows.filter { $0.title.localizedCaseInsensitiveContains(query) }.sorted(by: Self.byActivity)
         }
         return rows.filter { !$0.archived }.sorted(by: Self.listOrder)
+    }
+
+    /// При ошибке загрузки контактов покупки остаются доступны из локального каталога групп.
+    var showsSimpleChats: Bool {
+        isAvailable && service.store.simpleMode && (service.hasLoaded || groups?.groups.isEmpty == false)
+    }
+
+    /// Все, кого можно выбрать. Поиск по обычному списку и активность не сдвигают карточки.
+    var simpleCandidates: [ContactRowModel] {
+        let eligibleGroups = Set((groups?.groups ?? []).filter { !$0.group.isChannel }.map { $0.group.chatKey })
+        return allRows.filter { !$0.archived && ($0.canCall || eligibleGroups.contains($0.id)) }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// Только актуальные адресаты в порядке выбора.
+    var favoriteRows: [ContactRowModel] { favorites(in: simpleCandidates) }
+
+    /// Применяем сохранённый порядок к одному снимку доступных чатов.
+    func favorites(in candidates: [ContactRowModel]) -> [ContactRowModel] {
+        let byID = Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return service.store.favorites.compactMap { byID[$0] }
+    }
+
+    /// Не предлагать ещё один вызов во время разговора.
+    var canStartFavoriteCall: Bool { isAvailable && !isCallShown && groupCalls?.busy != true }
+
+    /// Кнопка карточки выполняет обычное действие листа набора с выключенной камерой.
+    func callFavorite(_ id: String) async {
+        guard service.store.simpleMode, canStartFavoriteCall,
+              let row = favoriteRows.first(where: { $0.id == id && $0.canCall && !$0.isGroup }) else { return }
+        let setup = CallSetupViewModel(target: .contact(id: row.id, name: row.title), calls: calls, store: service.store)
+        await setup.start()
     }
 
     /// Чаты в архиве, свежие сверху; при поиске пусто (найденные — в общем списке).

@@ -26,8 +26,8 @@
     <!-- Экран «Возможности», раздел «Звонки и сообщения»: правило «только после да» (на Android — без слова «iOS»). -->
     <!-- Строка разрешения на экране «Возможности»: отказано навсегда — включить в настройках телефона. -->
     <!-- Настройки, раздел «Баланс»: как начисляются токены (покупка — через Google Play). -->
-    <!-- Настройки, раздел «Мои данные»: что остаётся после удаления (UUID в защищённом хранилище телефона). -->
-    <string name="settings_data_footerAndroid">The device identifier is a random UUID in the phone\'s protected storage (no account). It survives deletion; the starting balance is not granted again. Settings, notes and memory on the phone are erased too.</string>
+    <!-- Настройки, раздел «Мои данные»: что стирается и что остаётся на телефоне. -->
+    <string name="settings_data_footerAndroid">Deleting your account erases it and its data from the server. Chat history and settings stay on this phone until you uninstall Inly.</string>
     <!-- Промпт: описание инструмента find_places на Android — поиск в интернете у города, без расстояний (ADR-A13). -->
     <!-- Промпт: ответ find_places на Android — пересказ найденного поиском с адресами и предложение маршрута. -->
     <!-- Настройки, раздел «Подсказки»: карточка Inly в Google Play (iOS — «в App Store», settings_help_rateApp). -->

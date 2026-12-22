@@ -488,7 +488,8 @@ public class ChannelViewModel(
         val own = local.value
         val postId = own.openPostId ?: return
         val text = own.commentsDraft.trim()
-        if (text.isEmpty()) return
+        // Под удалённым постом новый ответ не отправляется (ERR-0363).
+        if (text.isEmpty() || uiState.value.commentsBranch?.readOnly == true) return
         // Повторное нажатие, пока запрос в работе, второй запрос не шлёт.
         if (sendInFlight) return
         // Черновик ветки на момент нажатия: ответ очищает его, только если ветка и текст те же.
@@ -585,6 +586,7 @@ public class ChannelViewModel(
                 rows = rows.sortedBy { it.num }.map { postRow(it, channelTitle, entry) }.toImmutableList(),
                 draft = own.commentsDraft,
                 error = own.commentsError,
+                readOnly = posts.any { it.id == postId && it.deleted },
             )
         }
         return ChannelUiState(

@@ -16,6 +16,9 @@ public interface SecureStore {
     /** Значение по ключу [key]; `null` — записи нет или её не удалось расшифровать. */
     public fun get(key: String): String?
 
+    /** Наличие записи без расшифровки там, где это возможно. */
+    public fun contains(key: String): Boolean = get(key) != null
+
     /** Записывает [value] по ключу [key]; `null` удаляет запись. */
     public fun set(key: String, value: String?)
 }

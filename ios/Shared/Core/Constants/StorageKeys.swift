@@ -137,6 +137,10 @@ enum StorageKeys {
         static let autoDownloadVideos = "communication.autoDownload.videos"
         /// Автозагрузка документов.
         static let autoDownloadDocuments = "communication.autoDownload.documents"
+        /// Простой режим на этой установке (C-0114).
+        static let chatSimpleMode = "communication.chatSimpleMode"
+        /// Локальные избранные чаты, в порядке выбора.
+        static let chatFavorites = "communication.chatFavorites"
         /// Закреплённые чаты: id контакта → когда закреплён (2.0-B, Ф9c).
         static let chatPinned = "communication.chatPinned"
         /// Чаты в архиве: id контактов (Ф9c).
@@ -180,6 +184,7 @@ enum StorageKeys {
             communicationVisited, communicationBannerDismissed, callOriginalVoiceGain,
             callStartsOnSpeaker, callSpokenHint, callTranslateByDefault, autoDownloadPhotos, autoDownloadVideos, autoDownloadDocuments, callKitServer, callStorefront, debugCallAutoAnswer,
             debugCallAutoAnswerUntil,
+            chatSimpleMode, chatFavorites,
             chatPinned, chatArchived, chatAutoTranslate, chatPinnedMessage, hiddenCalls, callJournal,
             backupOff, backupLastAt, backupMedia, backupVideo,
         ]

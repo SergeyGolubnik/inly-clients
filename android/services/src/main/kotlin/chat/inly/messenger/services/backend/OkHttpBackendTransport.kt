@@ -38,7 +38,7 @@ internal class OkHttpBackendTransport : BackendTransport {
         suspendCancellableCoroutine { continuation ->
             // Запрос OkHttp; неверный адрес — ошибка ввода-вывода, как и отсутствие сети.
             val call = try {
-                client.newCall(request.toOkHttp())
+                (continuation.context[BackendRoute]?.client(client) ?: client).newCall(request.toOkHttp())
             } catch (error: IOException) {
                 continuation.resumeWithException(error)
                 return@suspendCancellableCoroutine

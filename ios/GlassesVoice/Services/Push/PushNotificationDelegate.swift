@@ -20,7 +20,7 @@ final class PushNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
     var shouldPresent: ([AnyHashable: Any]) -> Bool = { _ in true }
     /// Лента обновилась (пуш о новом сообщении).
     var onMessage: (() -> Void)?
-    /// Касание пуша сообщения: id контакта.
+    /// Касание уведомления: id контакта или ключ чата группы.
     var onOpenChat: ((String) -> Void)?
     /// Ответ из уведомления: id контакта, текст, готово.
     var onReply: ((String, String, @escaping () -> Void) -> Void)?
@@ -46,6 +46,17 @@ final class PushNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
         }
     }
 
+    /// Обычное касание открывает группу. Вход в звонок и повторный набор требуют отдельного нажатия в чате.
+    func handleGroupTap(_ userInfo: [AnyHashable: Any], action: String) {
+        guard action == UNNotificationDefaultActionIdentifier,
+              let fields = userInfo["inly"] as? [String: Any],
+              let kind = fields["kind"] as? String,
+              ["group_message", "group_call", "group_call_missed"].contains(kind),
+              let groupID = fields["group_id"] as? String, UUID(uuidString: groupID) != nil else { return }
+        onMessage?()
+        onOpenChat?(GroupChat.key(groupID))
+    }
+
     /// Касание уведомления или ответ из него.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
@@ -61,6 +72,8 @@ final class PushNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
                     return
                 }
                 onOpenChat?(contactID)
+            } else {
+                handleGroupTap(userInfo, action: action)
             }
             completionHandler()
         }

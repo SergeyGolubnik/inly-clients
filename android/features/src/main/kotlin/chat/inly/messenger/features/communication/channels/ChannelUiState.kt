@@ -128,6 +128,7 @@ public data class ChannelUiState(
      * @property rows комментарии по порядку `num`.
      * @property draft черновик комментария.
      * @property error текст отказа ветки; `null` — ошибки нет.
+     * @property readOnly пост удалён: ответы видны, новый написать нельзя (ERR-0363).
      */
     @Immutable
     public data class CommentsBranch(
@@ -135,6 +136,7 @@ public data class ChannelUiState(
         val rows: ImmutableList<Post>,
         val draft: String,
         val error: UiText? = null,
+        val readOnly: Boolean = false,
     )
 }
 

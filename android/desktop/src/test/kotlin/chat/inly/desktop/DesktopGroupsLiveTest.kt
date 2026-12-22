@@ -5,6 +5,9 @@ import chat.inly.messenger.core.util.DefaultDispatcherProvider
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.ShoppingList
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
 import chat.inly.messenger.services.ServicesConfig
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.communication.CommunicationResult
@@ -19,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -36,7 +40,7 @@ import org.junit.Test
 class DesktopGroupsLiveTest {
     private val server: String? = System.getenv("INLY_TEST_SERVER")
 
-    private fun graph(scope: CoroutineScope, prefix: String, platform: String = "android", name: String? = null) =
+    private suspend fun graph(scope: CoroutineScope, prefix: String, platform: String = "android", name: String? = null) =
         DesktopGraph(
             ServicesConfig(
                 dispatchers = DefaultDispatcherProvider(main = Dispatchers.Default),
@@ -46,7 +50,14 @@ class DesktopGroupsLiveTest {
             ),
             dataDir = Files.createTempDirectory(prefix).toFile(),
             platform = platform,
-        ).also { g -> name?.let { g.communicationPrefs.setDisplayName(it) } }
+        ).also { g ->
+            // Иначе начальное чтение DataStore может вернуть пустое имя поверх только что заданного.
+            withTimeout(5_000) {
+                g.communicationPrefs.prefs.first { it.isLoaded }
+                g.chat.preferences.prefs.first { it.isLoaded }
+            }
+            name?.let { g.communicationPrefs.setDisplayName(it) }
+        }
 
     private val DesktopGraph.groups: GroupsService get() = chat.groups ?: error("нет групп в графе")
 
@@ -62,6 +73,147 @@ class DesktopGroupsLiveTest {
             }
             @Suppress("UNREACHABLE_CODE") error(what)
         }
+
+    /** F32. Одноразовый сервер на loopback и ShoppingInteropTests на отдельном симуляторе iOS. */
+    @Test fun shoppingWithIOS() = runBlocking {
+        assumeTrue(server == "http://127.0.0.1:18831" && System.getenv("INLY_SHOPPING_IOS") == "1")
+        // Изолированное время жизни клиентов.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        // Код одноразовой группы передаётся только в памяти на этой машине.
+        val bridge = HttpServer.create(InetSocketAddress("127.0.0.1", 18832), 0)
+        try {
+            // Профиль Android с отдельным хранилищем.
+            val phone = graph(scope, "f32-phone")
+            // Связанный профиль десктопа.
+            val desk = graph(scope, "f32-desktop", platform = "desktop")
+            // Одноразовая привязка.
+            val link = (desk.linkedDevices.linkCode() as BackendResult.Success).value
+            check(phone.linkedDevices.link(link.code) is BackendResult.Success)
+            for (g in listOf(phone, desk)) {
+                g.communication.refresh()
+                g.chat.messages.activate()
+            }
+            // Группа для этой проверки.
+            val gid = phone.groups.create("F32", emptyList()).done("создание")
+            // Ключ локальной истории.
+            val key = GroupChat.key(gid)
+            phone.groups.setJoinApproval(gid, false).done("без одобрения")
+            desk.groups.refresh().done("группы")
+            // Ссылка действует до входа симулятора.
+            val code = phone.groups.createInvite(gid).done("ссылка").substringAfterLast("/").toByteArray()
+            bridge.createContext("/f32") { request ->
+                request.sendResponseHeaders(200, code.size.toLong())
+                request.responseBody.use { it.write(code) }
+            }
+            bridge.start()
+            withTimeout(180_000) {
+                while (phone.groups.groups.value.first { it.group.id == gid }.members.size < 2) {
+                    delay(800)
+                    phone.groups.refresh(gid)
+                }
+            }
+            phone.groups.revokeInvite(gid).done("отзыв")
+            desk.groups.refresh(gid)
+            for (g in listOf(phone, desk)) {
+                await(g, key, "добавление iOS") { it.shop?.name == "Tea" }
+            }
+            fun list(g: DesktopGraph) = ShoppingList.from(g.chat.messages.state.value.messages(key))
+            // Позиция с iOS.
+            val first = list(phone).items.single()
+            check(phone.chat.messages.changeShopping(key, first.check(true)) == null)
+            await(desk, key, "копия своей отметки") { it.outgoing && it.shop?.bought == true }
+            for (g in listOf(phone, desk)) {
+                await(g, key, "переименование iOS") { it.shop?.name == "Green tea" }
+                assertTrue(list(g).items.single().bought)
+                assertEquals(0, g.chat.messages.state.value.unread(key))
+            }
+            check(desk.chat.messages.changeShopping(key, list(desk).items.single().remove()) == null)
+            await(phone, key, "удаление с десктопа") { it.outgoing && it.shop?.removed == true }
+            assertTrue(list(phone).items.isEmpty() && list(desk).items.isEmpty())
+        } finally {
+            bridge.stop(0)
+            scope.cancel()
+        }
+    }
+
+    /** F33. iOS пишет в личный чат, Android и его связанный десктоп отвечают в группе. */
+    @Test fun arrivalWithIOS() = runBlocking {
+        assumeTrue(server == "http://127.0.0.1:18833" && System.getenv("INLY_ARRIVAL_IOS") == "1")
+        // Отдельные профили и локальная передача кода без записи в журнал.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val bridge = HttpServer.create(InetSocketAddress("127.0.0.1", 18834), 0)
+        try {
+            // Два устройства одной тестовой учётной записи.
+            val phone = graph(scope, "f33-phone")
+            val desk = graph(scope, "f33-desktop", platform = "desktop")
+            val link = (desk.linkedDevices.linkCode() as BackendResult.Success).value
+            check(phone.linkedDevices.link(link.code) is BackendResult.Success)
+            for (g in listOf(phone, desk)) {
+                g.communication.refresh()
+                // Опубликовать оба комплекта ключей до выдачи приглашения.
+                g.chat.messages.sync()
+                g.chat.messages.activate()
+            }
+            // Визитка для добавления iOS в контакты.
+            val invite = phone.communication.createInvite() as? CommunicationResult.Done ?: error("приглашение")
+            val code = invite.value.code.toByteArray()
+            bridge.createContext("/f33") { request ->
+                request.sendResponseHeaders(200, code.size.toLong())
+                request.responseBody.use { it.write(code) }
+            }
+            bridge.start()
+            withTimeout(180_000) {
+                while (phone.communication.state.value.contacts.isEmpty()) {
+                    delay(800)
+                    phone.communication.refresh()
+                }
+            }
+            bridge.removeContext("/f33")
+            check(phone.communication.revokeInvite(invite.value.code) is CommunicationResult.Done)
+            desk.communication.refresh()
+            // Участник iOS отправил личное сообщение. Дождаться расшифровки на обоих устройствах.
+            val contact = phone.communication.state.value.contacts.single().id
+            val stamp = Regex("""Я дома · \d{4}-\d{2}-\d{2} \d{2}:\d{2}""")
+            for (g in listOf(phone, desk)) {
+                // Совпадение текста возможно только после расшифровки.
+                val received = await(g, contact, "фраза iOS") { !it.outgoing && stamp.matches(it.text.orEmpty()) }
+                assertFalse(received.arrival)
+            }
+            phone.chat.messages.openChat(contact)
+            arrivalReplies(phone, desk, contact)
+        } finally {
+            bridge.stop(0)
+            scope.cancel()
+        }
+    }
+
+    /** Ответы в обычной группе с проверкой копий, черновиков и обеих квитанций. */
+    private suspend fun arrivalReplies(phone: DesktopGraph, desk: DesktopGraph, contact: String) {
+        // Участник iOS увидит новую группу при обновлении каталога.
+        val group = phone.groups.create("F33", listOf(contact)).done("создание группы")
+        val key = GroupChat.key(group)
+        desk.groups.refresh().done("группа на десктопе")
+        for ((sender, phrase) in listOf(phone to "Я доехал", desk to "Ich bin angekommen")) {
+            sender.chat.preferences.setDraft(key, "draft")
+            // Не выводим текст сообщений или идентификаторы даже при ошибке.
+            val failure = sender.chat.messages.sendArrival(phrase, key)
+            check(failure == null) { "F33: phone=${sender === phone}, failure=$failure" }
+            assertEquals("draft", sender.chat.preferences.prefs.value.drafts[key])
+            // Квитанции не должны стирать тело и локальную пометку у отправителя.
+            val sent = await(sender, key, "прочитано iOS") {
+                it.outgoing && it.text?.startsWith("$phrase · ") == true && it.readAt != null && it.deliveredAt != null
+            }
+            assertTrue(sent.arrival)
+            // У второго устройства своя копия того же сообщения без локальной пометки.
+            val mirror = if (sender === phone) desk else phone
+            val copy = await(mirror, key, "копия своей фразы") { it.id == sent.id && it.outgoing && it.text == sent.text }
+            assertFalse(copy.arrival)
+        }
+        for (g in listOf(phone, desk)) {
+            assertEquals(1, g.chat.messages.state.value.messages(contact).size)
+            assertEquals(2, g.chat.messages.state.value.messages(key).size)
+        }
+    }
 
     @Suppress("LongMethod") // один сквозной сценарий: части зависят от состояния предыдущих
     @Test fun groupScenarioC1toC4() = runBlocking {
@@ -82,6 +234,13 @@ class DesktopGroupsLiveTest {
             }
             val bOnA = a.communication.state.value.contacts.single().id
 
+            // Простой режим на телефоне не должен включаться на связанном устройстве.
+            a.chat.preferences.setSimpleMode(true)
+            a.chat.preferences.setFavorite(bOnA, true)
+            withTimeout(5_000) {
+                a.chat.preferences.prefs.first { it.simpleMode && it.favorites == listOf(bOnA) }
+            }
+
             // С1 · создание и переписка: имена отправителей, десктоп А видит то же, реакции по участникам.
             val gid = a.groups.create("Семья", listOf(bOnA)).done("создание")
             val key = GroupChat.key(gid)
@@ -92,6 +251,13 @@ class DesktopGroupsLiveTest {
             val aMember = a.groups.groups.value.single().group.myMemberId
             val bMember = b.groups.groups.value.single().group.myMemberId
 
+            // F34. На компьютере отдельно выбрана группа. Включение не подменяет чаты на телефоне.
+            assertFalse(desk.chat.preferences.prefs.value.simpleMode)
+            desk.chat.preferences.setSimpleMode(true)
+            desk.chat.preferences.setFavorite(key, true)
+            withTimeout(5_000) {
+                desk.chat.preferences.prefs.first { it.simpleMode && it.favorites == listOf(key) }
+            }
             check(a.chat.messages.send("всем привет", key) == null) { "отправка А" }
             val atB = await(b, key, "у Б нет сообщения А") { it.text == "всем привет" }
             assertEquals("Аня", atB.senderName)
@@ -102,6 +268,11 @@ class DesktopGroupsLiveTest {
             assertEquals("Боря", await(desk, key, "у десктопа нет ответа Б") { it.text == "и вам" }.senderName)
             b.chat.messages.react(atB.id, key, "👍")
             await(a, key, "реакция Б не дошла") { it.text == "всем привет" && it.memberReactions[bMember] == "👍" }
+
+            // Переписка одинакова, а карточки на каждом устройстве свои.
+            assertEquals(listOf(bOnA), a.chat.preferences.prefs.value.favorites)
+            assertEquals(listOf(key), desk.chat.preferences.prefs.value.favorites)
+            assertTrue(b.chat.preferences.prefs.value.favorites.isEmpty())
 
             // С2 · вступление по ссылке с одобрением: В видит только новые сообщения; отозванная ссылка гаснет.
             val link = a.groups.createInvite(gid).done("ссылка")

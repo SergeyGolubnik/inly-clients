@@ -74,11 +74,11 @@
     <string name="settings_storage_used">Файлы на этом телефоне</string>
     <string name="settings_storage_clear">Удалить файлы</string>
     <string name="settings_storage_clearConfirm">Удалить все фото, видео и документы из чатов на этом телефоне? Сообщения останутся; уже доставленные файлы скачать снова нельзя.</string>
-    <string name="settings_data_delete">Удалить мои данные на сервере</string>
-    <string name="settings_data_deleteConfirm_message">Сотрём твой баланс и историю на сервере. Стартовые токены повторно не начислятся.</string>
-    <string name="settings_data_deleteConfirm_title">Удалить данные устройства на сервере?</string>
+    <string name="settings_data_delete">Удалить аккаунт</string>
+    <string name="settings_data_deleteConfirm_message">Аккаунт и его данные на сервере удалятся навсегда. Связанные компьютеры отключатся. История чатов останется на телефоне. Чтобы начать заново, переустанови Inly. При переустановке история на телефоне удалится.</string>
+    <string name="settings_data_deleteConfirm_title">Удалить аккаунт Inly?</string>
     <string name="settings_data_deleteFailed">Не удалось: %1$s</string>
-    <string name="settings_data_deleted">Данные удалены</string>
+    <string name="settings_data_deleted">Аккаунт удалён</string>
     <string name="settings_data_deleting">Удаляю…</string>
     <string name="settings_data_header">Мои данные</string>
     <string name="settings_help_header">Подсказки</string>
@@ -787,4 +787,33 @@
     </plurals>
     <string name="channels_action_addSubscribers">Добавить подписчиков</string>
     <string name="channels_action_invite">Ссылка на канал</string>
+
+    <!-- C-0112 · Покупки в группе -->
+    <string name="simple_mode">Простой режим</string>
+    <string name="simple_hint">Выбери избранное в «Чатах». Кнопка «Позвонить» сразу начнёт аудиозвонок.</string>
+    <string name="simple_favorites">Избранное</string>
+    <string name="simple_edit">Выбрать избранное</string>
+    <string name="simple_all">Все чаты</string>
+    <string name="simple_empty">Выбери близких и группы. Их карточки появятся здесь на этом телефоне.</string>
+    <string name="simple_no_chats">Добавь контакт или создай группу в разделе «Все чаты».</string>
+    <string name="simple_chat">Открыть чат</string>
+    <string name="simple_chat_label">Открыть чат «%1$s»</string>
+    <string name="simple_call_label">Позвонить, %1$s</string>
+    <string name="simple_unread">Непрочитанных сообщений: %1$d</string>
+    <string name="chat_arrival_home">Я дома</string>
+    <string name="chat_arrival_arrived">Я доехал</string>
+    <string name="chat_arrival_arrivedFemale">Я доехала</string>
+    <string name="chat_arrival_send">Отправить «%1$s»</string>
+    <string name="chat_arrival_waiting">Ждёт сети · коснись, чтобы повторить</string>
+    <string name="chat_arrival_readGroup">Есть отметки о прочтении</string>
+    <string name="chat_shopping_title">Покупки</string>
+    <string name="chat_shopping_timer">Таймер сообщений не удаляет покупки.</string>
+    <string name="chat_shopping_hint">Молоко 2 л</string>
+    <string name="chat_shopping_empty">Добавь первую покупку. Список могут менять все участники группы.</string>
+    <string name="chat_shopping_needed">Нужно купить · %1$d</string>
+    <string name="chat_shopping_bought">Куплено · %1$d</string>
+    <string name="chat_shopping_pending">Не все изменения отправлены</string>
+    <string name="chat_shopping_remove">Убрать из списка у всех?</string>
+    <string name="chat_shopping_edit_label">Изменить «%1$s»</string>
+    <string name="chat_shopping_remove_label">Удалить «%1$s»</string>
 </resources>

@@ -2,8 +2,8 @@
 //  SettingsMyDataSection.swift
 //  Inly · Настройки: мои данные
 //
-//  Что делает: раздел «Мои данные» — «Удалить мои данные на сервере» с подтверждением; итог удаления — на кнопке.
-//  Зачем: пользователь без аккаунта может стереть запись устройства, остаток и историю сессий; кнопка недоступна
+//  Что делает: раздел «Мои данные» — удаление аккаунта с подтверждением и объяснением последствий.
+//  Зачем: пользователь может удалить свой аккаунт в приложении; кнопка недоступна
 //  владельцу и во время разговора или перевода (правило — у SettingsViewModel.canDeleteData).
 //  Связи: SettingsScreen, SettingsViewModel (deleteState, canDeleteData, requestDeletion, confirmDeletion),
 //  SettingsDeleteState+Display, InlyDestructiveFormRow.
@@ -23,23 +23,29 @@ struct SettingsMyDataSection: View {
     let onDelete: () -> Void
     /// Удаление подтверждено.
     let onConfirm: () -> Void
+    /// Аккаунт уже удалён, сохранилась только локальная переписка.
+    var accountDeleted = false
 
     /// Кнопка удаления, диалог подтверждения, пояснение.
     var body: some View {
         Section {
-            InlyDestructiveFormRow(title: deleteTitle, symbol: InlySymbol.delete, action: onDelete)
-                .disabled(!canDelete)
-                .confirmationDialog(L10n.Settings.dataDeleteConfirmTitle, isPresented: $isConfirmationPresented,
-                                    titleVisibility: .visible) {
-                    Button(L10n.Common.actionDelete, role: .destructive, action: onConfirm)
-                    Button(L10n.Common.actionCancel, role: .cancel) {}
-                } message: {
-                    Text(L10n.Settings.dataDeleteConfirmMessage)
-                }
+            if accountDeleted {
+                Text(L10n.Settings.dataDeleted)
+            } else {
+                InlyDestructiveFormRow(title: deleteTitle, symbol: InlySymbol.delete, action: onDelete)
+                    .disabled(!canDelete)
+                    .confirmationDialog(L10n.Settings.dataDeleteConfirmTitle, isPresented: $isConfirmationPresented,
+                                        titleVisibility: .visible) {
+                        Button(L10n.Settings.dataDelete, role: .destructive, action: onConfirm)
+                        Button(L10n.Common.actionCancel, role: .cancel) {}
+                    } message: {
+                        Text(L10n.Settings.dataDeleteConfirmMessage)
+                    }
+            }
         } header: {
             Text(L10n.Settings.dataHeader)
         } footer: {
-            Text(L10n.Settings.dataFooter)
+            Text(accountDeleted ? L10n.Settings.dataAfterDeletion : L10n.Settings.dataFooter)
         }
     }
 }

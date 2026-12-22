@@ -38,6 +38,8 @@ struct ContactChatScreen: View {
     @State private var pinnedIndex = 0
     /// Открыт лист «Закреплённые сообщения».
     @State private var showsPinnedList = false
+    /// Общий список покупок этой группы.
+    @State private var showsShopping = false
 
     /// Экран поверх готовой модели.
     init(viewModel: ContactChatViewModel) {
@@ -53,6 +55,7 @@ struct ContactChatScreen: View {
                     searchBar
                     pinnedBar
                     groupCallBar
+                    simpleActions
                 }
             }
             .safeAreaInset(edge: .bottom) { if !viewModel.isSearching { bottomBar } }
@@ -76,6 +79,13 @@ struct ContactChatScreen: View {
                 ContactDetailSheet(viewModel: ContactDetailViewModel(container: container, contactID: viewModel.contactID))
             }
             .sheet(isPresented: $viewModel.showsGroupInfo) { groupInfoSheet }
+            .sheet(isPresented: $showsShopping) {
+                ChatShoppingSheet(list: { viewModel.shoppingList }, hasTimer: viewModel.disappearTimer > 0,
+                                  onChange: viewModel.changeShopping, onRetry: viewModel.retryShopping)
+            }
+            .onChange(of: viewModel.canShop) { _, available in
+                if !available { showsShopping = false }
+            }
             .sheet(item: $viewModel.reportTarget) { row in
                 ChatReportSheet { reason in Task { await viewModel.report(row, reason: reason) } }
             }
@@ -511,6 +521,10 @@ struct ContactChatScreen: View {
             }
             if viewModel.messagesEnabled {
                 Menu {
+                    arrivalMenu
+                    if viewModel.canShop {
+                        Button { showsShopping = true } label: { Label(L10n.Chat.shoppingTitle, sova: InlySymbol.shopping) }
+                    }
                     // Исчезающие сообщения — только у того, кто вправе менять таймер (C-0068).
                     if viewModel.canChangeTimer {
                         Button(action: viewModel.openDisappearSheet) {
@@ -524,6 +538,65 @@ struct ContactChatScreen: View {
                     }
                 } label: {
                     Image(sova: InlySymbol.more).accessibilityLabel(L10n.Chat.menuMore)
+                }
+            }
+        }
+    }
+
+    /// В простом режиме действия видны сразу. Выбор фразы и список те же, что в меню.
+    @ViewBuilder
+    private var simpleActions: some View {
+        if container.communication.store.simpleMode, !viewModel.isSearching, !composerFocused,
+           viewModel.canShop || !viewModel.arrivalPhrases.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: InlySpacing.s) { simpleButtons }
+                    .fixedSize(horizontal: true, vertical: true)
+                VStack(spacing: InlySpacing.xs) { simpleButtons }
+            }
+            .padding(.horizontal, InlySpacing.chatSideInset)
+            .padding(.vertical, InlySpacing.xxs)
+            .frame(maxWidth: .infinity)
+            .background(InlyColor.surfaceCard)
+        }
+    }
+
+    /// Клавиатура скрывает кнопки, чтобы оставить место для истории и черновика.
+    @ViewBuilder
+    private var simpleButtons: some View {
+        if !viewModel.arrivalPhrases.isEmpty {
+            Menu { arrivalMenu } label: {
+                Label(L10n.Chat.arrivalHome, sova: InlySymbol.send)
+                    .inlyFont(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: InlySize.minTapHeight)
+            }
+            .buttonStyle(.inlySecondary)
+            .accessibilityHint(L10n.Simple.arrivalHint)
+            .accessibilityIdentifier(AccessibilityID.simpleArrival)
+        }
+        if viewModel.canShop {
+            Button { showsShopping = true } label: {
+                Label(L10n.Chat.shoppingTitle, sova: InlySymbol.shopping)
+                    .inlyFont(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: InlySize.minTapHeight)
+            }
+            .buttonStyle(.inlySecondary)
+            .accessibilityIdentifier(AccessibilityID.simpleShopping)
+        }
+    }
+
+    /// Второе касание отправляет фразу именно в тот чат, для которого открылось меню.
+    @ViewBuilder
+    private var arrivalMenu: some View {
+        let model = viewModel
+        let phrases = model.arrivalPhrases
+        if !phrases.isEmpty {
+            Section {
+                ForEach(phrases, id: \.self) { phrase in
+                    Button { Task { await model.sendArrival(phrase) } } label: {
+                        Label(L10n.Chat.arrivalSend(phrase), sova: InlySymbol.send)
+                    }
                 }
             }
         }

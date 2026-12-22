@@ -47,6 +47,37 @@ extension MessagesService {
         return await deliver(clientID: clientID, contactID: contactID)
     }
 
+    /// Отдельный текст без сброса черновика. Время нажатия переживает задержку и повтор с тем же client_id.
+    @discardableResult
+    func sendArrival(text: String, to contactID: String) async -> MessageFailure? {
+        let phrase = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty, !contactID.isEmpty else { return .rejected }
+        let clientID = UUID().uuidString.lowercased()
+        let date = now()
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HH:mm"
+        let message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
+                                  text: phrase + " · " + format.string(from: date), createdAt: date,
+                                  delivery: .sending, disappearS: timerForNew(contactID), arrival: true)
+        store.insert(message)
+        store.flush()
+        return await deliver(clientID: clientID, contactID: contactID)
+    }
+
+    /// Покупка сразу видна офлайн. До первого запроса сохраняем операцию и client_id для повтора.
+    @discardableResult
+    func changeShopping(_ change: ShoppingChange, to contactID: String) async -> MessageFailure? {
+        guard let groupID = GroupChat.groupID(contactID), groups?.find(groupID)?.group.isChannel != true,
+              let shop = change.normalized else { return .rejected }
+        let clientID = UUID().uuidString.lowercased()
+        let message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
+                                  createdAt: now(), delivery: .sending, shop: shop)
+        store.insert(message)
+        store.flush()
+        return await deliver(clientID: clientID, contactID: contactID)
+    }
+
     /// Повторяет отправку «не отправлено» тем же `client_id`.
     @discardableResult
     func retry(messageID: String, contactID: String) async -> MessageFailure? {
@@ -117,7 +148,7 @@ extension MessagesService {
     /// Отправка на сервер своего сообщения из истории (вложение — сначала файл частями).
     private func deliver(clientID: String, contactID: String) async -> MessageFailure? {
         guard let message = store.message(id: clientID, contactID: contactID),
-              message.text != nil || message.attachment != nil || message.isService else { return nil }
+              message.text != nil || message.attachment != nil || message.isService || message.shop != nil else { return nil }
         let text = message.text ?? ""
         // Тело запроса.
         var outgoing = OutgoingMessage(clientID: clientID, contactID: contactID, text: text,
@@ -130,6 +161,9 @@ extension MessagesService {
         outgoing.disappearSet = message.disappearSet
         outgoing.poll = message.poll.map { ChatPoll(question: $0.question, options: $0.options, multi: $0.multi, anon: $0.anon) }
         outgoing.sticker = message.sticker
+        outgoing.shop = message.shop
+        outgoing.arrival = message.arrival
+        defer { if message.arrival == true { store.flush() } }
         // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
         outgoing.deliverAt = message.deliverAt.flatMap { $0 >= now().addingTimeInterval(Self.scheduleLeadSeconds) ? $0 : nil }
         do {
@@ -147,6 +181,7 @@ extension MessagesService {
                     $0.expiresAt = sent.createdAt.addingTimeInterval(TimeInterval(dt))
                 }
             }
+            if message.shop != nil { store.compactShopping(contactID) }
             cleaner.reschedule()
             log.note(.talk, "сообщения: отправлено (\(text.count) знаков\(message.attachment.map { ", \($0.kind.rawValue)" } ?? ""))")
             return nil
@@ -297,7 +332,8 @@ extension MessagesService {
         // Превью остаётся, только если первая ссылка та же (C-0053): правка вложение не меняет.
         let preview = message.linkPreview.flatMap { LinkPreview.firstLink(trimmed) == $0.url ? $0 : nil }
         do {
-            try await backend.edit(id: message.id, text: trimmed, contactID: contactID, mentions: mentions, linkPreview: preview)
+            try await backend.edit(id: message.id, text: trimmed, contactID: contactID, mentions: mentions,
+                                   linkPreview: preview, requireSealed: message.arrival == true)
             store.update(id: message.id, contactID: contactID) {
                 $0.text = trimmed
                 $0.editedAt = self.now()

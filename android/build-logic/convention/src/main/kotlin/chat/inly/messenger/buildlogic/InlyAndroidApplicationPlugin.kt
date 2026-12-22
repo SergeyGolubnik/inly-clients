@@ -10,6 +10,9 @@
 package chat.inly.messenger.buildlogic
 
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.instrumentation.FramesComputationMode
+import com.android.build.api.instrumentation.InstrumentationScope
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 
@@ -24,6 +27,18 @@ class InlyAndroidApplicationPlugin : Plugin<Project> {
         target.extensions.configure(ApplicationExtension::class.java) {
             target.configureAndroid(this)
             defaultConfig.targetSdk = target.libs.version("targetSdk").toInt()
+        }
+        // ADR-097. Только :app, все варианты. При обновлении SDK сначала проверить LiveKit #1097.
+        check(target.libs.library("livekit-android").get().versionConstraint.strictVersion == "2.32.0") {
+            "Пересмотреть LiveKitOfferPatch" // журнал
+        }
+        target.extensions.configure(ApplicationAndroidComponentsExtension::class.java) {
+            onVariants { variant ->
+                variant.instrumentation.transformClassesWith(LiveKitOfferPatch::class.java, InstrumentationScope.ALL) {}
+                variant.instrumentation.setAsmFramesComputationMode(
+                    FramesComputationMode.COMPUTE_FRAMES_FOR_INSTRUMENTED_METHODS,
+                )
+            }
         }
         // Явный API приложению не нужен: у него нет потребителей.
         target.configureKotlin(strictApi = false)

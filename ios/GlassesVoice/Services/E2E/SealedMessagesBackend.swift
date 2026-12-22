@@ -61,6 +61,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Сервисное «таймер исчезающих» (`svc`, e2e.md § «Исчезающие сообщения»).
     static let svcTimer = "dt"
+    /// Изменение списка покупок в обычной группе (C-0112).
+    static let svcShopping = "shopping"
     /// Сервисное «голос в опросе» (C-0070).
     static let svcVote = "vote"
     /// Сервисное «опрос закрыт» (C-0070).
@@ -71,6 +73,7 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     static let svcChannelKey = "channel_key"
     /// Пачка `channel_key`: не больше конвертов (сервер — до 320 со своими) и тела с запасом до 1 МБ.
     static let channelKeyEnvelopes = 280
+    /// Предел пачки ключей в байтах.
     static let channelKeyBytes = 800_000
 
     /// `lp` отправляемого: годное для `text`; `img` — только если вложение `key` и правда уходит (ADR-073).
@@ -82,6 +85,17 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Отправляет сообщение: текст и ключ вложения — конвертами, без ключей собеседника — открыто.
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
+        if message.arrival == true, let id = GroupChat.groupID(message.contactID) {
+            guard let entry = await groups?.entry(id) else { throw MessageFailure.network("group seal") }
+            guard !entry.group.isChannel else { throw MessageFailure.notFound }
+        }
+        if let shop = message.shop {
+            guard let groupID = GroupChat.groupID(message.contactID), let valid = shop.normalized else { throw MessageFailure.rejected }
+            guard let entry = await groups?.entry(groupID) else { throw MessageFailure.network("group seal") }
+            guard !entry.group.isChannel else { throw MessageFailure.rejected }
+            let content = E2eContent(group: groupID, svc: Self.svcShopping, shop: valid)
+            return try await sendGroupContent(message, content, groupID)
+        }
         if message.pollID != nil { return try await sendPollAction(message) }
         let key = message.attachmentID.flatMap(attachmentKey)
         // Срок исчезающего (C-0068): в каждое новое сообщение; сервисное — только в личном чате.
@@ -94,21 +108,26 @@ final class SealedMessagesBackend: MessagesBackendProviding {
                                      mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key),
                                      videoNote: message.videoNote && key != nil ? true : nil, dt: dt,
                                      poll: message.poll.map(PollContent.init), sticker: message.sticker)
-            let sent = try await sealedGroup(groupID, content) { envelopes in
-                var copy = message
-                copy.envelopes = envelopes
-                return try await self.inner.send(copy)
-            }
-            if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([message.clientID, sent.id], bytes) }
-            return sent
+            return try await sendGroupContent(message, content, groupID)
         }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key,
                                  linkPreview: Self.sent(message.linkPreview, message.text, key),
                                  videoNote: message.videoNote && key != nil ? true : nil, dt: dt, svc: svc,
                                  sticker: message.sticker)
-        let sent = try await sealed(contactID: message.contactID, content) { envelopes in
+        let sent = try await sealed(contactID: message.contactID, content, requireSealed: message.arrival == true) { envelopes in
             // Сервисное открыто не уходит: у собеседника старая сборка — пустое сообщение ему ни к чему.
             if envelopes == nil, svc != nil { throw MessageFailure.peerOutdated }
+            var copy = message
+            copy.envelopes = envelopes
+            return try await self.inner.send(copy)
+        }
+        if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([message.clientID, sent.id], bytes) }
+        return sent
+    }
+
+    /// Общая доставка всем участникам и другим своим устройствам с поддержкой retry/reseal.
+    private func sendGroupContent(_ message: OutgoingMessage, _ content: E2eContent, _ groupID: String) async throws -> SentMessage {
+        let sent = try await sealedGroup(groupID, content, requireAll: message.arrival == true) { envelopes in
             var copy = message
             copy.envelopes = envelopes
             return try await self.inner.send(copy)
@@ -239,20 +258,23 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Правка с упоминаниями группы (C-0052).
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws {
-        try await edit(id: id, text: text, contactID: contactID, mentions: mentions, linkPreview: nil)
+        try await edit(id: id, text: text, contactID: contactID, mentions: mentions, linkPreview: nil, requireSealed: false)
     }
 
     /// Правка с упоминаниями и превью ссылки (C-0053): вложение правка не меняет — превью решил MessagesService.
-    func edit(id: String, text: String, contactID: String, mentions: [ChatMention], linkPreview: LinkPreview?) async throws {
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention],
+              linkPreview: LinkPreview?, requireSealed: Bool) async throws {
         let preview = linkPreview?.fits(text) == true ? linkPreview : nil
         if let groupID = GroupChat.groupID(contactID) {
             let content = E2eContent(text: text, group: groupID, name: myName(), mentions: mentions, linkPreview: preview)
-            try await sealedGroup(groupID, content) { envelopes in try await self.inner.editSealed(id: id, envelopes: envelopes) }
+            try await sealedGroup(groupID, content, requireAll: requireSealed) { envelopes in
+                try await self.inner.editSealed(id: id, envelopes: envelopes)
+            }
             if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([id], bytes) }
             return
         }
         let content = E2eContent(text: text, linkPreview: preview)
-        try await sealed(contactID: contactID, content) { envelopes in
+        try await sealed(contactID: contactID, content, requireSealed: requireSealed) { envelopes in
             if let envelopes { try await self.inner.editSealed(id: id, envelopes: envelopes) } else {
                 try await self.inner.edit(id: id, text: text, contactID: contactID)
             }
@@ -314,11 +336,13 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     }
 
     /// Шифрует и отправляет; devices_mismatch или e2e_required (порог Ф6) — связки заново и один повтор.
-    private func sealed<T>(contactID: String, _ content: E2eContent,
+    private func sealed<T>(contactID: String, _ content: E2eContent, requireSealed: Bool,
                            _ send: ([E2eEnvelopeOut]?) async throws -> T) async throws -> T {
         let bytes = try JSONEncoder().encode(content)
         for attempt in 0..<2 {
-            let envelopes = await engine.seal(contactID: contactID, bytes)
+            let envelopes = requireSealed
+                ? try await engine.sealRequired(contactID: contactID, bytes)
+                : await engine.seal(contactID: contactID, bytes)
             do {
                 return try await send(envelopes)
             } catch MessageFailure.server(let code, _) where ["devices_mismatch", "e2e_required"].contains(code) && attempt == 0 {
@@ -326,14 +350,14 @@ final class SealedMessagesBackend: MessagesBackendProviding {
                 engine.forgetDevices(E2eEngine.selfName)
             }
         }
-        return try await send(await engine.seal(contactID: contactID, bytes))
+        throw MessageFailure.rejected
     }
 
     /// Группа (C-0051): шифрует всем участникам и моим другим устройствам; devices_mismatch — состав группы и связки
     /// заново, один повтор. Открыто группы не пишут: не вышло — ошибка сети.
     @discardableResult
     private func sealedGroup<T>(_ groupID: String, _ content: E2eContent, only: Set<String>? = nil, toSelf: Bool? = nil,
-                                callKeyNewcomers: Set<String>? = nil,
+                                callKeyNewcomers: Set<String>? = nil, requireAll: Bool = false,
                                 _ send: ([E2eEnvelopeOut]) async throws -> T) async throws -> T {
         let bytes = try JSONEncoder().encode(content)
         for attempt in 0..<2 {
@@ -344,6 +368,13 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             guard let envelopes = await engine.sealGroup(groupID: groupID, recipients, bytes, toSelf: toSelf ?? (only == nil),
                                                         callKeyNewcomers: callKeyNewcomers) else {
                 throw MessageFailure.network("group seal")
+            }
+            if requireAll {
+                // Проверяем участников, а не число устройств. Копии себе недостаточно.
+                let covered = Set(envelopes.compactMap(\.memberID))
+                let missing = recipients.filter { !covered.contains($0.memberID) }
+                for member in missing { engine.forgetDevices(member.address(groupID)) }
+                guard !recipients.isEmpty, missing.isEmpty else { throw MessageFailure.server(code: "e2e_required", status: 409) }
             }
             do {
                 return try await send(envelopes)
@@ -372,10 +403,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         guard !item.deleted else { return out }
         let groupID = GroupChat.groupID(item.contactID)
         let address = await senderAddress(item)
-        // Конверт из чужой группы — не наш (сверка `g`).
+        // Конверт из чужой группы отклоняем. Для покупок ниже обязательна точная сверка g без пузыря-заглушки.
         guard let plain = engine.open(contactID: address, outgoing: item.outgoing, envelope),
               let content = try? JSONDecoder().decode(E2eContent.self, from: plain),
-              groupID == nil || content.group == nil || content.group == groupID else {
+              content.svc == Self.svcShopping || groupID == nil || content.group == nil || content.group == groupID else {
             out.text = Self.unreadable
             out.attachment?.available = false
             failed.append(item.id)
@@ -383,6 +414,15 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         // Сервисное (C-0068): `dt` — смена таймера личного чата; неизвестный `svc` — мимо ленты (e2e.md).
         if let svc = content.svc {
+            if svc == Self.svcShopping {
+                out.text = nil
+                out.attachment = nil
+                if let groupID, content.group == groupID, let entry = await groups?.entry(groupID), !entry.group.isChannel {
+                    out.shop = content.shop
+                }
+                out.skipped = out.shop == nil
+                return out
+            }
             if svc == Self.svcChannelKey {
                 if let groupID { await acceptChannelKeys(content, item, groupID: groupID) }
                 engine.forgetOpened(envelope)

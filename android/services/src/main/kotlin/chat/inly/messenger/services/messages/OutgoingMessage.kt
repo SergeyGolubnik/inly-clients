@@ -36,6 +36,8 @@ import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
  * @property choices голос: номера вариантов (пусто — отозвать); `null` при [pollId] — закрытие.
  * @property sticker стикер (C-0072, ADR-079): в содержимое `st`, [text] — его эмодзи.
  * @property only адресное тихое (C-0071, ключ кадров звонка): member_id получателей; `null` — вся группа.
+ * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property arrival локальный признак быстрой фразы, запрещает отправку без шифрования при повторе.
  */
 internal data class OutgoingMessage(
     val clientId: String,
@@ -58,7 +60,9 @@ internal data class OutgoingMessage(
     val choices: List<Int>? = null,
     val only: List<String>? = null,
     val sticker: ChatSticker? = null,
+    val shop: chat.inly.messenger.models.messages.ShoppingChange? = null,
+    val arrival: Boolean = false,
 ) {
     /** Тихое сервисное (голос, закрытие, ключ звонка): сервер шлёт sync без пуша. */
-    val silent: Boolean get() = pollId != null || only != null
+    val silent: Boolean get() = pollId != null || only != null || shop != null
 }

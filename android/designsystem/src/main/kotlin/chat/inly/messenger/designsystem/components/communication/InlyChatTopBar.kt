@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import chat.inly.messenger.core.R
@@ -36,6 +37,7 @@ import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.models.communication.AvatarPhoto
 
 /**
+ * [wrapTitle] даёт имени больше места при крупном шрифте в простом режиме.
  * Шапка чата. [onBack] — «назад» с подписью [backLabel], [onTitleClick] — к карточке; [actions] — кнопки справа.
  */
 @Composable
@@ -48,6 +50,7 @@ public fun InlyChatTopBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     photo: AvatarPhoto? = null,
+    wrapTitle: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -64,9 +67,14 @@ public fun InlyChatTopBar(
             horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            InlyAvatar(initials = initials, photo = photo)
+            // При увеличенном шрифте отдаём ширину аватара имени вместо нескольких букв с многоточием.
+            if (!wrapTitle || LocalDensity.current.fontScale <= 1f) InlyAvatar(initials = initials, photo = photo)
             Column {
-                InlyText(text = title, style = InlyTheme.typography.headline, maxLines = 1)
+                InlyText(
+                    text = title,
+                    style = InlyTheme.typography.headline,
+                    maxLines = if (wrapTitle) WRAPPED_TITLE_LINES else 1,
+                )
                 if (subtitle != null) {
                     InlyText(
                         text = subtitle,
@@ -80,6 +88,9 @@ public fun InlyChatTopBar(
         actions()
     }
 }
+
+/** Оставляем место и для переписки, когда имя или название группы занимают много строк. */
+private const val WRAPPED_TITLE_LINES = 3
 
 @InlyPreviews
 @Composable

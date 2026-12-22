@@ -130,16 +130,16 @@
     <string name="settings_storage_clear">Delete files</string>
     <!-- Вопрос перед удалением файлов -->
     <string name="settings_storage_clearConfirm">Delete all photos, videos and documents from chats on this phone? Messages stay; files that were already delivered can\'t be downloaded again.</string>
-    <!-- «Удалить мои данные на сервере» — SettingsDeleteState+Display -->
-    <string name="settings_data_delete">Delete my data on the server</string>
-    <!-- «Сотрём ваш баланс и историю на сервере. Стартовые токены повторно не начислятся.» — SettingsMyDataSection -->
-    <string name="settings_data_deleteConfirm_message">Your balance and history on the server will be erased. Starting tokens won\'t be granted again.</string>
-    <!-- «Удалить данные устройства на сервере?» — SettingsMyDataSection -->
-    <string name="settings_data_deleteConfirm_title">Delete this device’s data on the server?</string>
+    <!-- «Удалить аккаунт» — SettingsDeleteState+Display -->
+    <string name="settings_data_delete">Delete account</string>
+    <!-- Удаление аккаунта и сохранение истории на телефоне — SettingsMyDataSection -->
+    <string name="settings_data_deleteConfirm_message">Your account and its data will be permanently deleted from the server. Linked computers will be disconnected. Chat history stays on this phone. To start over, reinstall Inly. Reinstalling also removes local history.</string>
+    <!-- «Удалить аккаунт Inly?» — SettingsMyDataSection -->
+    <string name="settings_data_deleteConfirm_title">Delete your Inly account?</string>
     <!-- «Не удалось: %@» — SettingsDeleteState+Display -->
     <string name="settings_data_deleteFailed">Failed: %1$s</string>
-    <!-- «Данные удалены» — SettingsDeleteState+Display -->
-    <string name="settings_data_deleted">Data deleted</string>
+    <!-- «Аккаунт удалён» — SettingsDeleteState+Display -->
+    <string name="settings_data_deleted">Account deleted</string>
     <!-- «Удаляю…» — SettingsDeleteState+Display -->
     <string name="settings_data_deleting">Deleting…</string>
     <!-- «Мои данные» — SettingsMyDataSection -->
@@ -1136,4 +1136,33 @@
     </plurals>
     <string name="channels_action_addSubscribers">Add subscribers</string>
     <string name="channels_action_invite">Channel link</string>
+
+    <!-- C-0112 · Покупки в группе -->
+    <string name="simple_mode">Simple mode</string>
+    <string name="simple_hint">Choose favorites in Chats. Tap Call to start a voice call.</string>
+    <string name="simple_favorites">Favorites</string>
+    <string name="simple_edit">Choose favorites</string>
+    <string name="simple_all">All chats</string>
+    <string name="simple_empty">Choose people and groups for quick access on this phone.</string>
+    <string name="simple_no_chats">Add a contact or open All chats to create a group.</string>
+    <string name="simple_chat">Open chat</string>
+    <string name="simple_chat_label">Open chat with %1$s</string>
+    <string name="simple_call_label">Call %1$s</string>
+    <string name="simple_unread">Unread messages: %1$d</string>
+    <string name="chat_arrival_home">I’m home</string>
+    <string name="chat_arrival_arrived">I’ve arrived</string>
+    <string name="chat_arrival_arrivedFemale">@string/chat_arrival_arrived</string>
+    <string name="chat_arrival_send">Send “%1$s”</string>
+    <string name="chat_arrival_waiting">Waiting for a connection · Tap to retry</string>
+    <string name="chat_arrival_readGroup">Read receipts received</string>
+    <string name="chat_shopping_title">Shopping list</string>
+    <string name="chat_shopping_timer">The message timer does not delete shopping items.</string>
+    <string name="chat_shopping_hint">Milk, 2 L</string>
+    <string name="chat_shopping_empty">Add the first item. Everyone in the group can edit this list.</string>
+    <string name="chat_shopping_needed">To buy · %1$d</string>
+    <string name="chat_shopping_bought">Bought · %1$d</string>
+    <string name="chat_shopping_pending">Some changes haven’t synced yet</string>
+    <string name="chat_shopping_remove">Remove this item for everyone?</string>
+    <string name="chat_shopping_edit_label">Edit %1$s</string>
+    <string name="chat_shopping_remove_label">Remove %1$s</string>
 </resources>

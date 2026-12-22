@@ -14,6 +14,7 @@ package chat.inly.desktop.ui
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -116,10 +117,34 @@ fun ChatListPane(
     onQuery: (String) -> Unit = {},
     found: List<FoundMessage> = emptyList(),
     onOpenFound: (FoundMessage) -> Unit = {},
+    simpleChoices: List<ChatListRow>? = null,
+    favorites: List<String> = emptyList(),
+    onFavorite: (String, Boolean) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     // Палитра и шрифты кита.
     val colors = InlyDesktop.colors
+    // Временный переход ко всем чатам не меняет ни режим, ни избранное.
+    var showAll by remember(simpleChoices != null) { mutableStateOf(false) }
+    if (simpleChoices != null && !showAll) {
+        // Дополнительное место для слов при крупном шрифте. Оставляем место и для переписки.
+        val paneWidth = (ListPaneWidth * LocalDensity.current.fontScale).coerceIn(ListPaneWidth, InlySize.readableWidth / 2)
+        FavoritesPane(
+            choices = simpleChoices,
+            favorites = favorites,
+            selectedId = selectedId,
+            onSelect = onSelect,
+            onFavorite = onFavorite,
+            onShowAll = { showAll = true },
+            onSettings = onSettings,
+            modifier = modifier.width(paneWidth),
+        ) {
+            if (historyTransfer == HistoryTransferState.RECEIVING || historyTransfer == HistoryTransferState.FAILED) {
+                HistoryStrip(historyTransfer, onRetryHistory)
+            }
+        }
+        return
+    }
     // Меню «+»: пригласить, ввести код, позвонить по ссылке — вместо трёх кнопок над списком (C-0063).
     var menuOpen by remember { mutableStateOf(false) }
     Column(
@@ -151,6 +176,9 @@ fun ChatListPane(
                 }
             }
             DesktopIconButton(DesktopIcon.SETTINGS, DesktopStrings.settings, onSettings, colors.accent)
+        }
+        if (simpleChoices != null) {
+            SimpleAction(DesktopStrings.favorites, DesktopIcon.STAR, Modifier.fillMaxWidth()) { showAll = false }
         }
         SearchField(query = query, onQuery = onQuery)
         // Перенос истории с телефона (C-0042): полоса только пока идёт приём или когда он не удался.

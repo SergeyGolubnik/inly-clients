@@ -61,6 +61,13 @@ fun DesktopApp(
     val scope = rememberCoroutineScope()
     // Состояние окна: контакты, сообщения, выбранный чат, отказы.
     val rows by state.rows.collectAsState()
+    val contacts by state.contacts.collectAsState()
+    // Список кандидатов проверяется по текущим контактам и группам, включая изменения при открытом выборе.
+    val prefs by state.chatPreferences.collectAsState()
+    val groups by state.groups.collectAsState()
+    val choices = remember(prefs.simpleMode, rows, contacts, groups, prefs.archivedChats) {
+        if (prefs.simpleMode) simpleChoices(rows, contacts, groups, prefs.archivedChats) else emptyList()
+    }
     val messages by state.messages.collectAsState()
     // Поиск по чатам и сообщениям (C-0045).
     var query by remember { mutableStateOf("") }
@@ -141,6 +148,9 @@ fun DesktopApp(
                 val found = remember(messages, query, rows) { MessageSearch.search(messages.chats, query, titles::get) }
                 ChatListPane(
                     rows = shownRows,
+                    simpleChoices = choices.takeIf { prefs.simpleMode },
+                    favorites = prefs.favorites,
+                    onFavorite = state::setFavorite,
                     query = query,
                     onQuery = { query = it },
                     found = found,
@@ -184,8 +194,13 @@ fun DesktopApp(
                 } else {
                     ChatPane(
                         title = title,
+                        chatId = selected,
+                        simpleMode = prefs.simpleMode,
                         messages = selected?.let { id -> messages.messages(id) }.orEmpty(),
                         onSend = state::send,
+                        arrivalKey = arrivalTarget(selected, contacts, selectedGroup),
+                        onArrival = state::sendArrival,
+                        onArrivalRetry = state::retryArrival,
                         initialDraft = selected?.let { id -> state.drafts.value[id] }.orEmpty(),
                         onDraftChange = { text ->
                             selected?.let { id -> state.setDraft(id, text) }
@@ -212,6 +227,9 @@ fun DesktopApp(
                         onSendScheduledNow = state::sendScheduledNow,
                         onDeleteScheduled = state::deleteScheduled,
                         onPollVote = state::votePoll,
+                        shoppingKey = selectedGroup?.group?.takeIf { !it.isChannel && it.chatKey == selected }?.chatKey,
+                        onShopping = state::changeShopping,
+                        onShoppingRetry = state::retryShopping,
                         onPollClose = state::closePoll,
                         focusMessageId = focusMessage,
                         onFocusHandled = { state.focusMessage.value = null },

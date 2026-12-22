@@ -82,6 +82,7 @@ extension ChatMessage {
         if item.deleted { poll = nil } else if poll == nil { poll = item.poll }
         // Стикер (C-0072): правки нет — берётся один раз; удалённое — без стикера.
         if item.deleted { sticker = nil } else if sticker == nil { sticker = item.sticker }
+        if shop == nil { shop = item.shop }
         applyTimer(item)
     }
 
@@ -104,10 +105,11 @@ extension ChatMessage {
     /// Тело из пакета `copy` для этого сообщения без тела: лента нового телефона могла прийти раньше пакета — без
     /// конверта для этого устройства, то есть без текста (C-0066, С5 F24). Сообщение с телом не трогается; nil — нечего.
     func filled(from copy: ChatMessage) -> ChatMessage? {
-        let empty = !deleted && attachment == nil && (text == nil || text == L10n.Chat.messageUnreadable)
-        guard empty, !copy.deleted, copy.text != nil || copy.attachment != nil else { return nil }
+        let empty = !deleted && shop == nil && attachment == nil && (text == nil || text == L10n.Chat.messageUnreadable)
+        guard empty, !copy.deleted, copy.text != nil || copy.attachment != nil || copy.shop != nil else { return nil }
         var result = self
         result.text = copy.text
+        result.shop = copy.shop
         result.attachment = copy.attachment
         result.mentions = copy.mentions
         result.linkPreview = copy.linkPreview

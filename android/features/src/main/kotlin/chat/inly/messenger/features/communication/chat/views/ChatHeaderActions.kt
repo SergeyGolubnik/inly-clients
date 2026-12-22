@@ -30,6 +30,8 @@ import chat.inly.messenger.features.communication.chat.ChatViewModel
  * @property onDisappear «Исчезающие сообщения»: открыть лист выбора срока.
  * @property onDisappearPick срок исчезающих выбран, секунды (`0` — выключить).
  * @property onDisappearDismiss лист выбора срока закрыт.
+ * @property onArrival отправить фразу в открытый чат по его ключу.
+ * @property onShopping открыть покупки в группе.
  */
 @Immutable
 internal class ChatHeaderActions(
@@ -47,6 +49,8 @@ internal class ChatHeaderActions(
     val onDisappear: () -> Unit = {},
     val onDisappearPick: (Int) -> Unit = {},
     val onDisappearDismiss: () -> Unit = {},
+    val onArrival: (String, String) -> Unit = { _, _ -> },
+    val onShopping: () -> Unit = {},
 ) {
     /** Наборы действий. */
     companion object {
@@ -73,6 +77,8 @@ internal class ChatHeaderActions(
             onDisappear = model::onDisappearOpen,
             onDisappearPick = model::onDisappearPick,
             onDisappearDismiss = model::onDisappearDismiss,
+            onArrival = model.arrival::send,
+            onShopping = model.shopping::open,
         )
     }
 }

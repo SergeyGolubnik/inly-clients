@@ -16,6 +16,7 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.models.messages.PollAction
 import kotlinx.coroutines.CoroutineDispatcher
@@ -81,9 +82,10 @@ internal class MessagesStore(
         synchronized(lock) {
             // Список после изменения и сообщения сверх предела.
             val changed = change(messages(contactId))
-            val overflow = (changed.size - MessagesTuning.MAX_MESSAGES_PER_CHAT).coerceAtLeast(0)
-            removeFiles(changed.take(overflow))
-            put(contactId, changed.drop(overflow))
+            val overflow = changed.count { it.shop == null } - MessagesTuning.MAX_MESSAGES_PER_CHAT
+            val excess = if (overflow > 0) changed.filter { it.shop == null }.take(overflow) else emptyList()
+            removeFiles(excess)
+            put(contactId, if (excess.isEmpty()) changed else changed - excess.toSet())
         }
         scheduleSave()
     }
@@ -230,7 +232,7 @@ internal class MessagesStore(
                     files?.remove(old.attachment?.localFile.orEmpty())
                 }
                 // Правка своего с другого устройства пришла с телом — квитанция.
-                if (item.outgoing && item.text != null) copies?.add(list[index])
+                if (item.outgoing && (item.text != null || item.shop != null)) copies?.add(list[index])
             } else if (!item.outgoing || item.hasBody) {
                 // Новое сообщение; своё с другого моего устройства — с телом или вложением (C-0042), пустое не
                 // показываем.
@@ -252,7 +254,19 @@ internal class MessagesStore(
 
     /** Кладёт список чата в состояние; пустой убирает чат. */
     private fun put(contactId: String, list: List<ChatMessage>) {
-        _chats.value = if (list.isEmpty()) _chats.value - contactId else _chats.value + (contactId to list)
+        // После подтверждения удаления достаточно метки. Запоздалое создание её не отменяет.
+        val removed = list.mapNotNullTo(mutableSetOf()) { message ->
+            message.shop?.takeIf { it.removed == true && message.delivery == MessageDelivery.SENT }?.id
+        }
+        val kept = if (removed.isEmpty()) {
+            list
+        } else {
+            list.filterNot { message ->
+                message.delivery == MessageDelivery.SENT &&
+                    message.shop?.let { it.removed != true && it.id in removed } == true
+            }
+        }
+        _chats.value = if (kept.isEmpty()) _chats.value - contactId else _chats.value + (contactId to kept)
     }
 
     /** Удаляет файлы вложений этих сообщений. */

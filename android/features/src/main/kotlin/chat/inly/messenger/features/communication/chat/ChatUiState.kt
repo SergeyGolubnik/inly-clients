@@ -21,6 +21,7 @@ import chat.inly.messenger.features.communication.chat.model.ChatRequest
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatSticker
+import chat.inly.messenger.models.messages.ShoppingList
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.stickers.StickerPack
 import kotlinx.collections.immutable.ImmutableList
@@ -66,6 +67,10 @@ import kotlinx.collections.immutable.persistentListOf
  * @property canGroupCall в шапке кнопки звонка: я участник группы и звонки есть в сборке (C-0071).
  * @property groupCallBanner звонок в группе идёт, я не в нём: плашка «Идёт звонок · N» (C-0071); `null` — плашки нет.
  * @property stickers стикеры (C-0072): открыт ли лист выбора, наборы на устройстве и недавние.
+ * @property simpleMode крупные действия над перепиской.
+ * @property arrivalTarget адресат быстрых сообщений из меню или null, если они недоступны.
+ * @property canShop в обычной группе с правом писать доступен общий список.
+ * @property shopping текущее состояние покупок при открытом листе, включая очередь отправки.
  */
 @Immutable
 public data class ChatUiState(
@@ -106,6 +111,10 @@ public data class ChatUiState(
     val canGroupCall: Boolean = false,
     val groupCallBanner: GroupCallBanner? = null,
     val stickers: Stickers = Stickers(),
+    val simpleMode: Boolean = false,
+    val arrivalTarget: String? = null,
+    val canShop: Boolean = false,
+    val shopping: ShoppingList? = null,
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null

@@ -13,3 +13,5 @@ AndroidBackup.kt
 # Групповые звонки (C-0071): комната на LiveKit Android; десктоп в звонок не входит, только видит, что он идёт
 GroupCalls.kt
 GroupCallManager.kt
+GroupCallMedia.kt
+GroupCallVideoProcessor.kt

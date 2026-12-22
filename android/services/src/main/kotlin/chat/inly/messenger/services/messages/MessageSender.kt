@@ -16,7 +16,17 @@ import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 
 /** Отправка сообщений. Результат `null` — принято сервером, иначе причина (сообщение остаётся «не отправлено»). */
+@Suppress("TooManyFunctions") // по одному методу на действие отправителя, включая быстрый текст
 public interface MessageSender {
+    /** Отправляет [text] о прибытии в [contactId] отдельно от черновика и только в конвертах. */
+    public suspend fun sendArrival(text: String, contactId: String): MessageFailure? = MessageFailure.REJECTED
+
+    /** Одно изменение общего списка покупок группы. */
+    public suspend fun changeShopping(
+        contactId: String,
+        change: chat.inly.messenger.models.messages.ShoppingChange,
+    ): MessageFailure? = null
+
     /**
      * Отправляет [text] контакту [contactId]; [replyTo] — ответ на сообщение, [forwarded] — «переслано»;
      * [mentions] — упоминания участников группы в [text] (C-0052; смещения — в неурезанном [text]);

@@ -17,6 +17,8 @@ import XCTest
 final class SettingsViewModelTests: XCTestCase {
     /// Фейковое удаление данных: запоминает адреса, по желанию бросает ошибку.
     private final class RecordingDataEraser: DeviceDataErasing {
+        /// Итог подтверждённого запроса сохраняется между открытиями настроек.
+        private(set) var accountDeleted = false
         /// Адреса, по которым просили удалить данные.
         private(set) var urls: [URL] = []
         /// Ошибка, которую бросить (нет — успех).
@@ -26,6 +28,7 @@ final class SettingsViewModelTests: XCTestCase {
         func eraseDeviceData(at baseURL: URL) async throws {
             urls.append(baseURL)
             if let failure { throw failure }
+            accountDeleted = true
         }
     }
 
@@ -53,7 +56,23 @@ final class SettingsViewModelTests: XCTestCase {
     /// Модель поверх контейнера превью с фейковым удалением.
     private func makeModel() -> SettingsViewModel {
         SettingsViewModel(settings: container.settings,
-                          dataEraser: eraser, isAudioRunning: { [unowned self] in self.audioRunning })
+                          dataEraser: eraser, isAudioRunning: { [unowned self] in self.audioRunning }, contacts: container.communication.store)
+    }
+
+    /// Локальные избранные остаются при сетевой ошибке и исчезают при удалении учётной записи.
+    func testDeletionResetsFavoritesOnlyAfterSuccess() async {
+        let model = makeModel()
+        let store = container.communication.store
+        store.simpleMode = true
+        store.setFavorite(true, for: "g:family")
+        eraser.failure = ServerDown()
+        await model.deleteMyData()
+        XCTAssertTrue(store.simpleMode)
+        XCTAssertEqual(store.favorites, ["g:family"])
+        eraser.failure = nil
+        await model.deleteMyData()
+        XCTAssertFalse(store.simpleMode)
+        XCTAssertTrue(store.favorites.isEmpty)
     }
 
     /// Удаление: idle → done, запрос ушёл на адрес сервера из настроек; подписи кнопки по состояниям.
@@ -68,6 +87,28 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(eraser.urls, [url])
         XCTAssertEqual(model.deleteState.buttonTitle, L10n.Settings.dataDeleted)
         XCTAssertEqual(SettingsViewModel.DeleteState.deleting.buttonTitle, L10n.Settings.dataDeleting)
+    }
+
+    /// После подтверждения нельзя ещё раз отправить запрос, даже открыв настройки заново.
+    func testDeletedAccountStaysDeletedInNewSettings() async {
+        let model = makeModel()
+        await model.deleteMyData()
+        let reopened = makeModel()
+        XCTAssertEqual(reopened.deleteState, .done)
+        XCTAssertFalse(reopened.canDeleteData)
+        reopened.requestDeletion()
+        XCTAssertFalse(reopened.isDeleteConfirmationPresented)
+        await reopened.deleteMyData()
+        XCTAssertEqual(eraser.urls.count, 1)
+    }
+
+    /// Запрет удаления во время разговора проверяется и после открытия диалога.
+    func testDeleteRechecksAvailabilityAfterConfirmation() async {
+        let model = makeModel()
+        model.requestDeletion()
+        audioRunning = true
+        await model.deleteMyData()
+        XCTAssertTrue(eraser.urls.isEmpty)
     }
 
     /// Ошибка сервера → `.failed` с текстом ошибки и подписью «Не удалось: …».

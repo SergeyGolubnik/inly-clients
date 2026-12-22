@@ -151,6 +151,7 @@ final class CommunicationService {
         try await backend.deleteContact(id: contactID)
         contacts.removeAll { $0.id == contactID }
         store.setLabel("", for: contactID)
+        store.setFavorite(false, for: contactID)
         store.forgetCalls(contactID: contactID)
         recent = store.callJournal
         onContactDeleted?(contactID)

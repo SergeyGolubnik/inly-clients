@@ -45,8 +45,8 @@
 "onboarding.video.text" = "Hör und sieh deine Leute in guter Qualität. Ein normaler Anruf, nur näher.";
 "onboarding.video.title" = "Sprache und Video";
 
-/* ═══ paywall — Лист «Баланс»: пакеты и покупки ═══ */
-"paywall.error.unavailable" = "Aufladen ist gerade nicht möglich. Prüfe die Verbindung und versuch es noch einmal.";
+/* ═══ paywall — Сообщение об ошибке в предпросмотре ═══ */
+"paywall.error.unavailable" = "Prüfe deine Internetverbindung und versuch es noch einmal.";
 
 /* ═══ realtime — Соединение с моделью (Realtime) ═══ */
 "realtime.error.unknown" = "Unbekannter Fehler. Versuch es noch einmal.";
@@ -71,21 +71,23 @@
 "settings.storage.used" = "Dateien auf diesem iPhone";
 "settings.storage.clear" = "Dateien löschen";
 "settings.storage.clearConfirm" = "Alle Fotos, Videos und Dokumente aus Chats auf diesem iPhone löschen? Nachrichten bleiben; schon zugestellte Dateien lassen sich nicht erneut laden.";
-"settings.backend.appToken.footer" = "Nur für den Besitzer: APP_TOKEN aus .env auf dem Server schaltet unbegrenzt frei. Leer — die App registriert das Gerät selbst und bekommt das Startguthaben. Wird im Schlüsselbund gespeichert. Das ist kein OpenAI-Schlüssel.";
+"settings.backend.appToken.footer" = "Lass das Feld leer, damit Inly das Gerät automatisch registriert. Das Token wird im Schlüsselbund gespeichert.";
 "settings.backend.appToken.header" = "App-Token";
 "settings.backend.appToken.placeholder" = "APP_TOKEN vom Server";
 "settings.backend.url.footer" = "Die Adresse des Inly-Servers. Normalerweise musst du sie nicht ändern — nur zum Testen auf deinem eigenen Server.";
 "settings.backend.url.header" = "Backend-Adresse";
 "settings.backend.url.invalid" = "Die Adresse muss mit https:// beginnen und einen Servernamen enthalten.";
 "settings.backend.url.placeholder" = "https://api.example.com";
-"settings.data.delete" = "Meine Daten auf dem Server löschen";
-"settings.data.deleteConfirm.message" = "Dein Guthaben und der Verlauf auf dem Server werden gelöscht. Start-Token gibt es nicht noch einmal.";
-"settings.data.deleteConfirm.title" = "Daten dieses Geräts auf dem Server löschen?";
+"settings.data.delete" = "Konto löschen";
+"settings.data.deleteConfirm.message" = "Dein Konto, deine Kontakte, Einladungen und dein Profilbild werden dauerhaft aus Inly gelöscht. Alle verknüpften Computer werden getrennt. Deine Wiederherstellungsphrase wird ungültig und die Schlüssel für dein Backup werden von diesem Gerät entfernt. Hier gespeicherte Chats bleiben erhalten.";
+"settings.data.deleteConfirm.title" = "Dein Inly-Konto löschen?";
 "settings.data.deleteFailed" = "Fehlgeschlagen: %@";
-"settings.data.deleted" = "Daten gelöscht";
+"settings.data.deleted" = "Konto gelöscht";
 "settings.data.deleting" = "Lösche…";
-"settings.data.footer" = "Kein Konto nötig. Nach dem Löschen gibt es keine Start-Token mehr.";
+"settings.data.footer" = "Du kannst die Kontolöschung nicht rückgängig machen. Dein Chatverlauf bleibt auf diesem Gerät.";
 "settings.data.header" = "Meine Daten";
+"settings.data.unconfirmed" = "Löschung unbestätigt. Tippe zum Wiederholen.";
+"settings.data.afterDeletion" = "Dein Chatverlauf bleibt auf diesem Gerät. Um ein neues Konto zu erstellen, lösche die Inly-App und installiere sie erneut. Wenn du die App löschst, wird auch dein lokaler Chatverlauf gelöscht.";
 "settings.help.header" = "Tipps";
 "settings.help.onboarding" = "So funktioniert die App";
 "settings.help.rateApp" = "Inly im App Store bewerten";
@@ -184,7 +186,7 @@
 "call.waiting.qrLabel" = "QR-Code des Anruf-Links";
 "call.waiting.shareAgain" = "Link nochmal senden";
 "call.warning.endsSoon" = "Der Anruf endet bald — du kannst neu anrufen";
-"call.warning.balance" = "Das Guthaben geht zur Neige — lade auf";
+"call.warning.balance" = "Der Anruf endet bald.";
 "call.control.mute" = "Stumm";
 "call.control.end" = "Beenden";
 "call.control.video" = "Video";
@@ -222,13 +224,13 @@
 "call.ended.waitTimeout" = "Der Link wurde noch nicht geöffnet. Er gilt noch eine Stunde.";
 "call.ended.lostConnection" = "Die Verbindung ist abgebrochen";
 "call.ended.maxDuration" = "Der Anruf hat das Zeitlimit erreicht — du kannst neu anrufen";
-"call.ended.balanceEmpty" = "Dein Guthaben ist aufgebraucht";
+"call.ended.balanceEmpty" = "Der Anruf ist beendet. Du kannst erneut anrufen.";
 "call.ended.serverShutdown" = "Der Dienst wurde neu gestartet — ruf bitte noch einmal an";
 "call.ended.recall" = "Nochmal anrufen";
 "call.ended.recallLink" = "Nochmal über denselben Link anrufen";
 "call.ended.blockGuest" = "Für 24 Stunden blockieren";
 "call.failure.callsOff" = "Anrufe sind gerade nicht möglich";
-"call.failure.balance" = "Nicht genug Guthaben für den Anruf";
+"call.failure.balance" = "Der Anruf konnte nicht gestartet werden. Versuch es später noch einmal.";
 "call.failure.serverBusy" = "Gerade ausgelastet — versuch es in einer Minute noch einmal";
 "call.failure.tooManyCalls" = "Zu viele Anrufe hintereinander — versuch es später noch einmal";
 "call.failure.callerBusy" = "Du telefonierst schon — beende zuerst den Anruf";
@@ -793,6 +795,30 @@
 "chat.poll.closeConfirm" = "Umfrage beenden? Danach kann niemand mehr abstimmen.";
 "chat.poll.closed" = "Umfrage beendet";
 "chat.poll.votersTitle" = "Stimmen";
+
+/* Общий список покупок группы (C-0112) */
+"chat.shopping.title" = "Einkaufsliste";
+"chat.shopping.empty" = "Was brauchen wir?";
+"chat.shopping.hint" = "Alle in der Gruppe können Artikel hinzufügen und abhaken.";
+"chat.shopping.prompt" = "Milch, 2 l";
+"chat.shopping.add" = "Artikel hinzufügen";
+"chat.shopping.need" = "Noch zu kaufen";
+"chat.shopping.bought" = "Gekauft";
+"chat.shopping.check" = "Als gekauft markieren";
+"chat.shopping.uncheck" = "Zurück auf die Liste";
+"chat.shopping.remove" = "„%@“ für alle entfernen?";
+"chat.shopping.sending" = "Wird synchronisiert …";
+"chat.shopping.pending" = "Einige Änderungen sind noch nicht synchronisiert.";
+"chat.shopping.limit" = "Maximal %lld Zeichen.";
+"chat.shopping.timer" = "Der Chat-Timer gilt nicht für diese Liste.";
+
+"chat.arrival.home" = "Ich bin zu Hause";
+"chat.arrival.arrived" = "Ich bin angekommen";
+"chat.arrival.arrivedFemale" = "Ich bin angekommen";
+"chat.arrival.send" = "„%@“ senden";
+"chat.arrival.waiting" = "Warte auf Verbindung · Zum Wiederholen tippen";
+"chat.arrival.readGroup" = "Lesebestätigungen erhalten";
+
 "chat.sticker.button" = "Sticker";
 "chat.sticker.recent" = "Zuletzt";
 
@@ -846,3 +872,16 @@
 "channels.action.delete" = "Kanal löschen";
 "channels.role.subscriber" = "Abonnent";
 "channels.member.unknown" = "Abonnent";
+
+/* Простой режим на устройстве (C-0114) */
+"simple.mode" = "Einfacher Modus";
+"simple.hint" = "Wähle deine Favoriten unter „Chats“. Auf den großen Karten startest du mit einem Tipp einen Anruf.";
+"simple.favorites" = "Favoriten";
+"simple.choose" = "Favoriten auswählen";
+"simple.all" = "Alle Chats";
+"simple.empty" = "Wähle Personen und Gruppen aus, die hier angezeigt werden sollen.";
+"simple.none" = "Noch keine Chats verfügbar.";
+"simple.open" = "Chat öffnen";
+"simple.unread" = "Ungelesen: %lld";
+"simple.callName" = "%@ anrufen";
+"simple.arrivalHint" = "Öffnet die Auswahl der Nachrichten.";

@@ -174,6 +174,9 @@ enum HistoryUploader {
                               "votes": poll.ballots.filter { !$0.value.choices.isEmpty }.mapValues(\.choices),
                               "closed": poll.closed] as [String: Any]
         }
+        if let shop = message.shop, let data = try? JSONEncoder().encode(shop) {
+            object["shop"] = try? JSONSerialization.jsonObject(with: data)
+        }
         // Стикер (C-0072) — `{p, i, e}`.
         if let sticker = message.sticker {
             object["sticker"] = ["p": sticker.pack, "i": sticker.id, "e": sticker.emoji]

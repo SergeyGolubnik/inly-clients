@@ -99,6 +99,40 @@ final class ChatTimelineBuilderTests: XCTestCase {
         XCTAssertEqual(ChatMessageRow(message: edited, peerName: "Anna", replied: nil).meta, L10n.Chat.messageMetaEdited(time))
     }
 
+    /// У быстрой фразы видны очередь и квитанции. Отметки группы не означают, что прочитали все.
+    func testArrivalStatusTextAndRetry() {
+        var own = message("quick", at: 1_760_500_000, outgoing: true, read: false)
+        func row(group: Bool = false) -> ChatMessageRow {
+            ChatMessageRow(message: own, peerName: "Anna", replied: nil, isGroup: group)
+        }
+        XCTAssertNil(row().footnote)
+        own.arrival = true
+        own.delivery = .sending
+        XCTAssertEqual(row().footnote, L10n.Chat.statusSending)
+        own.delivery = .failed
+        own.failureCode = "network"
+        XCTAssertTrue(row().canRetry)
+        XCTAssertFalse(row().footnoteIsError)
+        XCTAssertEqual(row().footnote, L10n.Chat.arrivalWaiting)
+        XCTAssertEqual(row().statusSymbol, InlySymbol.messageSending)
+        own.failureCode = "unavailable"
+        XCTAssertTrue(row().canRetry)
+        XCTAssertTrue(row().footnoteIsError)
+        XCTAssertEqual(row().footnote, L10n.Chat.failureRetry)
+        own.failureCode = nil
+        own.delivery = .sent
+        XCTAssertEqual(row().footnote, L10n.Chat.statusSent)
+        own.readAt = Date()
+        XCTAssertEqual(row(group: true).footnote, L10n.Chat.arrivalReadGroup)
+        own.readAt = nil
+        own.deliveredAt = Date()
+        XCTAssertEqual(row().footnote, L10n.Chat.statusDelivered)
+        own.readAt = Date()
+        XCTAssertEqual(row().footnote, L10n.Chat.statusRead)
+        own.deleted = true
+        XCTAssertNil(row().footnote)
+    }
+
     /// Чужое сообщение: текст в пузыре; цитата ответа — имя собеседника или «Вы».
     func testMessageAndQuote() {
         let incoming = message("Hola", at: 1_760_500_000)

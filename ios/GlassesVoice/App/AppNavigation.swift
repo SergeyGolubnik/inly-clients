@@ -95,8 +95,13 @@ final class AppNavigation {
         tab = .communication
     }
 
-    /// Звонок контакту: вкладка «Общение» и лист набора.
+    /// Из «Недавних» для группы открываем чат, в том числе до появления вкладки. Лист набора только для контакта.
     func openCall(contactID: String) {
+        if let groupID = GroupChat.groupID(contactID) {
+            guard UUID(uuidString: groupID) != nil else { return }
+            openChat(contactID: GroupChat.key(groupID))
+            return
+        }
         pendingCallID = contactID
         tab = .communication
     }

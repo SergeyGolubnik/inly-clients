@@ -80,6 +80,58 @@ class StoredChatPreferencesTest {
         assertTrue(second.prefs.value.archivedChats.isEmpty())
     }
 
+    /** Быстрый выбор, выключение режима и перезапуск не затрагивают другие данные чатов. */
+    @Test
+    fun favoritesSurviveRestartInSelectionOrder() = runTest(dispatcher) {
+        // Старое хранилище без ключей простого режима.
+        val store = testSettingsStore(appScope, folder.root)
+        val first = StoredChatPreferences(store, appScope, dispatcher)
+        advanceUntilIdle()
+        assertFalse(first.prefs.value.simpleMode)
+        assertTrue(first.prefs.value.favorites.isEmpty())
+        first.setPinnedChat("other", true)
+        first.setArchivedChat("archive", true)
+        first.setDraft("a", "draft")
+        first.setSimpleMode(true)
+        first.setFavorite("g:family", true)
+        first.setFavorite("b", true)
+        first.setFavorite("g:family", true)
+        first.setFavorite("b", false)
+        first.setFavorite("a", true)
+        advanceUntilIdle()
+
+        // Новый объект читает записанные данные, а выбор сохраняется и при выключении.
+        val second = StoredChatPreferences(store, appScope, dispatcher)
+        advanceUntilIdle()
+        assertTrue(second.prefs.value.simpleMode)
+        assertEquals(listOf("g:family", "a"), second.prefs.value.favorites)
+        second.setSimpleMode(false)
+        advanceUntilIdle()
+        assertFalse(second.prefs.value.simpleMode)
+        assertEquals(listOf("g:family", "a"), second.prefs.value.favorites)
+        assertEquals(listOf("other"), second.prefs.value.pinnedChats)
+        assertEquals(setOf("archive"), second.prefs.value.archivedChats)
+        assertEquals("draft", second.prefs.value.drafts["a"])
+    }
+
+    /** Удаление чата и очистка настроек при отвязке связанного компьютера. */
+    @Test
+    fun forgettingAndUnlinkingRemoveFavorites() = runTest(dispatcher) {
+        // Нажатия до конца первой загрузки не затирают уже сделанный выбор.
+        val store = testSettingsStore(appScope, folder.root)
+        val chats = StoredChatPreferences(store, appScope, dispatcher)
+        chats.setSimpleMode(true)
+        chats.setFavorite("a", true)
+        chats.setFavorite("b", true)
+        chats.forget("a")
+        advanceUntilIdle()
+        assertEquals(listOf("b"), chats.prefs.value.favorites)
+        store.edit { it.clear() }
+        advanceUntilIdle()
+        assertFalse(chats.prefs.value.simpleMode)
+        assertTrue(chats.prefs.value.favorites.isEmpty())
+    }
+
     /** Старый одиночный закреп (до C-0056) переносится в список. */
     @Test
     fun legacySinglePinMigrates() = runTest(dispatcher) {

@@ -24,6 +24,8 @@ import chat.inly.messenger.services.groupcall.GroupCallInfo
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.testing.FakeAvatarService
+import chat.inly.messenger.services.testing.FakeCallLauncher
+import chat.inly.messenger.services.testing.FakeCallService
 import chat.inly.messenger.services.testing.FakeCommunicationService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -158,6 +160,8 @@ class ChatsGroupCallTest {
     private fun TestScope.groupModel(groups: FakeChatGroups, calls: FakeGroupCalls): ChatsViewModel {
         // ViewModel под проверкой; часы и язык заданы тестом.
         val viewModel = ChatsViewModel(
+            callLauncher = FakeCallLauncher(),
+            personalCall = FakeCallService().state,
             communication = communication,
             preferences = rig.preferences,
             avatars = FakeAvatarService(),

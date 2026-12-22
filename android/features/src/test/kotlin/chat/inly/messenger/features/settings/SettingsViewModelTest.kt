@@ -21,6 +21,7 @@ import chat.inly.messenger.services.push.PushPermission
 import chat.inly.messenger.services.push.PushState
 import chat.inly.messenger.services.settings.AppAppearance
 import chat.inly.messenger.services.testing.FakeAppearanceSettings
+import chat.inly.messenger.services.testing.FakeChatPreferences
 import chat.inly.messenger.services.testing.FakeDeviceDataEraser
 import chat.inly.messenger.services.testing.FakePushService
 import kotlinx.coroutines.Dispatchers
@@ -168,5 +169,6 @@ class SettingsViewModelTest {
         appearance = appearance,
         push = push,
         eraser = eraser,
+        chats = FakeChatPreferences(),
     )
 }

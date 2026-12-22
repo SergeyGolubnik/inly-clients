@@ -38,6 +38,18 @@ import java.io.StringReader
 /** Иконка кита на десктопе: имя файла в designsystem/res/drawable без «.xml». */
 enum class DesktopIcon(val file: String) {
     ADD("sova_ic_add"),
+
+    /** Избранное. */
+    STAR("sova_ic_star_outline"),
+
+    /** Все чаты. */
+    CHAT("sova_ic_chat"),
+
+    /** Меню группы. */
+    MORE("sova_ic_more_vert"),
+
+    /** Список покупок. */
+    SHOPPING("sova_ic_shopping_cart"),
     ADD_CONTACT("sova_ic_person_add"),
     QR_CODE("sova_ic_qr_code_2"),
     LINK("sova_ic_link"),

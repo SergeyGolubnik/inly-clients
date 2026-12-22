@@ -73,7 +73,48 @@ internal class SealedMessagesBackend(
     }
 
     override suspend fun send(message: OutgoingMessage): BackendResult<SentMessage> =
-        if (message.pollId != null) sendPollAction(message) else sendContent(message)
+        when {
+            message.arrival -> sendArrival(message)
+            message.shop != null -> sendShopping(message, message.shop)
+            message.pollId != null -> sendPollAction(message)
+            else -> sendContent(message)
+        }
+
+    /** Только текст с таймером чата. Признак быстрого сообщения остаётся на устройстве. */
+    private suspend fun sendArrival(message: OutgoingMessage): BackendResult<SentMessage> {
+        // Отдельно проверяем членство и вид группы, в том числе при повторе после перезапуска.
+        val id = GroupChat.groupId(message.contactId)
+        if (id != null) {
+            // Группу со старой записью истории могли уже покинуть.
+            val entry = groups?.entry(id) ?: return BackendResult.Failure(BackendError.Network)
+            if (entry.group.isChannel || entry.members.none { !it.me }) {
+                return BackendResult.Failure(MISSING_KEYS)
+            }
+        }
+        return sendContent(message)
+    }
+
+    /** Покупки шифруются всем устройствам группы, включая остальные устройства отправителя. */
+    private suspend fun sendShopping(
+        message: OutgoingMessage,
+        change: chat.inly.messenger.models.messages.ShoppingChange,
+    ): BackendResult<SentMessage> {
+        // Только обычная группа с подтверждённым составом.
+        val groupId = GroupChat.groupId(message.contactId) ?: return BackendResult.Failure(OUTDATED)
+        if (!change.valid || groups?.entry(groupId)?.group?.isChannel != false) {
+            return BackendResult.Failure(BackendError.Network)
+        }
+        // Идентификаторы и название внутри шифротекста.
+        val content = E2eContent(g = groupId, svc = SVC_SHOPPING, shop = ShoppingDto.of(change))
+        // Серверу доступны только конверты и флаг тихой доставки.
+        val result = withGroupEnvelopes(groupId, content) {
+            inner.send(message.copy(envelopes = it, language = null))
+        }
+        if (result is BackendResult.Success) {
+            engine.keepSent(listOf(message.clientId, result.value.id), encoded(content))
+        }
+        return result
+    }
 
     /**
      * Голос или закрытие опроса группы (C-0070): сервисное `vote`/`poll_close` без текста, только шифрованное;
@@ -196,7 +237,10 @@ internal class SealedMessagesBackend(
                 poll = message.poll?.let(PollContentDto::of),
                 st = message.sticker?.let(StickerDto::of),
             )
-            val result = withGroupEnvelopes(groupId, content) { inner.send(message.copy(envelopes = it)) }
+            // Не оставлять часть семьи без сообщения, если у участника ещё нет ключей.
+            val result = withGroupEnvelopes(groupId, content, requireAll = message.arrival) {
+                inner.send(message.copy(envelopes = it))
+            }
             if (result is BackendResult.Success) {
                 engine.keepSent(listOf(message.clientId, result.value.id), encoded(content))
             }
@@ -211,7 +255,8 @@ internal class SealedMessagesBackend(
             svc = svc,
             st = message.sticker?.let(StickerDto::of),
         )
-        val result = withEnvelopes(message.contactId, content) { envelopes ->
+        // Для быстрых фраз исключаем открытый вариант при каждом запросе.
+        val result = withEnvelopes(message.contactId, content, requireSealed = message.arrival) { envelopes ->
             when {
                 envelopes != null -> inner.send(message.copy(envelopes = envelopes))
                 // Сервисное открыто не уходит: у собеседника старая сборка — пустое сообщение ему ни к чему.
@@ -231,17 +276,20 @@ internal class SealedMessagesBackend(
         contactId: String,
         mentions: List<ChatMention>,
         linkPreview: LinkPreview?,
+        requireSealed: Boolean,
     ): BackendResult<Unit> {
         // Правка вложение не меняет: превью — то, что решил MessageActions (prot. e2e.md § «Превью ссылок»).
         val lp = linkPreview?.takeIf { it.fits(text) }?.let(LinkPreviewDto::of)
         GroupChat.groupId(contactId)?.let { groupId ->
             val content = E2eContent(text = text, g = groupId, n = myName(), m = MentionDto.of(mentions), lp = lp)
-            val result = withGroupEnvelopes(groupId, content) { inner.editSealed(id, it) }
+            // Для правки действует та же проверка, что для первой отправки.
+            val result = withGroupEnvelopes(groupId, content, requireAll = requireSealed) { inner.editSealed(id, it) }
             if (result is BackendResult.Success) engine.keepSent(listOf(id), encoded(content))
             return result
         }
         val content = E2eContent(text = text, lp = lp)
-        val result = withEnvelopes(contactId, content) { envelopes ->
+        // Правка сохраняет требование исходной отправки.
+        val result = withEnvelopes(contactId, content, requireSealed) { envelopes ->
             if (envelopes == null) inner.edit(id, text, contactId) else inner.editSealed(id, envelopes)
         }
         if (result is BackendResult.Success) engine.keepSent(listOf(id), encoded(content))
@@ -301,6 +349,7 @@ internal class SealedMessagesBackend(
         only: Set<String>? = null,
         self: Boolean = only == null,
         callKeyNewcomers: Set<String>? = null,
+        requireAll: Boolean = false,
         send: suspend (List<chat.inly.messenger.services.backend.dto.EnvelopeOutDto>) -> BackendResult<T>,
     ): BackendResult<T> {
         val directory = groups ?: return BackendResult.Failure(BackendError.Network)
@@ -311,7 +360,14 @@ internal class SealedMessagesBackend(
             val recipients = if (only == null) all else all.filter { it.memberId in only }
             val envelopes = engine.sealGroup(groupId, recipients, bytes, self, callKeyNewcomers)
                 ?: return BackendResult.Failure(BackendError.Network)
-            val result = send(envelopes)
+            // Устройства без ключей не входят в ожидаемый сервером набор. Проверяем адресатов до POST.
+            val complete = !requireAll || coversGroup(groupId, recipients, envelopes.mapNotNull { it.memberId }.toSet())
+            val result = if (!complete) {
+                BackendResult.Failure(MISSING_KEYS)
+            } else {
+                send(envelopes)
+            }
+            // Ответ о смене состава требует сверить и зашифровать всё заново.
             val code = (result as? BackendResult.Failure)?.error.let { it as? BackendError.Http }?.code
             if (code != BackendErrorCode.DEVICES_MISMATCH || attempt == 1) return result
             directory.refresh(groupId)
@@ -321,6 +377,14 @@ internal class SealedMessagesBackend(
         error("unreachable")
     }
 
+    /** Не считать копию себе или части семьи успешной отправкой. При повторе запросить недостающие ключи. */
+    private suspend fun coversGroup(groupId: String, recipients: List<GroupRecipient>, covered: Set<String>): Boolean {
+        // Проверяем участников, поскольку у одного может быть несколько устройств.
+        val missing = recipients.filterNot { it.memberId in covered }
+        for (member in missing) engine.forgetDevices(member.address(groupId))
+        return recipients.isNotEmpty() && missing.isEmpty()
+    }
+
     private fun encoded(content: E2eContent): ByteArray =
         JSON.encodeToString(E2eContent.serializer(), content).toByteArray()
 
@@ -328,11 +392,19 @@ internal class SealedMessagesBackend(
     private suspend fun <T> withEnvelopes(
         contactId: String,
         content: E2eContent,
+        requireSealed: Boolean = false,
         send: suspend (List<chat.inly.messenger.services.backend.dto.EnvelopeOutDto>?) -> BackendResult<T>,
     ): BackendResult<T> {
         val bytes = encoded(content)
         repeat(2) { attempt ->
             val sealed = engine.seal(contactId, bytes)
+            if (requireSealed && sealed !is SealOutcome.Sealed) {
+                // Пустой ответ не кэшируем до ручного повтора. Сетевой сбой повторит очередь.
+                engine.forgetDevices(contactId)
+                return BackendResult.Failure(
+                    if (sealed == SealOutcome.Unavailable) BackendError.Network else MISSING_KEYS,
+                )
+            }
             val result = send((sealed as? SealOutcome.Sealed)?.envelopes)
             val code = (result as? BackendResult.Failure)?.error.let { it as? BackendError.Http }?.code
             val mismatch = code == BackendErrorCode.DEVICES_MISMATCH || code == BackendErrorCode.E2E_REQUIRED
@@ -356,7 +428,10 @@ internal class SealedMessagesBackend(
         val plain = engine.open(senderAddress(item, groupId), item.outgoing, envelope)
         val content = plain?.let {
             runCatching { JSON.decodeFromString(E2eContent.serializer(), it.decodeToString()) }.getOrNull()
-        }?.takeIf { groupId == null || it.g == null || it.g == groupId } // конверт из чужой группы — не наш
+        }?.takeIf {
+            // Покупки проверяются строго в serviceItem, несовпадение не оставляет пузыря.
+            it.svc == SVC_SHOPPING || groupId == null || it.g == null || it.g == groupId
+        }
         if (content == null) {
             if (plain != null) AppLog.note("e2e: содержимое не разобрано (${plain.size} байт)")
             failed += item.id
@@ -404,6 +479,14 @@ internal class SealedMessagesBackend(
      */
     private suspend fun serviceItem(content: E2eContent, item: MessageFeedItem, groupId: String?): MessageFeedItem {
         val bare = item.copy(text = null, attachment = null, envelope = null)
+        // Для покупки группа обязательна и должна совпасть с адресом ленты.
+        val change = if (content.svc == SVC_SHOPPING) {
+            content.shop?.model()?.takeIf {
+                groupId != null && content.g == groupId && groups?.entry(groupId)?.group?.isChannel == false
+            }
+        } else {
+            null
+        }
         if (content.svc == SVC_CALL_KEY) {
             callKey(content, item, groupId)?.let { callKeys?.receive(it) }
             item.envelope?.let { engine.forgetOpened(it) }
@@ -415,7 +498,12 @@ internal class SealedMessagesBackend(
             return bare.copy(skipped = true)
         }
         val timer = content.dt?.takeIf { content.svc == SVC_TIMER && groupId == null && it >= 0 }
-        return bare.copy(disappearSet = timer, pollAction = pollAction(content, item, groupId), skipped = timer == null)
+        return bare.copy(
+            disappearSet = timer,
+            pollAction = pollAction(content, item, groupId),
+            shop = change,
+            skipped = timer == null && change == null,
+        )
     }
 
     /**
@@ -503,6 +591,9 @@ internal class SealedMessagesBackend(
         /** Сервисное «голос в опросе» (C-0070). */
         const val SVC_VOTE = "vote"
 
+        /** Общее изменение покупок группы (C-0112). */
+        const val SVC_SHOPPING = "shopping"
+
         /** Сервисное «опрос закрыт» (C-0070). */
         const val SVC_POLL_CLOSE = "poll_close"
 
@@ -527,6 +618,9 @@ internal class SealedMessagesBackend(
         private const val CALL_KEY_RING = 16
         private const val CALL_KEY_BYTES = 32
         private val OUTDATED = BackendError.Http(409, BackendErrorCode.PEER_OUTDATED, "peer_outdated")
+
+        /** Локальный отказ без понижения защиты, допускающий ручной повтор. */
+        private val MISSING_KEYS = BackendError.Http(409, BackendErrorCode.E2E_REQUIRED, "e2e_required")
 
         private val JSON = Json {
             ignoreUnknownKeys = true
@@ -554,6 +648,7 @@ internal class SealedMessagesBackend(
  * @property p голос/закрытие: id опроса.
  * @property c голос: номера вариантов (пусто — отозвать).
  * @property ks ключи эпох канала (`channel_key`, C-0073): все эпохи.
+ * @property shop тихое изменение списка покупок группы (C-0112).
  */
 @Serializable
 internal data class E2eContent(
@@ -575,6 +670,7 @@ internal data class E2eContent(
     val k: String? = null,
     val i: Int? = null,
     val st: StickerDto? = null,
+    val shop: ShoppingDto? = null,
     val ks: List<ChannelEpochKeyDto>? = null,
 )
 

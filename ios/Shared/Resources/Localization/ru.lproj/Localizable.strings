@@ -44,8 +44,8 @@
 "onboarding.video.text" = "Видеть и слышать своих в хорошем качестве. Обычный звонок, только ближе.";
 "onboarding.video.title" = "Голос и видео";
 
-/* ═══ paywall — Лист «Баланс»: пакеты и покупки ═══ */
-"paywall.error.unavailable" = "Пополнение пока недоступно. Проверь связь и попробуй ещё раз.";
+/* ═══ paywall — Сообщение об ошибке в предпросмотре ═══ */
+"paywall.error.unavailable" = "Проверь подключение к интернету и попробуй ещё раз.";
 
 /* ═══ realtime — Соединение с моделью (Realtime) ═══ */
 "realtime.error.unknown" = "Неизвестная ошибка. Попробуй ещё раз.";
@@ -70,21 +70,23 @@
 "settings.storage.used" = "Файлы на этом iPhone";
 "settings.storage.clear" = "Удалить файлы";
 "settings.storage.clearConfirm" = "Удалить все фото, видео и документы из чатов на этом iPhone? Сообщения останутся; уже доставленные файлы скачать снова нельзя.";
-"settings.backend.appToken.footer" = "Только для владельца: APP_TOKEN из .env на сервере даёт безлимит. Пусто — приложение само регистрирует устройство и получает стартовый баланс. Хранится в Keychain. Это не ключ OpenAI.";
+"settings.backend.appToken.footer" = "Оставь поле пустым, чтобы Inly зарегистрировал устройство автоматически. Токен хранится в Связке ключей.";
 "settings.backend.appToken.header" = "Токен приложения";
 "settings.backend.appToken.placeholder" = "APP_TOKEN с сервера";
 "settings.backend.url.footer" = "Адрес сервера Inly. Обычно менять не нужно — только для проверки на своём сервере.";
 "settings.backend.url.header" = "Адрес backend";
 "settings.backend.url.invalid" = "Адрес должен начинаться с https:// и содержать имя сервера.";
 "settings.backend.url.placeholder" = "https://api.example.com";
-"settings.data.delete" = "Удалить мои данные на сервере";
-"settings.data.deleteConfirm.message" = "Сотрём твой баланс и историю на сервере. Стартовые токены повторно не начислятся.";
-"settings.data.deleteConfirm.title" = "Удалить данные устройства на сервере?";
+"settings.data.delete" = "Удалить аккаунт";
+"settings.data.deleteConfirm.message" = "Аккаунт, контакты, приглашения и фото профиля навсегда удалятся из Inly. Все связанные компьютеры отключатся. Резервная фраза перестанет действовать, а ключи от резервной копии сотрутся с устройства. Сохранённая здесь переписка останется.";
+"settings.data.deleteConfirm.title" = "Удалить аккаунт Inly?";
 "settings.data.deleteFailed" = "Не удалось: %@";
-"settings.data.deleted" = "Данные удалены";
+"settings.data.deleted" = "Аккаунт удалён";
 "settings.data.deleting" = "Удаляю…";
-"settings.data.footer" = "Аккаунт не нужен. После удаления стартовые токены повторно не начисляются.";
+"settings.data.footer" = "Удаление аккаунта нельзя отменить. История чатов останется на этом устройстве.";
 "settings.data.header" = "Мои данные";
+"settings.data.unconfirmed" = "Нет подтверждения. Нажми для повтора.";
+"settings.data.afterDeletion" = "Переписка осталась на этом устройстве. Чтобы создать новый аккаунт, удали приложение Inly и установи его заново. При удалении приложения история чатов на этом устройстве сотрётся.";
 "settings.help.header" = "Подсказки";
 "settings.help.onboarding" = "Как пользоваться приложением";
 "settings.help.rateApp" = "Оценить Inly в App Store";
@@ -189,7 +191,7 @@
 "call.waiting.qrLabel" = "QR-код ссылки на звонок";
 "call.waiting.shareAgain" = "Отправить ссылку ещё раз";
 "call.warning.endsSoon" = "Звонок скоро завершится — можно перезвонить";
-"call.warning.balance" = "Баланс заканчивается — пополни счёт";
+"call.warning.balance" = "Звонок скоро завершится.";
 "call.control.mute" = "Звук выкл.";
 "call.control.end" = "Завершить";
 "call.control.video" = "Видео";
@@ -227,13 +229,13 @@
 "call.ended.waitTimeout" = "Собеседник пока не открыл ссылку. Она действует ещё час.";
 "call.ended.lostConnection" = "Связь прервалась";
 "call.ended.maxDuration" = "Звонок достиг предела длительности — можно перезвонить";
-"call.ended.balanceEmpty" = "Баланс закончился";
+"call.ended.balanceEmpty" = "Звонок завершён. Ты можешь перезвонить.";
 "call.ended.serverShutdown" = "Сервис перезапустился — позвони ещё раз";
 "call.ended.recall" = "Перезвонить";
 "call.ended.recallLink" = "Перезвонить по той же ссылке";
 "call.ended.blockGuest" = "Заблокировать на 24 часа";
 "call.failure.callsOff" = "Звонки временно недоступны";
-"call.failure.balance" = "Не хватает баланса для звонка";
+"call.failure.balance" = "Не удалось начать звонок. Попробуй позже.";
 "call.failure.serverBusy" = "Сейчас много звонков — попробуй через минуту";
 "call.failure.tooManyCalls" = "Слишком много звонков подряд — попробуй позже";
 "call.failure.callerBusy" = "У тебя уже идёт звонок — сначала заверши его";
@@ -794,6 +796,30 @@
 "chat.poll.closeConfirm" = "Закрыть опрос? Голосовать больше будет нельзя.";
 "chat.poll.closed" = "Опрос закрыт";
 "chat.poll.votersTitle" = "Голоса";
+
+/* Общий список покупок группы (C-0112) */
+"chat.shopping.title" = "Покупки";
+"chat.shopping.empty" = "Что купить?";
+"chat.shopping.hint" = "Все в группе могут добавлять покупки и отмечать, что уже купили.";
+"chat.shopping.prompt" = "Молоко 2 л";
+"chat.shopping.add" = "Добавить покупку";
+"chat.shopping.need" = "Нужно купить";
+"chat.shopping.bought" = "Куплено";
+"chat.shopping.check" = "Отметить как купленное";
+"chat.shopping.uncheck" = "Вернуть в список";
+"chat.shopping.remove" = "Удалить «%@» у всех?";
+"chat.shopping.sending" = "Синхронизация…";
+"chat.shopping.pending" = "Не все изменения синхронизированы.";
+"chat.shopping.limit" = "Не больше %lld символов.";
+"chat.shopping.timer" = "Таймер чата не удаляет покупки.";
+
+"chat.arrival.home" = "Я дома";
+"chat.arrival.arrived" = "Я доехал";
+"chat.arrival.arrivedFemale" = "Я доехала";
+"chat.arrival.send" = "Отправить «%@»";
+"chat.arrival.waiting" = "Ждёт сети · коснись, чтобы повторить";
+"chat.arrival.readGroup" = "Есть отметки о прочтении";
+
 "chat.sticker.button" = "Стикеры";
 "chat.sticker.recent" = "Недавние";
 
@@ -847,3 +873,16 @@
 "channels.action.delete" = "Удалить канал";
 "channels.role.subscriber" = "Подписчик";
 "channels.member.unknown" = "Подписчик";
+
+/* Простой режим на устройстве (C-0114) */
+"simple.mode" = "Простой режим";
+"simple.hint" = "В «Чатах» выбери избранное. На крупных карточках можно позвонить одним нажатием.";
+"simple.favorites" = "Избранное";
+"simple.choose" = "Выбрать избранное";
+"simple.all" = "Все чаты";
+"simple.empty" = "Выбери людей и группы, чтобы они появились здесь.";
+"simple.none" = "Пока нет доступных чатов.";
+"simple.open" = "Открыть чат";
+"simple.unread" = "Непрочитанные: %lld";
+"simple.callName" = "Позвонить, %@";
+"simple.arrivalHint" = "Откроется выбор фразы.";

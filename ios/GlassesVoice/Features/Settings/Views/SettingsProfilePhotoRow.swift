@@ -16,6 +16,9 @@ struct SettingsProfilePhotoRow: View {
     /// Модель строки.
     @State private var viewModel: ProfilePhotoViewModel
 
+    /// В режиме доступности аватар больше не отнимает ширину у подписей.
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// Строка поверх готовой модели.
     init(viewModel: ProfilePhotoViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -23,8 +26,10 @@ struct SettingsProfilePhotoRow: View {
 
     /// Фото, кнопки и пояснение.
     var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: InlySpacing.s))
+                                                  : AnyLayout(HStackLayout(spacing: InlySpacing.m))
         VStack(alignment: .leading, spacing: InlySpacing.s) {
-            HStack(spacing: InlySpacing.m) {
+            layout {
                 InlyAvatar(initials: viewModel.initials, size: InlySize.avatarLarge, image: viewModel.image)
                     .overlay { if viewModel.isBusy { ProgressView() } }
                 VStack(alignment: .leading, spacing: InlySpacing.s) {
@@ -42,6 +47,9 @@ struct SettingsProfilePhotoRow: View {
                         .disabled(viewModel.isBusy)
                     }
                 }
+                .lineLimit(nil)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
             if let error = viewModel.errorText { InlyStatusText(text: error, kind: .warning) }
             InlyHintText(text: L10n.Communication.settingsPhotoFooter)

@@ -281,6 +281,28 @@ class ChannelViewModelTest {
         assertTrue("sync" in actions.calls)
     }
 
+    /** Под удалённым постом чужие ответы видны, а новый ответ не отправляется (ERR-0363). */
+    @Test
+    fun deletedPostBranchIsReadOnly() = runTest {
+        actions.posts.value = listOf(post(id = "p1").copy(deleted = true, text = null, commentCount = 1))
+        actions.comments.value = listOf(post(id = "c1", parentId = "p1", num = 2))
+        // ViewModel подписчика канала.
+        val viewModel = collect(role = GroupRole.SUBSCRIBER, comments = true)
+
+        // Когда: открыта ветка удалённого поста и отправлен черновик.
+        viewModel.openComments("p1")
+        viewModel.onCommentsDraftChange("ответ")
+        advanceUntilIdle()
+        viewModel.onSendComment()
+        advanceUntilIdle()
+
+        // Тогда: сохранившийся ответ виден, запроса на отправку нет.
+        val branch = viewModel.uiState.value.commentsBranch
+        assertEquals(true, branch?.readOnly)
+        assertEquals(listOf("c1"), branch?.rows?.map { it.id })
+        assertFalse(actions.calls.any { it.startsWith("send") })
+    }
+
     /** При смене ветки до ответа потока строки предыдущей ветки не показываются в новой. */
     @Test
     fun branchDoesNotShowPreviousComments() = runTest {

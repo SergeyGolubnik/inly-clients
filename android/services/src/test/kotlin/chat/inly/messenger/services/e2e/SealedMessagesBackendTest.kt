@@ -48,6 +48,9 @@ class SealedMessagesBackendTest {
     ) : E2eKeysBackend {
         var bundlesAsked = 0
 
+        /** Запрос ключей недоступен. */
+        var offline = false
+
         override suspend fun putKeys(keys: KeysUploadDto): BackendResult<Unit> {
             all[account] = keys
             return BackendResult.Success(Unit)
@@ -59,6 +62,7 @@ class SealedMessagesBackendTest {
 
         override suspend fun contactBundles(contactId: String): BackendResult<List<BundleDto>> {
             bundlesAsked++
+            if (offline) return BackendResult.Failure(BackendError.Network)
             val k = all[peer] ?: return BackendResult.Success(emptyList())
             val bundle = BundleDto(
                 1,
@@ -80,6 +84,32 @@ class SealedMessagesBackendTest {
         deliveredAt = null, readAt = null, reactionMine = null, reactionPeer = null, pinned = null, attachment = null,
         envelope = envelope,
     )
+
+    /** У быстрой фразы нет открытого варианта даже при ручном повторе или правке. */
+    @Test
+    fun arrivalRequiresPeerKeys() = runTest {
+        // Сервер ещё не видел ключей Боба.
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val keys = Keys("alice", "bob", all)
+        val alice = E2eEngine(E2eStore(Memory()), keys) { 1_000L }
+        val server = FakeMessagesBackend()
+        val sealed = SealedMessagesBackend(server, alice)
+        val request = OutgoingMessage("k", "c-bob", "Home", null, null, false, null, arrival = true)
+        keys.offline = true
+        assertEquals(BackendResult.Failure(BackendError.Network), sealed.send(request))
+        keys.offline = false
+        assertTrue(sealed.send(request) is BackendResult.Failure)
+        assertTrue(sealed.edit("m", "Home", "c-bob", requireSealed = true) is BackendResult.Failure)
+        assertTrue(server.sent.isEmpty() && server.edits.isEmpty())
+        // После появления ключей повтор уходит конвертом, без нового client_id.
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        assertTrue(bob.ready())
+        assertTrue(sealed.send(request) is BackendResult.Success)
+        // Единственная доставленная попытка.
+        val sent = server.sent.single()
+        assertEquals("k", sent.clientId)
+        assertEquals("peer", sent.envelopes?.single()?.to)
+    }
 
     @Test
     fun `лента публикует ключи устройства, которое ещё не писало (ERR-0066)`() = runTest {

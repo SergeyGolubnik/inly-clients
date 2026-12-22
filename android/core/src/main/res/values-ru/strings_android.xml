@@ -9,7 +9,7 @@
     <string name="settings_language_header">Язык</string>
     <string name="settings_language_open">Язык приложения</string>
     <string name="settings_language_footer">Язык интерфейса приложения.</string>
-    <string name="settings_data_footerAndroid">Идентификатор устройства — случайный UUID в защищённом хранилище телефона (без аккаунта). После удаления он сохраняется, стартовый баланс повторно не начисляется. Настройки, заметки и память на телефоне тоже стираются.</string>
+    <string name="settings_data_footerAndroid">При удалении аккаунт и его данные стираются с сервера. История чатов и настройки остаются на этом телефоне, пока ты не удалишь Inly.</string>
     <string name="settings_help_rateAppAndroid">Оценить Inly в Google Play</string>
     <!-- Строка маршрута переводчика: встроенный микрофон словами — Android называет его моделью телефона (iOS — audio_port_builtInMic с «iPhone»). -->
     <!-- Строка маршрута переводчика: громкий динамик телефона (iOS — audio_port_builtInSpeaker). -->

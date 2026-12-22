@@ -46,6 +46,9 @@ internal sealed interface SealOutcome {
     /** Шифровать некому (E2E выключено или у собеседника нет ключей): слать открыто. */
     data object Plain : SealOutcome
 
+    /** Связки не удалось запросить. Быстрое сообщение должно остаться в очереди. */
+    data object Unavailable : SealOutcome
+
     /** Конверты на каждое устройство. */
     data class Sealed(val envelopes: List<EnvelopeOutDto>) : SealOutcome
 }
@@ -98,8 +101,9 @@ internal class E2eEngine(
      * У собеседника нет устройств с ключами — [SealOutcome.Plain].
      */
     suspend fun seal(contactId: String, plaintext: ByteArray): SealOutcome = lock.withLock {
-        if (!readyLocked()) return@withLock SealOutcome.Plain
-        val peer = devicesOf(contactId) ?: return@withLock SealOutcome.Plain
+        if (!readyLocked()) return@withLock if (enabled == false) SealOutcome.Plain else SealOutcome.Unavailable
+        // Ошибку запроса отличаем от успешного ответа без устройств.
+        val peer = devicesOf(contactId) ?: return@withLock SealOutcome.Unavailable
         if (peer.isEmpty()) return@withLock SealOutcome.Plain
         val self = devicesOf(SELF).orEmpty()
         val out = mutableListOf<EnvelopeOutDto>()

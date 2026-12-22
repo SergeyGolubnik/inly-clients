@@ -48,6 +48,8 @@ struct E2eContent: Codable, Equatable {
     var callKeyIndex: Int?
     /// Стикер (`st`, C-0072, ADR-079): `text` — его эмодзи.
     var sticker: ChatSticker?
+    /// Тихое изменение списка покупок группы (C-0112).
+    var shop: ShoppingChange?
     /// Ключи эпох канала (`channel_key`, C-0073): все эпохи.
     var channelKeys: [ChannelEpochKey]?
 
@@ -66,7 +68,7 @@ struct E2eContent: Codable, Equatable {
         /// Видеокружок — `vn`.
         case videoNote = "vn"
         /// Срок исчезающего и сервисное — под своими именами.
-        case dt, svc, poll
+        case dt, svc, poll, shop
         /// id опроса голоса — `p`.
         case pollID = "p"
         /// Номера вариантов — `c`.
@@ -81,6 +83,7 @@ struct E2eContent: Codable, Equatable {
         case callKeyIndex = "i"
         /// Стикер — `st`.
         case sticker = "st"
+        /// Ключи эпох канала.
         case channelKeys = "ks"
     }
 
@@ -89,7 +92,7 @@ struct E2eContent: Codable, Equatable {
          mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil,
          dt: Int? = nil, svc: String? = nil, poll: PollContent? = nil, pollID: String? = nil, choices: [Int]? = nil,
          call: String? = nil, callIdentity: String? = nil, callKey: String? = nil, callKeyIndex: Int? = nil,
-         sticker: ChatSticker? = nil, channelKeys: [ChannelEpochKey]? = nil) {
+         sticker: ChatSticker? = nil, channelKeys: [ChannelEpochKey]? = nil, shop: ShoppingChange? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
@@ -107,6 +110,7 @@ struct E2eContent: Codable, Equatable {
         self.callKey = callKey
         self.callKeyIndex = callKeyIndex
         self.sticker = sticker
+        self.shop = shop
         self.channelKeys = channelKeys
     }
 
@@ -136,6 +140,7 @@ struct E2eContent: Codable, Equatable {
         callKeyIndex = try? box.decodeIfPresent(Int.self, forKey: .callKeyIndex)
         // Кривой стикер — сообщение остаётся эмодзи-текстом.
         sticker = (try? box.decodeIfPresent(ChatSticker.self, forKey: .sticker))?.flatMap(\.normalized)
+        shop = (try? box.decodeIfPresent(ShoppingChange.self, forKey: .shop))?.normalized
         channelKeys = try? box.decodeIfPresent([ChannelEpochKey].self, forKey: .channelKeys)
     }
 }

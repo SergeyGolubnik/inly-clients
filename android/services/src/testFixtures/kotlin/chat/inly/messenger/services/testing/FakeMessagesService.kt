@@ -146,6 +146,12 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
         filesSize = 0L
     }
 
+    /** Быстрая фраза с явным адресатом. */
+    override suspend fun sendArrival(text: String, contactId: String): MessageFailure? {
+        calls += "arrival:$contactId"
+        return send(text, contactId)
+    }
+
     /** Отправка текста. */
     override suspend fun send(
         text: String,

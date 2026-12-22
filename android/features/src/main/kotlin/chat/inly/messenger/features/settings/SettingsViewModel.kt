@@ -20,6 +20,7 @@ import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.features.settings.model.SettingsDeleteState
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.DeviceDataEraser
+import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.push.PushPermission
 import chat.inly.messenger.services.push.PushService
 import chat.inly.messenger.services.push.PushState
@@ -37,12 +38,14 @@ import kotlinx.coroutines.launch
  *
  * @param appearance тема оформления: экран записывает выбор сразу, приложение перекрашивается без ожидания.
  * @property push пуши: советы и новости, разрешение на уведомления.
+ * @property chats локальные настройки вкладки чатов.
  * @property eraser «Удалить мои данные».
  */
 public class SettingsViewModel(
     appearance: AppearanceSettings,
     private val push: PushService,
     private val eraser: DeviceDataEraser,
+    private val chats: ChatPreferences,
 ) : ViewModel() {
     /** Тема оформления (раздел «Оформление»): экран записывает выбор сразу, приложение перекрашивается без ожидания. */
     public val look: AppearanceSettings = appearance
@@ -56,9 +59,12 @@ public class SettingsViewModel(
             push.state,
             look.appearance,
             deletion,
-        ) { pushState, theme, (delete, confirms) ->
+            chats.prefs,
+        ) { pushState, theme, (delete, confirms), prefs ->
             uiStateOf(pushState).copy(
                 appearance = theme,
+                simpleMode = prefs.simpleMode,
+                chatsLoaded = prefs.isLoaded,
                 deleteState = delete,
                 confirmsDelete = confirms,
             )
@@ -67,6 +73,11 @@ public class SettingsViewModel(
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             uiStateOf(push.state.value).copy(appearance = look.appearance.value),
         )
+
+    /** Выключение режима сохраняет выбранные карточки. */
+    public fun onSimpleMode(enabled: Boolean) {
+        chats.setSimpleMode(enabled)
+    }
 
     /** Экран виден: разрешение на уведомления перечитывается. */
     public fun onAppear() {

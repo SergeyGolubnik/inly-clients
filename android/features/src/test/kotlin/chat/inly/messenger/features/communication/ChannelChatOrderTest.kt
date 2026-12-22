@@ -20,6 +20,8 @@ import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.testing.FakeAttachmentPreparer
 import chat.inly.messenger.services.testing.FakeAvatarService
+import chat.inly.messenger.services.testing.FakeCallLauncher
+import chat.inly.messenger.services.testing.FakeCallService
 import chat.inly.messenger.services.testing.FakeChatPreferences
 import chat.inly.messenger.services.testing.FakeCommunicationPreferences
 import chat.inly.messenger.services.testing.FakeCommunicationService
@@ -71,6 +73,8 @@ class ChannelChatOrderTest {
         // Источник времени поста меняется независимо от каталога и истории сообщений.
         val times = MutableStateFlow<Map<String, Long>>(emptyMap())
         val viewModel = ChatsViewModel(
+            callLauncher = FakeCallLauncher(),
+            personalCall = FakeCallService().state,
             communication = communication,
             preferences = FakeCommunicationPreferences(),
             avatars = FakeAvatarService(),

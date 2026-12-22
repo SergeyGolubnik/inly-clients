@@ -32,7 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.content.InlyConfirmDialog
+import chat.inly.messenger.designsystem.components.controls.InlySwitchRow
 import chat.inly.messenger.designsystem.components.layout.InlyScreenScaffold
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviews
@@ -74,6 +76,7 @@ public fun SettingsScreen(
     // Намерения экрана; создаются один раз на ViewModel.
     val callbacks = remember(viewModel) {
         SettingsCallbacks(
+            onSimpleMode = viewModel::onSimpleMode,
             onTipsChange = viewModel::onTipsChange,
             onEnableNotifications = viewModel::onEnableNotifications,
             onOpenNotificationSettings = { openSystemScreen(context, notificationSettings(context)) },
@@ -126,6 +129,15 @@ internal fun SettingsContent(
 ) {
     InlyScreenScaffold(modifier = modifier) {
         InlyText(text = stringResource(R.string.common_screen_settings), style = InlyTheme.typography.screenTitle)
+        InlyCard {
+            InlySwitchRow(
+                title = stringResource(R.string.simple_mode),
+                subtitle = stringResource(R.string.simple_hint),
+                checked = state.simpleMode,
+                enabled = state.chatsLoaded,
+                onCheckedChange = callbacks.onSimpleMode,
+            )
+        }
         profile()
         communication()
         SettingsNotificationsSection(
@@ -182,6 +194,7 @@ private fun SettingsScreenPreview() {
                     appearance = SettingsPreviewData.appearance,
                     push = SettingsPreviewData.push,
                     eraser = SettingsPreviewData.eraser,
+                    chats = SettingsPreviewData.chats,
                 )
             },
             onOpenGuide = {},

@@ -10,6 +10,7 @@
 package chat.inly.messenger.designsystem.components.controls
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -44,6 +45,7 @@ public fun InlyTextField(
         autoCorrectEnabled = false,
         imeAction = ImeAction.Done,
     ),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     // Палитра темы: рамка в фокусе и курсор — акцент.
     val colors = InlyTheme.colors
@@ -54,6 +56,7 @@ public fun InlyTextField(
         textStyle = InlyTheme.typography.body,
         placeholder = { InlyText(text = placeholder, color = colors.textSecondary, maxLines = 1) },
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         singleLine = true,
         shape = InlyRadius.languageChipShape,
         colors = OutlinedTextFieldDefaults.colors(

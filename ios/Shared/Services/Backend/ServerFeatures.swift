@@ -19,6 +19,10 @@ import Observation
 final class ServerFeatures {
     /// Последние флаги (пусто — сервер ещё не ответил).
     private(set) var current = BackendFeatures()
+    /// Без кэша до конца первой проверки выключенные по умолчанию флаги ещё не означают отказ.
+    private(set) var isAwaitingInitialConfig = true
+    /// Запуск приложения и чтение настроек могут одновременно запросить один конфиг.
+    @ObservationIgnored private var pendingRefreshes = 0
     /// Клиент сервера на момент запроса (nil — сервер не настроен).
     @ObservationIgnored private let client: () -> BackendSessionClient?
     /// CallKit включён на сервере (`features.callkit`) — флаг запоминает контейнер.
@@ -35,7 +39,7 @@ final class ServerFeatures {
     init(client: @escaping () -> BackendSessionClient?, directory: ServerDirectory = .shared) {
         self.client = client
         self.directory = directory
-        if let config = directory.current { current = BackendFeatures(config: config) }
+        if let config = directory.current { apply(BackendFeatures(config: config)) }
     }
 
     /// Звонки разрешены сервером.
@@ -51,14 +55,23 @@ final class ServerFeatures {
     /// Предел файла вложения (байт).
     var attachmentMaxBytes: Int { current.attachmentMaxBytes }
 
-    /// Ставит флаги без сети (тесты и превью).
-    func apply(_ features: BackendFeatures) { current = features }
+    /// Принимает флаги из кэша, сети или заглушки.
+    func apply(_ features: BackendFeatures) {
+        current = features
+        isAwaitingInitialConfig = false
+    }
 
     /// Флаги заданы вручную (DEBUG `-stubBackend`) — сеть их не перезаписывает.
     @ObservationIgnored var isPinned = false
 
     /// Обновляет конфиг и флаги; ошибка сети или неподписанный конфиг оставляют прежние.
     func refresh() async {
+        pendingRefreshes += 1
+        defer {
+            // Повторный запрос каталог пропускает сразу. Не завершаем ожидание раньше самого запроса.
+            pendingRefreshes -= 1
+            if pendingRefreshes == 0 { isAwaitingInitialConfig = false }
+        }
         // Клиента нет — превью и хост тестов: без сети.
         guard !isPinned, let backend = client() else { return }
         // Флаги: из подписанного конфига каталога или (свой адрес разработчика) из конфига этого сервера.
@@ -71,7 +84,7 @@ final class ServerFeatures {
             guard let own = try? await backend.features() else { return }
             features = own
         }
-        current = features
+        apply(features)
         onCallKit?(features.callKitAvailable)
         onRefresh?()
     }

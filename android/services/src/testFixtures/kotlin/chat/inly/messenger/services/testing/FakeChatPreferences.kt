@@ -12,15 +12,19 @@ package chat.inly.messenger.services.testing
 import chat.inly.messenger.models.messages.AutoDownloadPolicy
 import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatPrefs
+import chat.inly.messenger.services.messages.SimpleModePreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-/** Локальные данные чатов в памяти. */
-public class FakeChatPreferences : ChatPreferences {
-    /** Данные; тест может задать их напрямую. */
-    public val mutablePrefs: MutableStateFlow<ChatPrefs> = MutableStateFlow(ChatPrefs(isLoaded = true))
-
+/**
+ * Локальные данные чатов в памяти.
+ *
+ * @property mutablePrefs данные, которые тест может задать напрямую.
+ */
+public class FakeChatPreferences(
+    public val mutablePrefs: MutableStateFlow<ChatPrefs> = MutableStateFlow(ChatPrefs(isLoaded = true)),
+) : ChatPreferences, SimpleModePreferences by fakeSimpleMode(mutablePrefs) {
     /** Данные только для чтения. */
     override val prefs: StateFlow<ChatPrefs> = mutablePrefs
 
@@ -81,6 +85,7 @@ public class FakeChatPreferences : ChatPreferences {
         mutablePrefs.update { it.copy(linkPreviews = on) }
     }
 
+    /** Выбор режима записи. */
     override fun setVideoNoteMode(on: Boolean) {
         mutablePrefs.update { it.copy(videoNoteMode = on) }
     }
@@ -89,6 +94,7 @@ public class FakeChatPreferences : ChatPreferences {
     override fun forget(contactId: String) {
         mutablePrefs.update {
             it.copy(
+                favorites = it.favorites - contactId,
                 drafts = it.drafts - contactId,
                 pinnedMessages = it.pinnedMessages - contactId,
                 pinnedChats = it.pinnedChats - contactId,
@@ -97,3 +103,19 @@ public class FakeChatPreferences : ChatPreferences {
         }
     }
 }
+
+/** Смена режима и избранного в тестовом хранилище. */
+private fun fakeSimpleMode(mutablePrefs: MutableStateFlow<ChatPrefs>): SimpleModePreferences =
+    object : SimpleModePreferences {
+        /** Локальная настройка экрана чатов. */
+        override fun setSimpleMode(enabled: Boolean) {
+            mutablePrefs.update { it.copy(simpleMode = enabled) }
+        }
+
+        /** Порядок соответствует первому добавлению. */
+        override fun setFavorite(contactId: String, favorite: Boolean) {
+            mutablePrefs.update {
+                it.copy(favorites = if (favorite) (it.favorites + contactId).distinct() else it.favorites - contactId)
+            }
+        }
+    }

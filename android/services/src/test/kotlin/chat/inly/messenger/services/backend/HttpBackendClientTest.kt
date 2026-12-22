@@ -29,7 +29,6 @@ import org.junit.Test
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_BAD_GATEWAY
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.security.KeyFactory
@@ -53,13 +52,13 @@ class HttpBackendClientTest {
 
     /** Первый запрос сначала регистрирует устройство по ключу: ключ, challenge, подпись и платформа — в теле. */
     @Test
-    fun firstCallRegistersThenDeletes() = runTest {
+    fun firstCallRegistersThenReadsProfile() = runTest {
         // Когда: первое обращение к серверу.
-        val result = client().deleteDevice()
+        val result = client().readProfile()
 
-        // Тогда: удалено, регистрация — одной парой запросов.
+        // Тогда: профиль получен, регистрация — одной парой запросов.
         assertEquals(BackendResult.Success(Unit), result)
-        assertEquals(listOf(REGISTER, DELETE), transport.paths())
+        assertEquals(listOf(REGISTER, PROFILE), transport.paths())
         // Тело запроса текстом.
         val body = BackendJson.format.decodeFromString(
             AuthRegisterRequest.serializer(),
@@ -76,10 +75,8 @@ class HttpBackendClientTest {
     fun knownDeviceSignsInAfterUnauthorized() = runTest {
         store.set(StorageKeys.Secure.DEVICE_ID, FakeAuth.DEVICE_ID)
         store.set(StorageKeys.Secure.DEVICE_TOKEN, "expired")
-        // Итог входа; удачный — сохраняется.
-        val result = client().deleteDevice()
-        assertEquals(BackendResult.Success(Unit), result)
-        assertEquals(listOf(DELETE, TOKEN, DELETE), transport.paths())
+        assertEquals(BackendResult.Success(Unit), client().readProfile())
+        assertEquals(listOf(PROFILE, TOKEN, PROFILE), transport.paths())
     }
 
     /** Токен сохранён: второй запрос идёт без новой регистрации. */
@@ -87,10 +84,10 @@ class HttpBackendClientTest {
     fun knownDeviceDoesNotRegisterAgain() = runTest {
         // Дано: устройство уже зарегистрировано.
         val client = client()
-        client.deleteDevice()
+        client.readProfile()
 
         // Когда: второй запрос.
-        client.deleteDevice()
+        client.readProfile()
 
         // Тогда: регистрация была один раз.
         assertEquals(1, transport.paths().count { it == REGISTER })
@@ -107,7 +104,7 @@ class HttpBackendClientTest {
 
         // Когда: три запроса разом.
         val client = client()
-        val results = (1..PARALLEL_CALLERS).map { async { client.deleteDevice() } }.awaitAll()
+        val results = (1..PARALLEL_CALLERS).map { async { client.readProfile() } }.awaitAll()
 
         // Тогда: все удачны, регистрация одна.
         assertTrue(results.all { it == BackendResult.Success(Unit) })
@@ -121,11 +118,11 @@ class HttpBackendClientTest {
         store.set(StorageKeys.Secure.DEVICE_TOKEN, "revoked")
 
         // Когда: запрос с отвергнутым токеном.
-        val result = client().deleteDevice()
+        val result = client().readProfile()
 
         // Тогда: запрос прошёл со вторым токеном; первый ушёл с отвергнутым, регистрация — между ними.
         assertEquals(BackendResult.Success(Unit), result)
-        assertEquals(listOf(DELETE, REGISTER, DELETE), transport.paths())
+        assertEquals(listOf(PROFILE, REGISTER, PROFILE), transport.paths())
     }
 
     /**
@@ -153,17 +150,17 @@ class HttpBackendClientTest {
                     """{"device_id":"new-id","account_id":"new-id","token":"new-token","token_expires_at":0}""",
                 )
                 request.bearer == "old" -> revoked
-                request.bearer == "new-token" -> BackendResponse(HTTP_OK, ApiFixtures.read("delete.response"))
+                request.bearer == "new-token" -> BackendResponse(HTTP_OK, "{}")
                 else -> refusal(HTTP_UNAUTHORIZED, "error.unauthorized")
             }
         }
 
         // Когда: запрос с прежним токеном.
-        val result = client(key = deviceKey).deleteDevice()
+        val result = client(key = deviceKey).readProfile()
 
         // Тогда: запрос прошёл; отказ → вход прежним ключом → регистрация → повтор.
         assertEquals(BackendResult.Success(Unit), result)
-        assertEquals(listOf(DELETE, TOKEN, REGISTER, DELETE), transport.paths())
+        assertEquals(listOf(PROFILE, TOKEN, REGISTER, PROFILE), transport.paths())
         // В хранилище — новые id устройства и токен.
         assertEquals("new-id", store.values[StorageKeys.Secure.DEVICE_ID])
         assertEquals("new-token", store.values[StorageKeys.Secure.DEVICE_TOKEN])
@@ -192,11 +189,11 @@ class HttpBackendClientTest {
         }
 
         // Когда: запрос с отвергнутым токеном.
-        val result = client().deleteDevice()
+        val result = client().readProfile()
 
         // Тогда: отказ 403 как есть, один запрос, без входа.
         assertEquals(HTTP_FORBIDDEN, ((result as BackendResult.Failure).error as BackendError.Http).status)
-        assertEquals(listOf(DELETE), transport.paths())
+        assertEquals(listOf(PROFILE), transport.paths())
     }
 
     /** Отказ не по токену возвращается с кодом сервера. */
@@ -206,7 +203,7 @@ class HttpBackendClientTest {
         transport.handler = { BackendResponse(HTTP_BAD_GATEWAY, ApiFixtures.read("error.unauthorized")) }
 
         // Когда: запрос.
-        val result = client().deleteDevice()
+        val result = client().readProfile()
 
         // Тогда: отказ с кодом и статусом, без исключения.
         val error = (result as BackendResult.Failure).error as BackendError.Http
@@ -221,7 +218,7 @@ class HttpBackendClientTest {
         transport.handler = { BackendResponse(HTTP_BAD_GATEWAY, ApiFixtures.read("error.unauthorized")) }
 
         // Когда: запрос.
-        val result = client().deleteDevice()
+        val result = client().readProfile()
 
         // Тогда: отказ уже на challenge входа — ни одного запроса дальше.
         assertTrue(result is BackendResult.Failure)
@@ -235,41 +232,15 @@ class HttpBackendClientTest {
         transport.handler = { throw IOException("обрыв") }
 
         // Когда: запрос.
-        val result = client().deleteDevice()
+        val result = client().readProfile()
 
         // Тогда: ошибка сети.
         assertEquals(BackendResult.Failure(BackendError.Network), result)
     }
 
-    /** Непонятное тело удачного ответа — `Malformed`, а не исключение. */
-    @Test
-    fun unreadableBodiesDoNotThrow() = runTest {
-        // Дано: сервер отвечает не по контракту.
-        transport.handler = { request ->
-            if (FakeAuth.handles(request)) serverReply(request) else BackendResponse(HTTP_OK, "не json")
-        }
-
-        // Когда: запрос.
-        val result = client().deleteDevice()
-
-        // Тогда: ответ не разобран.
-        assertEquals(BackendResult.Failure(BackendError.Malformed), result)
-    }
-
-    /** «Удалено: ложь» сервер прислал — это `Malformed`: данные не стёрты. */
-    @Test
-    fun notDeletedAnswerIsMalformed() = runTest {
-        // Дано: сервер отвечает `deleted: false`.
-        transport.handler = { request ->
-            if (FakeAuth.handles(request)) serverReply(request) else BackendResponse(HTTP_NOT_FOUND, "{}")
-        }
-
-        // Когда: запрос.
-        val result = client().deleteDevice()
-
-        // Тогда: отказ.
-        assertTrue(result is BackendResult.Failure)
-    }
+    /** Чтение профиля проходит через обычную авторизацию и может зарегистрировать устройство. */
+    private suspend fun HttpBackendClient.readProfile(): BackendResult<Unit> =
+        gateway.send("GET", PROFILE, body = null, binary = false).map { }
 
     /** Клиент на хранилище и транспорте теста; [key] — ключ устройства (тест может его проверить). */
     private fun TestScope.client(
@@ -299,7 +270,7 @@ class HttpBackendClientTest {
     /** Байты из base64url без `=` — как в контракте. */
     private fun String.fromBase64Url(): ByteArray = Base64.getUrlDecoder().decode(this)
 
-    /** «Сервер» контракта: регистрация выдаёт очередной токен, удаление отвечает примером контракта. */
+    /** «Сервер» контракта: регистрация выдаёт очередной токен, профиль доступен по токену. */
     private fun serverReply(request: BackendRequest): BackendResponse {
         if (request.url.endsWith(BackendEndpoint.AUTH_CHALLENGE)) return FakeAuth.reply(request, "")
         if (FakeAuth.handles(request)) {
@@ -313,7 +284,7 @@ class HttpBackendClientTest {
             )
         }
         if (request.bearer !in validTokens) return refusal(HTTP_UNAUTHORIZED, "error.unauthorized")
-        return BackendResponse(HTTP_OK, ApiFixtures.read("delete.response"))
+        return BackendResponse(HTTP_OK, "{}")
     }
 
     /** Отказ со статусом [status] и телом из фикстуры [fixture]. */
@@ -334,7 +305,7 @@ class HttpBackendClientTest {
         /** Путь нового токена по ключу. */
         const val TOKEN = BackendEndpoint.AUTH_TOKEN
 
-        /** Путь удаления данных. */
-        const val DELETE = BackendEndpoint.DELETE
+        /** Путь профиля. */
+        const val PROFILE = BackendEndpoint.PROFILE
     }
 }

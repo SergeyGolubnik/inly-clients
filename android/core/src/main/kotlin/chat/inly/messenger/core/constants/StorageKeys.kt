@@ -185,6 +185,12 @@ public object StorageKeys {
         /** Чаты в архиве списка: JSON-массив id контактов; только на этом телефоне. */
         public const val ARCHIVED_CHATS: String = "messages.archivedChats"
 
+        /** Локальный вид списка чатов. */
+        public const val SIMPLE_MODE: String = "messages.simpleMode"
+
+        /** Избранные чаты в порядке выбора на устройстве. */
+        public const val FAVORITES: String = "messages.favorites"
+
         /** Автозагрузка фото (строка `always|wifi|never`; нет записи — всегда). */
         public const val AUTO_PHOTOS: String = "messages.autoDownload.photos"
 
@@ -214,6 +220,9 @@ public object StorageKeys {
 
         /** Токен доступа (24 ч), выданный сервером при входе по ключу. */
         public const val DEVICE_TOKEN: String = "device.token"
+
+        /** После запроса удаления нельзя создавать другой профиль поверх локальной истории. */
+        public const val ACCOUNT_DELETION_REQUESTED: String = "account.deletionRequested"
 
         /** Ключ копии переписки MBK, 32 байта base64url (C-0065, ADR-070); создаётся при создании фразы. */
         public const val BACKUP_KEY: String = "backup.mbk"

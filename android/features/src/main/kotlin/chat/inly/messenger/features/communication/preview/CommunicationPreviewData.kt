@@ -47,6 +47,7 @@ import chat.inly.messenger.models.groups.GroupMember
 import chat.inly.messenger.models.groups.GroupRole
 import chat.inly.messenger.services.call.CallLauncher
 import chat.inly.messenger.services.call.CallPlacement
+import chat.inly.messenger.services.call.CallState
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationPrefs
@@ -186,7 +187,14 @@ internal object CommunicationPreviewData {
     )
 
     /** ViewModel вкладки «Чаты» на заглушках. */
-    fun chatsViewModel(): ChatsViewModel = ChatsViewModel(service, preferences, avatars, ChatPreviewServices.services)
+    fun chatsViewModel(): ChatsViewModel = ChatsViewModel(
+        service,
+        preferences,
+        avatars,
+        ChatPreviewServices.services,
+        callLauncher,
+        MutableStateFlow(CallState()),
+    )
 
     /** ViewModel карточки контакта на заглушках. */
     fun contactViewModel(): ContactViewModel = ContactViewModel("c1", service, preferences, avatars)

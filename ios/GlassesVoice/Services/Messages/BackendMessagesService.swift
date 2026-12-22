@@ -29,7 +29,8 @@ final class BackendMessagesService: MessagesBackendProviding {
 
     /// Отправить.
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
-        try await backend().sendMessage(message)
+        if message.arrival == true, message.envelopes?.isEmpty != false { throw MessageFailure.rejected }
+        return try await backend().sendMessage(message)
     }
 
     /// Порция ленты.

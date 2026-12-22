@@ -83,6 +83,7 @@ fun SettingsDialog(state: DesktopAppState, onDismiss: () -> Unit) {
     val displayName by state.displayName.collectAsState()
     val photo by state.myPhoto.collectAsState()
     val appearance by state.appearance.collectAsState()
+    val prefs by state.chatPreferences.collectAsState()
     val serverUrl by state.serverUrl.collectAsState()
     // Новая версия: спрашивается при открытии окна (конфиг обновляется в фоне).
     val update = remember { state.desktopUpdate() }
@@ -98,6 +99,8 @@ fun SettingsDialog(state: DesktopAppState, onDismiss: () -> Unit) {
             onPickPhoto = { choosePhoto(state) },
             onRemovePhoto = state::removeMyPhoto,
             appearance = appearance,
+            simpleMode = prefs.simpleMode,
+            onSimpleModeChange = state::setSimpleMode,
             onAppearanceChange = state::setAppearance,
             serverUrl = serverUrl,
             appVersion = state.appVersion,
@@ -131,6 +134,8 @@ fun SettingsContent(
     onDownloadUpdate: () -> Unit = {},
     onRequestHistory: () -> Unit = {},
     onClose: () -> Unit,
+    simpleMode: Boolean = false,
+    onSimpleModeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -152,6 +157,9 @@ fun SettingsContent(
                 color = colors.textPrimary,
             )
             // Разделы — карточками, как формы настроек на телефоне (C-0063).
+            SettingsCard(null) {
+                SimpleModeToggle(simpleMode, onSimpleModeChange)
+            }
             SettingsCard(DesktopStrings.name) {
                 BasicTextField(
                     value = displayName,

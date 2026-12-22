@@ -150,17 +150,20 @@ struct ChatMessageRow: Identifiable, Equatable {
         // Копировать опрос и стикер нечего: текст «📊 вопрос» и эмодзи стикера — служебные (C-0070, C-0072).
         copyText = message.deleted || poll != nil || sticker != nil ? nil : shown
         // Состояние своего.
-        let status = message.outgoing ? ChatMessageRow.status(of: message) : nil
+        let arrival = message.outgoing && message.arrival == true && !message.deleted
+        let waiting = arrival && message.delivery == .failed && message.failureCode == "network"
+        let status = message.outgoing ? Self.status(of: message, waiting: waiting, groupArrival: arrival && isGroup) : nil
         statusSymbol = status?.symbol
         statusHighlighted = status?.highlighted ?? false
-        statusLabel = status?.label
-        if message.outgoing, message.delivery == .failed {
+        if message.outgoing, message.delivery == .failed, !waiting {
             footnote = MessageFailure.from(status: 0, code: message.failureCode).sendText
             footnoteIsError = true
         } else {
-            footnote = nil
+            footnote = arrival ? status?.label : nil
             footnoteIsError = false
         }
+        // VoiceOver объединяет подпись под пузырём и галочки. Не читаем один статус дважды.
+        statusLabel = arrival ? nil : status?.label
         // Превью ссылки: карточка под текстом; картинка превью — её часть, а не фото-пузырь (C-0053).
         let isLinkImage = !message.deleted && message.attachmentIsLinkImage
         linkPreview = message.deleted ? nil : message.displayLinkPreview
@@ -204,12 +207,17 @@ struct ChatMessageRow: Identifiable, Equatable {
     }
 
     /// Галочки своего: символ, акцент, подпись VoiceOver.
-    static func status(of message: ChatMessage) -> (symbol: String, highlighted: Bool, label: String) {
+    private static func status(of message: ChatMessage, waiting: Bool, groupArrival: Bool)
+        -> (symbol: String, highlighted: Bool, label: String) {
         switch message.delivery {
         case .sending: return (InlySymbol.messageSending, false, L10n.Chat.statusSending)
-        case .failed: return (InlySymbol.errorCircle, false, L10n.Chat.statusFailed)
+        case .failed:
+            if waiting { return (InlySymbol.messageSending, false, L10n.Chat.arrivalWaiting) }
+            return (InlySymbol.errorCircle, false, L10n.Chat.statusFailed)
         case .sent:
-            if message.readAt != nil { return (InlySymbol.messageRead, true, L10n.Chat.statusRead) }
+            if message.readAt != nil {
+                return (InlySymbol.messageRead, true, groupArrival ? L10n.Chat.arrivalReadGroup : L10n.Chat.statusRead)
+            }
             if message.deliveredAt != nil { return (InlySymbol.messageDelivered, false, L10n.Chat.statusDelivered) }
             return (InlySymbol.messageSent, false, L10n.Chat.statusSent)
         }

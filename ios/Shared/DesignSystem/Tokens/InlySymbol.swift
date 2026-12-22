@@ -91,6 +91,8 @@ enum InlySymbol {
     static let rate = "star"
     /// Политика конфиденциальности.
     static let privacy = "hand.raised"
+    /// Общий список покупок группы.
+    static let shopping = "cart"
     /// Пополнить баланс.
     static let topUp = "cart"
     /// Удалить данные.

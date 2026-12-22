@@ -12,6 +12,7 @@ kotlin {
     jvmToolchain(21)
     sourceSets.named("main") {
         kotlin.srcDir("../designsystem/src/main/kotlin/chat/inly/messenger/designsystem/tokens")
+        kotlin.srcDir("../designsystem/src/desktopMain/kotlin")
         // Общий с Android код без Android API (Ф2): сеть, DTO, сообщения, контакты — исходниками.
         kotlin.srcDir("../core/src/main/kotlin")
         kotlin.srcDir("../services/src/main/kotlin")

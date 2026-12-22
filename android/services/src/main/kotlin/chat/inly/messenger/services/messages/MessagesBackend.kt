@@ -39,6 +39,7 @@ internal interface MessagesBackend {
         contactId: String,
         mentions: List<ChatMention> = emptyList(),
         linkPreview: LinkPreview? = null,
+        requireSealed: Boolean = false,
     ): BackendResult<Unit>
 
     /** Правка зашифрованной: конверты [envelopes] вместо текста (C-0049). */

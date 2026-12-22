@@ -23,6 +23,11 @@ import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.backend.BackendResult
+import kotlinx.coroutines.async
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -36,6 +41,19 @@ internal class MessageSenderImpl(
     private val core: MessagesCore,
     private val uploader: AttachmentUploader,
 ) : MessageSender {
+    /** Сохраняем время нажатия в самой фразе. Отправка продолжается при закрытии экрана. */
+    override suspend fun sendArrival(text: String, contactId: String): MessageFailure? {
+        if (text.isBlank() || contactId.isBlank()) return MessageFailure.REJECTED
+        // Отдельное сообщение, без ссылки на ответ и без изменения поля набора.
+        val row = outgoing(contactId, text, null, null, false)
+        val time = Instant.ofEpochSecond(row.createdAt).atZone(ZoneId.systemDefault()).format(ARRIVAL_TIME)
+        core.parts.store.insert(row.copy(text = "${text.trim()} · $time", arrival = true))
+        return core.scope.async {
+            core.parts.store.flush()
+            deliver(row.id, contactId)
+        }.await()
+    }
+
     /** Текст: пустой не отправляется; черновик очищается, «печатает…» гаснет. */
     override suspend fun send(
         text: String,
@@ -170,6 +188,19 @@ internal class MessageSenderImpl(
         return deliver(message.id, contactId)
     }
 
+    /** Покупка переживает перезапуск, не сбрасывает черновик и не получает таймер чата. */
+    override suspend fun changeShopping(
+        contactId: String,
+        change: chat.inly.messenger.models.messages.ShoppingChange,
+    ): MessageFailure? {
+        if (!GroupChat.isGroup(contactId) || !change.valid) return MessageFailure.REJECTED
+        // В очередь изменения идут без таймера и без текста чата.
+        val message = outgoing(contactId, null, null, null, false).copy(shop = change, disappearS = null)
+        core.parts.store.insert(message)
+        core.parts.store.flush()
+        return deliver(message.id, contactId)
+    }
+
     override suspend fun sendSticker(
         sticker: ChatSticker,
         contactId: String,
@@ -252,7 +283,7 @@ internal class MessageSenderImpl(
     private suspend fun deliver(clientId: String, contactId: String): MessageFailure? {
         // Сообщение из истории и итог загрузки его файла (без вложения — пустой).
         val message = core.parts.store.message(contactId, clientId)
-            ?.takeIf { it.text != null || it.attachment != null || it.isService }
+            ?.takeIf { it.text != null || it.attachment != null || it.isService || it.shop != null }
             ?: return null
         val upload = if (message.attachment == null) {
             MessageOutcome.Ok<String?>(null)
@@ -264,7 +295,10 @@ internal class MessageSenderImpl(
         }
         return when (upload) {
             is MessageOutcome.Fail -> failed(message, upload.failure)
-            is MessageOutcome.Ok -> post(message, upload.value)
+            is MessageOutcome.Ok -> post(message, upload.value).also {
+                // На диске остаётся и окончательный отказ, чтобы заново не отправить его после запуска.
+                if (message.arrival) core.parts.store.flush()
+            }
         }
     }
 
@@ -287,6 +321,8 @@ internal class MessageSenderImpl(
             disappearSet = message.disappearSet,
             poll = message.poll?.let { ChatPoll(it.question, it.options, it.multi, it.anon) },
             sticker = message.sticker,
+            shop = message.shop,
+            arrival = message.arrival,
             // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
             deliverAt = message.deliverAt?.takeIf { it >= core.now() + MIN_LEAD_S },
         )
@@ -351,5 +387,8 @@ internal class MessageSenderImpl(
     private companion object {
         /** Отложенное ближе этого (секунды) уходит сразу: сервер принимает `deliver_at` не раньше чем через минуту. */
         const val MIN_LEAD_S = 60L
+
+        /** Один формат на телефоне и десктопе, в часовом поясе отправителя. */
+        val ARRIVAL_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
     }
 }

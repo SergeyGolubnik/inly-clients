@@ -692,7 +692,11 @@ internal data class HistoryPoll(
     }
 }
 
-/** Сообщение в пакете истории (protocol/history-package.md). */
+/**
+ * Сообщение в пакете истории (protocol/history-package.md).
+ *
+ * @property shop тихое изменение списка покупок группы (C-0112).
+ */
 @Serializable
 internal data class HistoryMessage(
     val id: String,
@@ -719,9 +723,11 @@ internal data class HistoryMessage(
     @SerialName("disappear_s") val disappearS: Int? = null,
     val poll: HistoryPoll? = null,
     val sticker: chat.inly.messenger.services.e2e.StickerDto? = null,
+    val shop: chat.inly.messenger.services.e2e.ShoppingDto? = null,
 ) {
     fun toModel(contactId: String): ChatMessage? {
         if (id.isBlank()) return null
+        if (shop != null && (!GroupChat.isGroup(contactId) || shop.model() == null)) return null
         // Неизвестное сервисное — мимо (как в ленте, e2e.md).
         if (service != null && service != SERVICE_TIMER) return null
         val timer = disappearS?.takeIf { service == SERVICE_TIMER }?.coerceAtLeast(0)
@@ -750,6 +756,7 @@ internal data class HistoryMessage(
             linkPreview = linkPreview?.model(),
             poll = poll?.model(),
             sticker = sticker?.model(),
+            shop = shop?.model(),
             // Срок исчезающего — `expires_at` (`dt` в пакете не пишется); строка таймера — `disappear_s`.
             disappearS = expiresAt?.let { (it - createdAt).toInt() }?.takeIf { it > 0 },
             expiresAt = expiresAt,
@@ -780,6 +787,7 @@ internal data class HistoryMessage(
             linkPreview = message.linkPreview?.let(chat.inly.messenger.services.e2e.LinkPreviewDto::of),
             poll = message.poll?.let(HistoryPoll::of),
             sticker = message.sticker?.let(chat.inly.messenger.services.e2e.StickerDto::of),
+            shop = message.shop?.let(chat.inly.messenger.services.e2e.ShoppingDto::of),
             expiresAt = message.expiresAt,
             service = SERVICE_TIMER.takeIf { message.isService },
             disappearS = message.disappearSet,

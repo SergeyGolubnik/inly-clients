@@ -20,12 +20,13 @@ import chat.inly.messenger.services.backend.dto.AuthRegisterResponse
 import chat.inly.messenger.services.backend.dto.AuthTokenRequest
 import chat.inly.messenger.services.backend.dto.AuthTokenResponse
 import chat.inly.messenger.services.backend.dto.BackendJson
-import chat.inly.messenger.services.backend.dto.DeleteDto
 import chat.inly.messenger.services.backend.dto.ErrorDto
 import chat.inly.messenger.services.backend.dto.PushRegisterRequest
 import chat.inly.messenger.services.backend.dto.PushRegisterResponse
 import chat.inly.messenger.services.push.PushBackend
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import java.net.HttpURLConnection
 
@@ -36,6 +37,7 @@ import java.net.HttpURLConnection
  * @property identity идентичность устройства: UUID, отпечаток, токен.
  * @property baseUrl адрес сервера на момент запроса (разработчик может сменить его в настройках).
  * @property onNetworkFailure сетевой сбой запроса на адрес: каталог серверов переключается на следующий (C-0010).
+ * @property platform платформа клиента, чтобы отличать удаление аккаунта от отвязки компьютера.
  */
 internal class HttpBackendClient(
     private val transport: BackendTransport,
@@ -44,20 +46,31 @@ internal class HttpBackendClient(
     private val onNetworkFailure: (String) -> Unit = {},
     private val platform: String = BackendEndpoint.PLATFORM,
 ) : BackendClient, PushBackend {
-    /** «Удалить мои данные»: удачно, только если сервер ответил `deleted: true`. */
+    /** Подтверждаем именно сохранённый id, минуя авторегистрацию и повтор после 401 для обычных запросов. */
     override suspend fun deleteDevice(): BackendResult<Unit> =
-        when (val sent = authorized(POST, BackendEndpoint.DELETE, body = "{}", timeoutSeconds = null)) {
+        identity.deleteCurrent(
+            primary = platform == BackendEndpoint.PLATFORM,
+            signIn = ::signIn,
+            send = ::deleteAuthorized,
+        )
+
+    /** Успех требует логического true, строка "true" или пустой ответ не подтверждают удаление. */
+    private suspend fun deleteAuthorized(token: String): BackendResult<Unit> {
+        // Единственная отправка от имени только что проверенного устройства.
+        val request = BackendRequest(POST, url(BackendEndpoint.DELETE), bearer = token, body = "{}")
+        return when (val sent = send(request)) {
             is BackendResult.Failure -> sent
-            is BackendResult.Success -> when (val reply = decode(DeleteDto.serializer(), sent.value)) {
+            is BackendResult.Success -> when (val reply = decode(JsonObject.serializer(), sent.value)) {
                 is BackendResult.Failure -> reply
                 is BackendResult.Success ->
-                    if (reply.value.deleted) {
+                    if (reply.value["deleted"] == JsonPrimitive(true)) {
                         BackendResult.Success(Unit)
                     } else {
-                        BackendResult.Failure(BackendError.Malformed)
+                        malformed()
                     }
             }
         }
+    }
 
     /** Профиль пушей с токеном устройства; тело ответа проверяется, но не нужно. */
     override suspend fun registerPush(profile: PushRegisterRequest): BackendResult<Unit> {
@@ -153,15 +166,15 @@ internal class HttpBackendClient(
 
     /**
      * Вход по ключу устройства (C-0009): известное устройство берёт новый токен подписью challenge, новое —
-     * регистрируется (открыто всем, ADR-028). Сервер забыл устройство (`device_revoked`) — регистрация тем же ключом.
+     * регистрируется (ADR-028). После запроса удаления регистрировать другой аккаунт нельзя.
      */
-    private suspend fun register(): BackendResult<String> {
+    private suspend fun register(requiredId: String?): BackendResult<String> {
         // Id устройства, если оно уже регистрировалось.
-        val known = identity.deviceId()
+        val known = requiredId ?: identity.deviceId()?.value
         if (known != null) {
             // Итог входа известного устройства.
-            val signed = signIn(known.value)
-            if (!signed.isRevoked()) return signed
+            val signed = signIn(known)
+            if (requiredId != null || !signed.isRevoked()) return signed
             identity.setDeviceId(null)
         }
         // Одноразовый challenge сервера.

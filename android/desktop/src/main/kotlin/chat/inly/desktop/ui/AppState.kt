@@ -271,6 +271,15 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     val serverUrl: StateFlow<String> = graph.settings.backendUrl
         .stateIn(scope, SharingStarted.Eagerly, "")
 
+    /** Простой режим и выбор чатов локальны для этой установки. */
+    internal val chatPreferences get() = graph.chat.preferences.prefs
+
+    /** Переключатель в настройках сохраняет выбор карточек. */
+    internal fun setSimpleMode(enabled: Boolean) = graph.chat.preferences.setSimpleMode(enabled)
+
+    /** Сохраняем ключ строки, чтобы переименование не меняло выбор. */
+    internal fun setFavorite(id: String, favorite: Boolean) = graph.chat.preferences.setFavorite(id, favorite)
+
     /** Черновики по чатам (C-0046): id контакта → текст; хранятся в настройках чата, переживают перезапуск. */
     val drafts: StateFlow<Map<String, String>> = graph.chat.preferences.prefs
         .map { prefs -> prefs.drafts }
@@ -632,6 +641,22 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         graph.calls.dismissEnded()
     }
 
+    /** Повторяем проверку из шапки при выборе и при повторной отправке. */
+    private fun canSendArrival(key: String): Boolean = selected.value == key &&
+        arrivalTarget(key, graph.communication.state.value.contacts, groups.value.find { it.group.chatKey == key }) == key
+
+    /** Самостоятельная отправка не меняет ни черновик, ни превью ссылки. */
+    fun sendArrival(key: String, phrase: String) {
+        if (!canSendArrival(key) || phrase !in DesktopStrings.arrivalPhrases) return
+        scope.launch { graph.chat.messages.sendArrival(phrase, key) }
+    }
+
+    /** Повтор использует прежний идентификатор. */
+    fun retryArrival(message: ChatMessage) {
+        if (!message.arrival || !canSendArrival(message.contactId)) return
+        scope.launch { graph.chat.messages.retry(message.id, message.contactId) }
+    }
+
     /** Отправить [text] выбранному контакту; пустой текст не уходит. */
     fun send(text: String) {
         send(text, emptyList())
@@ -752,6 +777,20 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
         val contactId = selected.value ?: return
         graph.stickers.used(sticker)
         scope.launch { pollFailure(graph.chat.messages.sendSticker(sticker, contactId)) }
+    }
+
+    /** Действия привязаны к ключу группы, даже если выделение чата уже сменилось. */
+    fun changeShopping(key: String, change: chat.inly.messenger.models.messages.ShoppingChange) {
+        if (selected.value != key || selectedGroup.value?.group?.chatKey != key) return
+        scope.launch { graph.chat.messages.changeShopping(key, change) }
+    }
+
+    /** Повтор ожидающих операций с теми же client_id. */
+    fun retryShopping(key: String, ids: List<String>) {
+        if (selected.value != key || selectedGroup.value?.group?.chatKey != key) return
+        scope.launch {
+            for (id in ids) graph.chat.messages.retry(id, key)
+        }
     }
 
     /** Голос в опросе [messageId] открытой группы (C-0070): номера вариантов, пусто — отозвать. */

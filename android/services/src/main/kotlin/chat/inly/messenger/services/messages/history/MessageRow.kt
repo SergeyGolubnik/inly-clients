@@ -16,6 +16,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import chat.inly.messenger.services.e2e.LinkPreviewDto
 import chat.inly.messenger.services.e2e.MentionDto
+import chat.inly.messenger.services.e2e.ShoppingDto
 import chat.inly.messenger.services.e2e.StickerDto
 import chat.inly.messenger.services.e2e.StoredPollDto
 import chat.inly.messenger.services.messages.StoredAttachment
@@ -66,6 +67,8 @@ import kotlinx.serialization.json.Json
  * @property disappearSet сервисная строка «таймер изменён»: новый срок; `null` — обычное сообщение.
  * @property deliverAt отложенное своё (C-0069): время доставки; `null` — отправлено.
  * @property poll опрос группы с голосами (C-0070) — JSON `{q, o, multi, anon, votes, closed}`.
+ * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property arrival локальный признак быстрой фразы, запрещает отправку без шифрования при повторе.
  */
 @Entity(tableName = "messages", primaryKeys = ["contact_id", "id"], indices = [Index("contact_id", "created_at")])
 internal data class MessageRow(
@@ -112,6 +115,8 @@ internal data class MessageRow(
     @ColumnInfo(name = "disappear_set") val disappearSet: Int? = null,
     @ColumnInfo(name = "deliver_at") val deliverAt: Long? = null,
     @ColumnInfo(name = "poll") val poll: String? = null,
+    @ColumnInfo(name = "shop") val shop: String? = null,
+    @ColumnInfo(name = "arrival", defaultValue = "0") val arrival: Boolean = false,
     @ColumnInfo(name = "sticker") val sticker: String? = null,
 ) {
     /** Запись истории, из которой строка получена. */
@@ -149,6 +154,8 @@ internal data class MessageRow(
         deliverAt = deliverAt,
         poll = poll?.let(::decodePoll),
         sticker = sticker?.let(::decodeSticker),
+        shop = shop?.let { runCatching { POLL_JSON.decodeFromString(ShoppingDto.serializer(), it) }.getOrNull() },
+        arrival = arrival,
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -222,6 +229,8 @@ internal data class MessageRow(
                 deliverAt = message.deliverAt,
                 poll = message.poll?.let(::encodePoll),
                 sticker = message.sticker?.let(::encodeSticker),
+                shop = message.shop?.let { POLL_JSON.encodeToString(ShoppingDto.serializer(), it) },
+                arrival = message.arrival,
             )
         }
     }

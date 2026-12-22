@@ -25,7 +25,8 @@ protocol MessagesBackendProviding: AnyObject {
     /// Изменить с упоминаниями группы (C-0052); без шифрования упоминаний нет — обычная правка.
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws
     /// Изменить с упоминаниями и превью ссылки (C-0053); без шифрования превью нет — правка с упоминаниями.
-    func edit(id: String, text: String, contactID: String, mentions: [ChatMention], linkPreview: LinkPreview?) async throws
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention],
+              linkPreview: LinkPreview?, requireSealed: Bool) async throws
     /// Изменить конвертами вместо текста (C-0049).
     func editSealed(id: String, envelopes: [E2eEnvelopeOut]) async throws
     /// Удалить своё сообщение у всех.
@@ -77,11 +78,15 @@ extension MessagesBackendProviding {
 
 /// Правка без шифрования: упоминания не уходят (они живут только в шифрованном содержимом группы).
 extension MessagesBackendProviding {
+    /// Нет конвертов для передачи разметки.
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws {
         try await edit(id: id, text: text, contactID: contactID)
     }
 
-    func edit(id: String, text: String, contactID: String, mentions: [ChatMention], linkPreview: LinkPreview?) async throws {
+    /// Транспорт без шифрования не может править быструю фразу.
+    func edit(id: String, text: String, contactID: String, mentions: [ChatMention],
+              linkPreview: LinkPreview?, requireSealed: Bool) async throws {
+        guard !requireSealed else { throw MessageFailure.rejected }
         try await edit(id: id, text: text, contactID: contactID, mentions: mentions)
     }
 }

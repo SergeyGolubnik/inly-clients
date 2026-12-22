@@ -44,6 +44,10 @@ struct OutgoingMessage: Equatable {
     var poll: ChatPoll?
     /// Стикер (C-0072, ADR-079): в содержимое `st`, `text` — его эмодзи.
     var sticker: ChatSticker?
+    /// Тихое изменение списка покупок группы (C-0112).
+    var shop: ShoppingChange?
+    /// Локальная быстрая фраза. При повторе обязательны конверты, серверу этот признак не передаётся.
+    var arrival: Bool?
     /// Голос или закрытие опроса с этим id: сервисное, без строки в ленте, `silent`.
     var pollID: String?
     /// Голос: номера вариантов (пусто — отозвать); nil при `pollID` — закрытие.
@@ -53,7 +57,7 @@ struct OutgoingMessage: Equatable {
     var only: [String]?
 
     /// Тихое сервисное (голос, закрытие, ключ звонка): сервер шлёт sync без пуша.
-    var silent: Bool { pollID != nil || only != nil }
+    var silent: Bool { pollID != nil || only != nil || shop != nil }
 
     /// JSON-тело запроса.
     var body: [String: Any] {
@@ -63,7 +67,7 @@ struct OutgoingMessage: Equatable {
         if let group = GroupChat.groupID(contactID) { object["group_id"] = group } else { object["contact_id"] = contactID }
         if let envelopes {
             object["envelopes"] = envelopes.map(\.json)
-        } else if !text.isEmpty {
+        } else if arrival != true, !text.isEmpty {
             object["text"] = text
         }
         if let attachmentID { object["attachment_id"] = attachmentID }

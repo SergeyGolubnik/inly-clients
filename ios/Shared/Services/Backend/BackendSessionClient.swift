@@ -47,11 +47,19 @@ struct BackendSessionClient {
         _ = try await post(BackendEndpoint.log, body: ["entries": entries, "app": app], authorized: true)
     }
 
-    /// «Удалить мои данные»: сервер забывает устройство. Если устройство не регистрировалось, удалять нечего.
+    /// Удаляет только действующий аккаунт телефона. Обычный повтор через call может создать новый аккаунт.
     func deleteMyData() async throws {
-        guard deviceStore.deviceToken != nil else { return }
-        _ = try await post(BackendEndpoint.delete, body: [:], authorized: true)
-        deviceStore.reset()
+        guard usesDeviceToken else { throw ClientError.unauthorized }
+        let id = try deviceStore.beginDeletion()
+        defer { deviceStore.endDeletion() }
+        // Даже при наличии токена в Keychain заново доказываем владение именно сохранённым id.
+        let token = try await existingToken(deviceID: id)
+        guard deviceStore.deviceId == id else { throw ClientError.unauthorized }
+        let object = try await perform("POST", BackendEndpoint.delete, body: [:], bearer: token)
+        // Только явное подтверждение. JSON-число 1 тоже приводится к Bool, поэтому проверяем тип.
+        guard let deleted = object["deleted"] as? NSNumber, CFGetTypeID(deleted) == CFBooleanGetTypeID(),
+              deleted.boolValue else { throw ClientError.badResponse }
+        try deviceStore.confirmDeletion()
     }
 
     /// Bearer запроса: APP_TOKEN владельца или токен устройства — с регистрацией устройства, если нужно.
@@ -68,24 +76,29 @@ struct BackendSessionClient {
         try await deviceStore.registerOnce { try await performRegistration() }
     }
 
-    /// Сам вход (только через `DeviceIdentity.registerOnce`): известное устройство берёт токен подписью challenge,
-    /// новое — регистрируется (открыто всем, ADR-028). Отказ 401 при входе — регистрация тем же ключом: сервер узнаёт
-    /// ключ и возвращает то же устройство или, если оно удалено, восстанавливает его.
+    /// Токен известного устройства. Никогда не регистрирует новую учётную запись.
+    private func existingToken(deviceID: String) async throws -> String {
+        let challenge = try await authChallenge()
+        let object = try await perform("POST", BackendEndpoint.authToken, body: [
+            "device_id": deviceID, "challenge": challenge,
+            "signature": try deviceStore.sign(challenge: challenge, subject: deviceID),
+        ], bearer: nil)
+        guard let token = object["token"] as? String, !token.isEmpty else { throw ClientError.badResponse }
+        return token
+    }
+
+    /// Вход через DeviceIdentity.registerOnce. После попытки удаления исключаем новую регистрацию даже при 401.
     private func performRegistration() async throws -> String {
         if let deviceId = deviceStore.deviceId {
             do {
-                let challenge = try await authChallenge()
-                let object = try await perform("POST", BackendEndpoint.authToken, body: [
-                    "device_id": deviceId, "challenge": challenge,
-                    "signature": try deviceStore.sign(challenge: challenge, subject: deviceId),
-                ], bearer: nil)
-                guard let token = object["token"] as? String, !token.isEmpty else { throw ClientError.badResponse }
+                let token = try await existingToken(deviceID: deviceId)
                 deviceStore.deviceToken = token
                 return token
-            } catch ClientError.unauthorized {
+            } catch ClientError.unauthorized where deviceStore.allowsRegistration {
                 deviceStore.deviceId = nil
             }
         }
+        guard deviceStore.allowsRegistration else { throw ClientError.unauthorized }
         // Регистрация: открытый ключ и подпись над ним.
         let challenge = try await authChallenge()
         let publicKey = try deviceStore.publicKey()
@@ -177,7 +190,7 @@ struct BackendSessionClient {
                 ?? ""
             throw ClientError.server(status: http.statusCode, message: message.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        guard let object else { throw ClientError.badResponse }
+        guard let object, path != BackendEndpoint.delete || http.statusCode == 200 else { throw ClientError.badResponse }
         return object
     }
 }

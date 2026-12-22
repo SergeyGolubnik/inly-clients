@@ -73,6 +73,8 @@ struct MessageFeedItem: Equatable {
     var pollAction: PollAction?
     /// Стикер из содержимого (`st`, C-0072).
     var sticker: ChatSticker?
+    /// Тихое изменение списка покупок группы (C-0112).
+    var shop: ShoppingChange?
 
     /// Когда исчезает: `created_at` сервера + срок (ADR-075); nil — не исчезает. Отложенное (C-0069) до доставки не
     /// исчезает: срок пойдёт от `created_at` доставки.
@@ -81,8 +83,8 @@ struct MessageFeedItem: Equatable {
         return createdAt.addingTimeInterval(TimeInterval(disappearS))
     }
 
-    /// Есть что показать: текст, вложение или строка таймера.
-    var hasBody: Bool { text != nil || attachment != nil || disappearSet != nil }
+    /// Включая покупки с другого моего устройства, которым тоже нужна квитанция.
+    var hasBody: Bool { text != nil || attachment != nil || disappearSet != nil || shop != nil }
 
     /// Разбор записи; nil — нет id или курсора.
     init?(json: Any?) {

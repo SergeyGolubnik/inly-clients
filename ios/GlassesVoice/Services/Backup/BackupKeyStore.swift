@@ -34,21 +34,30 @@ final class BackupKeyStore: @unchecked Sendable {
                 return stored
             }
             let fresh = BackupCrypto.newKey()
-            KeychainStore.set(fresh.base64URL, account: keyAccount)
+            save(fresh.base64URL, account: keyAccount)
             return fresh
         }
     }
 
     /// Взять MBK прежней копии (открыта копия прежнего телефона, новой фразы ещё нет).
     func adopt(_ mbk: Data) {
-        lock.withLock { KeychainStore.set(mbk.base64URL, account: keyAccount) }
+        lock.withLock { save(mbk.base64URL, account: keyAccount) }
     }
 
     /// Новая фраза: обернуть MBK её ключом и запомнить обёртку.
     func wrapWithPhrase(_ phraseKey: Data) {
         guard let wrapped = BackupCrypto.wrapMbk(phraseKey: phraseKey, mbk: mbk()),
               let json = try? JSONEncoder().encode(wrapped) else { return }
-        lock.withLock { KeychainStore.set(String(decoding: json, as: UTF8.self), account: wrapAccount) }
+        lock.withLock { save(String(decoding: json, as: UTF8.self), account: wrapAccount) }
+    }
+
+    /// Фоновая копия могла начаться до удаления аккаунта. Не возвращать его ключи после очистки.
+    private func save(_ value: String, account: String) {
+        if account == StorageKeys.Keychain.backupKey || account == StorageKeys.Keychain.backupPhraseWrap {
+            DeviceIdentity.shared.withAccountKeys { KeychainStore.set(value, account: account) }
+        } else {
+            KeychainStore.set(value, account: account)
+        }
     }
 
     /// Обёртки для заголовка копии; фразы нет — пусто (копию не пишем).

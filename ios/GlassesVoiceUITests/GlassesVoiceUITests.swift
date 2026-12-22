@@ -184,6 +184,82 @@ final class GlassesVoiceUITests: XCTestCase {
         demo.terminate()
     }
 
+    /// F34. Только сервер-заглушка и демо-контакты. Синтетический звонок проверяется в SimpleModeTests.
+    @MainActor
+    func testSimpleChats() throws {
+        let app = XCUIApplication()
+        let lang = ProcessInfo.processInfo.environment["SIMPLE_LANG"] ?? "ru"
+        app.launchArguments += [LaunchArgument.demo.rawValue, LaunchArgument.demoChats.rawValue,
+                                LaunchArgument.skipReviewPrompt.rawValue, LaunchArgument.skipOnboarding.rawValue,
+                                LaunchArgument.stubBackend.rawValue, "-AppleLanguages", "(\(lang))"]
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "simple-" + name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        func button(_ id: String) throws -> XCUIElement {
+            let element = app.buttons[id].firstMatch
+            let exists = element.waitForExistence(timeout: 5)
+            _ = try XCTUnwrap(exists ? element : nil, "Missing \(id)")
+            XCTAssertGreaterThanOrEqual(element.frame.height, 44)
+            XCTAssertLessThanOrEqual(element.frame.maxX, app.frame.maxX)
+            XCTAssertGreaterThanOrEqual(element.frame.minX, app.frame.minX)
+            XCTAssertFalse(element.label.isEmpty)
+            return element
+        }
+        app.launch()
+        openSettingsTab(app)
+        let toggle = app.switches[AccessibilityID.simpleMode].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        if toggle.value as? String != "1" { toggle.switches.firstMatch.tap() }
+        XCTAssertEqual(toggle.value as? String, "1")
+        capture("settings")
+        openCommunicationTab(app)
+        capture("start")
+        try button(AccessibilityID.simpleChoose).tap()
+        let first = try button(AccessibilityID.simpleOption)
+        if !first.isSelected { first.tap() }
+        XCTAssertTrue(first.isSelected)
+        try app.performAccessibilityAudit(for: [.hitRegion, .textClipped, .sufficientElementDescription])
+        capture("chooser")
+        try button(AccessibilityID.simpleDone).tap()
+        let call = try button(AccessibilityID.simpleCall)
+        XCTAssertTrue(call.label.contains("Anna"))
+        try app.performAccessibilityAudit(for: [.hitRegion, .textClipped, .sufficientElementDescription])
+        capture("favorites")
+        try button(AccessibilityID.simpleAll).tap()
+        try button(AccessibilityID.simpleFavorites).tap()
+        try button(AccessibilityID.simpleOpen).tap()
+        let arrival = try button(AccessibilityID.simpleArrival)
+        XCTAssertFalse(app.buttons[AccessibilityID.simpleShopping].exists)
+        capture("chat")
+        arrival.tap()
+        capture("phrases")
+        app.terminate()
+        app.launch()
+        openCommunicationTab(app)
+        XCTAssertTrue(try button(AccessibilityID.simpleCall).label.contains("Anna"))
+        try button(AccessibilityID.simpleOpen).tap()
+        XCTAssertTrue(try button(AccessibilityID.simpleArrival).exists)
+        let composer = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.tap()
+        capture("keyboard")
+        app.terminate()
+        app.launch()
+        openCommunicationTab(app)
+        try button(AccessibilityID.simpleChoose).tap()
+        try button(AccessibilityID.simpleOption).tap()
+        try button(AccessibilityID.simpleDone).tap()
+        XCTAssertFalse(app.buttons[AccessibilityID.simpleCall].exists)
+        openSettingsTab(app)
+        toggle.switches.firstMatch.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        openCommunicationTab(app)
+        XCTAssertFalse(app.buttons[AccessibilityID.simpleChoose].exists)
+    }
+
     /// Кадры магазина (C-0036): список чатов, чат, настройки на en/ru/de; вложения «store-<язык>-<N>».
     @MainActor
     func testStoreScreenshots() throws {

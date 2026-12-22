@@ -36,7 +36,9 @@ internal class MessageActionsImpl(private val core: MessagesCore) : MessageActio
         val mentions = ChatMention.carried(message.text, trimmed, message.mentions)
         // Превью остаётся, только если первая ссылка та же (C-0053): правка вложение не меняет.
         val preview = message.linkPreview?.takeIf { LinkPreview.firstLink(trimmed) == it.url }
-        return when (val reply = core.parts.backend.edit(message.id, trimmed, contactId, mentions, preview)) {
+        // Если связки больше недоступны, не отправлять отредактированную фразу открыто.
+        val reply = core.parts.backend.edit(message.id, trimmed, contactId, mentions, preview, message.arrival)
+        return when (reply) {
             is BackendResult.Failure -> MessageFailure.from(reply.error)
             is BackendResult.Success -> {
                 core.parts.store.update(contactId, messageId) {

@@ -8,6 +8,7 @@
 //  Связи: PushTap, PushLink, MessageNotifications, AppNavigation.
 //
 
+import SwiftUI
 import XCTest
 import UserNotifications
 @testable import GlassesVoice
@@ -35,6 +36,36 @@ final class MessagePushTests: XCTestCase {
         XCTAssertEqual(navigation.tab, .communication)
         XCTAssertEqual(navigation.takePendingChatID(), contact)
         XCTAssertNil(navigation.takePendingChatID(), "taken once")
+    }
+
+    /// Проверяем сам экран. Правильный путь в NavigationStack ещё не гарантирует смену @State-модели чата.
+    func testVisibleGroupChangesOnNotificationAndRedial() async throws {
+        let container = AppContainer.preview()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: CommunicationScreen(container: container).environment(container))
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        let first = GroupChat.key(UUID().uuidString)
+        let second = UUID().uuidString
+        container.navigation.openChat(contactID: first)
+        try await waitForChat(first, in: container)
+        let fields = ["kind": "group_call_missed", "group_id": second, "call_id": UUID().uuidString]
+        container.notices.handleGroupTap(["inly": fields], action: UNNotificationDefaultActionIdentifier)
+        try await waitForChat(GroupChat.key(second), in: container)
+        container.navigation.openCall(contactID: first)
+        try await waitForChat(first, in: container)
+        XCTAssertFalse(container.groupCalls.manager.busy)
+    }
+
+    /// Открытый чат выставляет свою метку в сервисе сообщений при появлении.
+    private func waitForChat(_ id: String, in container: AppContainer) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while container.messages.openChatID != id, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        XCTAssertEqual(container.messages.openChatID, id)
     }
 
     /// Контакт — только UUID; категория — с полем ответа.

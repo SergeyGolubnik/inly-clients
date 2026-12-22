@@ -13,6 +13,7 @@ package chat.inly.messenger.services.groupcall
 
 import android.content.Context
 import android.media.AudioManager
+import android.net.ConnectivityManager
 import android.os.SystemClock
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.call.CallEndReason
@@ -50,9 +51,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import livekit.org.webrtc.FrameCryptor
 import livekit.org.webrtc.PeerConnection
 import java.util.UUID
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** Групповые звонки устройства. */
 @Suppress("TooManyFunctions", "LargeClass") // жизненный цикл комнаты и SDK управляются одной машиной состояний
@@ -121,8 +124,9 @@ public class GroupCallManager internal constructor(
     /** Таймер и сверка во время активной комнаты. */
     private var monitor: Job? = null
 
-    /** Первое включение источников без блокировки менеджера. */
-    private var publication: Job? = null
+    /** Все способы включения источников используют одну попытку и одну проверку захвата. */
+    @Volatile
+    private var media: GroupCallMedia? = null
 
     /** Последний проверенный ключ во всех локальных дорожках. */
     private var installed: GroupCallKey? = null
@@ -151,31 +155,26 @@ public class GroupCallManager internal constructor(
 
     /** Выйти из звонка. */
     override suspend fun leave() {
-        val callId = lock.withLock {
-            if (!mutableState.value.busy) return@withLock null
-            close(GroupCallState.Phase.ENDED, null)
-        } ?: return
-        backend.leave(callId)
+        // Для единственного POST нужен маршрут этой комнаты без задачи её опроса.
+        val (callId, route) = lock.withLock {
+            if (!mutableState.value.busy) return
+            // close обнуляет lease и отменяет монитор.
+            val current = lease
+            // Сначала гасим медиа, затем проверяем сеть перед отправкой.
+            val id = close(GroupCallState.Phase.ENDED, null) ?: return
+            id to (current?.leaveRoute() ?: EmptyCoroutineContext)
+        }
+        withContext(route) { backend.leave(callId) }
     }
 
     /** Микрофон. */
     override fun setMicrophone(on: Boolean) {
-        val current = room ?: return
-        scope.launch {
-            if (room !== current || lease?.valid() != true) return@launch
-            runCatching { current.localParticipant.setMicrophoneEnabled(on) }
-            snapshot()
-        }
+        media?.microphone(on)
     }
 
     /** Камера. */
     override fun setCamera(on: Boolean) {
-        val current = room ?: return
-        scope.launch {
-            if (room !== current || lease?.valid() != true) return@launch
-            runCatching { current.localParticipant.setCameraEnabled(on) }
-            snapshot()
-        }
+        media?.camera(on)
     }
 
     /** Комната LiveKit для показа видео (рендереры дорожек); `null` — не в звонке. */
@@ -194,6 +193,7 @@ public class GroupCallManager internal constructor(
 
     /** Передняя ↔ задняя камера. */
     override fun switchCamera() {
+        if (lease?.valid() != true) return
         val track = videoTrack(null) as? LocalVideoTrack ?: return
         backCamera = !backCamera
         runCatching { track.switchCamera(position = if (backCamera) CameraPosition.BACK else CameraPosition.FRONT) }
@@ -228,7 +228,10 @@ public class GroupCallManager internal constructor(
     public fun onEnded(groupId: String, callId: String) {
         // Ждать lock до отмены нельзя: он удерживается во время connect и первой сверки.
         val current = attempt
+        // Не ждать закрытия под lock и не отзывать допуск следующего входа.
+        val session = lease
         current?.onEnded(callId)
+        if (current != null && current === attempt && ring?.callId == callId) session?.revoke()
         watch.onEnded(groupId, callId)
         onRingStop?.invoke(callId, CallEndReason.RING_TIMEOUT)
         if (current == null) return
@@ -308,16 +311,29 @@ public class GroupCallManager internal constructor(
             // До connect и до первого LIVE: AudioSwitch иначе сохранит звон и вернёт его при disconnect.
             val audio = context.getSystemService(AudioManager::class.java)
             // Настройки относятся только к этой комнате, включая повторный вход после выхода.
+            val session = newLease(keyRing)
+            // Захват не читает изменяемое поле менеджера при повторном входе.
             val created = LiveKit.create(
                 context,
                 RoomOptions(e2eeOptions = E2EEOptions(keyProvider = keyProvider)),
-                groupCallAudio(hasIncomingTelecom(join.call.id), audio.mode),
+                groupCallOverrides(hasIncomingTelecom(join.call.id), audio.mode, session::valid),
             )
             room = created
             events = scope.launch { created.events.collect(::onRoomEvent) }
-            created.connect(join.url, join.token, join.connectionOptions())
+            created.connect(join.url, join.token, groupCallConnectionOptions(join.iceServers))
             currentCoroutineContext().ensureActive()
-            if (!confirm(created, keyRing)) return false
+            // ERR-0258: завершаем начальную подписку до сверки и включения своих источников.
+            awaitInitialAudio(created.events.events) {
+                created.remoteParticipants.values.any { participant ->
+                    participant.getTrackPublication(Track.Source.MICROPHONE)?.let { it.track == null } == true
+                }
+            }
+            if (!session.open()) return false
+            lease = session
+            monitor = scope.launch { session.monitor { stopTransmission(keyRing) } }
+            media = GroupCallMedia(created.localParticipant, session, scope) {
+                if (room === created) snapshot()
+            }
             currentCoroutineContext().ensureActive()
             observeSpeaker(created, audio, join.call.id)
             mutableState.update { it.copy(phase = GroupCallState.Phase.LIVE) }
@@ -327,7 +343,7 @@ public class GroupCallManager internal constructor(
             AppLog.note("звонок группы: в комнате, участников ${created.remoteParticipants.size}")
             connected(keyRing, identities(created))
             // Не удерживать lock во время публикации: отзыв должен остановить даже зависшее включение камеры.
-            publication = scope.launch { publish(created, video) }
+            media?.start(video)
             true
         } catch (failure: Exception) {
             AppLog.note("звонок группы: не подключились (${failure.javaClass.simpleName})")
@@ -336,12 +352,15 @@ public class GroupCallManager internal constructor(
     }
 
     /** Независимая от сигналинга сверка допуска. Никаких ключей из билета или плашки. */
-    private suspend fun confirm(created: Room, keyRing: GroupCallKeyRing): Boolean {
+    private fun newLease(keyRing: GroupCallKeyRing): GroupCallLease {
+        // Смена сети затрагивает HTTP-допуск независимо от сигналинга и ICE комнаты.
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
         // Отдельный срок на каждое подключение, даже при повторном входе в тот же звонок.
-        val session = GroupCallLease(
+        return GroupCallLease(
             keyRing,
             SystemClock::elapsedRealtime,
             { backend.active(keyRing.groupId) },
+            { runCatching { connectivity.activeNetwork?.networkHandle }.getOrNull() },
         ) { info, change ->
             if (ring === keyRing) {
                 watch.onCall(info)
@@ -349,24 +368,6 @@ public class GroupCallManager internal constructor(
                 distribute(keyRing, change)
             }
         }
-        if (!session.open()) return false
-        lease = session
-        monitor = scope.launch {
-            session.monitor {
-                if (room === created && ring === keyRing) stopTransmission(keyRing)
-            }
-        }
-        return true
-    }
-
-    /** Проверяем допуск заново между двумя приостанавливаемыми вызовами SDK. */
-    private suspend fun publish(created: Room, video: Boolean) {
-        if (room !== created || lease?.valid() != true) return
-        runCatching { created.localParticipant.setMicrophoneEnabled(true) }
-        currentCoroutineContext().ensureActive()
-        if (room !== created || lease?.valid() != true) return
-        if (video) runCatching { created.localParticipant.setCameraEnabled(true) }
-        snapshot()
     }
 
     /** Закрыть только попытку, утратившую подтверждение. Серверный leave не должен задеть следующий вход. */
@@ -398,11 +399,12 @@ public class GroupCallManager internal constructor(
     private fun close(phase: GroupCallState.Phase, error: String?): String? {
         val callId = ring?.callId ?: mutableState.value.call?.id
         leaving = true
+        lease?.revoke()
         lease = null
         monitor?.cancel()
         monitor = null
-        publication?.cancel()
-        publication = null
+        media?.cancel()
+        media = null
         installed = null
         attempt = null
         speaker = null
@@ -561,8 +563,14 @@ internal fun DisconnectReason.serverEnded(): Boolean = when (this) {
     else -> false
 }
 
-/** Адреса TURN для SDK из ответа на вход. */
-private fun GroupCallJoin.connectionOptions(): ConnectOptions {
+/** Порог отсутствия входящих пакетов на паре ICE. Срок допуска Inly контролирует GroupCallLease. */
+private const val ICE_RECEIVING_TIMEOUT_MS = 800
+
+/** Для устойчивой пары задаём тот же минимальный интервал, что при стабилизации в WebRTC M150. */
+private const val ICE_STABLE_PING_INTERVAL_MS = 900
+
+/** Настройки комнаты LiveKit с адресами TURN из ответа на вход. */
+internal fun groupCallConnectionOptions(iceServers: List<GroupCallJoin.Ice>): ConnectOptions {
     // Только адреса и временный доступ из Inly.
     val ice = iceServers.map { server ->
         PeerConnection.IceServer.builder(server.urls)
@@ -570,7 +578,13 @@ private fun GroupCallJoin.connectionOptions(): ConnectOptions {
             .setPassword(server.credential.orEmpty())
             .createIceServer()
     }
-    return ConnectOptions(iceServers = ice, rtcConfig = PeerConnection.RTCConfiguration(ice))
+    // Без NetworkMonitor при возврате на Wi-Fi старая пара может задерживать звук на несколько секунд.
+    val config = PeerConnection.RTCConfiguration(ice).apply {
+        iceConnectionReceivingTimeout = ICE_RECEIVING_TIMEOUT_MS
+        // При смене внешнего порта SFU узнаёт новый обратный маршрут из следующей проверки STUN.
+        stableWritableConnectionPingIntervalMs = ICE_STABLE_PING_INTERVAL_MS
+    }
+    return ConnectOptions(iceServers = ice, rtcConfig = config)
 }
 
 /** Состояние удалённых участников в порядке плиток на экране. */

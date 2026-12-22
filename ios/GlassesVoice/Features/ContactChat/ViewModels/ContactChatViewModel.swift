@@ -63,6 +63,10 @@ final class ContactChatViewModel {
     var showsInfo = false
     /// Лист «Инфо о группе» (чат группы).
     var showsGroupInfo = false
+    /// После ухода из чата не принимаем запоздалое нажатие из системного меню.
+    private var isVisible = false
+    /// Защита от второго касания при закрытии меню, независимо от системной даты.
+    @ObservationIgnored private var lastArrivalTap: ContinuousClock.Instant?
     /// Сообщение, на которое жалуемся (лист причин; C-0051).
     var reportTarget: ChatMessageRow?
     /// Фото профиля (ставит `init(container:)`; nil — тесты без фото).
@@ -357,6 +361,27 @@ final class ContactChatViewModel {
         return messagesEnabled && canCall
     }
 
+    /// Быстрые сообщения доступны только в открытой переписке. Одинаковые переводы показываем один раз.
+    var arrivalPhrases: [String] {
+        guard isVisible, !isSearching, canWrite else { return [] }
+        if isGroup {
+            guard let group = groupEntry?.group, !group.isChannel, group.memberCount > 1 else { return [] }
+        }
+        var phrases = [L10n.Chat.arrivalHome, L10n.Chat.arrivalArrived]
+        if !phrases.contains(L10n.Chat.arrivalArrivedFemale) { phrases.append(L10n.Chat.arrivalArrivedFemale) }
+        return phrases
+    }
+
+    /// Повторно проверяем адресата и право писать. Черновик, цитата и правка остаются в поле ввода.
+    func sendArrival(_ phrase: String) async {
+        guard let messages, arrivalPhrases.contains(phrase),
+              messages.openChatID == nil || messages.openChatID == contactID else { return }
+        let now = ContinuousClock.now
+        if let lastArrivalTap, lastArrivalTap.duration(to: now) < .milliseconds(500) { return }
+        lastArrivalTap = now
+        _ = await messages.sendArrival(text: phrase, to: contactID)
+    }
+
     /// Подпись, почему писать нельзя (под лентой вместо композера); nil — можно или сообщений нет вовсе.
     var writeBlockedText: String? {
         guard messagesEnabled else { return nil }
@@ -409,7 +434,7 @@ final class ContactChatViewModel {
     private func mentionName(_ member: GroupMember) -> String {
         if let contactID = member.contactID, let label = service.store.label(for: contactID), !label.isEmpty { return label }
         let written = (messages?.store.messages(for: self.contactID) ?? [])
-            .last { $0.senderMemberID == member.memberID }?.senderName?
+            .last { !$0.isUnsent && $0.senderMemberID == member.memberID }?.senderName?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard let written, !written.isEmpty else { return L10n.Groups.memberUnknown }
         return written
@@ -665,6 +690,7 @@ final class ContactChatViewModel {
 
     /// Появление: «Новые сообщения», черновик, открытый чат (входящие — прочитаны), свежие контакты и лента.
     func onAppear() async {
+        isVisible = true
         // Группа: свежие название, состав и мои права (кадр group_changed мог прийти в списке).
         if let groupID {
             try? await groups?.refresh(groupID)
@@ -688,6 +714,7 @@ final class ContactChatViewModel {
 
     /// Уход с экрана: чат больше не открыт, черновик сохранён.
     func onDisappear() {
+        isVisible = false
         // Голосовое: запись отменяется, проигрывание останавливается.
         if recorder.isRecording { cancelVoice() }
         // Кружок: запись отменяется, камера выключается (C-0054).

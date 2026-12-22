@@ -2,10 +2,8 @@
  * StoredDeviceDataEraser.kt
  * Inly Android · Services · Сервер Inly · Данные
  *
- * Что делает: просит сервер удалить данные устройства (`POST /v1/delete`), затем стирает на телефоне настройки
- * (DataStore целиком), фото профиля и сообщения.
- * Зачем: после удаления приложение как после установки: онбординг и новая регистрация; UUID в защищённом хранилище
- * остаётся — сервер всё равно помнит его, чтобы не дать бесплатный старт снова.
+ * Что делает: удаляет аккаунт на сервере. На телефоне оставляет историю, вложения, фото и настройки.
+ * Зачем: очистка телефона после переноса — отдельное действие, требующее согласия пользователя.
  * Связи: реализует DeviceDataEraser; создаёт ServicesGraph.
  */
 
@@ -44,8 +42,8 @@ internal class StoredDeviceDataEraser(
             AppLog.note("удаление данных: сервер отказал (${result.error})")
             return result
         }
-        clearPhone()
-        AppLog.note("данные устройства удалены")
+        messages.deactivate()
+        AppLog.note("удаление на сервере подтверждено")
         return result
     }
 
@@ -56,6 +54,7 @@ internal class StoredDeviceDataEraser(
         AppLog.note("данные на телефоне стёрты после переноса")
     }
 
+    /** Локальная очистка по отдельному подтверждению после переноса. */
     private suspend fun clearPhone() {
         avatars.clearLocal()
         messages.eraseAll()
