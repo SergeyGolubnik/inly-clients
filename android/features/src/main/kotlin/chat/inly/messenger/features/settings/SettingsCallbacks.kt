@@ -16,6 +16,7 @@ import chat.inly.messenger.services.settings.AppAppearance
 /**
  * Намерения экрана Настроек.
  *
+ * @property onOpenSos экран SOS близким (C-0117).
  * @property onSimpleMode переключатель простого режима.
  * @property onTipsChange выключатель «Советы и новости».
  * @property onEnableNotifications «Включить уведомления».
@@ -30,6 +31,7 @@ import chat.inly.messenger.services.settings.AppAppearance
 @Immutable
 internal data class SettingsCallbacks(
     val onSimpleMode: (Boolean) -> Unit = {},
+    val onOpenSos: () -> Unit = {},
     val onTipsChange: (Boolean) -> Unit = {},
     val onEnableNotifications: () -> Unit = {},
     val onOpenNotificationSettings: () -> Unit = {},

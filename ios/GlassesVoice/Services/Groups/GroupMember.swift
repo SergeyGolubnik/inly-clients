@@ -23,6 +23,8 @@ struct GroupMember: Codable, Equatable, Identifiable {
     var avatarVersion: Int?
     /// Номера устройств с ключами.
     var devices: [UInt32]
+    /// Когда вступил, секунды Unix; nil — снимок группы сделан прежней сборкой.
+    var joinedAt: Int?
 
     /// Идентификатор для списков.
     var id: String { memberID }
@@ -33,16 +35,19 @@ struct GroupMember: Codable, Equatable, Identifiable {
         self.init(memberID: id.lowercased(), role: GroupRole(wire: o["role"] as? String),
                   contactID: (o["contact_id"] as? String)?.lowercased(), me: o["me"] as? Bool ?? false,
                   avatarVersion: (o["avatar_version"] as? NSNumber)?.intValue,
-                  devices: (o["devices"] as? [NSNumber] ?? []).map(\.uint32Value))
+                  devices: (o["devices"] as? [NSNumber] ?? []).map(\.uint32Value),
+                  joinedAt: (o["joined_at"] as? NSNumber)?.intValue)
     }
 
     /// Участник из готовых полей.
-    init(memberID: String, role: GroupRole, contactID: String?, me: Bool, avatarVersion: Int?, devices: [UInt32]) {
+    init(memberID: String, role: GroupRole, contactID: String?, me: Bool, avatarVersion: Int?, devices: [UInt32],
+         joinedAt: Int? = nil) {
         self.memberID = memberID
         self.role = role
         self.contactID = contactID
         self.me = me
         self.avatarVersion = avatarVersion
         self.devices = devices
+        self.joinedAt = joinedAt
     }
 }

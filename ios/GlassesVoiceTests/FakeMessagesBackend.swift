@@ -86,10 +86,21 @@ final class FakeMessagesBackend: MessagesBackendProviding {
 
     /// Правка конвертами (C-0049).
     var sealedEdits: [(String, [E2eEnvelopeOut])] = []
+    /// Отказ правке по её конвертам; nil — принята.
+    var sealedEditFailure: ([E2eEnvelopeOut]) -> MessageFailure? = { _ in nil }
     /// Правка конвертами: помнит последнюю правку — тесты сверяют, что ушло собеседнику.
     func editSealed(id: String, envelopes: [E2eEnvelopeOut]) async throws {
         if let actionFailure { throw actionFailure }
         sealedEdits.append((id, envelopes))
+        if let failure = sealedEditFailure(envelopes) { throw failure }
+    }
+
+    /// Точки и концы трансляций (C-0118).
+    private(set) var locations: [LocationUpdate] = []
+    /// Правка трансляции.
+    func updateLocation(_ update: LocationUpdate) async throws {
+        locations.append(update)
+        if let actionFailure { throw actionFailure }
     }
 
     /// Удаление у всех.

@@ -149,6 +149,61 @@ final class GroupSealedTests: XCTestCase {
         XCTAssertEqual(Set(transport.sent.first?.envelopes?.compactMap(\.memberID) ?? []), [bobM, veraM])
     }
 
+    /// Новая точка и конец трансляции приходят правкой в конверте; новичку, которого не было при начале, точка не уходит (C-0118).
+    func testLocationUpdatesTravelInsideEnvelope() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        alice.members = [veraM: "vera"]
+        let bob = Member(server, "bob")
+        bob.contacts = ["c-alice": "alice"]
+        for m in [alice, bob, Member(server, "vera")] { _ = await m.engine.ready() }
+        let mine = Groups(), his = Groups()
+        mine.view = view(aliceM, [bobM: "c-bob"])
+        his.view = view(bobM, [aliceM: "c-alice"])
+        let transport = FakeMessagesBackend()
+        let sealed = SealedMessagesBackend(inner: transport, engine: alice.engine, secure: alice.memory)
+        sealed.groups = GroupsService(backend: mine, engine: alice.engine, fileURL: nil)
+        let at = Date(timeIntervalSince1970: 1_797_962_700)
+        let point = ChatLocation(latitude: 52.51627, longitude: 13.3777, accuracy: 9, at: at, liveSeconds: 900)
+        for (index, place) in [point, ChatLocation(at: at, liveSeconds: 900, ended: true)].enumerated() {
+            try await sealed.updateLocation(LocationUpdate(id: "m1", clientID: "k1", contactID: GroupChat.key(group), text: "📍",
+                                                           location: place, members: [bobM]))
+            let envelopes = transport.sealedEdits[index].1
+            XCTAssertEqual(envelopes.map(\.memberID), [bobM])
+            let read = try await opened(item("m1", sender: aliceM, envelopes[0]), bob.engine,
+                                        GroupsService(backend: his, engine: bob.engine, fileURL: nil))
+            XCTAssertEqual(read.location?.latitude, place.latitude)
+            XCTAssertEqual(read.location?.ended, place.ended)
+        }
+    }
+
+    /// ERR-0372: Вера вступила после сообщения. Сервер называет её конверт лишним, повтор правки уходит одному Боре.
+    /// Сменивший устройство Боря есть и в `missing`, поэтому из адресатов не выпадает.
+    func testEditSkipsNewcomer() async throws {
+        let server = E2eEngineTests.KeyServer()
+        let alice = Member(server, "alice")
+        alice.contacts = ["c-bob": "bob"]
+        alice.members = [veraM: "vera"]
+        for m in [alice, Member(server, "bob"), Member(server, "vera")] { _ = await m.engine.ready() }
+        let mine = Groups()
+        mine.view = view(aliceM, [bobM: "c-bob"])
+        let transport = FakeMessagesBackend()
+        let sealed = SealedMessagesBackend(inner: transport, engine: alice.engine, secure: alice.memory)
+        sealed.groups = GroupsService(backend: mine, engine: alice.engine, fileURL: nil)
+        let newcomer = veraM, old = bobM
+        transport.sealedEditFailure = { envelopes in
+            guard envelopes.contains(where: { $0.memberID == newcomer }) else { return nil }
+            return GroupDevicesMismatch(json: ["code": "devices_mismatch", "missing": [["to": "member", "member_id": old, "device_no": 2]],
+                                               "extra": [["to": "member", "member_id": newcomer, "device_no": 1],
+                                                         ["to": "member", "member_id": old, "device_no": 1]]])
+                .map(MessageFailure.groupMismatch)
+        }
+        try await sealed.edit(id: "m1", text: "Правка", contactID: GroupChat.key(group))
+        XCTAssertEqual(transport.sealedEdits.map { Set($0.1.compactMap(\.memberID)) }, [[bobM, veraM], [bobM]])
+        XCTAssertNil(GroupDevicesMismatch(json: ["code": "devices_mismatch", "missing": [["to": "peer", "device_no": 2]]]))
+    }
+
     /// Упоминания (C-0052): в шифрованном содержимом `m`; получатель видит только годные.
     func testMentionsTravelInsideEnvelope() async throws {
         let server = E2eEngineTests.KeyServer()

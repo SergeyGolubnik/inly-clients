@@ -29,6 +29,7 @@ import chat.inly.messenger.core.constants.NotificationIds
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.SosKind
 import chat.inly.messenger.services.channels.ChannelService
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.messages.MessagesSession
@@ -99,7 +100,18 @@ class MessagePushHandler(
     private fun onMessage(data: Map<String, String>) {
         AppLog.note("пуш сообщения: пришёл")
         scope.launch { messages.sync() }
-        if (!isForeground()) show(data[CONTACT].orEmpty())
+        val contactId = data[CONTACT].orEmpty()
+        when (data[SOS]) {
+            // SOS звучит и при открытом приложении: экран может быть не на чате (C-0117).
+            SosKind.ON.wire -> show(contactId, SosKind.ON)
+            SosKind.OFF.wire -> {
+                // Отбой снимает тревогу, даже если приложение на виду.
+                context.getSystemService(NotificationManager::class.java)
+                    .cancel(contactId, NotificationIds.SOS_NOTIFICATION)
+                if (!isForeground()) show(contactId, SosKind.OFF)
+            }
+            else -> if (!isForeground()) show(contactId)
+        }
     }
 
     /** Пуш сообщения группы: лента забирается, уведомление — с названием группы (C-0051, C-0052). */
@@ -112,8 +124,11 @@ class MessagePushHandler(
         showGroup(groupId, mention = data[MENTION] == MENTION_YES)
     }
 
-    /** Уведомление «Новое сообщение» от контакта [contactId]: у каждого контакта своё, новое заменяет старое. */
-    private fun show(contactId: String) {
+    /**
+     * Уведомление «Новое сообщение» от контакта [contactId]: у каждого контакта своё, новое заменяет старое.
+     * SOS ([sos]) — отдельным номером и каналом: обычное сообщение следом его не затирает.
+     */
+    private fun show(contactId: String, sos: SosKind? = null) {
         NotificationChannels.ensure(context)
         // Служба уведомлений; выключены — показывать нечего.
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -133,15 +148,23 @@ class MessagePushHandler(
         )
         // Имя из меток телефона или «Контакт Inly».
         val name = preferences.prefs.value.label(contactId) ?: context.getString(R.string.communication_contact_unnamed)
-        val builder = Notification.Builder(context, NotificationIds.MESSAGES_CHANNEL)
-            .setSmallIcon(InlyIcon.MESSAGE.resId)
+        val loud = sos == SosKind.ON
+        val text = when (sos) {
+            SosKind.ON -> R.string.push_sos_on
+            SosKind.OFF -> R.string.push_sos_off
+            null -> R.string.push_message_new
+        }
+        val channel = if (loud) NotificationIds.SOS_CHANNEL else NotificationIds.MESSAGES_CHANNEL
+        val builder = Notification.Builder(context, channel)
+            .setSmallIcon(if (loud) InlyIcon.ERROR_TRIANGLE.resId else InlyIcon.MESSAGE.resId)
             .setContentTitle(name)
-            .setContentText(context.getString(R.string.push_message_new))
+            .setContentText(context.getString(text))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setCategory(if (loud) Notification.CATEGORY_ALARM else Notification.CATEGORY_MESSAGE)
         if (contactId.isNotEmpty()) builder.addAction(replyAction(contactId, code))
-        manager.notify(contactId, NotificationIds.MESSAGE_NOTIFICATION, builder.build())
+        val number = if (loud) NotificationIds.SOS_NOTIFICATION else NotificationIds.MESSAGE_NOTIFICATION
+        manager.notify(contactId, number, builder.build())
     }
 
     /** Уведомление группы [groupId]: заголовок — её название, текст — упоминание или новое сообщение (C-0052). */
@@ -211,6 +234,9 @@ class MessagePushHandler(
 
         /** Поле контакта. */
         const val CONTACT = "inly_contact_id"
+
+        /** Поле SOS и отбоя (C-0117). */
+        const val SOS = "inly_sos"
 
         /** Поле группы. */
         const val GROUP = "inly_group_id"

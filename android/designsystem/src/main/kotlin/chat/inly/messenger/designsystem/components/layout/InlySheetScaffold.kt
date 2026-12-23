@@ -13,7 +13,6 @@ package chat.inly.messenger.designsystem.components.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,8 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -65,32 +64,7 @@ public fun InlySheetScaffold(
             .background(InlyTheme.colors.screenBackground)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = InlySize.formRow)
-                .padding(horizontal = InlySpacing.s),
-        ) {
-            InlyText(
-                text = title,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .semantics { heading() },
-                style = InlyTheme.typography.headline,
-                maxLines = 1,
-            )
-            if (closeTitle != null) {
-                TextButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .testTag(closeTestTag ?: closeTitle),
-                    colors = ButtonDefaults.textButtonColors(contentColor = InlyTheme.colors.accent),
-                ) {
-                    InlyText(text = closeTitle, style = InlyTheme.typography.bodyEmphasized, maxLines = 1)
-                }
-            }
-        }
+        SheetHeader(title, closeTitle, closeTestTag, onClose)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -100,6 +74,45 @@ public fun InlySheetScaffold(
             verticalArrangement = Arrangement.spacedBy(spacing),
             content = content,
         )
+    }
+}
+
+/** Заголовок по центру; на крупном шрифте сдвигается влево и не налезает на кнопку закрытия. */
+@Composable
+private fun SheetHeader(title: String, closeTitle: String?, closeTestTag: String?, onClose: () -> Unit) {
+    Layout(
+        content = {
+            InlyText(
+                text = title,
+                modifier = Modifier.semantics { heading() },
+                style = InlyTheme.typography.headline,
+                maxLines = 2,
+            )
+            if (closeTitle != null) {
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.testTag(closeTestTag ?: closeTitle),
+                    colors = ButtonDefaults.textButtonColors(contentColor = InlyTheme.colors.accent),
+                ) {
+                    InlyText(text = closeTitle, style = InlyTheme.typography.bodyEmphasized, maxLines = 1)
+                }
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = InlySize.formRow)
+            .padding(horizontal = InlySpacing.s),
+    ) { parts, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val close = parts.getOrNull(1)?.measure(loose)
+        val free = (constraints.maxWidth - (close?.width ?: 0)).coerceAtLeast(0)
+        val name = parts.first().measure(loose.copy(maxWidth = free))
+        val height = maxOf(constraints.minHeight, name.height, close?.height ?: 0)
+        layout(constraints.maxWidth, height) {
+            val centered = (constraints.maxWidth - name.width) / 2
+            name.placeRelative(minOf(centered, free - name.width), (height - name.height) / 2)
+            close?.placeRelative(constraints.maxWidth - close.width, (height - close.height) / 2)
+        }
     }
 }
 

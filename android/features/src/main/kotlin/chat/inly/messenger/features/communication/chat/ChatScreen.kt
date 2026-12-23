@@ -35,13 +35,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.features.communication.chat.views.ChatAlbumsHost
+import chat.inly.messenger.features.communication.chat.views.ChatCalendarSheet
 import chat.inly.messenger.features.communication.chat.views.ChatComposerActions
 import chat.inly.messenger.features.communication.chat.views.ChatComposerView
 import chat.inly.messenger.features.communication.chat.views.ChatDeleteSheet
 import chat.inly.messenger.features.communication.chat.views.ChatDisappearSheet
 import chat.inly.messenger.features.communication.chat.views.ChatForwardSheet
+import chat.inly.messenger.features.communication.chat.views.ChatGeoHost
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderActions
 import chat.inly.messenger.features.communication.chat.views.ChatHeaderView
+import chat.inly.messenger.features.communication.chat.views.ChatLiveBanner
 import chat.inly.messenger.features.communication.chat.views.ChatMessageActions
 import chat.inly.messenger.features.communication.chat.views.ChatPollCloseSheet
 import chat.inly.messenger.features.communication.chat.views.ChatPollSheet
@@ -61,6 +65,7 @@ import chat.inly.messenger.features.communication.chat.views.openAppSettings
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
 import chat.inly.messenger.features.communication.preview.ChatPreviewServices
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.maps.MapTiles
 import chat.inly.messenger.services.stickers.StickerStore
 
 /**
@@ -139,10 +144,32 @@ public fun ChatScreen(
         polls = remember(viewModel) { viewModel.polls.intents() },
         stickers = remember(viewModel) { viewModel.stickers.intents() },
         stickerStore = viewModel.stickerStore,
+        geo = remember(viewModel) { viewModel.geo.intents() },
+        mapTiles = viewModel.mapTiles,
         onScrollHandled = viewModel.search::onScrollHandled,
         modifier = modifier,
     )
     ShoppingSheetHost(viewModel, state)
+    CalendarSheetHost(viewModel, state)
+    ChatAlbumsHost(viewModel, state)
+}
+
+/** Незаконченная форма события тоже принадлежит выбранному чату. */
+@Composable
+private fun CalendarSheetHost(viewModel: ChatViewModel, state: ChatUiState) {
+    state.calendar?.let { calendar ->
+        key(viewModel.contactId) {
+            ChatCalendarSheet(
+                state = calendar,
+                hasTimer = state.disappearTimer > 0,
+                onSave = viewModel.calendar::save,
+                onRemove = viewModel.calendar::remove,
+                onShare = viewModel.calendar::share,
+                onRetry = viewModel.calendar::retry,
+                onDismiss = viewModel.calendar::dismiss,
+            )
+        }
+    }
 }
 
 /** Привязываем редактирование к выбранному чату, даже при переходе из уведомления. */
@@ -165,6 +192,7 @@ private fun ShoppingSheetHost(viewModel: ChatViewModel, state: ChatUiState) {
  * Чат без ViewModel: состояние [state] и наборы действий; превьюится отдельно.
  *
  * @param stickerStore хранилище картинок стикеров (C-0072); `null` — виден только эмодзи.
+ * @param mapTiles плитки карты (C-0118).
  */
 @Composable
 internal fun ChatContent(
@@ -179,6 +207,8 @@ internal fun ChatContent(
     polls: ChatPolls.Intents = ChatPolls.Intents(),
     stickers: ChatStickers.Intents = ChatStickers.Intents(),
     stickerStore: StickerStore? = null,
+    geo: ChatGeo.Intents = ChatGeo.Intents(),
+    mapTiles: MapTiles? = null,
 ) {
     Column(
         modifier = modifier
@@ -187,6 +217,7 @@ internal fun ChatContent(
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         ChatHeaderView(state = state, actions = header)
+        state.geo.running?.let { ChatLiveBanner(until = it.until, onStop = geo.stop) }
         ChatTimeline(
             state = state,
             actions = messages,
@@ -195,10 +226,17 @@ internal fun ChatContent(
             modifier = Modifier.weight(1f),
             polls = polls,
             stickerStore = stickerStore,
+            geo = geo,
         )
         // Композера нет: меня удалили из группы, история только для чтения.
         if (!state.hidesComposer) {
-            ChatComposerView(state = state, actions = composer, polls = polls, stickers = stickers)
+            ChatComposerView(
+                state = state,
+                actions = composer,
+                polls = polls,
+                stickers = stickers,
+                onLocation = geo.open,
+            )
         }
     }
     ChatOverlays(
@@ -211,6 +249,7 @@ internal fun ChatContent(
         stickers = stickers,
         stickerStore = stickerStore,
     )
+    ChatGeoHost(state = state, geo = geo, tiles = mapTiles, onOpenSettings = composer.onOpenSettings)
 }
 
 /** Окна поверх чата: листы, просмотр и обработка просьб к системе. */

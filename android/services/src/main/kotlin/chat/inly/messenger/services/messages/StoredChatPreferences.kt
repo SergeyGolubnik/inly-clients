@@ -50,7 +50,9 @@ internal class StoredChatPreferences(
     private val store: DataStore<Preferences>,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
-) : ChatPreferences, SimpleModePreferences by StoredSimpleModePreferences(store, scope, io) {
+) : ChatPreferences,
+    SimpleModePreferences by StoredSimpleModePreferences(store, scope, io),
+    ReminderPreferences by StoredReminderPreferences(store, scope, io) {
     /** Текущие данные. */
     private val _prefs = MutableStateFlow(ChatPrefs())
 
@@ -63,13 +65,17 @@ internal class StoredChatPreferences(
             store.data.catch { error ->
                 if (error !is IOException) throw error
                 emit(emptyPreferences())
-            }.distinctUntilChangedBy { StoredSimpleModePreferences.snapshot(it) }.collect { stored ->
+            }.distinctUntilChangedBy {
+                StoredSimpleModePreferences.snapshot(it) to StoredReminderPreferences.snapshot(it)
+            }.collect { stored ->
                 _prefs.update { current ->
                     // Остальные настройки читаются с диска один раз, как и до C-0114.
                     val loaded = if (current.isLoaded) current else current.loadInitial(stored)
                     loaded.copy(
                         simpleMode = stored[StoredSimpleModePreferences.ENABLED] ?: false,
                         favorites = StoredSimpleModePreferences.favorites(stored),
+                        reminders = StoredReminderPreferences.reminders(stored),
+                        shownReminders = StoredReminderPreferences.shown(stored),
                     )
                 }
             }
@@ -196,6 +202,7 @@ internal class StoredChatPreferences(
     /** Убирает данные чата. */
     override fun forget(contactId: String) {
         setFavorite(contactId, favorite = false)
+        forgetReminders(contactId)
         // Данные после очистки.
         val current = _prefs.updateAndGet { prefs ->
             prefs.copy(

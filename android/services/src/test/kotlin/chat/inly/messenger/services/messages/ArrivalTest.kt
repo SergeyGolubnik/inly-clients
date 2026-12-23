@@ -9,6 +9,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ArrivalKind
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.messages.history.MessageRow
@@ -45,9 +46,13 @@ class ArrivalTest {
     fun originalTimeAndIdSurviveRestart() = runTest(dispatcher) {
         rig.prefs.setDraft("family", "keep")
         rig.backend.sendFailure = BackendError.Network
-        assertEquals(MessageFailure.NETWORK, rig.service.sendArrival("Home", "family"))
+        assertEquals(MessageFailure.NETWORK, rig.service.sendArrival("Home", "family", ArrivalKind.HOME))
         // Проверяем отдельно преобразование Room и восстановление из локального архива.
         val first = rig.backend.sent.single()
+        // Карточка: фраза без времени и то же мгновение со смещением пояса (C-0121).
+        val mark = checkNotNull(first.arrivalMark)
+        assertEquals(ArrivalKind.HOME to "Home", mark.kind to mark.phrase)
+        assertTrue(mark.isValid)
         assertTrue(first.arrival && !first.silent && !first.forwarded)
         assertNull(first.replyTo)
         assertNull(first.deliverAt)
@@ -80,6 +85,7 @@ class ArrivalTest {
     @Test
     fun ordinaryTextIsNotAnArrival() = runTest(dispatcher) {
         assertEquals(MessageFailure.REJECTED, rig.service.sendArrival(" ", "family"))
+        assertEquals(MessageFailure.REJECTED, rig.service.sendArrival("x".repeat(81), "family"))
         rig.service.send("Home", "family")
         assertFalse(rig.backend.sent.single().arrival)
     }

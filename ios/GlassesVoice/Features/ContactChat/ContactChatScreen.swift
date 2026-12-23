@@ -40,6 +40,10 @@ struct ContactChatScreen: View {
     @State private var showsPinnedList = false
     /// Общий список покупок этой группы.
     @State private var showsShopping = false
+    /// Календарь этой группы.
+    @State private var showsCalendar = false
+    /// Альбомы этой группы.
+    @State private var showsAlbums = false
 
     /// Экран поверх готовой модели.
     init(viewModel: ContactChatViewModel) {
@@ -55,6 +59,7 @@ struct ContactChatScreen: View {
                     searchBar
                     pinnedBar
                     groupCallBar
+                    liveBar
                     simpleActions
                 }
             }
@@ -83,8 +88,25 @@ struct ContactChatScreen: View {
                 ChatShoppingSheet(list: { viewModel.shoppingList }, hasTimer: viewModel.disappearTimer > 0,
                                   onChange: viewModel.changeShopping, onRetry: viewModel.retryShopping)
             }
+            .sheet(isPresented: $showsCalendar) { ChatCalendarSheet(model: viewModel) }
+            .sheet(isPresented: $showsAlbums) { ChatAlbumsSheet(model: viewModel) }
+            // Отметка (C-0121): лист помнит чат, для которого открыт.
+            .sheet(isPresented: $viewModel.showsArrivalSheet) {
+                ChatArrivalSheet(name: viewModel.name, phrases: viewModel.arrivalPhrases) { [viewModel] phrase in
+                    Task { await viewModel.sendArrival(phrase) }
+                }
+            }
+            // Геопозиция (C-0118): лист отправки и карта участников.
+            .sheet(isPresented: locationSheetShown) {
+                if let geo = viewModel.geo { ChatLocationSheet(name: viewModel.name, geo: geo) }
+            }
+            .fullScreenCover(isPresented: locationViewerShown) {
+                ChatLocationViewer(rows: shownPlaces, peer: viewModel.name) { viewModel.geo?.viewerID = nil }
+            }
+            // Сообщение удалено или трансляция закончилась, пока карта открыта.
+            .onChange(of: shownPlaces.isEmpty) { _, empty in if empty { viewModel.geo?.viewerID = nil } }
             .onChange(of: viewModel.canShop) { _, available in
-                if !available { showsShopping = false }
+                if !available { (showsShopping, showsCalendar, showsAlbums) = (false, false, false) }
             }
             .sheet(item: $viewModel.reportTarget) { row in
                 ChatReportSheet { reason in Task { await viewModel.report(row, reason: reason) } }
@@ -313,6 +335,30 @@ struct ContactChatScreen: View {
         }
     }
 
+    /// Своя трансляция в этом чате (C-0118): срок и «Остановить» видны всегда, пока она идёт.
+    @ViewBuilder
+    private var liveBar: some View {
+        if let geo = viewModel.geo, let share = geo.running {
+            ChatLiveBanner(until: share.until, onStop: geo.stop)
+        }
+    }
+
+    /// Точки для открытой карты.
+    private var shownPlaces: [ChatMessageRow] {
+        guard let id = viewModel.geo?.viewerID else { return [] }
+        return ChatLocationViewer.shown(id, in: viewModel.entries)
+    }
+
+    /// Лист отправки геопозиции показан.
+    private var locationSheetShown: Binding<Bool> {
+        Binding(get: { viewModel.geo?.sheetShown == true }, set: { viewModel.geo?.sheetShown = $0 })
+    }
+
+    /// Карта показана.
+    private var locationViewerShown: Binding<Bool> {
+        Binding(get: { viewModel.geo?.viewerID != nil }, set: { shown in if !shown { viewModel.geo?.viewerID = nil } })
+    }
+
     /// Низ экрана: уведомление, композер или подпись; без сообщений — «Позвонить».
     @ViewBuilder
     private var bottomBar: some View {
@@ -340,7 +386,7 @@ struct ContactChatScreen: View {
                 InlyComposer(text: $viewModel.composerText, prompt: viewModel.composerPrompt, sendLabel: L10n.Chat.composerSend,
                              canSend: viewModel.canSend, accessoryTitle: viewModel.accessoryTitle, accessoryText: viewModel.accessoryText,
                              cancelLabel: L10n.Common.actionCancel, onCancelAccessory: viewModel.cancelAccessory,
-                             isFocused: $composerFocused, attachLabel: viewModel.canAttach ? L10n.Chat.attachMenu : nil,
+                             isFocused: $composerFocused, attachLabel: viewModel.canAttach || viewModel.canShareLocation ? L10n.Chat.attachMenu : nil,
                              attachMenu: attachMenu,
                              stickerLabel: stickerLabel,
                              onSticker: stickerAction,
@@ -521,9 +567,14 @@ struct ContactChatScreen: View {
             }
             if viewModel.messagesEnabled {
                 Menu {
-                    arrivalMenu
+                    if !viewModel.arrivalPhrases.isEmpty {
+                        Button { viewModel.showsArrivalSheet = true } label: { Label(L10n.Chat.arrivalHome, sova: InlySymbol.home) }
+                            .accessibilityIdentifier(AccessibilityID.chatArrival)
+                    }
                     if viewModel.canShop {
                         Button { showsShopping = true } label: { Label(L10n.Chat.shoppingTitle, sova: InlySymbol.shopping) }
+                        Button { showsCalendar = true } label: { Label(L10n.Chat.calendarTitle, sova: InlySymbol.calendar) }
+                        Button { showsAlbums = true } label: { Label(L10n.Chat.albumsTitle, sova: InlySymbol.gallery) }
                     }
                     // Исчезающие сообщения — только у того, кто вправе менять таймер (C-0068).
                     if viewModel.canChangeTimer {
@@ -539,6 +590,7 @@ struct ContactChatScreen: View {
                 } label: {
                     Image(sova: InlySymbol.more).accessibilityLabel(L10n.Chat.menuMore)
                 }
+                .accessibilityIdentifier(AccessibilityID.chatMenu)
             }
         }
     }
@@ -548,11 +600,7 @@ struct ContactChatScreen: View {
     private var simpleActions: some View {
         if container.communication.store.simpleMode, !viewModel.isSearching, !composerFocused,
            viewModel.canShop || !viewModel.arrivalPhrases.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: InlySpacing.s) { simpleButtons }
-                    .fixedSize(horizontal: true, vertical: true)
-                VStack(spacing: InlySpacing.xs) { simpleButtons }
-            }
+            InlyFlowLayout(spacing: InlySpacing.s) { simpleButtons }
             .padding(.horizontal, InlySpacing.chatSideInset)
             .padding(.vertical, InlySpacing.xxs)
             .frame(maxWidth: .infinity)
@@ -564,8 +612,8 @@ struct ContactChatScreen: View {
     @ViewBuilder
     private var simpleButtons: some View {
         if !viewModel.arrivalPhrases.isEmpty {
-            Menu { arrivalMenu } label: {
-                Label(L10n.Chat.arrivalHome, sova: InlySymbol.send)
+            Button { viewModel.showsArrivalSheet = true } label: {
+                Label(L10n.Chat.arrivalHome, sova: InlySymbol.home)
                     .inlyFont(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: InlySize.minTapHeight)
@@ -583,22 +631,22 @@ struct ContactChatScreen: View {
             }
             .buttonStyle(.inlySecondary)
             .accessibilityIdentifier(AccessibilityID.simpleShopping)
-        }
-    }
-
-    /// Второе касание отправляет фразу именно в тот чат, для которого открылось меню.
-    @ViewBuilder
-    private var arrivalMenu: some View {
-        let model = viewModel
-        let phrases = model.arrivalPhrases
-        if !phrases.isEmpty {
-            Section {
-                ForEach(phrases, id: \.self) { phrase in
-                    Button { Task { await model.sendArrival(phrase) } } label: {
-                        Label(L10n.Chat.arrivalSend(phrase), sova: InlySymbol.send)
-                    }
-                }
+            Button { showsCalendar = true } label: {
+                Label(L10n.Chat.calendarTitle, sova: InlySymbol.calendar)
+                    .inlyFont(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: InlySize.minTapHeight)
             }
+            .buttonStyle(.inlySecondary)
+            .accessibilityIdentifier(AccessibilityID.simpleCalendar)
+            Button { showsAlbums = true } label: {
+                Label(L10n.Chat.albumsTitle, sova: InlySymbol.gallery)
+                    .inlyFont(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: InlySize.minTapHeight)
+            }
+            .buttonStyle(.inlySecondary)
+            .accessibilityIdentifier(AccessibilityID.simpleAlbums)
         }
     }
 
@@ -614,11 +662,17 @@ struct ContactChatScreen: View {
         }
     }
 
-    /// Меню «скрепки»: галерея, камера, документ (Ф9b); в группе — ещё «Опрос» (C-0070).
+    /// Меню «скрепки»: галерея, камера, документ (Ф9b), «Геопозиция» (C-0118); в группе — ещё «Опрос» (C-0070).
     private var attachMenu: [InlyMenuItem] {
-        var items = [InlyMenuItem(title: L10n.Chat.attachPhotos, symbol: InlySymbol.gallery, action: viewModel.chooseGallery),
-                     InlyMenuItem(title: L10n.Chat.attachCamera, symbol: InlySymbol.camera, action: viewModel.chooseCamera),
-                     InlyMenuItem(title: L10n.Chat.attachDocument, symbol: InlySymbol.document, action: viewModel.chooseDocument)]
+        // Файлы сервер может отключить, геопозиция от них не зависит.
+        var items = !viewModel.canAttach ? [] : [
+            InlyMenuItem(title: L10n.Chat.attachPhotos, symbol: InlySymbol.gallery, action: viewModel.chooseGallery),
+            InlyMenuItem(title: L10n.Chat.attachCamera, symbol: InlySymbol.camera, action: viewModel.chooseCamera),
+            InlyMenuItem(title: L10n.Chat.attachDocument, symbol: InlySymbol.document, action: viewModel.chooseDocument),
+        ]
+        if viewModel.canShareLocation, let geo = viewModel.geo {
+            items.append(InlyMenuItem(title: L10n.Chat.locationTitle, symbol: InlySymbol.location, action: geo.open))
+        }
         // Опросы живут только в группах: личному чату они не нужны (ADR-077 п.1).
         if viewModel.isGroup {
             items.append(InlyMenuItem(title: L10n.Chat.attachPoll, symbol: InlySymbol.pinnedList, action: viewModel.openPollSheet))

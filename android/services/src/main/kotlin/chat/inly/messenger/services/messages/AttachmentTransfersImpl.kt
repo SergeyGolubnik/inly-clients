@@ -69,7 +69,10 @@ internal class AttachmentTransfersImpl(
         for (message in fresh) {
             // Вложение новой записи.
             val attachment = message.attachment ?: continue
-            if (attachment.available && policy.allows(attachment.kind, unmetered)) {
+            // Копия для нового участника не нужна тому, у кого есть само сообщение.
+            val original = message.alb?.copy?.let { core.parts.store.message(message.contactId, it) }?.attachment
+            val spare = original?.let { it.isLocal || it.available } == true
+            if (!spare && attachment.available && policy.allows(attachment.kind, unmetered)) {
                 core.scope.launch { download(message.id, message.contactId) }
             }
         }

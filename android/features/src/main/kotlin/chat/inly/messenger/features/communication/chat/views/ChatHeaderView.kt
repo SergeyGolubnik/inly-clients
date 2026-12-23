@@ -85,7 +85,7 @@ internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modi
                     MoreMenu(state = state, actions = actions)
                 },
             )
-            if (expanded) SimpleChatBar(state = state, actions = actions, phrases = arrivalPhrases())
+            if (expanded) SimpleChatBar(state = state, actions = actions)
         }
         // Звонок в группе идёт: плашка «Идёт звонок · N» с «Войти» (C-0071).
         state.groupCallBanner?.let { banner -> ChatGroupCallBanner(banner = banner, onJoin = actions.onJoinGroupCall) }
@@ -121,6 +121,8 @@ private fun SearchRow(text: String, actions: ChatHeaderActions) {
 private fun MoreMenu(state: ChatUiState, actions: ChatHeaderActions) {
     // Меню открыто.
     var expanded by remember(actions) { mutableStateOf(false) }
+    // Адресат открытого листа отметок; смена чата закрывает лист.
+    var arrivalTo by remember(state.arrivalTarget) { mutableStateOf<String?>(null) }
     InlyIconButton(
         icon = InlyIcon.MORE,
         contentDescription = stringResource(R.string.chat_menu_more),
@@ -131,28 +133,38 @@ private fun MoreMenu(state: ChatUiState, actions: ChatHeaderActions) {
     InlyDropdownMenu(
         expanded = expanded,
         onDismiss = close,
-        items = chatItems(state, actions, close),
+        items = chatItems(state, actions, close) { arrivalTo = it },
     )
+    arrivalTo?.let { target -> ChatArrivalSheet(target, state.header.name.resolve(), actions) { arrivalTo = null } }
 }
 
 /**
  * Пункты меню чата: «Исчезающие сообщения» с текущим сроком (только тому, кто вправе менять таймер) и поиск.
  */
 @Composable
-private fun chatItems(state: ChatUiState, actions: ChatHeaderActions, close: () -> Unit): ImmutableList<InlyMenuItem> =
+private fun chatItems(
+    state: ChatUiState,
+    actions: ChatHeaderActions,
+    close: () -> Unit,
+    onArrival: (String) -> Unit,
+): ImmutableList<InlyMenuItem> =
     buildList {
         state.arrivalTarget?.let { target ->
-            for (phrase in arrivalPhrases()) {
-                add(
-                    InlyMenuItem(
-                        title = stringResource(R.string.chat_arrival_send, phrase),
-                        onClick = { actions.onArrival(target, phrase) },
-                    ),
-                )
-            }
+            // Отправка только со второго шага: лист называет адресата (C-0121).
+            add(
+                InlyMenuItem(
+                    title = stringResource(R.string.chat_arrival_home),
+                    onClick = {
+                        close()
+                        onArrival(target)
+                    },
+                ),
+            )
         }
         if (state.canShop) {
             add(InlyMenuItem(title = stringResource(R.string.chat_shopping_title), onClick = actions.onShopping))
+            add(InlyMenuItem(title = stringResource(R.string.chat_calendar_title), onClick = actions.onCalendar))
+            add(InlyMenuItem(title = stringResource(R.string.chat_albums_title), onClick = actions.onAlbums))
         }
         if (state.canChangeTimer) {
             add(
@@ -175,14 +187,6 @@ private fun chatItems(state: ChatUiState, actions: ChatHeaderActions, close: () 
             ),
         )
     }.toPersistentList()
-
-/** В языках без различия рода достаточно одного варианта фразы о прибытии. */
-@Composable
-private fun arrivalPhrases(): List<String> = listOf(
-    stringResource(R.string.chat_arrival_home),
-    stringResource(R.string.chat_arrival_arrived),
-    stringResource(R.string.chat_arrival_arrivedFemale),
-).distinct()
 
 /** Подпись пункта меню: «Исчезающие сообщения · 7 дней» — текущий срок чата (C-0068). */
 @Composable

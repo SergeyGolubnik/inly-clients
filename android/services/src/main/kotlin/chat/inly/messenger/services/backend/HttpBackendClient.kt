@@ -266,6 +266,7 @@ internal class HttpBackendClient(
             code = BackendErrorCode.fromRaw(dto?.code),
             message = dto?.error.orEmpty(),
             retryAfterSeconds = dto?.retryAfterSeconds,
+            mismatch = dto?.mismatch(),
         )
     }
 

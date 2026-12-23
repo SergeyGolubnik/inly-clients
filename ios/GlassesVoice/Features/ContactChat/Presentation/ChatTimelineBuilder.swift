@@ -16,14 +16,17 @@ import Foundation
 enum ChatTimelineBuilder {
     /// Лента: `messages` и `calls` контакта, `peerName` — для цитат, `firstUnreadID` — первое непрочитанное при открытии;
     /// в группе — `isGroup`, права моей роли `canManage`, `senderTitle` (имя отправителя по сообщению) и `myMemberID`
-    /// (упоминание меня в тексте).
+    /// (упоминание меня в тексте), `members` — состав группы (nil — неизвестен или личный чат).
     static func entries(messages: [ChatMessage], calls: [RecentCall], peerName: String,
                         firstUnreadID: String?, now: Date = Date(), calendar: Calendar = .current,
                         isGroup: Bool = false, canManage: Bool = false,
-                        senderTitle: ((ChatMessage) -> String?)? = nil, myMemberID: String? = nil) -> [ChatTimelineEntry] {
+                        senderTitle: ((ChatMessage) -> String?)? = nil, myMemberID: String? = nil,
+                        members: Set<String>? = nil) -> [ChatTimelineEntry] {
         // Сообщения по id — для цитат; отложенные (C-0069) в ленте не стоят: они в плашке над полем ввода.
         let visible = messages.filter { !$0.isUnsent }
         let byID = Dictionary(visible.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // SOS, по которым пришёл отбой (C-0117).
+        let endedSos = SosMark.ended(visible)
         // События ленты с временем.
         var events: [(date: Date, entry: ChatTimelineEntry)] = visible.compactMap { message in
             // Строка таймера исчезающих (C-0068): не пузырь, а сервисная строка по центру; имя автора — группы по
@@ -35,8 +38,9 @@ enum ChatTimelineBuilder {
             let replied = message.replyTo.flatMap { byID[$0] }
             // Опрос (C-0070): карточку `poll` строке собирает сам `ChatMessageRow` (как превью ссылки) — здесь
             // достаточно передать мой `member_id`: по нему видны итог, мой выбор и права закрыть.
+            let left = !message.outgoing && isGroup && members.map { !$0.contains(message.senderMemberID?.lowercased() ?? "") } ?? false
             let row = ChatMessageRow(message: message, peerName: peerName, replied: replied, isGroup: isGroup,
-                                     canManage: canManage, senderTitle: senderTitle, myMemberID: myMemberID)
+                                     canManage: canManage, senderTitle: senderTitle, myMemberID: myMemberID, authorLeft: left, endedSos: endedSos)
             return (message.createdAt, .message(row))
         }
         // Идущий звонок группы (нет `endedAt`) в ленту не ставим: его показывает плашка «Идёт звонок · N», иначе

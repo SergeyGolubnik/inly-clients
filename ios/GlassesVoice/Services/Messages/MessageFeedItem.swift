@@ -75,6 +75,16 @@ struct MessageFeedItem: Equatable {
     var sticker: ChatSticker?
     /// Тихое изменение списка покупок группы (C-0112).
     var shop: ShoppingChange?
+    /// Расшифрованное изменение календаря группы.
+    var cal: CalendarChange?
+    /// Расшифрованное изменение альбома группы.
+    var alb: AlbumChange?
+    /// Отметка из содержимого (`ar`, C-0121).
+    var arrivalMark: ArrivalMark?
+    /// SOS или отбой из конверта (C-0117).
+    var sos: SosMark?
+    /// Геопозиция из содержимого (`loc`, C-0118).
+    var location: ChatLocation?
 
     /// Когда исчезает: `created_at` сервера + срок (ADR-075); nil — не исчезает. Отложенное (C-0069) до доставки не
     /// исчезает: срок пойдёт от `created_at` доставки.
@@ -84,7 +94,10 @@ struct MessageFeedItem: Equatable {
     }
 
     /// Включая покупки с другого моего устройства, которым тоже нужна квитанция.
-    var hasBody: Bool { text != nil || attachment != nil || disappearSet != nil || shop != nil }
+    var hasBody: Bool { text != nil || attachment != nil || disappearSet != nil || isGroupData }
+
+    /// Покупка, событие или альбом группы.
+    var isGroupData: Bool { shop != nil || cal != nil || alb != nil }
 
     /// Разбор записи; nil — нет id или курсора.
     init?(json: Any?) {

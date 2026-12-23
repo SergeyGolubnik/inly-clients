@@ -2,12 +2,21 @@ package chat.inly.desktop
 
 import chat.inly.messenger.core.util.Clock
 import chat.inly.messenger.core.util.DefaultDispatcherProvider
+import chat.inly.messenger.models.albums.AlbumChange
+import chat.inly.messenger.models.albums.GroupAlbums
+import chat.inly.messenger.models.calendar.BirthDate
+import chat.inly.messenger.models.calendar.CalendarReminder
+import chat.inly.messenger.models.calendar.GroupCalendar
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.groups.GroupRole
+import chat.inly.messenger.models.messages.AttachmentKind
+import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.models.messages.ShoppingList
-import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
+import chat.inly.messenger.models.messages.SosKind
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.ServicesConfig
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.communication.CommunicationResult
@@ -16,20 +25,32 @@ import chat.inly.messenger.services.groups.GroupFailure
 import chat.inly.messenger.services.groups.GroupJoin
 import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.groups.GroupsService
-import java.nio.file.Files
+import chat.inly.messenger.services.groups.missingAlbums
+import chat.inly.messenger.services.groups.missingEvents
+import chat.inly.messenger.services.groups.shareAlbums
+import chat.inly.messenger.services.messages.ReminderPlanner
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Группы против живого сервера (C-0051, сценарий F24 С1–С4): А — владелец с привязанным десктопом, Б — контакт А,
@@ -65,14 +86,23 @@ class DesktopGroupsLiveTest {
 
     /** Ждёт в чате [key] у [g] сообщение, подходящее под [match]. */
     private suspend fun await(g: DesktopGraph, key: String, what: String, match: (ChatMessage) -> Boolean): ChatMessage =
-        withTimeout(30_000) {
+        withTimeoutOrNull(30_000) {
             while (true) {
                 g.chat.messages.sync()
-                g.chat.messages.state.value.chats[key].orEmpty().firstOrNull(match)?.let { return@withTimeout it }
+                g.chat.messages.state.value.chats[key].orEmpty().firstOrNull(match)?.let { return@withTimeoutOrNull it }
                 delay(300)
             }
-            @Suppress("UNREACHABLE_CODE") error(what)
-        }
+            @Suppress("UNREACHABLE_CODE") null
+        } ?: error(
+            "не дождались: $what; " + g.chat.messages.state.value.chats[key].orEmpty().joinToString("; ") {
+                "${it.id.take(8)} alb=${it.alb?.op} файл=${it.attachment?.run { "$localFile $available $transfer" }}"
+            },
+        )
+
+    /** Ждёт условие по состоянию: оно догоняет историю на диске не сразу. */
+    private suspend fun until(what: String, ready: () -> Boolean) {
+        withTimeoutOrNull(10_000) { while (!ready()) delay(50) } ?: error("не дождались: $what")
+    }
 
     /** F32. Одноразовый сервер на loopback и ShoppingInteropTests на отдельном симуляторе iOS. */
     @Test fun shoppingWithIOS() = runBlocking {
@@ -136,6 +166,193 @@ class DesktopGroupsLiveTest {
         }
     }
 
+    /** F38. Одноразовый сервер на loopback и AlbumInteropTests на отдельном симуляторе iOS. */
+    @Test fun albumsWithIOS() = runBlocking {
+        assumeTrue(server == "http://127.0.0.1:18838" && System.getenv("INLY_ALBUM_IOS") == "1")
+        // Изолированное время жизни клиентов.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        // Код одноразовой группы передаётся только в памяти на этой машине.
+        val bridge = HttpServer.create(InetSocketAddress("127.0.0.1", 18839), 0)
+        try {
+            // Профиль Android с отдельным хранилищем.
+            val phone = graph(scope, "f38-phone")
+            // Связанный профиль десктопа.
+            val desk = graph(scope, "f38-desktop", platform = "desktop")
+            // Одноразовая привязка.
+            val link = (desk.linkedDevices.linkCode() as BackendResult.Success).value
+            check(phone.linkedDevices.link(link.code) is BackendResult.Success)
+            for (g in listOf(phone, desk)) {
+                g.communication.refresh()
+                g.chat.messages.activate()
+            }
+            // Группа для этой проверки.
+            val gid = phone.groups.create("F38", emptyList()).done("создание")
+            // Ключ локальной истории.
+            val key = GroupChat.key(gid)
+            phone.groups.setJoinApproval(gid, false).done("без одобрения")
+            desk.groups.refresh().done("группы")
+            fun albums(g: DesktopGraph) = GroupAlbums.from(g.chat.messages.state.value.messages(key))
+            // Два фото до вступления iOS: одно с телефона, одно с десктопа.
+            suspend fun send(g: DesktopGraph, fill: Byte): String {
+                val file = g.chat.messages.files.write(ByteArray(3000) { fill }, "jpg")
+                val photo = ChatAttachment(AttachmentKind.IMAGE, "image/jpeg", size = 3000, width = 9, height = 9, localFile = file)
+                check(g.chat.messages.sendAttachment(photo, "", key) == null)
+                // Состояние догоняет историю не сразу: до SENT у строки ещё местный id.
+                return await(g, key, "отправка фото") {
+                    it.attachment?.localFile == file && it.delivery == MessageDelivery.SENT
+                }.id
+            }
+            val first = send(phone, 1)
+            val second = send(desk, 2)
+            await(phone, key, "фото десктопа") { it.id == second && it.attachment?.localFile != null }
+            val create = AlbumChange.create("Lake")
+            check(phone.chat.messages.changeAlbum(key, create) == null)
+            await(desk, key, "альбом телефона") { it.alb == create }
+            for (change in albums(desk).albums.single().add(listOf(first, second))) {
+                check(desk.chat.messages.changeAlbum(key, change) == null)
+            }
+            await(phone, key, "добавление десктопа") { it.alb?.add?.size == 2 }
+            // Вступление — секундой позже фото.
+            delay(1_500)
+            // Ссылка действует до входа симулятора.
+            val code = phone.groups.createInvite(gid).done("ссылка").substringAfterLast("/").toByteArray()
+            bridge.createContext("/f38") { request ->
+                request.sendResponseHeaders(200, code.size.toLong())
+                request.responseBody.use { it.write(code) }
+            }
+            bridge.start()
+            withTimeout(180_000) {
+                while (phone.groups.groups.value.first { it.group.id == gid }.members.size < 2) {
+                    delay(800)
+                    phone.groups.refresh(gid)
+                }
+            }
+            phone.groups.revokeInvite(gid).done("отзыв")
+            desk.groups.refresh(gid)
+            phone.groups.refresh(gid)
+            // Новичку показывает телефон, повтор уже не нужен.
+            fun missing() = phone.groups.groups.value.first { it.group.id == gid }
+                .missingAlbums(phone.chat.messages.state.value.messages(key))
+            until("два действия и две копии") { missing().run { changes.size == 2 && copies.size == 2 } }
+            // Время в секундах: отправленное в секунду вступления считается прежним.
+            delay(1_100)
+            phone.chat.messages.shareAlbums(key, missing(), Dispatchers.IO) { true }
+            until("повтор не нужен") { missing().isEmpty }
+            for (g in listOf(phone, desk)) {
+                await(g, key, "название iOS") { it.alb?.name == "Sea" }
+                until("три фото и название") {
+                    albums(g).albums.singleOrNull()?.run { photos.size == 3 && name == "Sea" } == true
+                }
+                val photos = albums(g).albums.single().photos
+                // Копии не подменяют исходные сообщения.
+                assertTrue(photos.all { it.source?.alb == null })
+                assertTrue(g.chat.messages.state.value.messages(key).none { it.alb != null && !it.isUnsent })
+            }
+            // Файл iOS из двух частей расшифрован.
+            val own = await(desk, key, "фото iOS") { it.attachment?.size == 700_000L && it.attachment?.localFile != null }
+            val file = desk.chat.messages.files.file(own.attachment?.localFile.orEmpty())
+            assertTrue(file.readBytes().let { bytes -> bytes.size == 700_000 && bytes.all { it == 7.toByte() } })
+            // Удаление у всех убирает фото из альбома на всех устройствах.
+            check(phone.chat.messages.deleteForEveryone(first, key) == null)
+            await(desk, key, "изъятие телефона") { it.alb?.drop == listOf(first) }
+            for (g in listOf(phone, desk)) {
+                await(g, key, "изъятие iOS") { it.alb?.drop == listOf(own.id) }
+                until("осталось второе фото") {
+                    albums(g).albums.singleOrNull()?.photos?.map { it.messageId } == listOf(second)
+                }
+            }
+            check(desk.chat.messages.changeAlbum(key, albums(desk).albums.single().remove()) == null)
+            await(phone, key, "удаление с десктопа") { it.outgoing && it.alb?.removed == true }
+            until("альбом удалён") { albums(phone).albums.isEmpty() && albums(desk).albums.isEmpty() }
+        } finally {
+            bridge.stop(0)
+            scope.cancel()
+        }
+    }
+
+    /** F35. Одноразовый сервер на loopback и CalendarInteropTests на отдельном симуляторе iOS. */
+    @Test fun calendarWithIOS() = runBlocking {
+        assumeTrue(server == "http://127.0.0.1:18836" && System.getenv("INLY_CALENDAR_IOS") == "1")
+        // Изолированное время жизни клиентов.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        // Код одноразовой группы передаётся только в памяти на этой машине.
+        val bridge = HttpServer.create(InetSocketAddress("127.0.0.1", 18837), 0)
+        try {
+            // Профиль Android с отдельным хранилищем.
+            val phone = graph(scope, "f35-phone")
+            // Связанный профиль десктопа.
+            val desk = graph(scope, "f35-desktop", platform = "desktop")
+            // Одноразовая привязка.
+            val link = (desk.linkedDevices.linkCode() as BackendResult.Success).value
+            check(phone.linkedDevices.link(link.code) is BackendResult.Success)
+            for (g in listOf(phone, desk)) {
+                g.communication.refresh()
+                g.chat.messages.activate()
+            }
+            // Группа для этой проверки.
+            val gid = phone.groups.create("F35", emptyList()).done("создание")
+            // Ключ локальной истории.
+            val key = GroupChat.key(gid)
+            phone.groups.setJoinApproval(gid, false).done("без одобрения")
+            desk.groups.refresh().done("группы")
+            // Ссылка действует до входа симулятора.
+            val code = phone.groups.createInvite(gid).done("ссылка").substringAfterLast("/").toByteArray()
+            bridge.createContext("/f35") { request ->
+                request.sendResponseHeaders(200, code.size.toLong())
+                request.responseBody.use { it.write(code) }
+            }
+            bridge.start()
+            withTimeout(180_000) {
+                while (phone.groups.groups.value.first { it.group.id == gid }.members.size < 2) {
+                    delay(800)
+                    phone.groups.refresh(gid)
+                }
+            }
+            phone.groups.revokeInvite(gid).done("отзыв")
+            desk.groups.refresh(gid)
+            for (g in listOf(phone, desk)) {
+                await(g, key, "событие iOS") { it.cal?.title == "Tea" }
+                await(g, key, "день рождения iOS") { it.cal?.birthday == BirthDate(2, 29) }
+            }
+            fun events(g: DesktopGraph) = GroupCalendar.from(g.chat.messages.state.value.messages(key)).events
+            // Событие с iOS: телефон переносит время, десктоп видит свою же копию.
+            val first = events(phone).single { it.title == "Tea" }
+            val later = checkNotNull(first.at) + 3600
+            check(phone.chat.messages.changeCalendar(key, checkNotNull(first.edit("Tea", later, null))) == null)
+            await(desk, key, "копия своего переноса") { it.outgoing && it.cal?.at == later }
+            for (g in listOf(phone, desk)) {
+                await(g, key, "переименование iOS") { it.cal?.title == "Green tea" }
+                // Название с iOS и время с Android сошлись.
+                assertEquals(later, events(g).single { it.title == "Green tea" }.at)
+                assertEquals(0, g.chat.messages.state.value.unread(key))
+            }
+            // Новичок: повторяет десктоп, итог у всех прежний.
+            val entry = desk.groups.groups.value.first { it.group.id == gid }
+            val rows = desk.chat.messages.state.value.messages(key)
+            val again = entry.copy(members = entry.members.map { it.copy(joinedAt = Long.MAX_VALUE) })
+                .missingEvents(rows, 1_893_000_000, ZoneId.of("UTC"))
+            assertEquals(3, again.size)
+            for (change in again) check(desk.chat.messages.changeCalendar(key, change) == null)
+            check(desk.chat.messages.changeCalendar(key, events(desk).single { it.birthday == null }.remove()) == null)
+            await(phone, key, "удаление с десктопа") { it.outgoing && it.cal?.removed == true }
+            for (g in listOf(phone, desk)) assertEquals(listOf("Anna"), events(g).map { it.title })
+            // Напоминание привязанного десктопа. 28 февраля 2030, 9:05 UTC: 29-го в этом году нет.
+            desk.chat.preferences.setReminder(key, events(desk).single().id, CalendarReminder.START)
+            val moment = Instant.parse("2030-02-28T09:05:00Z").epochSecond
+            val alerts = CalendarAlerts(ReminderPlanner(desk.chat, now = { moment }, zone = { ZoneId.of("UTC") }))
+            val shown = CompletableDeferred<String>()
+            val job = scope.launch { alerts.run { title, _ -> check(shown.complete(title)) { "показано дважды" } } }
+            assertTrue("Anna" in withTimeout(10_000) { shown.await() })
+            // Второй раз то же напоминание не приходит.
+            delay(2_500)
+            assertTrue(job.isActive)
+            job.cancel()
+        } finally {
+            bridge.stop(0)
+            scope.cancel()
+        }
+    }
+
     /** F33. iOS пишет в личный чат, Android и его связанный десктоп отвечают в группе. */
     @Test fun arrivalWithIOS() = runBlocking {
         assumeTrue(server == "http://127.0.0.1:18833" && System.getenv("INLY_ARRIVAL_IOS") == "1")
@@ -187,6 +404,68 @@ class DesktopGroupsLiveTest {
         }
     }
 
+    /** F39. SOS и отбой между iPhone, телефоном JVM и его компьютером: `scripts/check-sos.sh` (C-0117). */
+    @Test fun sosWithIOS() = runBlocking {
+        assumeTrue(server == "http://127.0.0.1:18835" && System.getenv("INLY_SOS_IOS") == "1")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val bridge = HttpServer.create(InetSocketAddress("127.0.0.1", 18836), 0)
+        try {
+            val phone = graph(scope, "f39-phone")
+            val desk = graph(scope, "f39-desktop", platform = "desktop")
+            val link = (desk.linkedDevices.linkCode() as BackendResult.Success).value
+            check(phone.linkedDevices.link(link.code) is BackendResult.Success)
+            for (g in listOf(phone, desk)) {
+                g.communication.refresh()
+                g.chat.messages.sync()
+                g.chat.messages.activate()
+            }
+            val invite = phone.communication.createInvite() as? CommunicationResult.Done ?: error("приглашение")
+            val code = invite.value.code.toByteArray()
+            bridge.createContext("/f39") { request ->
+                request.sendResponseHeaders(200, code.size.toLong())
+                request.responseBody.use { it.write(code) }
+            }
+            bridge.start()
+            withTimeout(180_000) {
+                while (phone.communication.state.value.contacts.isEmpty()) {
+                    delay(800)
+                    phone.communication.refresh()
+                }
+            }
+            bridge.removeContext("/f39")
+            desk.communication.refresh()
+            sosBothWays(phone, desk, phone.communication.state.value.contacts.single().id)
+        } finally {
+            bridge.stop(0)
+            scope.cancel()
+        }
+    }
+
+    /** SOS iPhone с точкой и отбоем виден на обоих устройствах; затем свой SOS и отбой. */
+    private suspend fun sosBothWays(phone: DesktopGraph, desk: DesktopGraph, contact: String) {
+        for (g in listOf(phone, desk)) {
+            val on = await(g, contact, "SOS iOS") { !it.outgoing && it.sos?.kind == SosKind.ON }
+            val point = await(g, contact, "точка iOS") { !it.outgoing && it.location?.latitude == 52.51627 }
+            val off = await(g, contact, "отбой iOS") { !it.outgoing && it.sos?.kind == SosKind.OFF }
+            assertEquals(on.sos?.id, off.sos?.id)
+            assertTrue(point.sos == null && on.location == null)
+            assertEquals(setOf(false to on.sos?.id), SosMark.ended(g.chat.messages.state.value.messages(contact)))
+        }
+        // У десктопного графа сервиса SOS нет: отправляем тем же вызовом, что SosController на Android.
+        val number = java.util.UUID.randomUUID().toString()
+        suspend fun send(kind: SosKind) = check(
+            phone.chat.messages.sendSos("SOS JVM", contact, SosMark.at(kind, number, Instant.now().epochSecond, ZoneId.systemDefault())) == null,
+        ) { "SOS не принят" }
+        send(SosKind.ON)
+        await(desk, contact, "копия SOS") { it.outgoing && it.sos?.id == number && it.sos?.kind == SosKind.ON }
+        // Доставку подтверждает iPhone, а не ответ сервера.
+        await(phone, contact, "SOS доставлен") { it.outgoing && it.sos?.id == number && it.deliveredAt != null }
+        send(SosKind.OFF)
+        await(phone, contact, "отбой доставлен") { it.outgoing && it.sos?.kind == SosKind.OFF && it.deliveredAt != null }
+        await(desk, contact, "копия отбоя") { it.outgoing && it.sos?.id == number && it.sos?.kind == SosKind.OFF }
+        for (g in listOf(phone, desk)) assertEquals(5, g.chat.messages.state.value.messages(contact).size)
+    }
+
     /** Ответы в обычной группе с проверкой копий, черновиков и обеих квитанций. */
     private suspend fun arrivalReplies(phone: DesktopGraph, desk: DesktopGraph, contact: String) {
         // Участник iOS увидит новую группу при обновлении каталога.
@@ -213,7 +492,30 @@ class DesktopGroupsLiveTest {
             assertEquals(1, g.chat.messages.state.value.messages(contact).size)
             assertEquals(2, g.chat.messages.state.value.messages(key).size)
         }
+        locations(phone, desk, key)
     }
+
+    /** F37. Телефон шлёт точку и трансляцию, iOS отвечает своей, обновляет её и останавливает. */
+    private suspend fun locations(phone: DesktopGraph, desk: DesktopGraph, key: String) {
+        val now = System.currentTimeMillis()
+        val point = ChatLocation(latitude = 52.51627, longitude = 13.3777, accuracy = 12, at = now)
+        val live = point.copy(liveSeconds = 900, until = now + 900_000)
+        check(phone.chat.messages.sendLocation("📍 точка", key, point) == null) { "точка" }
+        check(phone.chat.messages.sendLocation("📍 трансляция", key, live) == null) { "трансляция" }
+        for (g in listOf(phone, desk)) await(g, key, "первая точка iOS") { it.isLiveFromIos(FIRST_LATITUDE) }
+        for (g in listOf(phone, desk)) await(g, key, "новая точка iOS") { it.isLiveFromIos(NEXT_LATITUDE) }
+        // iOS ждёт удаления трансляции телефона и только потом останавливает свою.
+        val own = phone.chat.messages.state.value.messages(key).single { it.outgoing && it.location?.isLive == true }
+        check(phone.chat.messages.deleteForEveryone(own.id, key) == null) { "удаление трансляции" }
+        for (g in listOf(phone, desk)) {
+            val ended = await(g, key, "конец трансляции iOS") { !it.outgoing && it.location?.ended == true }
+            assertFalse(ended.location?.hasPoint == true)
+        }
+    }
+
+    /** Идущая трансляция iOS с широтой [latitude]. */
+    private fun ChatMessage.isLiveFromIos(latitude: Double): Boolean =
+        !outgoing && location?.isLive == true && location?.latitude == latitude
 
     @Suppress("LongMethod") // один сквозной сценарий: части зависят от состояния предыдущих
     @Test fun groupScenarioC1toC4() = runBlocking {
@@ -286,6 +588,13 @@ class DesktopGroupsLiveTest {
             check(a.chat.messages.send("после вступления", key) == null) { "отправка после вступления" }
             assertEquals("Аня", await(v, key, "В не получила новое") { it.text == "после вступления" }.senderName)
             assertFalse(v.chat.messages.state.value.chats[key].orEmpty().any { it.text == "всем привет" })
+            // ERR-0372: правка сообщения, написанного до вступления В, доходит до Б и десктопа, но не до В.
+            val old = await(a, key, "нет своего сообщения") { it.text == "всем привет" }
+            assertNull(a.chat.messages.edit(old.id, key, "всем привет, исправлено"))
+            for (g in listOf(b, desk)) await(g, key, "правка не дошла") { it.text == "всем привет, исправлено" }
+            check(a.chat.messages.send("после правки", key) == null) { "отправка после правки" }
+            await(v, key, "В не получила сообщение после правки") { it.text == "после правки" }
+            assertFalse(v.chat.messages.state.value.chats[key].orEmpty().any { it.text == "всем привет, исправлено" })
             a.groups.revokeInvite(gid).done("отзыв")
             assertEquals(GroupResult.Failed(GroupFailure.INVITE_INVALID), b.groups.preview(inviteCode))
 
@@ -312,5 +621,11 @@ class DesktopGroupsLiveTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    private companion object {
+        /** Широты трансляции iOS: начало и обновление (ArrivalInteropTests). */
+        const val FIRST_LATITUDE = 53.1
+        const val NEXT_LATITUDE = 53.2
     }
 }

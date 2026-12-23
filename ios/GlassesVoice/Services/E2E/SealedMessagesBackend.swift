@@ -63,6 +63,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     static let svcTimer = "dt"
     /// Изменение списка покупок в обычной группе (C-0112).
     static let svcShopping = "shopping"
+    /// Календарь группы (C-0115).
+    static let svcCalendar = "calendar"
+    /// Альбомы группы (C-0116).
+    static let svcAlbum = "album"
     /// Сервисное «голос в опросе» (C-0070).
     static let svcVote = "vote"
     /// Сервисное «опрос закрыт» (C-0070).
@@ -83,19 +87,32 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         return preview
     }
 
+    /// Служебное содержимое обычной группы, которого не видно в ленте.
+    private static let groupData = [svcShopping, svcCalendar, svcAlbum]
+
+    /// Покупка, событие или альбом: только в обычную группу и только в конвертах.
+    private func sendGroupData(_ message: OutgoingMessage) async throws -> SentMessage {
+        guard let groupID = GroupChat.groupID(message.contactID) else { throw MessageFailure.rejected }
+        let shop = message.shop?.normalized
+        let cal = shop == nil ? message.cal?.normalized : nil
+        // Копия фото идёт только вместе с ключом своего файла.
+        let key = message.attachmentID.flatMap(attachmentKey)
+        let alb = shop == nil && cal == nil ? message.alb?.complete(hasFile: key != nil) : nil
+        guard shop != nil || cal != nil || alb != nil else { throw MessageFailure.rejected }
+        guard let entry = await groups?.entry(groupID) else { throw MessageFailure.network("group seal") }
+        guard !entry.group.isChannel else { throw MessageFailure.rejected }
+        let svc = shop != nil ? Self.svcShopping : cal != nil ? Self.svcCalendar : Self.svcAlbum
+        let content = E2eContent(attachment: alb != nil ? key : nil, group: groupID, svc: svc, shop: shop, cal: cal, alb: alb)
+        return try await sendGroupContent(message, content, groupID)
+    }
+
     /// Отправляет сообщение: текст и ключ вложения — конвертами, без ключей собеседника — открыто.
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
-        if message.arrival == true, let id = GroupChat.groupID(message.contactID) {
+        if message.sealedOnly, let id = GroupChat.groupID(message.contactID) {
             guard let entry = await groups?.entry(id) else { throw MessageFailure.network("group seal") }
             guard !entry.group.isChannel else { throw MessageFailure.notFound }
         }
-        if let shop = message.shop {
-            guard let groupID = GroupChat.groupID(message.contactID), let valid = shop.normalized else { throw MessageFailure.rejected }
-            guard let entry = await groups?.entry(groupID) else { throw MessageFailure.network("group seal") }
-            guard !entry.group.isChannel else { throw MessageFailure.rejected }
-            let content = E2eContent(group: groupID, svc: Self.svcShopping, shop: valid)
-            return try await sendGroupContent(message, content, groupID)
-        }
+        if message.shop != nil || message.cal != nil || message.alb != nil { return try await sendGroupData(message) }
         if message.pollID != nil { return try await sendPollAction(message) }
         let key = message.attachmentID.flatMap(attachmentKey)
         // Срок исчезающего (C-0068): в каждое новое сообщение; сервисное — только в личном чате.
@@ -107,14 +124,16 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key, group: groupID, name: myName(),
                                      mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key),
                                      videoNote: message.videoNote && key != nil ? true : nil, dt: dt,
-                                     poll: message.poll.map(PollContent.init), sticker: message.sticker)
+                                     poll: message.poll.map(PollContent.init), sticker: message.sticker,
+                                     arrival: message.arrivalMark.map(ArrivalContent.init), location: message.location.map { LocationContent($0) })
             return try await sendGroupContent(message, content, groupID)
         }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key,
                                  linkPreview: Self.sent(message.linkPreview, message.text, key),
                                  videoNote: message.videoNote && key != nil ? true : nil, dt: dt, svc: svc,
-                                 sticker: message.sticker)
-        let sent = try await sealed(contactID: message.contactID, content, requireSealed: message.arrival == true) { envelopes in
+                                 sticker: message.sticker, arrival: message.arrivalMark.map(ArrivalContent.init),
+                                 location: message.location.map { LocationContent($0) }, sos: message.sos.map(SosContent.init))
+        let sent = try await sealed(contactID: message.contactID, content, requireSealed: message.sealedOnly) { envelopes in
             // Сервисное открыто не уходит: у собеседника старая сборка — пустое сообщение ему ни к чему.
             if envelopes == nil, svc != nil { throw MessageFailure.peerOutdated }
             var copy = message
@@ -127,7 +146,7 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Общая доставка всем участникам и другим своим устройствам с поддержкой retry/reseal.
     private func sendGroupContent(_ message: OutgoingMessage, _ content: E2eContent, _ groupID: String) async throws -> SentMessage {
-        let sent = try await sealedGroup(groupID, content, requireAll: message.arrival == true) { envelopes in
+        let sent = try await sealedGroup(groupID, content, requireAll: message.sealedOnly) { envelopes in
             var copy = message
             copy.envelopes = envelopes
             return try await self.inner.send(copy)
@@ -267,7 +286,7 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         let preview = linkPreview?.fits(text) == true ? linkPreview : nil
         if let groupID = GroupChat.groupID(contactID) {
             let content = E2eContent(text: text, group: groupID, name: myName(), mentions: mentions, linkPreview: preview)
-            try await sealedGroup(groupID, content, requireAll: requireSealed) { envelopes in
+            try await sealedGroup(groupID, content, requireAll: requireSealed, edit: true) { envelopes in
                 try await self.inner.editSealed(id: id, envelopes: envelopes)
             }
             if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([id], bytes) }
@@ -287,10 +306,38 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         try await inner.editSealed(id: id, envelopes: envelopes)
     }
 
+    /// Точка трансляции (C-0118): правка того же сообщения. В группе — только тем, кто был при начале и остался: сервер
+    /// не принимает конверты вступившим позже. Для переотправки храним лишь последнее содержимое.
+    func updateLocation(_ update: LocationUpdate) async throws {
+        let groupID = GroupChat.groupID(update.contactID)
+        let content = E2eContent(text: update.text, group: groupID, name: groupID == nil ? nil : myName(),
+                                 location: LocationContent(update.location))
+        if let groupID {
+            try await sealedGroup(groupID, content, only: update.members ?? [], toSelf: true) { envelopes in
+                try await self.inner.editSealed(id: update.id, envelopes: envelopes)
+            }
+        } else {
+            try await sealed(contactID: update.contactID, content, requireSealed: true) { envelopes in
+                try await self.inner.editSealed(id: update.id, envelopes: envelopes ?? [])
+            }
+        }
+        if let bytes = try? JSONEncoder().encode(content) { engine.keepSent([update.clientID, update.id], bytes) }
+    }
+
+    /// Конверты с координатами, прочитанные прошлыми порциями: их расшифрованный кэш больше не нужен (C-0118).
+    private var located: [E2eEnvelopeIn] = []
+
+    /// Стирает кэш точек прошлых порций: они уже в истории на диске, а прежние координаты хранить нельзя.
+    private func forgetLocated() {
+        located.forEach(engine.forgetOpened)
+        located.removeAll()
+    }
+
     /// Лента с расшифрованными сообщениями; конверт в записи больше не нужен.
     func feed(since: Int, limit: Int) async throws -> MessageFeedPage {
         // Ключи публикуются до ленты: устройство, которое ещё не писало, тоже получает шифрованное (ERR-0066).
         _ = await engine.ready()
+        forgetLocated()
         let page = try await inner.feed(since: since, limit: limit)
         var failed: [String] = []
         var items: [MessageFeedItem] = []
@@ -354,16 +401,23 @@ final class SealedMessagesBackend: MessagesBackendProviding {
     }
 
     /// Группа (C-0051): шифрует всем участникам и моим другим устройствам; devices_mismatch — состав группы и связки
-    /// заново, один повтор. Открыто группы не пишут: не вышло — ошибка сети.
+    /// заново, один повтор. Открыто группы не пишут: не вышло — ошибка сети. Правка (`edit`) идёт только видевшим
+    /// сообщение: кого сервер назвал лишним, того повтор пропускает (ADR-109). Попыток у неё три: обновлённый состав
+    /// может впервые показать новичка.
     @discardableResult
     private func sealedGroup<T>(_ groupID: String, _ content: E2eContent, only: Set<String>? = nil, toSelf: Bool? = nil,
-                                callKeyNewcomers: Set<String>? = nil, requireAll: Bool = false,
+                                callKeyNewcomers: Set<String>? = nil, requireAll: Bool = false, edit: Bool = false,
                                 _ send: ([E2eEnvelopeOut]) async throws -> T) async throws -> T {
         let bytes = try JSONEncoder().encode(content)
-        for attempt in 0..<2 {
+        let attempts = edit ? 3 : 2
+        var outsiders = Set<String>()
+        for attempt in 0..<attempts {
             guard let groups, let all = await groups.recipients(groupID) else { throw MessageFailure.network("group seal") }
             // Адресное (`only`, C-0071): только эти участники и без моих устройств.
-            let recipients = only.map { set in all.filter { set.contains($0.memberID.lowercased()) } } ?? all
+            let recipients = all.filter { member in
+                let id = member.memberID.lowercased()
+                return only?.contains(id) != false && !outsiders.contains(id)
+            }
             // Свои устройства — если `toSelf` (ключи канала, C-0073), иначе только у неадресного.
             guard let envelopes = await engine.sealGroup(groupID: groupID, recipients, bytes, toSelf: toSelf ?? (only == nil),
                                                         callKeyNewcomers: callKeyNewcomers) else {
@@ -378,7 +432,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             }
             do {
                 return try await send(envelopes)
-            } catch MessageFailure.server(let code, _) where code == "devices_mismatch" && attempt == 0 {
+            } catch let failure as MessageFailure where failure.code == "devices_mismatch" && attempt < attempts - 1 {
+                if edit, case .groupMismatch(let mismatch) = failure { outsiders.formUnion(mismatch.outsiders(envelopes)) }
                 try? await groups.refresh(groupID)
                 for r in recipients { engine.forgetDevices(r.address(groupID)) }
                 engine.forgetDevices(E2eEngine.selfName)
@@ -403,10 +458,10 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         guard !item.deleted else { return out }
         let groupID = GroupChat.groupID(item.contactID)
         let address = await senderAddress(item)
-        // Конверт из чужой группы отклоняем. Для покупок ниже обязательна точная сверка g без пузыря-заглушки.
+        // Конверт из чужой группы отклоняем. Для покупок, календаря и альбомов ниже обязательна точная сверка g без пузыря-заглушки.
         guard let plain = engine.open(contactID: address, outgoing: item.outgoing, envelope),
               let content = try? JSONDecoder().decode(E2eContent.self, from: plain),
-              content.svc == Self.svcShopping || groupID == nil || content.group == nil || content.group == groupID else {
+              Self.groupData.contains(content.svc ?? "") || groupID == nil || content.group == nil || content.group == groupID else {
             out.text = Self.unreadable
             out.attachment?.available = false
             failed.append(item.id)
@@ -414,13 +469,15 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         }
         // Сервисное (C-0068): `dt` — смена таймера личного чата; неизвестный `svc` — мимо ленты (e2e.md).
         if let svc = content.svc {
-            if svc == Self.svcShopping {
+            if Self.groupData.contains(svc) {
                 out.text = nil
                 out.attachment = nil
                 if let groupID, content.group == groupID, let entry = await groups?.entry(groupID), !entry.group.isChannel {
-                    out.shop = content.shop
+                    out.shop = svc == Self.svcShopping ? content.shop : nil
+                    out.cal = svc == Self.svcCalendar ? content.cal : nil
+                    if svc == Self.svcAlbum { openAlbum(content, item, &out) }
                 }
-                out.skipped = out.shop == nil
+                out.skipped = !out.isGroupData
                 return out
             }
             if svc == Self.svcChannelKey {
@@ -459,6 +516,22 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             out.sticker = sticker
             return out
         }
+        // SOS (C-0117) бывает только в личном чате; остального рядом с ним не берём.
+        if groupID == nil, let sos = content.sos?.model, content.text?.isEmpty == false {
+            out.attachment = nil
+            out.sos = sos
+            return out
+        }
+        // Отметка (C-0121) и геопозиция (C-0118): карточка и запасной текст, остального рядом не берём.
+        let mark = content.arrival?.model
+        let place = mark == nil ? content.location?.model : nil
+        if mark != nil || place != nil, content.text?.isEmpty == false {
+            out.attachment = nil
+            out.arrivalMark = mark
+            out.location = place
+            if place != nil { located.append(envelope) }
+            return out
+        }
         if groupID != nil { out.poll = content.poll?.model }
         // Превью ссылки — только годное для текста; «картинка» — только если вложение есть (ADR-073).
         out.linkPreview = content.linkPreview?.received(text: content.text, hasAttachment: item.attachment != nil)
@@ -466,12 +539,7 @@ final class SealedMessagesBackend: MessagesBackendProviding {
             let marks = ChatMention.valid(content.text, content.mentions)
             out.mentions = marks.isEmpty ? nil : marks.map { ChatMention(memberID: $0.memberID.lowercased(), offset: $0.offset, length: $0.length) }
         }
-        if let key = content.attachment, key.id == item.attachment?.id {
-            storeKey(key)
-            out.attachment?.mime = key.mime
-            out.attachment?.name = key.name
-            out.attachment?.size = key.size
-        }
+        if let key = content.attachment, key.id == item.attachment?.id { unlock(&out.attachment, key) }
         // Кружок — только квадратное видео (e2e.md § «Видеокружок»).
         if content.videoNote == true, let a = out.attachment, a.kind == .video, (a.width ?? 0) > 0, a.width == a.height {
             out.attachment?.videoNote = true
@@ -479,7 +547,25 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         return out
     }
 
+    /// Изменение альбома (C-0116): копия фото — только с картинкой и её ключом, остальные действия — только без файла.
+    private func openAlbum(_ content: E2eContent, _ item: MessageFeedItem, _ out: inout MessageFeedItem) {
+        let key = content.attachment.flatMap { $0.id == item.attachment?.id && item.attachment?.kind == .image ? $0 : nil }
+        guard (item.attachment != nil) == (key != nil), let change = content.alb?.complete(hasFile: key != nil) else { return }
+        out.alb = change
+        guard let key else { return }
+        out.attachment = item.attachment
+        unlock(&out.attachment, key)
+    }
+
     // MARK: - Вложения
+
+    /// Запоминает ключ файла и возвращает вложению настоящие тип, имя и размер.
+    private func unlock(_ attachment: inout MessageFeedAttachment?, _ key: E2eAttachmentKey) {
+        storeKey(key)
+        attachment?.mime = key.mime
+        attachment?.name = key.name
+        attachment?.size = key.size
+    }
 
     /// Создаёт вложение: файл уйдёт шифротекстом, ключ — в конверте сообщения.
     func createAttachment(_ upload: AttachmentUpload) async throws -> AttachmentSlot {
@@ -569,6 +655,8 @@ final class SealedMessagesBackend: MessagesBackendProviding {
 
     /// Квитанции — без шифрования, как у оборачиваемого сервера.
     func acknowledge(ids: [String], read: Bool, cursor: Int?) async throws {
+        // Квитанция идёт после записи истории на диск — кэш точек можно стирать.
+        forgetLocated()
         try await inner.acknowledge(ids: ids, read: read, cursor: cursor)
     }
 

@@ -13,7 +13,7 @@ import chat.inly.messenger.models.messages.AutoDownloadPolicy
 import kotlinx.coroutines.flow.StateFlow
 
 /** Локальные данные чатов. */
-public interface ChatPreferences : SimpleModePreferences {
+public interface ChatPreferences : SimpleModePreferences, ReminderPreferences {
     /** Текущие данные; до чтения с диска `isLoaded = false`. */
     public val prefs: StateFlow<ChatPrefs>
 

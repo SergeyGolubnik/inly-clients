@@ -11,6 +11,7 @@
 package chat.inly.messenger.features.communication.chat.views
 
 import androidx.compose.runtime.Immutable
+import chat.inly.messenger.features.communication.chat.ArrivalChoice
 import chat.inly.messenger.features.communication.chat.ChatViewModel
 
 /**
@@ -32,6 +33,8 @@ import chat.inly.messenger.features.communication.chat.ChatViewModel
  * @property onDisappearDismiss лист выбора срока закрыт.
  * @property onArrival отправить фразу в открытый чат по его ключу.
  * @property onShopping открыть покупки в группе.
+ * @property onCalendar открыть календарь группы.
+ * @property onAlbums открыть альбомы группы.
  */
 @Immutable
 internal class ChatHeaderActions(
@@ -49,8 +52,10 @@ internal class ChatHeaderActions(
     val onDisappear: () -> Unit = {},
     val onDisappearPick: (Int) -> Unit = {},
     val onDisappearDismiss: () -> Unit = {},
-    val onArrival: (String, String) -> Unit = { _, _ -> },
+    val onArrival: (String, ArrivalChoice) -> Unit = { _, _ -> },
     val onShopping: () -> Unit = {},
+    val onCalendar: () -> Unit = {},
+    val onAlbums: () -> Unit = {},
 ) {
     /** Наборы действий. */
     companion object {
@@ -79,6 +84,8 @@ internal class ChatHeaderActions(
             onDisappearDismiss = model::onDisappearDismiss,
             onArrival = model.arrival::send,
             onShopping = model.shopping::open,
+            onCalendar = model.calendar::open,
+            onAlbums = model.albums::open,
         )
     }
 }

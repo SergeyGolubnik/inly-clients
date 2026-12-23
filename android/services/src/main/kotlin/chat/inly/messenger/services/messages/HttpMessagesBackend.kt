@@ -59,8 +59,10 @@ internal class HttpMessagesBackend(
 
     /** Отправка; пустое вложение без текста тоже допустимо — текст уходит пустой строкой. */
     override suspend fun send(message: OutgoingMessage): BackendResult<SentMessage> {
-        // Даже без обёртки E2EE быстрый текст не должен попасть в HTTP.
-        if (message.arrival && message.envelopes.isNullOrEmpty()) return BackendResult.Failure(BackendError.Malformed)
+        // Даже без обёртки E2EE быстрый текст и геопозиция не должны попасть в HTTP.
+        if (message.sealedOnly && message.envelopes.isNullOrEmpty()) {
+            return BackendResult.Failure(BackendError.Malformed)
+        }
         // Тело запроса по контракту.
         val body = BackendJson.format.encodeToString(
             SendRequestDto.serializer(),
@@ -79,6 +81,7 @@ internal class HttpMessagesBackend(
                 deliverAt = message.deliverAt,
                 silent = true.takeIf { message.silent },
                 only = message.only,
+                sos = message.sos?.kind?.wire,
             ),
         )
         return gateway.call(POST, BackendEndpoint.MESSAGES, body, SendResponseDto.serializer()).map { it.toSent() }

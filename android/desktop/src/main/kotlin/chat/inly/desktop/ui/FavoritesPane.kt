@@ -180,6 +180,8 @@ internal fun SimpleChatActions(
     arrivalKey: String?,
     onArrival: (String, String) -> Unit,
     shoppingKey: String?,
+    onCalendar: () -> Unit = {},
+    onAlbums: () -> Unit = {},
     onShopping: () -> Unit,
 ) {
     if (arrivalKey == null && shoppingKey == null) return
@@ -189,7 +191,11 @@ internal fun SimpleChatActions(
         verticalArrangement = Arrangement.spacedBy(InlySpacing.s),
     ) {
         if (arrivalKey != null) ArrivalMenu(arrivalKey, onArrival, simple = true)
-        if (shoppingKey != null) SimpleAction(DesktopStrings.shopping, DesktopIcon.SHOPPING, onClick = onShopping)
+        if (shoppingKey != null) {
+            SimpleAction(DesktopStrings.shopping, DesktopIcon.SHOPPING, onClick = onShopping)
+            SimpleAction(DesktopStrings.calendarTitle, DesktopIcon.CALENDAR, onClick = onCalendar)
+            SimpleAction(DesktopStrings.albumsTitle, DesktopIcon.ALBUM, onClick = onAlbums)
+        }
     }
 }
 

@@ -50,6 +50,15 @@ enum class DesktopIcon(val file: String) {
 
     /** Список покупок. */
     SHOPPING("sova_ic_shopping_cart"),
+
+    /** Календарь группы. */
+    CALENDAR("sova_ic_event"),
+
+    /** Альбомы группы. */
+    ALBUM("sova_ic_photo_library"),
+
+    /** Напоминание о событии. */
+    REMINDER("sova_ic_notifications_active"),
     ADD_CONTACT("sova_ic_person_add"),
     QR_CODE("sova_ic_qr_code_2"),
     LINK("sova_ic_link"),
@@ -74,6 +83,10 @@ enum class DesktopIcon(val file: String) {
     DELIVERED("sova_ic_done_all"),
     FAILED("sova_ic_error_outline"),
     COPY("sova_ic_content_copy"),
+    HOME("sova_ic_home"),
+    PLACE("sova_ic_place"),
+    LOCATION("sova_ic_near_me"),
+    ZOOM_OUT("sova_ic_remove"),
     MARK("inly_mark"),
 }
 

@@ -1,9 +1,6 @@
 // Граф сервисов десктопа (C-0027 Ф2): то же, что ServicesGraph на Android, без пушей, звука и звонков (звонки — Ф4). Общие классы — исходники services/ (см. desktop/build.gradle.kts).
 package chat.inly.messenger.services.desktop
 
-import chat.inly.messenger.services.stickers.HttpStickerBackend
-import chat.inly.messenger.services.stickers.StickerService
-import chat.inly.messenger.services.stickers.StickerStore
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -38,6 +35,11 @@ import chat.inly.messenger.services.call.LiveCallLauncher
 import chat.inly.messenger.services.call.NoCallSystem
 import chat.inly.messenger.services.call.OkHttpCallSignalTransport
 import chat.inly.messenger.services.call.StoredCallJournal
+import chat.inly.messenger.services.channels.ChannelKeyChannel
+import chat.inly.messenger.services.channels.ChannelPostStore
+import chat.inly.messenger.services.channels.ChannelService
+import chat.inly.messenger.services.channels.DirChannelFiles
+import chat.inly.messenger.services.channels.HttpChannelsBackend
 import chat.inly.messenger.services.communication.AvatarService
 import chat.inly.messenger.services.communication.BackendAvatarService
 import chat.inly.messenger.services.communication.BackendCommunicationService
@@ -54,13 +56,8 @@ import chat.inly.messenger.services.config.DataStoreConfigCache
 import chat.inly.messenger.services.config.ServerDirectory
 import chat.inly.messenger.services.desktop.call.DesktopAudioPipeline
 import chat.inly.messenger.services.desktop.call.JavaWebRtcVideoMediaProvider
-import chat.inly.messenger.services.devices.HistoryReady
-import chat.inly.messenger.services.channels.ChannelKeyChannel
-import chat.inly.messenger.services.channels.ChannelPostStore
-import chat.inly.messenger.services.channels.ChannelService
-import chat.inly.messenger.services.channels.DirChannelFiles
-import chat.inly.messenger.services.channels.HttpChannelsBackend
 import chat.inly.messenger.services.devices.ContactNames
+import chat.inly.messenger.services.devices.HistoryReady
 import chat.inly.messenger.services.devices.HistoryTransferService
 import chat.inly.messenger.services.devices.LABELS_KEY
 import chat.inly.messenger.services.devices.LinkedDevicesService
@@ -72,6 +69,7 @@ import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.HttpGroupsBackend
 import chat.inly.messenger.services.linkpreview.HttpLinkPreviewLoader
 import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
+import chat.inly.messenger.services.maps.MapTiles
 import chat.inly.messenger.services.messages.BackendMessagesService
 import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatServices
@@ -88,13 +86,16 @@ import chat.inly.messenger.services.messages.MessagesEnvironment
 import chat.inly.messenger.services.messages.MessagesParts
 import chat.inly.messenger.services.messages.MessagesService
 import chat.inly.messenger.services.messages.MessagesStore
-import chat.inly.messenger.services.messages.noteGroupTimer
 import chat.inly.messenger.services.messages.OkHttpDeviceChannelTransport
 import chat.inly.messenger.services.messages.StoredChatPreferences
+import chat.inly.messenger.services.messages.noteGroupTimer
 import chat.inly.messenger.services.settings.AppSettings
 import chat.inly.messenger.services.settings.AppearanceSettings
 import chat.inly.messenger.services.settings.DataStoreAppSettings
 import chat.inly.messenger.services.settings.StoredAppearanceSettings
+import chat.inly.messenger.services.stickers.HttpStickerBackend
+import chat.inly.messenger.services.stickers.StickerService
+import chat.inly.messenger.services.stickers.StickerStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -230,6 +231,11 @@ public class DesktopGraph(
             channels = channels,
             linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, chatPrefs, files::remove),
         )
+    }
+
+    /** Плитки карты геопозиции (C-0118, ADR-106); папку кэша можно удалить. */
+    public val mapTiles: MapTiles by lazy {
+        MapTiles.of({ serverDirectory.current?.mapTiles }, dataDir, config.dispatchers.io)
     }
 
     /** Наборы стикеров (C-0072, ADR-079): базовый — ресурс `stickers/inly/` (из design/stickers/inly), загруженные — папка данных. */

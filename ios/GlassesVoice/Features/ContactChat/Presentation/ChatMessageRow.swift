@@ -83,6 +83,14 @@ struct ChatMessageRow: Identifiable, Equatable {
     var poll: ChatPollUi?
     /// Стикер сообщения (C-0072); nil — не стикер или удалён. Эмодзи текстом не рисуется — картинка из StickerStore.
     let sticker: ChatSticker?
+    /// Карточка отметки «Я дома» / «Я доехал(а)» (C-0121); nil — не отметка.
+    let arrival: ChatArrivalUi?
+    /// Карточка SOS (C-0117); nil — не SOS.
+    let sos: ChatSosUi?
+    /// Карточка геопозиции (C-0118); nil — не геопозиция.
+    let location: ChatLocationUi?
+    /// Группа: имя отправителя, даже если над строкой оно не повторяется (подпись точки на карте).
+    let authorName: String?
     /// Вложение для пузыря (Ф9b); миниатюру и проигрывание добавляет модель экрана.
     var attachment: InlyAttachmentModel?
     /// Превью ссылки для карточки под текстом (C-0053); nil — превью нет.
@@ -106,9 +114,11 @@ struct ChatMessageRow: Identifiable, Equatable {
 
     /// Строка по сообщению: `peerName` — имя собеседника для цитаты, `replied` — сообщение, на которое ответили;
     /// в группе — `isGroup`, права моей роли `canManage`, `senderTitle` — имя отправителя по сообщению (nil вне группы),
-    /// `myMemberID` — мой `member_id` группы (упоминание меня; nil вне группы).
+    /// `myMemberID` — мой `member_id` группы (упоминание меня; nil вне группы); `authorLeft` — отправителя в группе
+    /// больше нет (его трансляция не показывается, C-0118).
     init(message: ChatMessage, peerName: String, replied: ChatMessage?, isGroup: Bool = false, canManage: Bool = false,
-         senderTitle: ((ChatMessage) -> String?)? = nil, myMemberID: String? = nil) {
+         senderTitle: ((ChatMessage) -> String?)? = nil, myMemberID: String? = nil,
+         authorLeft: Bool = false, endedSos: Set<SosMark.Side> = []) {
         id = message.id
         isMine = message.outgoing
         isDeleted = message.deleted
@@ -117,16 +127,23 @@ struct ChatMessageRow: Identifiable, Equatable {
         poll = ChatPollUi.card(of: message, myMemberID: myMemberID)
         // Стикер (C-0072): место текста занимает картинка; эмодзи остаётся в `text` сообщения для списка чатов и поиска.
         sticker = message.displaySticker
-        // Текст: удалено или сам текст; у опроса и стикера текста в пузыре нет — его место занимает карточка или картинка.
+        // Отметка (C-0121) и геопозиция (C-0118): карточка вместо текста, запасной текст — для списка чатов и поиска.
+        arrival = ChatArrivalUi(message)
+        sos = ChatSosUi(message, ended: endedSos)
+        location = ChatLocationUi(message, authorLeft: authorLeft)
+        let hasCard = poll != nil || sticker != nil || arrival != nil || location != nil || sos != nil
+        // Текст: удалено или сам текст; у карточки, опроса и стикера текста в пузыре нет — его место занимает карточка или картинка.
         let shown = message.displayText
-        text = message.deleted ? L10n.Chat.messageDeleted : (poll == nil && sticker == nil ? (shown ?? "") : "")
+        text = message.deleted ? L10n.Chat.messageDeleted : (hasCard ? "" : (shown ?? ""))
         // Время и «изменено».
         let time = message.createdAt.formatted(date: .omitted, time: .shortened)
-        meta = message.editedAt != nil && !message.deleted ? L10n.Chat.messageMetaEdited(time) : time
+        // Точки трансляции — правки того же сообщения: «изменено» у них лишнее.
+        meta = message.editedAt != nil && !message.deleted && location == nil ? L10n.Chat.messageMetaEdited(time) : time
         header = message.forwarded && !message.deleted ? L10n.Chat.messageForwarded : nil
         // Отправитель группы: имя только у чужого (своё — у правого края, без подписи).
         senderMemberID = message.senderMemberID
-        senderName = message.outgoing ? nil : senderTitle?(message)
+        authorName = message.outgoing ? nil : senderTitle?(message)
+        senderName = authorName
         // Цитата ответа: в группе — имя отправителя оригинала; исходного уже нет (исчез) — «Сообщение исчезло».
         if let replied, !message.deleted {
             quoteTitle = replied.outgoing ? L10n.Chat.you : (senderTitle?(replied) ?? peerName)
@@ -148,22 +165,23 @@ struct ChatMessageRow: Identifiable, Equatable {
         // Направление письма — по самому тексту (правило Unicode P2): языка сообщения сервер не отдаёт (ADR-025).
         rightToLeft = ScriptDirection.isRightToLeft(shown ?? "")
         // Копировать опрос и стикер нечего: текст «📊 вопрос» и эмодзи стикера — служебные (C-0070, C-0072).
-        copyText = message.deleted || poll != nil || sticker != nil ? nil : shown
+        copyText = message.deleted || poll != nil || sticker != nil || location != nil ? nil : shown
         // Состояние своего.
-        let arrival = message.outgoing && message.arrival == true && !message.deleted
-        let waiting = arrival && message.delivery == .failed && message.failureCode == "network"
-        let status = message.outgoing ? Self.status(of: message, waiting: waiting, groupArrival: arrival && isGroup) : nil
+        // Быстрая фраза, отметка и геопозиция: состояние словами, а не только галочками.
+        let inWords = message.outgoing && message.sealedOnly && !message.deleted
+        let waiting = inWords && message.delivery == .failed && message.failureCode == "network"
+        let status = message.outgoing ? Self.status(of: message, waiting: waiting, groupArrival: inWords && isGroup) : nil
         statusSymbol = status?.symbol
         statusHighlighted = status?.highlighted ?? false
         if message.outgoing, message.delivery == .failed, !waiting {
             footnote = MessageFailure.from(status: 0, code: message.failureCode).sendText
             footnoteIsError = true
         } else {
-            footnote = arrival ? status?.label : nil
+            footnote = inWords ? status?.label : nil
             footnoteIsError = false
         }
         // VoiceOver объединяет подпись под пузырём и галочки. Не читаем один статус дважды.
-        statusLabel = arrival ? nil : status?.label
+        statusLabel = inWords ? nil : status?.label
         // Превью ссылки: карточка под текстом; картинка превью — её часть, а не фото-пузырь (C-0053).
         let isLinkImage = !message.deleted && message.attachmentIsLinkImage
         linkPreview = message.deleted ? nil : message.displayLinkPreview
@@ -180,9 +198,10 @@ struct ChatMessageRow: Identifiable, Equatable {
         canReact = sent
         // Правка опроса и стикера не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7,
         // ADR-079 п.4).
-        canEdit = message.outgoing && sent && poll == nil && sticker == nil && (message.text != nil || message.attachment == nil)
+        canEdit = message.outgoing && sent && !hasCard && (message.text != nil || message.attachment == nil)
         // Пересылка опроса потеряла бы голоса — её нет (ADR-077 п.7).
-        canForward = sent && poll == nil
+        // Отметка и геопозиция — о своём отправителе и моменте: пересылки нет (e2e.md).
+        canForward = sent && poll == nil && arrival == nil && location == nil && sos == nil
         canRetry = message.outgoing && message.delivery == .failed && MessageFailure.from(status: 0, code: message.failureCode).isRetryable
         canDeleteForEveryone = sent && (message.outgoing || (isGroup && canManage))
         canPin = !isGroup || canManage

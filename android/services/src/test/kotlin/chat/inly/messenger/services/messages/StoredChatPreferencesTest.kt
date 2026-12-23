@@ -14,6 +14,7 @@ package chat.inly.messenger.services.messages
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import chat.inly.messenger.core.constants.StorageKeys
+import chat.inly.messenger.models.calendar.CalendarReminder
 import chat.inly.messenger.models.messages.AutoDownloadPolicy
 import chat.inly.messenger.models.messages.AutoDownloadRule
 import chat.inly.messenger.services.testing.testSettingsStore
@@ -130,6 +131,32 @@ class StoredChatPreferencesTest {
         advanceUntilIdle()
         assertFalse(chats.prefs.value.simpleMode)
         assertTrue(chats.prefs.value.favorites.isEmpty())
+    }
+
+    /** Напоминания переживают перезапуск и уходят вместе с чатом. */
+    @Test
+    fun remindersSurviveRestartAndForget() = runTest(dispatcher) {
+        // Выбор и прошедший момент пишутся вместе.
+        val store = testSettingsStore(appScope, folder.root)
+        val first = StoredChatPreferences(store, appScope, dispatcher)
+        first.setReminder("g:a", "e1", CalendarReminder.HOUR, setOf("g:a|e1|hour|1"))
+        first.setReminder("g:ab", "e2", CalendarReminder.DAY)
+        first.markReminded(setOf("g:ab|e2|day|2"))
+        advanceUntilIdle()
+        // Новый объект читает тот же файл.
+        val second = StoredChatPreferences(store, appScope, dispatcher)
+        advanceUntilIdle()
+        // Похожее начало ключа не должно задеть другой чат.
+        val saved = mapOf("g:a|e1" to CalendarReminder.HOUR, "g:ab|e2" to CalendarReminder.DAY)
+        assertEquals(saved, second.prefs.value.reminders)
+        assertEquals(listOf("g:a|e1|hour|1", "g:ab|e2|day|2"), second.prefs.value.shownReminders)
+        second.forget("g:a")
+        advanceUntilIdle()
+        assertEquals(setOf("g:ab|e2"), second.prefs.value.reminders.keys)
+        assertEquals(listOf("g:ab|e2|day|2"), second.prefs.value.shownReminders)
+        second.setReminder("g:ab", "e2", null)
+        advanceUntilIdle()
+        assertTrue(second.prefs.value.reminders.isEmpty())
     }
 
     /** Старый одиночный закреп (до C-0056) переносится в список. */

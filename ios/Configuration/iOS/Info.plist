@@ -89,15 +89,8 @@
 	<string>Contacts let you say “call Mom” or “text Alex”: the assistant finds the person on the phone and prepares the call or message for you to confirm. Only the names you ask about go to SovaAI; numbers stay on the phone.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>The local network is needed to receive photos and video from the Meta glasses camera over Wi‑Fi.</string>
-	<key>NSLocationDefaultAccuracyReduced</key>
-	<true/>
-	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
-	<dict>
-		<key>nearby</key>
-		<string>An exact location for a moment helps find the closest places and real distances. It stays on the phone.</string>
-	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your approximate location lets the assistant answer about your city: local search, prices in nearby shops, places nearby and directions. Only the city and country are sent to SovaAI; coordinates stay on the phone.</string>
+	<string>Your location is used only when you choose to share it in a chat. It goes encrypted to the people in that chat; Inly’s server can’t read it.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Speech recognition turns your voice messages to SovaAI into text right on this iPhone; only the text is sent to SovaAI as your question.</string>
 	<key>NSUserActivityTypes</key>
@@ -132,6 +125,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>location</string>
 		<string>voip</string>
 		<string>remote-notification</string>
 		<string>bluetooth-central</string>

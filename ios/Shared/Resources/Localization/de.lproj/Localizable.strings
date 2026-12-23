@@ -812,6 +812,69 @@
 "chat.shopping.limit" = "Maximal %lld Zeichen.";
 "chat.shopping.timer" = "Der Chat-Timer gilt nicht für diese Liste.";
 
+/* Календарь группы (C-0115) */
+"chat.albums.title" = "Alben";
+"chat.albums.empty" = "Leg das erste Album an und sammle darin Fotos aus diesem Chat. Alle in der Gruppe können Alben bearbeiten.";
+"chat.albums.timer" = "Der Nachrichtentimer löscht keine Alben, aber selbstlöschende Fotos lassen sich nicht hinzufügen.";
+"chat.albums.create" = "Neues Album";
+"chat.albums.name" = "Albumname";
+"chat.albums.nameHint" = "Alle in der Gruppe sehen ihn.";
+"chat.albums.nameExample" = "Sommer 2026";
+"chat.albums.remove" = "Album für alle löschen?";
+"chat.albums.removeMessage" = "„%@“. Die Fotos bleiben im Chat.";
+"chat.albums.back" = "Alle Alben";
+"chat.albums.rename" = "Umbenennen";
+"chat.albums.add" = "Fotos hinzufügen";
+"chat.albums.addHint" = "Wähle Fotos aus diesem Chat.";
+"chat.albums.addCount" = "Hinzufügen: %d";
+"chat.albums.drop" = "Entfernen";
+"chat.albums.dropHint" = "Die Fotos verschwinden für alle aus dem Album, bleiben aber im Chat.";
+"chat.albums.dropCount" = "Entfernen: %d";
+"chat.albums.photosEmpty" = "Noch keine Fotos in diesem Album.";
+"chat.albums.noPhotos" = "In diesem Chat gibt es keine Fotos zum Hinzufügen. Selbstlöschende Fotos gehen nicht.";
+"chat.albums.photo" = "Foto %d";
+"chat.albums.photoDownload" = "Foto %d, zum Laden tippen";
+"chat.albums.photoMissing" = "Foto %d ist auf diesem Gerät nicht verfügbar";
+"chat.albums.share" = "Neuen Mitgliedern zeigen";
+"chat.albums.shareHint" = "Neue Mitglieder sehen frühere Albumfotos nicht.";
+"chat.calendar.title" = "Kalender";
+"chat.calendar.empty" = "Füge den ersten Termin hinzu. Alle in der Gruppe können den Kalender bearbeiten.";
+"chat.calendar.upcoming" = "Anstehend";
+"chat.calendar.past" = "Vergangen";
+"chat.calendar.add" = "Termin hinzufügen";
+"chat.calendar.edit" = "Termin bearbeiten";
+"chat.calendar.event" = "Termin";
+"chat.calendar.birthday" = "Geburtstag";
+"chat.calendar.eventHint" = "Was ist geplant?";
+"chat.calendar.birthdayHint" = "Wer hat Geburtstag?";
+"chat.calendar.date" = "Datum";
+"chat.calendar.time" = "Uhrzeit";
+"chat.calendar.zone" = "Deine Zeitzone: %@. Andere sehen den Termin in ihrer Ortszeit.";
+"chat.calendar.leap" = "In Nicht-Schaltjahren wird am 28. Februar gefeiert.";
+"chat.calendar.turns" = "Wird %lld";
+"chat.calendar.reminder" = "Auf diesem Gerät erinnern";
+"chat.calendar.reminderNone" = "Nicht erinnern";
+"chat.calendar.reminderStart" = "Zum Beginn";
+"chat.calendar.reminderHour" = "1 Stunde vorher";
+"chat.calendar.reminderDay" = "1 Tag vorher";
+"chat.calendar.birthdayStart" = "Am selben Tag um 9:00";
+"chat.calendar.birthdayDay" = "Am Vortag um 9:00";
+"chat.calendar.reminderHint" = "Nur du bekommst diese Erinnerung. Sie kann sich etwas verspäten. Ändert jemand den Termin, öffne Inly, um sie zu aktualisieren.";
+"chat.calendar.reminderOff" = "Mitteilungen für Inly sind in den Geräteeinstellungen deaktiviert.";
+"chat.calendar.remove" = "Für alle löschen?";
+"chat.calendar.share" = "An neue Mitglieder senden";
+"chat.calendar.shareHint" = "Neue Mitglieder sehen frühere Termine noch nicht.";
+"chat.calendar.timer" = "Der Nachrichtentimer löscht keine Termine.";
+"chat.calendar.birthdayOf" = "Geburtstag: %@";
+"chat.calendar.private" = "Terminerinnerung";
+"chat.calendar.day" = "Tag";
+"chat.calendar.month" = "Monat";
+"chat.calendar.birthYear" = "Geburtsjahr";
+"chat.calendar.noYear" = "Nicht angegeben";
+"chat.calendar.now" = "Beginnt jetzt";
+"chat.calendar.inHour" = "In 1 Stunde";
+"chat.calendar.tomorrow" = "Morgen";
+
 "chat.arrival.home" = "Ich bin zu Hause";
 "chat.arrival.arrived" = "Ich bin angekommen";
 "chat.arrival.arrivedFemale" = "Ich bin angekommen";
@@ -885,3 +948,123 @@
 "simple.unread" = "Ungelesen: %lld";
 "simple.callName" = "%@ anrufen";
 "simple.arrivalHint" = "Öffnet die Auswahl der Nachrichten.";
+
+/* Карточки отметок и геопозиция (C-0121, C-0118) */
+"chat.arrival.title" = "Bescheid geben";
+"chat.arrival.to" = "An: %@";
+"chat.arrival.hint" = "Tippe auf eine Nachricht, sie wird sofort gesendet.";
+"chat.arrival.localTime" = "%@, Ortszeit des Absenders";
+"chat.location.title" = "Standort";
+"chat.location.messagePoint" = "📍 Standort";
+"chat.location.messageLive" = "📍 Live-Standort";
+"chat.location.live" = "Live-Standort";
+"chat.location.until" = "Bis %@";
+"chat.location.ended" = "Freigabe beendet";
+"chat.location.updated" = "Aktualisiert um %@";
+"chat.location.accuracy" = "Auf etwa %d m genau";
+"chat.location.show" = "Auf der Karte zeigen";
+"chat.location.stop" = "Freigabe beenden";
+"chat.location.banner" = "Dieser Chat sieht deinen Standort bis %@";
+"chat.location.send" = "Diesen Ort senden";
+"chat.location.liveHeader" = "Unterwegs teilen";
+"chat.location.liveHint" = "Der Ort aktualisiert sich von selbst, nach Ablauf endet die Freigabe.";
+"chat.location.start" = "%@ lang teilen";
+"chat.location.minutes15" = "15 Minuten";
+"chat.location.hour1" = "1 Stunde";
+"chat.location.hours8" = "8 Stunden";
+"chat.location.searching" = "Dein Standort wird ermittelt …";
+"chat.location.denied" = "Um einen Ort zu teilen, erlaube Inly in den Einstellungen den Standortzugriff.";
+"chat.location.disabled" = "Der Standort ist auf diesem Handy aus. Schalte ihn in den Einstellungen ein.";
+"chat.location.approximate" = "Es wird nur ein ungefährer Ort gesendet: Der genaue Standort ist nicht erlaubt.";
+"chat.location.failed" = "Der Ort konnte nicht gesendet werden. Versuch es noch einmal.";
+"chat.location.openMaps" = "In Karten-App öffnen";
+"chat.location.showAll" = "Alle zeigen";
+"chat.location.me" = "Ich";
+
+/* ═════ sos — SOS близким (C-0117) ═════ */
+/* Заголовок экрана и крупная кнопка */
+"sos.title" = "SOS";
+/* Строка в Настройках */
+"sos.open" = "SOS an Vertraute";
+/* Пояснение строки в Настройках */
+"sos.openHint" = "Halte eine Taste, und ausgewählte Personen bekommen eine laute Nachricht.";
+/* Кнопка удержания */
+"sos.hold" = "2 Sekunden halten";
+/* Кнопка для программы чтения с экрана */
+"sos.send" = "SOS senden";
+/* Кому уйдёт */
+"sos.to" = "Geht an: %@";
+/* Inly не вызывает службы */
+"sos.services" = "Inly ruft keinen Notdienst. Bei Lebensgefahr wähle 112 oder die örtliche Notrufnummer.";
+/* Кнопка настройки */
+"sos.edit" = "Wer bekommt den SOS";
+/* Никто не выбран */
+"sos.empty" = "Wähle, wer deinen SOS bekommt, bis zu %d Personen.";
+/* Контактов нет */
+"sos.noContacts" = "Füge zuerst einen Kontakt hinzu.";
+/* Переключатель точки */
+"sos.place" = "Standort mitsenden";
+/* Пояснение точки */
+"sos.placeHint" = "Er folgt als eigene Nachricht direkt nach dem SOS. Der SOS geht auch ohne ihn raus.";
+/* Нет разрешения */
+"sos.placeDenied" = "Inly hat keinen Zugriff auf deinen Standort. Der SOS geht ohne ihn raus.";
+/* Как звучит у близких */
+"sos.sound" = "Auf Android ertönt der Alarm auch im Lautlosmodus. Auf dem iPhone bleibt er dann stumm, also ruft euch zusätzlich an.";
+/* Отсчёт */
+"sos.countdown" = "Senden in %d";
+/* Во время отсчёта */
+"sos.nothingSent" = "Noch wurde nichts gesendet.";
+/* Уходит */
+"sos.stateSending" = "SOS wird gesendet";
+/* Ушло всем */
+"sos.stateSent" = "SOS gesendet";
+/* Ушло не всем */
+"sos.statePartial" = "SOS noch nicht an alle gesendet";
+/* Нет сети */
+"sos.stateOffline" = "Keine Verbindung. SOS noch nicht gesendet";
+/* Не ушло никому */
+"sos.stateFailed" = "SOS nicht gesendet";
+/* Совет без сети */
+"sos.offlineHint" = "Lass Inly geöffnet: Wir senden, sobald eine Verbindung besteht. Wenn du kannst, ruf an.";
+/* Отбой */
+"sos.safe" = "Mir geht es gut";
+/* После отбоя */
+"sos.ended" = "Entwarnung";
+/* После отбоя */
+"sos.endedHint" = "Wir geben Bescheid, dass alles gut ist.";
+/* Кнопка, пока SOS не отменён */
+"sos.running" = "SOS ist aktiv";
+/* Точка */
+"sos.placeSearching" = "Standort wird gesucht";
+/* Точка */
+"sos.placeAdded" = "Standort folgt dem SOS";
+/* Точка */
+"sos.placeMissing" = "Standort nicht gefunden, SOS ohne ihn";
+/* Доставка */
+"sos.statusSending" = "Wird gesendet";
+/* Доставка */
+"sos.statusWaiting" = "Wartet auf Verbindung";
+/* Доставка */
+"sos.statusFailed" = "Nicht gesendet";
+/* Доставка */
+"sos.statusSent" = "Gesendet, noch nicht zugestellt";
+/* Доставка */
+"sos.statusDelivered" = "Zugestellt";
+/* Доставка */
+"sos.statusRead" = "Gelesen";
+/* Доставка */
+"sos.statusGone" = "Nachricht gelöscht";
+/* Запасной текст SOS */
+"sos.textOn" = "🆘 SOS. Ich brauche Hilfe";
+/* Запасной текст отбоя */
+"sos.textOff" = "SOS beendet. Mir geht es gut";
+/* Карточка SOS */
+"sos.cardOn" = "Ich brauche Hilfe";
+/* Карточка отбоя */
+"sos.cardOff" = "Entwarnung, alles gut";
+/* Подпись отменённого SOS */
+"sos.cardEnded" = "Nicht mehr nötig";
+/* Уведомление о SOS */
+"push.sos.on" = "SOS! Hilfe wird gebraucht";
+/* Уведомление об отбое */
+"push.sos.off" = "SOS beendet, alles gut";

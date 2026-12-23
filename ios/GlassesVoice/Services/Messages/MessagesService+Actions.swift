@@ -49,9 +49,9 @@ extension MessagesService {
 
     /// Отдельный текст без сброса черновика. Время нажатия переживает задержку и повтор с тем же client_id.
     @discardableResult
-    func sendArrival(text: String, to contactID: String) async -> MessageFailure? {
+    func sendArrival(text: String, to contactID: String, kind: ArrivalMark.Kind = .arrived) async -> MessageFailure? {
         let phrase = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !phrase.isEmpty, !contactID.isEmpty else { return .rejected }
+        guard !phrase.isEmpty, phrase.utf16.count <= ArrivalMark.phraseMax, !contactID.isEmpty else { return .rejected }
         let clientID = UUID().uuidString.lowercased()
         let date = now()
         let format = DateFormatter()
@@ -59,20 +59,65 @@ extension MessagesService {
         format.dateFormat = "yyyy-MM-dd HH:mm"
         let message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
                                   text: phrase + " · " + format.string(from: date), createdAt: date,
-                                  delivery: .sending, disappearS: timerForNew(contactID), arrival: true)
+                                  delivery: .sending, disappearS: timerForNew(contactID), arrival: true,
+                                  arrivalMark: .at(kind, phrase: phrase, date: date))
         store.insert(message)
         store.flush()
+        return await deliver(clientID: clientID, contactID: contactID)
+    }
+
+    /// SOS или отбой (C-0117): отдельное сообщение в личный чат, поле набора и ответ не трогает.
+    @discardableResult
+    func sendSos(text: String, to contactID: String, _ mark: SosMark) async -> MessageFailure? {
+        guard !text.isEmpty, !contactID.isEmpty, !GroupChat.isGroup(contactID), mark.isValid else { return .rejected }
+        let clientID = UUID().uuidString.lowercased()
+        let date = now()
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HH:mm"
+        store.insert(ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
+                                 text: text + " · " + format.string(from: date), createdAt: date,
+                                 delivery: .sending, disappearS: timerForNew(contactID), sos: mark))
+        store.flush()
+        return await deliver(clientID: clientID, contactID: contactID)
+    }
+
+    /// Геопозиция (C-0118): отдельное сообщение, поле набора и ответ не трогает; `onQueued` — `client_id` до отправки.
+    @discardableResult
+    func sendLocation(text: String, to contactID: String, _ location: ChatLocation,
+                      onQueued: (String) -> Void = { _ in }) async -> MessageFailure? {
+        guard !text.isEmpty, !contactID.isEmpty, location.hasPoint else { return .rejected }
+        let clientID = UUID().uuidString.lowercased()
+        let message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true, text: text,
+                                  createdAt: now(), delivery: .sending, disappearS: timerForNew(contactID), location: location)
+        store.insert(message)
+        store.flush()
+        onQueued(clientID)
+        cleaner.reschedule()
         return await deliver(clientID: clientID, contactID: contactID)
     }
 
     /// Покупка сразу видна офлайн. До первого запроса сохраняем операцию и client_id для повтора.
     @discardableResult
     func changeShopping(_ change: ShoppingChange, to contactID: String) async -> MessageFailure? {
-        guard let groupID = GroupChat.groupID(contactID), groups?.find(groupID)?.group.isChannel != true,
-              let shop = change.normalized else { return .rejected }
+        guard let shop = change.normalized else { return .rejected }
+        return await sendGroupData(to: contactID) { $0.shop = shop }
+    }
+
+    /// Событие сразу видно офлайн и уходит теми же правилами, что и покупка (C-0115).
+    @discardableResult
+    func changeCalendar(_ change: CalendarChange, to contactID: String) async -> MessageFailure? {
+        guard let cal = change.normalized else { return .rejected }
+        return await sendGroupData(to: contactID) { $0.cal = cal }
+    }
+
+    /// Тихое содержимое обычной группы: строка истории записана до первого запроса.
+    func sendGroupData(to contactID: String, fill: (inout ChatMessage) -> Void) async -> MessageFailure? {
+        guard let groupID = GroupChat.groupID(contactID), groups?.find(groupID)?.group.isChannel != true else { return .rejected }
         let clientID = UUID().uuidString.lowercased()
-        let message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
-                                  createdAt: now(), delivery: .sending, shop: shop)
+        var message = ChatMessage(id: clientID, clientID: clientID, contactID: contactID, outgoing: true,
+                                  createdAt: now(), delivery: .sending)
+        fill(&message)
         store.insert(message)
         store.flush()
         return await deliver(clientID: clientID, contactID: contactID)
@@ -148,7 +193,16 @@ extension MessagesService {
     /// Отправка на сервер своего сообщения из истории (вложение — сначала файл частями).
     private func deliver(clientID: String, contactID: String) async -> MessageFailure? {
         guard let message = store.message(id: clientID, contactID: contactID),
-              message.text != nil || message.attachment != nil || message.isService || message.shop != nil else { return nil }
+              message.text != nil || message.attachment != nil || message.isService || message.isGroupData else { return nil }
+        // Начало трансляции пролежало в очереди весь срок: показывать уже нечего (C-0118).
+        if message.location?.isOver(now()) == true {
+            store.update(id: clientID, contactID: contactID) {
+                $0.location = $0.location?.finished()
+                $0.delivery = .failed
+                $0.failureCode = MessageFailure.rejected.code
+            }
+            return .rejected
+        }
         let text = message.text ?? ""
         // Тело запроса.
         var outgoing = OutgoingMessage(clientID: clientID, contactID: contactID, text: text,
@@ -162,8 +216,13 @@ extension MessagesService {
         outgoing.poll = message.poll.map { ChatPoll(question: $0.question, options: $0.options, multi: $0.multi, anon: $0.anon) }
         outgoing.sticker = message.sticker
         outgoing.shop = message.shop
+        outgoing.cal = message.cal
+        outgoing.alb = message.alb
         outgoing.arrival = message.arrival
-        defer { if message.arrival == true { store.flush() } }
+        outgoing.arrivalMark = message.arrivalMark
+        outgoing.sos = message.sos
+        outgoing.location = message.location?.remaining(now())
+        defer { if message.sealedOnly { store.flush() } }
         // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
         outgoing.deliverAt = message.deliverAt.flatMap { $0 >= now().addingTimeInterval(Self.scheduleLeadSeconds) ? $0 : nil }
         do {
@@ -181,12 +240,18 @@ extension MessagesService {
                     $0.expiresAt = sent.createdAt.addingTimeInterval(TimeInterval(dt))
                 }
             }
-            if message.shop != nil { store.compactShopping(contactID) }
+            if message.alb?.copy != nil { releaseCopy(message, id: sent.id) }
+            if message.isGroupData { store.compactGroupData(contactID) }
             cleaner.reschedule()
             log.note(.talk, "сообщения: отправлено (\(text.count) знаков\(message.attachment.map { ", \($0.kind.rawValue)" } ?? ""))")
             return nil
         } catch {
             let failure = MessageFailure(error)
+            if message.alb?.copy != nil, failure.code == Self.attachmentMissing {
+                // Файл копии стёрли очисткой хранилища: повтор невозможен, очередь не держим.
+                store.remove(id: clientID, contactID: contactID)
+                return failure
+            }
             store.update(id: clientID, contactID: contactID) {
                 $0.delivery = .failed
                 $0.failureCode = failure.code
@@ -195,6 +260,15 @@ extension MessagesService {
             log.note(.talk, "сообщения: не отправлено (\(failure.code))")
             return failure
         }
+    }
+
+    /// Файла вложения на телефоне нет: загружать нечего.
+    static let attachmentMissing = "attachment_missing"
+
+    /// Копия для нового участника ушла: второй такой же файл на телефоне не нужен, исходное фото остаётся.
+    private func releaseCopy(_ message: ChatMessage, id: String) {
+        store.update(id: id, contactID: message.contactID) { $0.attachment?.localFile = nil }
+        if let name = message.attachment?.localFile { store.files?.remove(name) }
     }
 
     /// Отложенное ближе этого уходит сразу: сервер принимает `deliver_at` не раньше чем через минуту (C-0069).
@@ -326,14 +400,15 @@ extension MessagesService {
     func edit(messageID: String, contactID: String, text: String) async -> MessageFailure? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let message = store.message(id: messageID, contactID: contactID), message.outgoing,
-              message.delivery == .sent, !message.deleted, trimmed != message.text else { return nil }
+              message.delivery == .sent, !message.deleted, message.arrivalMark == nil, message.location == nil, message.sos == nil,
+              trimmed != message.text else { return nil }
         // Упоминания переезжают в новый текст, если их «@Имя» в нём осталось (C-0052).
         let mentions = ChatMention.carried(old: message.text, new: trimmed, message.mentions)
         // Превью остаётся, только если первая ссылка та же (C-0053): правка вложение не меняет.
         let preview = message.linkPreview.flatMap { LinkPreview.firstLink(trimmed) == $0.url ? $0 : nil }
         do {
             try await backend.edit(id: message.id, text: trimmed, contactID: contactID, mentions: mentions,
-                                   linkPreview: preview, requireSealed: message.arrival == true)
+                                   linkPreview: preview, requireSealed: message.sealedOnly)
             store.update(id: message.id, contactID: contactID) {
                 $0.text = trimmed
                 $0.editedAt = self.now()
@@ -355,12 +430,18 @@ extension MessagesService {
     @discardableResult
     func deleteForEveryone(messageID: String, contactID: String) async -> MessageFailure? {
         guard let message = store.message(id: messageID, contactID: contactID), message.outgoing, message.delivery == .sent else { return nil }
+        // Альбомы с этим фото: у новичков лежит копия, её убирает отдельное изъятие (ADR-107).
+        let drops = GroupAlbums.dropEverywhere(store.messages(for: contactID), message.id)
         do {
             try await backend.deleteForEveryone(id: message.id)
             store.update(id: message.id, contactID: contactID) {
                 $0.deleted = true
                 $0.text = nil
+                $0.arrivalMark = nil
+                $0.location = nil
+                $0.sos = nil
             }
+            for change in drops { await changeAlbum(change, to: contactID) }
             return nil
         } catch {
             return MessageFailure(error)

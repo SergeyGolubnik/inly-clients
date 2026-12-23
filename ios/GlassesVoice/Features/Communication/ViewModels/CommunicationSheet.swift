@@ -23,6 +23,9 @@ enum CommunicationSheet: Identifiable, Equatable {
     /// Вступление в группу по коду ссылки `/g/<код>` (C-0051; открытие чата — H-0079).
     case groupJoin(code: String)
 
+    /// SOS близким (C-0117).
+    case sos
+
     /// Идентичность листа.
     var id: String {
         switch self {
@@ -30,6 +33,7 @@ enum CommunicationSheet: Identifiable, Equatable {
         case .invite: return "invite"
         case .incomingLink(let code): return "link-\(code)"
         case .groupCreate: return "groupCreate"
+        case .sos: return "sos"
         case .groupJoin(let code): return "groupJoin-\(code)"
         }
     }

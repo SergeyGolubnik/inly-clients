@@ -64,7 +64,7 @@ internal class BackendMessagesService(
             return BackendMessagesService(
                 syncer = syncer,
                 sender = sender,
-                actions = MessageActionsImpl(core),
+                actions = MessageActionsImpl(core) { chat, change -> sender.changeAlbum(chat, change) },
                 transfers = transfers,
                 polls = PollSenderImpl(core, sender),
             )

@@ -29,6 +29,8 @@ final class MessagesStore {
     @ObservationIgnored let files: AttachmentFiles?
     /// Отложенная запись.
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Данные аккаунта стёрты: трансляции геопозиции больше некому вести (C-0118).
+    @ObservationIgnored var onErased: (() -> Void)?
     /// Журнал.
     @ObservationIgnored private let log = AppLog.shared
     /// Хранилище не отдало историю (переезд не прошёл, база не открылась): запись запрещена, чтобы пустой снимок
@@ -71,7 +73,7 @@ final class MessagesStore {
         archive = loaded
         // Если приложение закрылось между записью и ответом, повтор с тем же client_id безопасен.
         for (chat, rows) in loaded.chats {
-            for (index, row) in rows.enumerated() where (row.shop != nil || row.arrival == true) && row.outgoing && row.delivery == .sending {
+            for (index, row) in rows.enumerated() where (row.isGroupData || row.sealedOnly) && row.outgoing && row.delivery == .sending {
                 archive.chats[chat]?[index].delivery = .failed
                 archive.chats[chat]?[index].failureCode = "network"
             }
@@ -172,7 +174,7 @@ final class MessagesStore {
                 archive.chats[contactID]![match].apply(item)
                 if let oldFile, archive.chats[contactID]![match].attachment?.localFile == nil { files?.remove(oldFile) }
                 // Правка своего с другого моего устройства пришла с телом — квитанция.
-                if item.outgoing, item.text != nil || item.shop != nil { copies.append(archive.chats[contactID]![match]) }
+                if item.outgoing, item.text != nil || item.isGroupData { copies.append(archive.chats[contactID]![match]) }
             } else if item.skipped || (item.expiresAt.flatMap { at in now.map { at <= $0 } } ?? false) {
                 // Неизвестное сервисное или исчезающее, истёкшее до прихода (C-0068): мимо истории, квитанция — да.
                 dropped.append(item.id)
@@ -188,7 +190,7 @@ final class MessagesStore {
         for contactID in Set(items.compactMap(\.contactID)) {
             archive.chats[contactID]?.sort { $0.createdAt < $1.createdAt }
             applyPolls(contactID, votes[contactID] ?? [])
-            compactShopping(contactID)
+            compactGroupData(contactID)
         }
         archive.cursor = max(archive.cursor, next)
         scheduleSave()
@@ -300,7 +302,7 @@ final class MessagesStore {
             }
             guard changed else { continue }
             archive.chats[contactID] = list.sorted { $0.createdAt < $1.createdAt }
-            compactShopping(contactID)
+            compactGroupData(contactID)
         }
         scheduleSave()
     }
@@ -324,6 +326,7 @@ final class MessagesStore {
     func eraseAll() {
         archive = MessagesArchive()
         scheduleSave()
+        onErased?()
     }
 
     /// Записывает файл сейчас (уход в фон, тесты).
@@ -336,25 +339,38 @@ final class MessagesStore {
     // MARK: - Внутреннее
 
     /// После подтверждения удаления сохраняем метку и очередь, но стираем прежние названия.
-    func compactShopping(_ contactID: String) {
+    func compactGroupData(_ contactID: String) {
         guard GroupChat.isGroup(contactID), let rows = archive.chats[contactID] else { return }
         let removed = Set(rows.compactMap { row -> String? in
-            guard row.delivery == .sent, !row.deleted, row.shop?.removed == true else { return nil }
-            return row.shop?.id
+            guard row.delivery == .sent, !row.deleted, row.removesGroupData else { return nil }
+            return row.groupDataID
         })
-        guard !removed.isEmpty else { return }
-        archive.chats[contactID]?.removeAll { row in
-            guard let shop = row.shop, shop.removed != true, row.delivery == .sent else { return false }
-            return removed.contains(shop.id)
+        if !removed.isEmpty {
+            archive.chats[contactID]?.removeAll { row in
+                guard let id = row.groupDataID, !row.removesGroupData, row.delivery == .sent else { return false }
+                return removed.contains(id)
+            }
         }
+        dropStaleCopies(contactID)
     }
 
-    /// Лимит ленты не должен вытеснить создание покупки или удалить сообщения из-за правок списка.
+    /// Копии фото, которых больше нет ни в одном альбоме, уходят вместе с файлами (C-0116).
+    private func dropStaleCopies(_ contactID: String) {
+        let rows = archive.chats[contactID] ?? []
+        let stale = GroupAlbums.staleCopies(rows)
+        guard !stale.isEmpty else { return }
+        removeFiles(of: rows.filter { stale.contains($0.id) })
+        archive.chats[contactID]?.removeAll { stale.contains($0.id) }
+    }
+
+    /// Лимит ленты не должен вытеснить создание покупки и события или удалить сообщения из-за правок списка.
     private func trim(_ contactID: String) {
         guard let rows = archive.chats[contactID], rows.count > MessagesTuning.maxMessagesPerChat else { return }
-        let feed = rows.filter { $0.shop == nil }
+        let feed = rows.filter { !$0.isGroupData }
         guard feed.count > MessagesTuning.maxMessagesPerChat else { return }
-        let gone = Array(feed.prefix(feed.count - MessagesTuning.maxMessagesPerChat))
+        // Фото из альбома остаётся, даже если оно старше предела (ADR-107).
+        let album = GroupAlbums.photoIDs(rows)
+        let gone = Array(feed.filter { !album.contains($0.id) }.prefix(feed.count - MessagesTuning.maxMessagesPerChat))
         removeFiles(of: gone)
         let ids = Set(gone.map(\.id))
         archive.chats[contactID]?.removeAll { ids.contains($0.id) }
@@ -405,5 +421,5 @@ final class MessagesStore {
 /// Признак непрочитанного.
 extension ChatMessage {
     /// Чужое, не удалённое и ещё не прочитанное мной; сервисная строка таймера непрочитанной не бывает.
-    var isUnread: Bool { !outgoing && !deleted && readAt == nil && !isService && shop == nil }
+    var isUnread: Bool { !outgoing && !deleted && readAt == nil && !isService && !isGroupData }
 }

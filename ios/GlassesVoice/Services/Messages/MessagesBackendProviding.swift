@@ -29,6 +29,8 @@ protocol MessagesBackendProviding: AnyObject {
               linkPreview: LinkPreview?, requireSealed: Bool) async throws
     /// Изменить конвертами вместо текста (C-0049).
     func editSealed(id: String, envelopes: [E2eEnvelopeOut]) async throws
+    /// Новая точка или конец своей трансляции (C-0118): только в конвертах.
+    func updateLocation(_ update: LocationUpdate) async throws
     /// Удалить своё сообщение у всех.
     func deleteForEveryone(id: String) async throws
     /// Поставить (или снять — nil) реакцию.
@@ -82,6 +84,9 @@ extension MessagesBackendProviding {
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention]) async throws {
         try await edit(id: id, text: text, contactID: contactID)
     }
+
+    /// Транспорт без шифрования координаты не отправляет.
+    func updateLocation(_ update: LocationUpdate) async throws { throw MessageFailure.rejected }
 
     /// Транспорт без шифрования не может править быструю фразу.
     func edit(id: String, text: String, contactID: String, mentions: [ChatMention],

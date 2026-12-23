@@ -16,9 +16,11 @@ import chat.inly.messenger.services.call.NoCallJournal
 import chat.inly.messenger.services.channels.ChannelService
 import chat.inly.messenger.services.groups.GroupsService
 import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
+import chat.inly.messenger.services.location.LiveLocationService
 import chat.inly.messenger.services.messages.videonote.VideoNoteRecorder
 import chat.inly.messenger.services.messages.voice.VoicePlayer
 import chat.inly.messenger.services.messages.voice.VoiceRecorder
+import chat.inly.messenger.services.sos.SosService
 
 /**
  * Сервисы чатов.
@@ -33,6 +35,8 @@ import chat.inly.messenger.services.messages.voice.VoiceRecorder
  * @property linkPreviews черновики превью ссылок для поля ввода (C-0053); `null` — без превью (тесты, просмотр).
  * @property videoNotes запись видеокружков (C-0054); `null` — записи нет (десктоп, тесты, просмотр).
  * @property channels каналы (C-0073); `null` — сборка без каналов (тесты, десктоп до Ф7).
+ * @property location геопозиция этого телефона (C-0118); `null` — отправки нет (десктоп, тесты, просмотр).
+ * @property sos SOS близким (C-0117); `null` — отправки нет (десктоп, тесты, просмотр).
  */
 public class ChatServices(
     public val messages: MessagesService,
@@ -46,4 +50,6 @@ public class ChatServices(
     public val linkPreviews: LinkPreviewDrafts? = null,
     public val videoNotes: VideoNoteRecorder? = null,
     public val channels: ChannelService? = null,
+    public val location: LiveLocationService? = null,
+    public val sos: SosService? = null,
 )

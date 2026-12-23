@@ -12,6 +12,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.BackendError
@@ -41,6 +42,9 @@ internal interface MessagesBackend {
         linkPreview: LinkPreview? = null,
         requireSealed: Boolean = false,
     ): BackendResult<Unit>
+
+    /** Новая точка или конец трансляции [update] вместо прежнего содержимого (C-0118, ADR-105); только в конвертах. */
+    suspend fun updateLocation(update: LocationUpdate): BackendResult<Unit> = unsupported()
 
     /** Правка зашифрованной: конверты [envelopes] вместо текста (C-0049). */
     suspend fun editSealed(id: String, envelopes: List<EnvelopeOutDto>): BackendResult<Unit> =
@@ -72,3 +76,22 @@ internal interface MessagesBackend {
 /** Маршрута нет у этой реализации (фейки тестов). */
 private fun <T> unsupported(): BackendResult<T> =
     BackendResult.Failure(BackendError.Http(status = 501, code = null, message = "unsupported"))
+
+/**
+ * Обновление трансляции.
+ *
+ * @property id id сообщения на сервере.
+ * @property clientId ключ идемпотентности исходной отправки.
+ * @property contactId чат.
+ * @property text запасной текст без координат.
+ * @property location новая точка или завершение.
+ * @property members состав группы при начале; `null` — личный чат.
+ */
+internal data class LocationUpdate(
+    val id: String,
+    val clientId: String,
+    val contactId: String,
+    val text: String,
+    val location: ChatLocation,
+    val members: Set<String>?,
+)

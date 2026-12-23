@@ -23,6 +23,7 @@ import chat.inly.messenger.services.communication.CommunicationState
 import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
 import chat.inly.messenger.services.linkpreview.LinkPreviewLoader
 import chat.inly.messenger.services.linkpreview.LoadedLinkPreview
+import chat.inly.messenger.services.location.LiveLocationService
 import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.PrepareOutcome
@@ -92,12 +93,13 @@ internal class ChatRig {
 
     /**
      * Модель чата CHAT над фейками; [linkPreviews] — превью ссылок, без него плашки нет; [videoNotes] — запись
-     * кружков (C-0054), без неё кнопка записи остаётся голосовым.
+     * кружков (C-0054), без неё кнопка записи остаётся голосовым; [location] — геопозиция (C-0118).
      */
     fun model(
         env: ChatEnvironment = environment(),
         linkPreviews: LinkPreviewDrafts? = null,
         videoNotes: VideoNoteRecorder? = null,
+        location: LiveLocationService? = null,
     ): ChatViewModel = ChatViewModel(
         contactId = CHAT,
         deps = ChatDependencies(
@@ -112,6 +114,7 @@ internal class ChatRig {
                 player,
                 linkPreviews = linkPreviews,
                 videoNotes = videoNotes,
+                location = location,
             ),
         ),
         env = env,

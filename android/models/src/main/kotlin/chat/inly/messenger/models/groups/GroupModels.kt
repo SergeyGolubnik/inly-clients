@@ -115,6 +115,7 @@ public enum class GroupKind(public val wire: String) {
  * @property me это я.
  * @property avatarVersion версия фото; `null` — нет.
  * @property devices номера устройств с ключами (адреса конвертов).
+ * @property joinedAt когда вступил, секунды Unix; 0 — неизвестно. По нему календарь предлагает отправить события.
  */
 public data class GroupMember(
     val memberId: String,
@@ -123,6 +124,7 @@ public data class GroupMember(
     val me: Boolean,
     val avatarVersion: Int?,
     val devices: List<Int>,
+    val joinedAt: Long = 0,
 )
 
 /** Ключ чата группы в истории и ленте. */

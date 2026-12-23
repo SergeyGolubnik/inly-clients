@@ -53,6 +53,21 @@ struct ChatMessageView: View {
             stickerBubble
                 .contentShape(Rectangle())
                 .onTapGesture { onAction(.tap) }
+        } else if let sos = row.sos {
+            // SOS (C-0117): касание — повтор, если не ушёл.
+            ChatSosCard(row: row, sos: sos, onAction: onAction)
+                .contentShape(Rectangle())
+                .onTapGesture { onAction(.tap) }
+        } else if let arrival = row.arrival {
+            // Отметка (C-0121): касание — повтор, если не ушла.
+            ChatArrivalCard(row: row, arrival: arrival, onAction: onAction)
+                .contentShape(Rectangle())
+                .onTapGesture { onAction(.tap) }
+        } else if let location = row.location {
+            // Геопозиция (C-0118): касание — карта.
+            ChatLocationCard(row: row, location: location, onAction: onAction)
+                .contentShape(Rectangle())
+                .onTapGesture { onAction(location.hasPoint ? .showLocation : .tap) }
         } else if row.isVideoNote {
             videoNote
         } else {

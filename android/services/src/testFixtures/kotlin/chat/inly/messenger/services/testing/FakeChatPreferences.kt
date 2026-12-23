@@ -9,9 +9,11 @@
 
 package chat.inly.messenger.services.testing
 
+import chat.inly.messenger.models.calendar.CalendarReminder
 import chat.inly.messenger.models.messages.AutoDownloadPolicy
 import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatPrefs
+import chat.inly.messenger.services.messages.ReminderPreferences
 import chat.inly.messenger.services.messages.SimpleModePreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +26,9 @@ import kotlinx.coroutines.flow.update
  */
 public class FakeChatPreferences(
     public val mutablePrefs: MutableStateFlow<ChatPrefs> = MutableStateFlow(ChatPrefs(isLoaded = true)),
-) : ChatPreferences, SimpleModePreferences by fakeSimpleMode(mutablePrefs) {
+) : ChatPreferences,
+    SimpleModePreferences by fakeSimpleMode(mutablePrefs),
+    ReminderPreferences by fakeReminders(mutablePrefs) {
     /** Данные только для чтения. */
     override val prefs: StateFlow<ChatPrefs> = mutablePrefs
 
@@ -92,6 +96,7 @@ public class FakeChatPreferences(
 
     /** Убирает данные чата. */
     override fun forget(contactId: String) {
+        forgetReminders(contactId)
         mutablePrefs.update {
             it.copy(
                 favorites = it.favorites - contactId,
@@ -116,6 +121,34 @@ private fun fakeSimpleMode(mutablePrefs: MutableStateFlow<ChatPrefs>): SimpleMod
         override fun setFavorite(contactId: String, favorite: Boolean) {
             mutablePrefs.update {
                 it.copy(favorites = if (favorite) (it.favorites + contactId).distinct() else it.favorites - contactId)
+            }
+        }
+    }
+
+/** Напоминания календаря в тестовом хранилище. */
+private fun fakeReminders(mutablePrefs: MutableStateFlow<ChatPrefs>): ReminderPreferences =
+    object : ReminderPreferences {
+        /** Выбор и прошедшие отметки. */
+        override fun setReminder(chatKey: String, eventId: String, reminder: CalendarReminder?, passed: Set<String>) {
+            mutablePrefs.update {
+                // Ключ события в этом чате.
+                val key = CalendarReminder.key(chatKey, eventId)
+                it.copy(
+                    reminders = if (reminder == null) it.reminders - key else it.reminders + (key to reminder),
+                    shownReminders = (it.shownReminders + passed).distinct(),
+                )
+            }
+        }
+
+        /** Показанное. */
+        override fun markReminded(marks: Set<String>) {
+            mutablePrefs.update { it.copy(shownReminders = (it.shownReminders + marks).distinct()) }
+        }
+
+        /** Очистка чата. */
+        override fun forgetReminders(chatKey: String) {
+            mutablePrefs.update { prefs ->
+                prefs.copy(reminders = prefs.reminders.filterKeys { !it.startsWith(CalendarReminder.prefix(chatKey)) })
             }
         }
     }

@@ -48,6 +48,8 @@ import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
  * @property linkDismissedUrl ссылка, превью которой убрали крестиком: для неё плашка больше не появляется.
  * @property schedule листы отложенных сообщений (C-0069): выбор времени, список, сообщение для переноса.
  * @property shoppingOpen открыты покупки этой группы.
+ * @property calendarOpen открыт календарь этой группы.
+ * @property albumsOpen открыты альбомы этой группы.
  */
 internal data class ChatLocal(
     val composerText: String = "",
@@ -78,4 +80,6 @@ internal data class ChatLocal(
     val linkDismissedUrl: String? = null,
     val schedule: ChatUiState.Schedule = ChatUiState.Schedule(),
     val shoppingOpen: Boolean = false,
+    val calendarOpen: Boolean = false,
+    val albumsOpen: Boolean = false,
 )

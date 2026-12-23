@@ -8,16 +8,23 @@
 
 package chat.inly.messenger.services.e2e
 
+import chat.inly.messenger.models.messages.ArrivalKind
+import chat.inly.messenger.models.messages.ArrivalMark
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatSticker
+import chat.inly.messenger.models.messages.SosKind
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
+import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 import chat.inly.messenger.services.messages.AttachmentUpload
 import chat.inly.messenger.services.messages.FakeAttachmentsBackend
 import chat.inly.messenger.services.messages.FakeMessagesBackend
+import chat.inly.messenger.services.messages.LocationUpdate
 import chat.inly.messenger.services.messages.MessageFeedItem
 import chat.inly.messenger.services.messages.MessageFeedPage
 import chat.inly.messenger.services.messages.OutgoingMessage
@@ -109,6 +116,43 @@ class SealedMessagesBackendTest {
         val sent = server.sent.single()
         assertEquals("k", sent.clientId)
         assertEquals("peer", sent.envelopes?.single()?.to)
+    }
+
+    /** Отметка и трансляция: сервер видит только конверты, получатель — карточку и последнюю точку. */
+    @Test
+    fun cardsTravelOnlySealed() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", "bob", all)) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        assertTrue(alice.ready() && bob.ready())
+        val server = FakeMessagesBackend()
+        val sealed = SealedMessagesBackend(server, alice)
+        val inbox = FakeMessagesBackend()
+        val reader = SealedMessagesBackend(inbox, bob)
+        suspend fun read(envelope: EnvelopeOutDto): MessageFeedItem {
+            inbox.pages += MessageFeedPage(listOf(item("m", EnvelopeInDto(envelope.type, envelope.body, 1))), 1, false)
+            return (reader.feed(0, 10) as BackendResult.Success).value.items.single()
+        }
+        val mark = ArrivalMark(ArrivalKind.HOME, "Home", "2026-12-22T18:05:00+03:00")
+        val home = OutgoingMessage("k1", "c-bob", "Home · 18:05", null, null, false, null, arrivalMark = mark)
+        assertTrue(sealed.send(home) is BackendResult.Success)
+        assertEquals(mark, read(checkNotNull(server.sent.last().envelopes).single()).arrivalMark)
+
+        val alarm = SosMark(SosKind.ON, "11111111-2222-4333-8444-555555555555", "2026-12-23T18:05:00+03:00")
+        val sos = OutgoingMessage("k3", "c-bob", "SOS · 18:05", null, null, false, null, sos = alarm)
+        assertTrue(sealed.send(sos) is BackendResult.Success)
+        val got = read(checkNotNull(server.sent.last().envelopes).single())
+        assertEquals("SOS · 18:05" to alarm, got.text to got.sos)
+
+        val start = ChatLocation(55.1, 37.1, 10, 100, 900)
+        val live = OutgoingMessage("k2", "c-bob", "Live", null, null, false, null, location = start)
+        assertTrue(sealed.send(live) is BackendResult.Success)
+        assertEquals(start, read(checkNotNull(server.sent.last().envelopes).single()).location)
+        val update = LocationUpdate("m", "k2", "c-bob", "Live", start.copy(latitude = 55.2, at = 130), null)
+        assertTrue(sealed.updateLocation(update) is BackendResult.Success)
+        val next = read(server.sealedEdits.single().second.single())
+        assertEquals("Live" to 55.2, next.text to next.location?.latitude)
+        assertTrue(reader.acknowledge(listOf("m"), read = false, cursor = 1) is BackendResult.Success)
     }
 
     @Test

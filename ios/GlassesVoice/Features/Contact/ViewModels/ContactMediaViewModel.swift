@@ -40,7 +40,8 @@ final class ContactMediaViewModel {
     private var items: [ContactMediaItem] {
         guard let files = store.files else { return [] }
         return store.messages(for: contactID).reversed().compactMap { message in
-            guard !message.deleted, let attachment = message.attachment, let name = attachment.localFile else { return nil }
+            // Копии фото для альбома (C-0116) — не сообщения чата.
+            guard !message.deleted, !message.isGroupData, let attachment = message.attachment, let name = attachment.localFile else { return nil }
             var model = attachment.model
             model.thumbnail = thumbnails?.image(for: name, kind: attachment.kind)
             return ContactMediaItem(id: message.id, url: files.url(for: name), kind: attachment.kind, model: model)

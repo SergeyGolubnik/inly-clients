@@ -71,6 +71,10 @@ final class ContactChatViewModel {
     var reportTarget: ChatMessageRow?
     /// Фото профиля (ставит `init(container:)`; nil — тесты без фото).
     @ObservationIgnored var avatars: AvatarStore?
+    /// Напоминания календаря (ставит `init(container:)`; nil — тесты без них).
+    @ObservationIgnored var reminders: CalendarNotifications?
+    /// Системный запрос на уведомления.
+    @ObservationIgnored var askNotifications: (() async -> Void)?
     /// Когда проверять, не вернула ли клавиатура отправленный текст в поле (мс от отправки; ERR-0228).
     static let restoredTextChecks = [0, 150, 400]
     /// Текст композера (черновик чата и «печатает…» собеседнику).
@@ -133,6 +137,10 @@ final class ContactChatViewModel {
     /// Групповые звонки (C-0071): кнопки звонка в шапке, плашка «Идёт звонок» и вход — `ContactChatViewModel+GroupCall`;
     /// nil — сборка без групповых звонков (тесты и превью, которые его не подставили).
     @ObservationIgnored var groupCalls: GroupCallRinger?
+    /// Геопозиция (C-0118; ставит `init(container:)`); nil — тесты и превью без неё.
+    @ObservationIgnored var geo: ChatGeo?
+    /// Открыт лист отметки «Я дома» / «Я доехал(а)» (C-0121).
+    var showsArrivalSheet = false
     /// Галерея открыта.
     var photoPickerShown = false
     /// Выбранное в галерее (экран передаёт в `loadPicked`).
@@ -201,11 +209,16 @@ final class ContactChatViewModel {
                   maxChars: { [features = container.features] in features.messageMaxChars },
                   videoAvailable: { [features = container.features] in VideoSupport.isCompiled && features.videoCallsAvailable })
         avatars = container.avatars
+        reminders = container.calendarNotifications
+        askNotifications = { [push = container.push] in await push.requestPermission() }
         pendingMessageID = messageID
         // Наборы стикеров — из контейнера (C-0072).
         stickers = container.stickers
         // Кнопки звонка группы и плашка «Идёт звонок» — из контейнера (C-0071).
         groupCalls = container.groupCalls
+        // Геопозиция (C-0118): лист, карта и трансляция этого чата.
+        geo = ChatGeo(live: container.live, contactID: contactID, canPost: { [weak self] in self?.canShareLocation ?? false },
+                      notice: { [weak self] in self?.notice = $0 })
         media = ChatMediaContext(thumbnails: container.thumbnails, player: container.voicePlayer,
                                  attachmentsAvailable: { [features = container.features] in features.attachmentsAvailable },
                                  maxBytes: { [features = container.features] in features.attachmentMaxBytes },
@@ -363,14 +376,25 @@ final class ContactChatViewModel {
 
     /// Быстрые сообщения доступны только в открытой переписке. Одинаковые переводы показываем один раз.
     var arrivalPhrases: [String] {
-        guard isVisible, !isSearching, canWrite else { return [] }
-        if isGroup {
-            guard let group = groupEntry?.group, !group.isChannel, group.memberCount > 1 else { return [] }
-        }
+        guard isVisible, !isSearching, canSendSealed else { return [] }
         var phrases = [L10n.Chat.arrivalHome, L10n.Chat.arrivalArrived]
         if !phrases.contains(L10n.Chat.arrivalArrivedFemale) { phrases.append(L10n.Chat.arrivalArrivedFemale) }
         return phrases
     }
+
+    /// Есть кому писать в конвертах: личный чат или обычная группа, где я не один.
+    private var canSendSealed: Bool {
+        guard canWrite else { return false }
+        guard isGroup else { return true }
+        guard let group = groupEntry?.group else { return false }
+        return !group.isChannel && group.memberCount > 1
+    }
+
+    /// Геопозицией можно поделиться (C-0118): те же чаты, что и для отметок.
+    var canShareLocation: Bool { geo != nil && canSendSealed }
+
+    /// Вид отметки по фразе: от него зависит значок у собеседника.
+    static func arrivalKind(_ phrase: String) -> ArrivalMark.Kind { phrase == L10n.Chat.arrivalHome ? .home : .arrived }
 
     /// Повторно проверяем адресата и право писать. Черновик, цитата и правка остаются в поле ввода.
     func sendArrival(_ phrase: String) async {
@@ -379,7 +403,7 @@ final class ContactChatViewModel {
         let now = ContinuousClock.now
         if let lastArrivalTap, lastArrivalTap.duration(to: now) < .milliseconds(500) { return }
         lastArrivalTap = now
-        _ = await messages.sendArrival(text: phrase, to: contactID)
+        _ = await messages.sendArrival(text: phrase, to: contactID, kind: Self.arrivalKind(phrase))
     }
 
     /// Подпись, почему писать нельзя (под лентой вместо композера); nil — можно или сообщений нет вовсе.
@@ -608,16 +632,18 @@ final class ContactChatViewModel {
         let sender: ((ChatMessage) -> String?)? = isGroup ? { message in self.senderTitle(message) } : nil
         // Мой `member_id`: по нему строка понимает, что упомянули меня.
         let me = groupEntry?.group.myMemberID
+        // Состав группы: трансляцию вышедшего не показываем (C-0118).
+        let members = groupEntry.map { Set($0.members.map { $0.memberID.lowercased() }) }
         // Лента без отметок.
         let plain: [ChatTimelineEntry]
         if isSearching, !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             plain = ChatTimelineBuilder.entries(messages: ChatTimelineBuilder.matching(all, query: searchText), calls: [], peerName: name,
                                                 firstUnreadID: nil, isGroup: isGroup, canManage: canManageGroup,
-                                                senderTitle: sender, myMemberID: me)
+                                                senderTitle: sender, myMemberID: me, members: members)
         } else {
             plain = ChatTimelineBuilder.entries(messages: all, calls: calls, peerName: name, firstUnreadID: firstUnreadID,
                                                 isGroup: isGroup, canManage: canManageGroup, senderTitle: sender,
-                                                myMemberID: me)
+                                                myMemberID: me, members: members)
         }
         // Отметки строк: подсвеченное и закреплённое.
         let highlighted = highlightedMessageID
@@ -715,6 +741,8 @@ final class ContactChatViewModel {
     /// Уход с экрана: чат больше не открыт, черновик сохранён.
     func onDisappear() {
         isVisible = false
+        // Точка для предпросмотра без экрана не нужна; идущая трансляция продолжается (C-0118).
+        geo?.pause()
         // Голосовое: запись отменяется, проигрывание останавливается.
         if recorder.isRecording { cancelVoice() }
         // Кружок: запись отменяется, камера выключается (C-0054).

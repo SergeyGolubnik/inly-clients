@@ -10,21 +10,67 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ArrivalKind
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
+import chat.inly.messenger.models.messages.SosMark
 
 /** Отправка сообщений. Результат `null` — принято сервером, иначе причина (сообщение остаётся «не отправлено»). */
 @Suppress("TooManyFunctions") // по одному методу на действие отправителя, включая быстрый текст
 public interface MessageSender {
-    /** Отправляет [text] о прибытии в [contactId] отдельно от черновика и только в конвертах. */
-    public suspend fun sendArrival(text: String, contactId: String): MessageFailure? = MessageFailure.REJECTED
+    /** Отправляет фразу [text] вида [kind] о прибытии в [contactId] отдельно от черновика и только в конвертах. */
+    public suspend fun sendArrival(
+        text: String,
+        contactId: String,
+        kind: ArrivalKind = ArrivalKind.ARRIVED,
+    ): MessageFailure? = MessageFailure.REJECTED
+
+    /**
+     * Геопозиция [location] в [contactId] (C-0118): только в конвертах; [text] — запасной вид без координат.
+     * У трансляции `until` задан; дальше её ведёт LiveLocationService. [onQueued] получает `client_id`, как только
+     * сообщение в истории.
+     */
+    public suspend fun sendLocation(
+        text: String,
+        contactId: String,
+        location: ChatLocation,
+        onQueued: (String) -> Unit = {},
+    ): MessageFailure? = MessageFailure.REJECTED
+
+    /**
+     * SOS или отбой [mark] в личный чат [contactId] (C-0117): только в конвертах, [text] — запасной вид без времени.
+     * [onQueued] получает `client_id`, как только сообщение в истории.
+     */
+    public suspend fun sendSos(
+        text: String,
+        contactId: String,
+        mark: SosMark,
+        onQueued: (String) -> Unit = {},
+    ): MessageFailure? = MessageFailure.REJECTED
 
     /** Одно изменение общего списка покупок группы. */
     public suspend fun changeShopping(
         contactId: String,
         change: chat.inly.messenger.models.messages.ShoppingChange,
+    ): MessageFailure? = null
+
+    /**
+     * Одно изменение альбома группы (C-0116). [photo] — только у копии для нового участника: её файл в папке вложений
+     * принадлежит этой отправке.
+     */
+    public suspend fun changeAlbum(
+        contactId: String,
+        change: chat.inly.messenger.models.albums.AlbumChange,
+        photo: ChatAttachment? = null,
+    ): MessageFailure? = null
+
+    /** Одно изменение календаря группы. */
+    public suspend fun changeCalendar(
+        contactId: String,
+        change: chat.inly.messenger.models.calendar.CalendarChange,
     ): MessageFailure? = null
 
     /**

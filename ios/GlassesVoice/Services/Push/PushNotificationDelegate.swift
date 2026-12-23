@@ -29,7 +29,7 @@ final class PushNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
     func configure() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories([MessageNotifications.category])
+        center.setNotificationCategories([MessageNotifications.category, CalendarNotices.category])
     }
 
     /// Уведомление пришло, приложение открыто.
@@ -51,7 +51,7 @@ final class PushNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
         guard action == UNNotificationDefaultActionIdentifier,
               let fields = userInfo["inly"] as? [String: Any],
               let kind = fields["kind"] as? String,
-              ["group_message", "group_call", "group_call_missed"].contains(kind),
+              ["group_message", "group_call", "group_call_missed", CalendarNotices.kind].contains(kind),
               let groupID = fields["group_id"] as? String, UUID(uuidString: groupID) != nil else { return }
         onMessage?()
         onOpenChat?(GroupChat.key(groupID))

@@ -26,6 +26,8 @@ import java.util.Locale
  * @property senderName имя отправителя группы по сообщению; `null` — чат личный.
  * @property myMemberId мой `member_id` в группе; `null` — чат личный.
  * @property canManage я админ или владелец: чужое сообщение можно удалить у всех, закреп — только с этим правом.
+ * @property members состав группы: трансляцию вышедшего не показываем; `null` — чат личный или состав неизвестен.
+ * @property endedSos SOS, по которым есть отбой: моя сторона и номер (C-0117).
  */
 internal class RowContext(
     val peerName: UiText,
@@ -35,6 +37,8 @@ internal class RowContext(
     val senderName: (ChatMessage) -> UiText? = { null },
     val myMemberId: String? = null,
     val canManage: Boolean = false,
+    val members: Set<String>? = null,
+    val endedSos: Set<Pair<Boolean, String>> = emptySet(),
 ) {
     /** Чат группы (protocol/groups.md): у сообщений есть отправитель. */
     val isGroup: Boolean get() = myMemberId != null

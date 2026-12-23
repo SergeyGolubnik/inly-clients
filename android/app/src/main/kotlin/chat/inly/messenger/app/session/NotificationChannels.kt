@@ -15,11 +15,14 @@
 
 package chat.inly.messenger.app.session
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.constants.NotificationIds
 
@@ -64,7 +67,48 @@ object NotificationChannels {
             context.getString(R.string.chat_list_title),
             NotificationManager.IMPORTANCE_DEFAULT,
         )
+        // Канал напоминаний календаря (C-0115): человек сам их включил, поэтому обычная важность.
+        val calendar = NotificationChannel(
+            NotificationIds.CALENDAR_CHANNEL,
+            context.getString(R.string.chat_calendar_channel),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        )
         context.getSystemService(NotificationManager::class.java)
-            .createNotificationChannels(listOf(session, news, calls, messages))
+            .createNotificationChannels(listOf(session, news, calls, messages, calendar, sos(context)))
     }
+
+    /**
+     * Канал SOS близких (C-0117, ADR-108). Звук идёт как будильник: слышен в беззвучном режиме и там, где
+     * «Не беспокоить» разрешает будильники. Полный обход «Не беспокоить» человек включает в настройках канала сам.
+     */
+    private fun sos(context: Context): NotificationChannel {
+        // Важность наивысшая: баннер поверх других приложений.
+        val channel = NotificationChannel(
+            NotificationIds.SOS_CHANNEL,
+            context.getString(R.string.sos_channel),
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        // Имя ресурса, а не номер: номер меняется от сборки к сборке, а канал запоминает адрес навсегда.
+        val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/sos_alert")
+        channel.setSound(
+            sound,
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        channel.vibrationPattern = SOS_VIBRATION
+        channel.enableVibration(true)
+        channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        return channel
+    }
+
+    /** Длинный толчок и пауза, мс. */
+    private const val BUZZ = 800L
+
+    /** Пауза между толчками, мс. */
+    private const val REST = 300L
+
+    /** Три длинных толчка: пауза и вибрация по очереди. */
+    private val SOS_VIBRATION = longArrayOf(0, BUZZ, REST, BUZZ, REST, BUZZ)
 }

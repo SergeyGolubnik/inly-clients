@@ -13,6 +13,8 @@ kotlin {
     sourceSets.named("main") {
         kotlin.srcDir("../designsystem/src/main/kotlin/chat/inly/messenger/designsystem/tokens")
         kotlin.srcDir("../designsystem/src/desktopMain/kotlin")
+        // Карта геопозиции (C-0118): без Android API и темы приложения.
+        kotlin.srcDir("../designsystem/src/main/kotlin/chat/inly/messenger/designsystem/components/map")
         // Общий с Android код без Android API (Ф2): сеть, DTO, сообщения, контакты — исходниками.
         kotlin.srcDir("../core/src/main/kotlin")
         kotlin.srcDir("../services/src/main/kotlin")

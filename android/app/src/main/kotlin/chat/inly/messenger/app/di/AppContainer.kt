@@ -15,6 +15,7 @@ import android.content.Context
 import chat.inly.messenger.app.call.CallCoordinator
 import chat.inly.messenger.app.call.CallPushHandler
 import chat.inly.messenger.app.call.TelecomCallSystem
+import chat.inly.messenger.app.location.LiveLocationHost
 import chat.inly.messenger.app.lock.BiometricGate
 import chat.inly.messenger.app.messages.ChatOpenInbox
 import chat.inly.messenger.app.messages.MessagePushHandler
@@ -144,6 +145,17 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
         channels = services.chat.channels,
     )
 
+    /** Напоминания календаря групп (C-0115): будильник и уведомления этого телефона. */
+    val calendarReminders: chat.inly.messenger.app.calendar.CalendarReminders =
+        chat.inly.messenger.app.calendar.CalendarReminders(
+            context = context.applicationContext,
+            planner = chat.inly.messenger.services.messages.ReminderPlanner(
+                chat = services.chat,
+                now = { java.time.Instant.now().epochSecond },
+            ),
+            scope = appScope,
+        )
+
     /** Наблюдатель звонка: уведомление входящего, сервис и окно звонка. */
     private val callCoordinator: CallCoordinator = CallCoordinator(
         context = context.applicationContext,
@@ -152,10 +164,14 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
         scope = callScope,
     )
 
+    /** Служба геопозиции: идёт, пока есть трансляции (C-0118). */
+    val liveLocation: LiveLocationHost = LiveLocationHost(context.applicationContext, services.chat.location)
+
     init {
         if (mode == AppMode.STUBBED_BACKEND) AppLog.note("режим: сервер-заглушка, боевой сервер не используется")
         // Звонки: окно, сервис и уведомления идут за состоянием звонка.
         callCoordinator.start()
+        liveLocation.start(callScope)
         // Групповые звонки (C-0071): системный вызов и сервис идут за состоянием звонка.
         groupCallRinger.start()
         // Свёрнутый групповой звонок держит канал: ключи новичков и кадры состава идут по нему (ERR-0123).
@@ -165,6 +181,7 @@ class AppContainer(context: Context, launchOptions: LaunchOptions = LaunchOption
                 .distinctUntilChanged()
                 .collect(messagesPresence::groupCall)
         }
+        calendarReminders.start()
         // Пуши: согласие и разрешение с диска, адрес FCM и профиль на сервер (Фаза 6).
         services.push.start()
     }

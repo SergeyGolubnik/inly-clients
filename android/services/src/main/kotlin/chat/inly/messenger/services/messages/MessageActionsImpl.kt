@@ -13,6 +13,8 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.albums.AlbumChange
+import chat.inly.messenger.models.albums.GroupAlbums
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
@@ -23,14 +25,18 @@ import chat.inly.messenger.services.backend.BackendResult
  *
  * @property core общая основа сообщений.
  */
-internal class MessageActionsImpl(private val core: MessagesCore) : MessageActions {
+internal class MessageActionsImpl(
+    private val core: MessagesCore,
+    private val changeAlbum: suspend (String, AlbumChange) -> Unit = { _, _ -> },
+) : MessageActions {
     /** Правка своего отправленного сообщения: новый текст вместо прежнего. */
     override suspend fun edit(messageId: String, contactId: String, text: String): MessageFailure? {
         // Новый текст и сообщение, которое можно менять.
         val trimmed = text.trim()
         val message = core.parts.store.message(contactId, messageId)
         val editable = message != null && message.outgoing && !message.deleted &&
-            message.delivery == MessageDelivery.SENT
+            message.delivery == MessageDelivery.SENT && message.arrivalMark == null &&
+            message.location == null && message.sos == null
         if (trimmed.isEmpty() || !editable || trimmed == message.text) return null
         // Упоминания переезжают в новый текст, если их «@Имя» в нём осталось (C-0052).
         val mentions = ChatMention.carried(message.text, trimmed, message.mentions)
@@ -59,12 +65,22 @@ internal class MessageActionsImpl(private val core: MessagesCore) : MessageActio
         // Сообщение, которое можно удалить у всех.
         val message = core.parts.store.message(contactId, messageId)
         if (message == null || !message.outgoing || message.delivery != MessageDelivery.SENT) return null
+        // Альбомы с этим фото: у новичков лежит копия, её убирает отдельное изъятие (ADR-107).
+        val drops = GroupAlbums.dropEverywhere(core.parts.store.messages(contactId), message.id)
         return when (val reply = core.parts.backend.deleteForEveryone(message.id)) {
             is BackendResult.Failure -> MessageFailure.from(reply.error)
             is BackendResult.Success -> {
                 core.parts.store.update(contactId, messageId) {
-                    it.copy(deleted = true, text = null, attachment = null)
+                    it.copy(
+                        deleted = true,
+                        text = null,
+                        attachment = null,
+                        arrivalMark = null,
+                        location = null,
+                        sos = null,
+                    )
                 }
+                drops.forEach { changeAlbum(contactId, it) }
                 null
             }
         }

@@ -55,6 +55,7 @@ import chat.inly.messenger.features.communication.call.rememberMicrophoneGate
 import chat.inly.messenger.features.communication.chats.views.ChatsArchiveSection
 import chat.inly.messenger.features.communication.chats.views.ChatsListSection
 import chat.inly.messenger.features.communication.chats.views.ChatsMessageResultsSection
+import chat.inly.messenger.features.communication.chats.views.ChatsSosButton
 import chat.inly.messenger.features.communication.chats.views.SimpleChats
 import chat.inly.messenger.features.communication.preview.CommunicationPreviewData
 import kotlinx.collections.immutable.persistentListOf
@@ -62,7 +63,8 @@ import kotlinx.collections.immutable.persistentListOf
 /**
  * Вкладка «Чаты». [onAddContact] открывает «Добавить контакт», [onOpenContact] — карточку контакта, [onOpenMessage] —
  * чат на найденном сообщении, [onNewGroup] — создание группы (C-0051); пункт «Позвонить по ссылке» создаёт
- * ссылку-звонок (разрешение на микрофон просится в этот момент).
+ * ссылку-звонок (разрешение на микрофон просится в этот момент). [sos] — кнопка SOS близким (C-0117);
+ * `null` — не выбран никто, кнопки нет.
  */
 @Composable
 public fun ChatsScreen(
@@ -73,6 +75,7 @@ public fun ChatsScreen(
     onOpenMessage: (contactId: String, messageId: String) -> Unit,
     onNewGroup: () -> Unit,
     modifier: Modifier = Modifier,
+    sos: ChatsSos? = null,
 ) {
     // Состояние вкладки; сбор останавливается, когда экран не виден.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,6 +101,7 @@ public fun ChatsScreen(
             onAdd = onAddContact,
             onRetry = viewModel::onRetry,
             modifier = modifier,
+            sos = sos,
         )
         return
     }
@@ -116,6 +120,7 @@ public fun ChatsScreen(
         onToggleMute = viewModel::onToggleMute,
         onToggleArchive = viewModel::onToggleArchive,
         onDelete = viewModel::onAskDelete,
+        sos = sos,
     )
     state.deleteCandidate?.let { candidate ->
         InlyConfirmDialog(
@@ -147,9 +152,11 @@ internal fun ChatsContent(
     onToggleArchive: (String) -> Unit = {},
     onDelete: (String) -> Unit = {},
     onShowFavorites: () -> Unit = {},
+    sos: ChatsSos? = null,
 ) {
     InlyScreenScaffold(modifier = modifier) {
         ChatsHeader(onAddContact = onAddContact, onCallByLink = onCallByLink, onNewGroup = onNewGroup)
+        sos?.let { ChatsSosButton(it) }
         if (state.simpleMode) {
             InlyLargeButton(
                 title = stringResource(R.string.simple_favorites),

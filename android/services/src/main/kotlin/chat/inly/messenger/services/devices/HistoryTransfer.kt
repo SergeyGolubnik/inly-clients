@@ -17,6 +17,7 @@ import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.MessageDelivery
@@ -26,6 +27,9 @@ import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.channels.ChannelEpochKeyDto
 import chat.inly.messenger.services.communication.call
+import chat.inly.messenger.services.e2e.ArrivalDto
+import chat.inly.messenger.services.e2e.LocationDto
+import chat.inly.messenger.services.e2e.SosDto
 import chat.inly.messenger.services.messages.AttachmentFiles
 import chat.inly.messenger.services.messages.AttachmentMime
 import chat.inly.messenger.services.messages.LabelsBox
@@ -692,10 +696,18 @@ internal data class HistoryPoll(
     }
 }
 
+/** Живую точку пакет не переносит: чужая сборка могла записать её, координаты не берём. */
+private fun LocationDto.finishedModel(): ChatLocation? = model()?.let { if (it.isLive) it.finished() else it }
+
 /**
  * Сообщение в пакете истории (protocol/history-package.md).
  *
  * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property cal тихое изменение календаря группы (C-0115).
+ * @property alb тихое изменение альбома группы (C-0116).
+ * @property ar отметка «Я дома / доехал» (C-0121).
+ * @property loc геопозиция (C-0118); трансляция — уже завершённая.
+ * @property sos SOS или отбой (C-0117).
  */
 @Serializable
 internal data class HistoryMessage(
@@ -724,10 +736,25 @@ internal data class HistoryMessage(
     val poll: HistoryPoll? = null,
     val sticker: chat.inly.messenger.services.e2e.StickerDto? = null,
     val shop: chat.inly.messenger.services.e2e.ShoppingDto? = null,
+    val cal: chat.inly.messenger.services.e2e.CalendarDto? = null,
+    val alb: chat.inly.messenger.services.e2e.AlbumDto? = null,
+    val ar: ArrivalDto? = null,
+    val loc: LocationDto? = null,
+    val sos: SosDto? = null,
 ) {
+    /** Покупки, календарь и альбомы бывают только в группе и только с верным содержимым. */
+    private fun groupDataFits(contactId: String): Boolean {
+        val checks = listOfNotNull(
+            shop?.let { it.model() != null },
+            cal?.let { it.model() != null },
+            alb?.complete(attachment != null),
+        )
+        return checks.isEmpty() || (GroupChat.isGroup(contactId) && checks.all { it })
+    }
+
     fun toModel(contactId: String): ChatMessage? {
         if (id.isBlank()) return null
-        if (shop != null && (!GroupChat.isGroup(contactId) || shop.model() == null)) return null
+        if (!groupDataFits(contactId)) return null
         // Неизвестное сервисное — мимо (как в ленте, e2e.md).
         if (service != null && service != SERVICE_TIMER) return null
         val timer = disappearS?.takeIf { service == SERVICE_TIMER }?.coerceAtLeast(0)
@@ -757,6 +784,11 @@ internal data class HistoryMessage(
             poll = poll?.model(),
             sticker = sticker?.model(),
             shop = shop?.model(),
+            cal = cal?.model(),
+            alb = alb?.model(),
+            arrivalMark = ar?.model(),
+            location = loc?.finishedModel(),
+            sos = sos?.model(),
             // Срок исчезающего — `expires_at` (`dt` в пакете не пишется); строка таймера — `disappear_s`.
             disappearS = expiresAt?.let { (it - createdAt).toInt() }?.takeIf { it > 0 },
             expiresAt = expiresAt,
@@ -788,6 +820,11 @@ internal data class HistoryMessage(
             poll = message.poll?.let(HistoryPoll::of),
             sticker = message.sticker?.let(chat.inly.messenger.services.e2e.StickerDto::of),
             shop = message.shop?.let(chat.inly.messenger.services.e2e.ShoppingDto::of),
+            cal = message.cal?.let(chat.inly.messenger.services.e2e.CalendarDto::of),
+            alb = message.alb?.let(chat.inly.messenger.services.e2e.AlbumDto::of),
+            ar = message.displayArrival?.let(ArrivalDto::of),
+            loc = message.displayLocation?.let(LocationDto::packed),
+            sos = message.displaySos?.let(SosDto::of),
             expiresAt = message.expiresAt,
             service = SERVICE_TIMER.takeIf { message.isService },
             disappearS = message.disappearSet,

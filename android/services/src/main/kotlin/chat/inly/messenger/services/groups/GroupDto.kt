@@ -58,6 +58,7 @@ internal data class GroupMemberDto(
     val me: Boolean = false,
     @SerialName("avatar_version") val avatarVersion: Int? = null,
     val devices: List<Int> = emptyList(),
+    @SerialName("joined_at") val joinedAt: Long = 0,
 ) {
     /** Модель. */
     fun toMember(): GroupMember = GroupMember(
@@ -67,6 +68,7 @@ internal data class GroupMemberDto(
         me = me,
         avatarVersion = avatarVersion,
         devices = devices,
+        joinedAt = joinedAt,
     )
 }
 

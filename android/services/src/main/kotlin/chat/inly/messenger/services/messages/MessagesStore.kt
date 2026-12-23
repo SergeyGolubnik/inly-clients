@@ -15,6 +15,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.albums.GroupAlbums
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.models.messages.MessagesTuning
@@ -60,6 +61,10 @@ internal class MessagesStore(
     var cursor: Long = 0
         private set
 
+    /** История стирается целиком: трансляции геопозиции этого телефона забываются (C-0118). */
+    @Volatile
+    var onErased: (() -> Unit)? = null
+
     /** Отложенная запись; `null` — ничего не ждёт. */
     private var saveJob: Job? = null
 
@@ -82,8 +87,10 @@ internal class MessagesStore(
         synchronized(lock) {
             // Список после изменения и сообщения сверх предела.
             val changed = change(messages(contactId))
-            val overflow = changed.count { it.shop == null } - MessagesTuning.MAX_MESSAGES_PER_CHAT
-            val excess = if (overflow > 0) changed.filter { it.shop == null }.take(overflow) else emptyList()
+            val overflow = changed.count { !it.isGroupData } - MessagesTuning.MAX_MESSAGES_PER_CHAT
+            // Фото из альбома остаётся, даже если оно старше предела (ADR-107).
+            val album = if (overflow > 0) GroupAlbums.photoIds(changed) else emptySet()
+            val excess = changed.filterNot { it.isGroupData || it.id in album }.take(overflow.coerceAtLeast(0))
             removeFiles(excess)
             put(contactId, if (excess.isEmpty()) changed else changed - excess.toSet())
         }
@@ -199,6 +206,7 @@ internal class MessagesStore(
 
     /** Стирает всю историю («Удалить мои данные»). */
     fun eraseAll() {
+        onErased?.invoke()
         synchronized(lock) {
             _chats.value.values.forEach(::removeFiles)
             _chats.value = emptyMap()
@@ -232,7 +240,7 @@ internal class MessagesStore(
                     files?.remove(old.attachment?.localFile.orEmpty())
                 }
                 // Правка своего с другого устройства пришла с телом — квитанция.
-                if (item.outgoing && (item.text != null || item.shop != null)) copies?.add(list[index])
+                if (item.outgoing && (item.text != null || item.isGroupData)) copies?.add(list[index])
             } else if (!item.outgoing || item.hasBody) {
                 // Новое сообщение; своё с другого моего устройства — с телом или вложением (C-0042), пустое не
                 // показываем.
@@ -256,17 +264,21 @@ internal class MessagesStore(
     private fun put(contactId: String, list: List<ChatMessage>) {
         // После подтверждения удаления достаточно метки. Запоздалое создание её не отменяет.
         val removed = list.mapNotNullTo(mutableSetOf()) { message ->
-            message.shop?.takeIf { it.removed == true && message.delivery == MessageDelivery.SENT }?.id
+            message.takeIf { it.delivery == MessageDelivery.SENT }?.groupDataId(removed = true)
         }
         val kept = if (removed.isEmpty()) {
             list
         } else {
             list.filterNot { message ->
                 message.delivery == MessageDelivery.SENT &&
-                    message.shop?.let { it.removed != true && it.id in removed } == true
+                    message.groupDataId(removed = false)?.let { it in removed } == true
             }
         }
-        _chats.value = if (kept.isEmpty()) _chats.value - contactId else _chats.value + (contactId to kept)
+        // Копии фото, которых больше нет ни в одном альбоме, уходят вместе с файлами.
+        val stale = GroupAlbums.staleCopies(kept)
+        removeFiles(stale.toList())
+        val rest = if (stale.isEmpty()) kept else kept - stale
+        _chats.value = if (rest.isEmpty()) _chats.value - contactId else _chats.value + (contactId to rest)
     }
 
     /** Удаляет файлы вложений этих сообщений. */
@@ -302,3 +314,11 @@ internal class MessagesStore(
         withContext(io) { history.save(archive) }
     }
 }
+
+/**
+ * Id покупки, события или альбома, если строка его удаляет ([removed]) или, наоборот, создаёт либо меняет. Копия фото
+ * не в счёт: она принадлежит фото, а оно бывает и в другом альбоме.
+ */
+private fun ChatMessage.groupDataId(removed: Boolean): String? =
+    shop?.takeIf { (it.removed == true) == removed }?.id ?: cal?.takeIf { (it.removed == true) == removed }?.id
+        ?: alb?.takeIf { (it.removed == true) == removed && it.copy == null }?.id

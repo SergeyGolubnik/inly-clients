@@ -17,9 +17,10 @@ extension ChatMessageRow {
         guard attachmentKind == .voice, attachment?.state == .ready else { return }
         // Играет или на паузе — это сообщение.
         let current = player.playingID == id || player.pausedID == id
-        attachment?.isPlaying = player.playingID == id
+        let playing = player.playingID == id
+        attachment?.isPlaying = playing
         attachment?.playback = current ? player.progress : 0
         attachment?.speedTitle = L10n.Chat.voiceSpeed(player.rate.formatted(.number.precision(.fractionLength(0...1))))
-        attachment?.actionLabel = player.playingID == id ? L10n.Chat.voicePause : L10n.Chat.voicePlay
+        attachment?.actionLabel = playing ? L10n.Chat.voicePause : L10n.Chat.voicePlay
     }
 }

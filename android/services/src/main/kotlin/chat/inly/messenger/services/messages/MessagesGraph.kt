@@ -31,14 +31,24 @@ import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.HttpGroupsBackend
 import chat.inly.messenger.services.linkpreview.HttpLinkPreviewLoader
 import chat.inly.messenger.services.linkpreview.LinkPreviewDrafts
+import chat.inly.messenger.services.location.AndroidLocationSource
+import chat.inly.messenger.services.location.FileLiveJournal
+import chat.inly.messenger.services.location.LiveAudience
+import chat.inly.messenger.services.location.LiveLocationController
 import chat.inly.messenger.services.messages.history.HistoryDatabase
 import chat.inly.messenger.services.messages.history.RoomHistoryStorage
 import chat.inly.messenger.services.messages.videonote.AndroidVideoNoteRecorder
 import chat.inly.messenger.services.messages.voice.AndroidVoicePlayer
 import chat.inly.messenger.services.messages.voice.AndroidVoiceRecorder
+import chat.inly.messenger.services.sos.DataStoreSosStore
+import chat.inly.messenger.services.sos.SosController
+import chat.inly.messenger.services.sos.SosMessages
 import chat.inly.messenger.services.stub.stubDeviceChannelTransport
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import java.io.File
@@ -101,8 +111,19 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             io = config.dispatchers.io,
             transcoder = Media3VideoTranscoder(graph.appContext, config.dispatchers.main, config.dispatchers.io),
         )
+        val (messages, parts) = messages()
+        // Точки телефона: геопозиция в чате и SOS.
+        val source = AndroidLocationSource(graph.appContext)
+        val live = LiveLocationController(
+            parts = parts,
+            sender = messages,
+            source = source,
+            journal = FileLiveJournal(File(graph.appContext.filesDir, LIVE_FILE)),
+            audience = audience(),
+            scope = config.scope,
+        )
         ChatServices(
-            messages = messages(),
+            messages = messages,
             preferences = preferences,
             preparer = preparer,
             recorder = AndroidVoiceRecorder(graph.appContext, config.scope, config.clock),
@@ -113,11 +134,54 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             linkPreviews = LinkPreviewDrafts(HttpLinkPreviewLoader(), preparer, preferences, files::remove),
             videoNotes = AndroidVideoNoteRecorder(graph.appContext, config.scope, config.clock),
             channels = channels,
+            location = live,
+            sos = sos(messages, parts, live),
         )
     }
 
-    /** Сообщения над историей, маршрутами и каналом. */
-    private fun messages(): MessagesService {
+    /** SOS близким (C-0117): отдельные сообщения выбранным контактам, точка — тем же путём, что из чата. */
+    private fun sos(messages: MessagesService, parts: MessagesParts, live: LiveLocationController): SosController =
+        SosController(
+            messages = SosMessages(
+                chats = parts.store.chats,
+                send = { id, text, mark -> messages.sendSos(text, id, mark) },
+                sendPlace = { id, text, fix, onQueued ->
+                    messages.sendLocation(text, id, LiveLocationController.point(fix), onQueued)
+                },
+                retry = messages::retry,
+                remove = messages::deleteForMe,
+            ),
+            store = DataStoreSosStore(graph.settingsStore),
+            source = live.source,
+            allowed = graph.communication.state.map { known ->
+                // Список ещё не загружен: это не повод терять выбранных.
+                known.contacts.filterNot { it.blocked || it.deleted }.map { it.id }.toSet().takeIf { known.isLoaded }
+            },
+            scope = config.scope,
+            now = config.wallClock::nowEpochSeconds,
+        )
+
+    /** Кому можно передавать геопозицию: контакт есть и не заблокирован, в группе я состою (C-0118). */
+    private fun audience(): Flow<LiveAudience> =
+        combine(graph.communication.state, groups.groups) { contacts, entries ->
+            LiveAudience(
+                allows = { key ->
+                    if (GroupChat.isGroup(key)) {
+                        entries.any { it.group.chatKey == key && !it.group.isChannel }
+                    } else {
+                        // Список ещё не загружен: это не повод обрывать передачу.
+                        !contacts.isLoaded || contacts.contacts.any { it.id == key && !it.blocked && !it.deleted }
+                    }
+                },
+                members = { key ->
+                    entries.firstOrNull { it.group.chatKey == key }?.members
+                        ?.filterNot { it.me }?.map { it.memberId }?.toSet()
+                },
+            )
+        }
+
+    /** Сообщения над историей, маршрутами и каналом; части нужны и геопозиции. */
+    private fun messages(): Pair<MessagesService, MessagesParts> {
         // База истории: построчное хранение вместо одного JSON (ADR-045); главный поток запросов не касается.
         val database = Room.databaseBuilder(graph.appContext, HistoryDatabase::class.java, HISTORY_DATABASE)
             .build()
@@ -138,21 +202,22 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
         )
         // Смена таймера исчезающих группы — строка в ленте группы (C-0068).
         groups.onTimerChanged = { change -> store.noteGroupTimer(change, config.wallClock.nowEpochSeconds()) }
-        return BackendMessagesService.of(
-            parts = MessagesParts(
-                store = store,
-                backend = e2e.sealed(
-                    HttpMessagesBackend(graph.httpBackend.gateway, config.wallClock),
-                    groups = groups,
-                    myName = { graph.communicationPrefs.prefs.value.trimmedName },
-                    callKeys = graph.groupCallKeys,
-                    channelKeys = graph.channelKeys,
-                ),
-                attachments = e2e.sealed(HttpAttachmentsBackend(graph.httpBackend.gateway)),
-                prefs = preferences,
-                env = environment(),
-                wallClock = config.wallClock,
+        val parts = MessagesParts(
+            store = store,
+            backend = e2e.sealed(
+                HttpMessagesBackend(graph.httpBackend.gateway, config.wallClock),
+                groups = groups,
+                myName = { graph.communicationPrefs.prefs.value.trimmedName },
+                callKeys = graph.groupCallKeys,
+                channelKeys = graph.channelKeys,
             ),
+            attachments = e2e.sealed(HttpAttachmentsBackend(graph.httpBackend.gateway)),
+            prefs = preferences,
+            env = environment(),
+            wallClock = config.wallClock,
+        )
+        val service = BackendMessagesService.of(
+            parts = parts,
             scope = config.scope,
             files = files,
             channel = DeviceChannel(
@@ -163,6 +228,7 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
             ),
             decoder = AndroidVoiceDecoder(config.dispatchers.io),
         )
+        return service to parts
     }
 
     /** Окружение сервиса: свой язык, контакты, сеть и флаги сервера. */
@@ -224,6 +290,9 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
 
         /** Снимок групп (C-0051). */
         const val GROUPS_FILE = "groups.json"
+
+        /** Журнал трансляций геопозиции без координат (C-0118). */
+        const val LIVE_FILE = "live_locations.json"
 
         /** База истории чатов: имя файла Room в папке баз приложения. */
         const val HISTORY_DATABASE = "messages-history.db"

@@ -84,8 +84,30 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var sticker: ChatSticker?
     /// Тихое изменение списка покупок группы (C-0112).
     var shop: ShoppingChange?
+    /// Изменение календаря группы (C-0115).
+    var cal: CalendarChange?
+    /// Изменение альбома группы (C-0116); у копии фото файл лежит в `attachment`.
+    var alb: AlbumChange?
     /// Локальная быстрая фраза. При повторе обязательны конверты, серверу этот признак не передаётся.
     var arrival: Bool?
+    /// Отметка «Я дома» / «Я доехал(а)» (C-0121, ADR-104); `text` — запасной вид; nil — не отметка.
+    var arrivalMark: ArrivalMark?
+    /// Геопозиция (C-0118, ADR-105); `text` — запасной вид без координат; nil — не геопозиция.
+    var location: ChatLocation?
+    /// SOS или отбой (C-0117, ADR-108); `text` — запасной вид; nil — обычное сообщение.
+    var sos: SosMark?
+
+    /// Уходит только в конвертах: быстрая фраза, отметка, геопозиция, SOS.
+    var sealedOnly: Bool { arrival == true || arrivalMark != nil || location != nil || sos != nil }
+
+    /// SOS для показа; nil — не SOS или удалено у всех.
+    var displaySos: SosMark? { deleted ? nil : sos }
+
+    /// Отметка для показа; nil — не отметка или удалено у всех.
+    var displayArrival: ArrivalMark? { deleted ? nil : arrivalMark }
+
+    /// Геопозиция для показа; nil — не геопозиция или удалено у всех.
+    var displayLocation: ChatLocation? { deleted ? nil : location }
 
     /// Стикер для показа; nil — не стикер или удалено у всех.
     var displaySticker: ChatSticker? { deleted ? nil : sticker }
@@ -94,7 +116,21 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     var isScheduled: Bool { deliverAt != nil && !deleted }
 
     /// Покупки и отложенные сообщения скрыты из ленты, списка чатов и поиска.
-    var isUnsent: Bool { deliverAt != nil || shop != nil }
+    var isUnsent: Bool { deliverAt != nil || isGroupData }
+
+    /// Покупка, событие или альбом группы: хранится в истории, в ленте не видно.
+    var isGroupData: Bool { shop != nil || cal != nil || alb != nil }
+
+    /// Покупка, событие или альбом, к которому относится строка. Виды не пересекаются. Копия фото не в счёт: она
+    /// принадлежит фото, а оно бывает и в другом альбоме.
+    var groupDataID: String? {
+        if let shop { return "shop:" + shop.id }
+        if let cal { return "cal:" + cal.id }
+        return alb.flatMap { $0.copy == nil ? "alb:" + $0.id : nil }
+    }
+
+    /// Строка удаляет покупку, событие или альбом навсегда.
+    var removesGroupData: Bool { shop?.removed == true || cal?.removed == true || alb?.removed == true }
 
     /// Сервисная строка «таймер исчезающих изменён» (C-0068).
     var isService: Bool { disappearSet != nil }

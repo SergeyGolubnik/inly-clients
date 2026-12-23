@@ -75,6 +75,7 @@ import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTone
+import chat.inly.messenger.features.communication.chat.ChatGeo
 import chat.inly.messenger.features.communication.chat.ChatPolls
 import chat.inly.messenger.features.communication.chat.model.ChatAttachmentUi
 import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
@@ -102,6 +103,8 @@ import java.io.File
  * @param actions действия над сообщением.
  * @param polls действия опроса: голос, отмена голоса, закрытие, список проголосовавших (C-0070).
  * @param stickerStore хранилище картинок стикеров (C-0072); `null` — виден только эмодзи.
+ * @param geo действия геопозиции (C-0118).
+ * @param isSharing это моя идущая трансляция: на карточке есть «Остановить».
  */
 @Composable
 internal fun ChatBubbleItem(
@@ -112,6 +115,8 @@ internal fun ChatBubbleItem(
     modifier: Modifier = Modifier,
     polls: ChatPolls.Intents = ChatPolls.Intents(),
     stickerStore: StickerStore? = null,
+    geo: ChatGeo.Intents = ChatGeo.Intents(),
+    isSharing: Boolean = false,
 ) {
     // Меню открыто.
     var menuOpen by remember { mutableStateOf(false) }
@@ -124,6 +129,10 @@ internal fun ChatBubbleItem(
             // Стикер (C-0072): картинка без фона пузыря вместо текста.
             val sticker = row.sticker
             when {
+                row.sos != null -> ChatSosCard(row, row.sos, actions) { menuOpen = true }
+                row.arrival != null -> ChatArrivalCard(row, row.arrival, actions) { menuOpen = true }
+                row.location != null ->
+                    ChatLocationCard(row, row.location, actions, geo, isSharing) { menuOpen = true }
                 sticker != null -> StickerItem(
                     row = row,
                     sticker = sticker,
@@ -315,7 +324,7 @@ private fun StickerItem(
 
 /** Цитата ответа над картинкой стикера: полоска акцента, кому отвечали, начало текста; касание ведёт к оригиналу. */
 @Composable
-private fun StickerQuote(row: ChatMessageRow, actions: ChatMessageActions) {
+internal fun StickerQuote(row: ChatMessageRow, actions: ChatMessageActions) {
     // Палитра темы: акцент полоски и подписи, вторичный цвет начала текста.
     val colors = InlyTheme.colors
     Column(
@@ -369,7 +378,7 @@ private fun StickerMetaPlate(row: ChatMessageRow, modifier: Modifier = Modifier)
 
 /** Время сообщения и галочки доставки одной строкой: у чужого сообщения галочек нет. */
 @Composable
-private fun MetaRow(row: ChatMessageRow, modifier: Modifier = Modifier) {
+internal fun MetaRow(row: ChatMessageRow, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxxs),
@@ -388,7 +397,7 @@ private fun MetaRow(row: ChatMessageRow, modifier: Modifier = Modifier) {
 }
 
 /** Значок галочек по статусу; у чужого сообщения его нет. */
-private fun metaStatusIcon(status: InlyMessageStatus): InlyIcon? = when (status) {
+internal fun metaStatusIcon(status: InlyMessageStatus): InlyIcon? = when (status) {
     InlyMessageStatus.NONE -> null
     InlyMessageStatus.SENDING -> InlyIcon.RETENTION
     InlyMessageStatus.SENT -> InlyIcon.MESSAGE_SENT
@@ -398,7 +407,7 @@ private fun metaStatusIcon(status: InlyMessageStatus): InlyIcon? = when (status)
 
 /** Цвет галочек кита: прочитано — акцентом, «не отправлено» — предупреждением, иначе вторичным. */
 @Composable
-private fun statusTint(status: InlyMessageStatus): Color = when (status) {
+internal fun statusTint(status: InlyMessageStatus): Color = when (status) {
     InlyMessageStatus.READ -> InlyTheme.colors.accent
     InlyMessageStatus.FAILED -> InlyTheme.colors.warning
     else -> InlyTheme.colors.textSecondary

@@ -10,6 +10,7 @@
 package chat.inly.messenger.features.communication.chat
 
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ArrivalKind
 import chat.inly.messenger.services.groups.GroupEntry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,24 +28,13 @@ internal class ChatArrival(private val ctx: ChatContext) {
     /** За время закрытия меню принимаем только одно нажатие. */
     private var sending: Job? = null
 
-    /** [target] взят из состояния шапки при выборе, [phrase] — фраза на языке отправителя без времени. */
-    fun send(target: String, phrase: String) {
+    /** [target] взят из состояния шапки при выборе, [choice] — фраза на языке отправителя без времени. */
+    fun send(target: String, choice: ArrivalChoice) {
         if (!visible || target != ctx.contactId) return
-        if (sending?.isActive == true || !available()) return
+        if (sending?.isActive == true || !ctx.canPost()) return
         sending = ctx.scope.launch {
-            ctx.deps.messages.sendArrival(phrase, target)
+            ctx.deps.messages.sendArrival(choice.phrase, target, choice.kind)
             delay(DOUBLE_TAP_MS)
-        }
-    }
-
-    /** Проверяем право писать заново, в том числе если шапка ещё не успела обновиться. */
-    private fun available(): Boolean {
-        if (!ctx.env.messagesEnabled()) return false
-        if (GroupChat.isGroup(ctx.contactId)) {
-            return ctx.deps.groups?.groups?.value.orEmpty().any { it.allowsArrival(ctx.contactId) }
-        }
-        return ctx.deps.communication.state.value.contacts.any {
-            it.id == ctx.contactId && !it.blocked && !it.deleted
         }
     }
 
@@ -58,3 +48,18 @@ internal class ChatArrival(private val ctx: ChatContext) {
 /** В группе должен быть хотя бы один получатель кроме отправителя. */
 internal fun GroupEntry.allowsArrival(chatKey: String): Boolean =
     group.chatKey == chatKey && !group.isChannel && group.memberCount > 1
+
+/**
+ * Фраза на выбор.
+ *
+ * @property kind вид отметки.
+ * @property phrase слова на языке отправителя.
+ */
+internal data class ArrivalChoice(val kind: ArrivalKind, val phrase: String)
+
+/** Право писать в этот чат проверяется в момент нажатия: шапка могла не успеть обновиться. */
+internal fun ChatContext.canPost(): Boolean {
+    if (!env.messagesEnabled()) return false
+    if (GroupChat.isGroup(contactId)) return deps.groups?.groups?.value.orEmpty().any { it.allowsArrival(contactId) }
+    return deps.communication.state.value.contacts.any { it.id == contactId && !it.blocked && !it.deleted }
+}

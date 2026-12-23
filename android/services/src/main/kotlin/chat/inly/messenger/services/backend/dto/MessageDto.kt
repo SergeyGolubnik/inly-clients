@@ -210,6 +210,7 @@ internal data class SendRequestDto(
     @SerialName("deliver_at") val deliverAt: Long? = null,
     val silent: Boolean? = null,
     val only: List<String>? = null,
+    val sos: String? = null,
 )
 
 /**

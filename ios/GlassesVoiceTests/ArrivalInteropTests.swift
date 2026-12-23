@@ -19,6 +19,18 @@ private final class ArrivalNoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
+/// Точки двигает тест.
+private final class InteropPoints: LocationSource {
+    /// Разрешено.
+    func access() -> LocationAccess { .precise }
+    /// Включена.
+    func isEnabled() async -> Bool { true }
+    /// Разрешено.
+    func request() async -> LocationAccess { .precise }
+    /// Своих точек нет.
+    func fixes(background: Bool) -> AsyncStream<LocationFix> { AsyncStream { $0.finish() } }
+}
+
 /// Отдельная учётная запись симулятора, контакты и история только для этого теста.
 @MainActor
 final class ArrivalInteropTests: XCTestCase {
@@ -119,8 +131,48 @@ final class ArrivalInteropTests: XCTestCase {
             await messages.markRead(contactID: chat)
         }
         XCTAssertEqual(messages.store.messages(for: chat).count, 2)
+        // Получатель узнаёт отметку из конверта, но фраза остаётся чужой: повтора и статуса у неё нет (C-0121).
         XCTAssertFalse(messages.store.messages(for: chat).contains { $0.arrival == true })
+        XCTAssertEqual(messages.store.messages(for: chat).compactMap { $0.displayArrival?.phrase }.sorted(),
+                       ["Ich bin angekommen", "Я доехал"])
         XCTAssertEqual(messages.store.unreadCount(for: chat), 0)
+        try await exchangeLocations(messages, chat)
+    }
+
+    /// F37. Точка и трансляция телефона видны; своя трансляция обновляется и после остановки остаётся без координат.
+    private func exchangeLocations(_ messages: MessagesService, _ chat: String) async throws {
+        func incoming() -> [ChatMessage] { messages.store.messages(for: chat).filter { !$0.outgoing && $0.location != nil } }
+        try await waitForUpdate {
+            await messages.sync()
+            return incoming().count == 2
+        }
+        XCTAssertEqual(incoming().compactMap { $0.displayLocation?.latitude }, [52.51627, 52.51627])
+        XCTAssertEqual(incoming().filter { $0.displayLocation?.isRunning(Date()) == true }.count, 1)
+        let groups = messages.groups
+        let live = LiveLocationController(messages: messages, source: InteropPoints(), journal: LiveJournal(url: nil),
+                                          audience: LiveAudience(allows: { _ in true }, members: { key in
+                                              GroupChat.groupID(key).flatMap { groups?.find($0) }
+                                                  .map { Set($0.members.filter { !$0.me }.map(\.memberID)) }
+                                          }), runsLoops: false)
+        live.onForeground()
+        func fix(_ latitude: Double, _ seconds: TimeInterval) -> LocationFix {
+            LocationFix(latitude: latitude, longitude: 13, accuracy: 9, at: Date(timeIntervalSinceNow: seconds))
+        }
+        let failure = await live.start(in: chat, text: "📍 iOS", fix(53.1, -20), seconds: 900)
+        XCTAssertNil(failure)
+        live.reconcile()
+        // Пауза между точками: собеседник успевает увидеть первую.
+        try await Task.sleep(for: .seconds(16))
+        await live.take(fix(53.2, 0))
+        try await waitForUpdate {
+            await messages.sync()
+            // Трансляцию удалили у всех: координат не осталось и здесь.
+            return incoming().filter { $0.displayLocation != nil }.count == 1
+        }
+        live.stopAll()
+        await live.finishStopped()
+        XCTAssertTrue(live.shares.isEmpty)
+        XCTAssertEqual(messages.store.messages(for: chat).last { $0.outgoing }?.location?.hasPoint, false)
     }
 
     /// Обмен только через реальную ленту. Нет отдельного канала для подтверждения получения.

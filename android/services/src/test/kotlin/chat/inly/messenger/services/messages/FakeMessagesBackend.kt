@@ -14,6 +14,7 @@ import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.BackendError
 import chat.inly.messenger.services.backend.BackendResult
+import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 
 /** Сервер сообщений для тестов. */
 internal class FakeMessagesBackend : MessagesBackend {
@@ -56,6 +57,9 @@ internal class FakeMessagesBackend : MessagesBackend {
 
     /** Правки: id → текст. */
     val edits: MutableList<Pair<String, String>> = mutableListOf()
+
+    /** Отказ правке по её конвертам; `null` — принята. */
+    var sealedEditFailure: (List<EnvelopeOutDto>) -> BackendError? = { null }
 
     /** Удалённые у всех id. */
     val deletes: MutableList<String> = mutableListOf()
@@ -111,6 +115,25 @@ internal class FakeMessagesBackend : MessagesBackend {
         requireSealed: Boolean,
     ): BackendResult<Unit> {
         edits.add(id to text)
+        return action()
+    }
+
+    /** Правки конвертами: id → конверты. */
+    val sealedEdits: MutableList<Pair<String, List<EnvelopeOutDto>>> = mutableListOf()
+
+    /** Правка зашифрованной. */
+    override suspend fun editSealed(id: String, envelopes: List<EnvelopeOutDto>): BackendResult<Unit> {
+        sealedEdits.add(id to envelopes)
+        sealedEditFailure(envelopes)?.let { return BackendResult.Failure(it) }
+        return action()
+    }
+
+    /** Обновления трансляций (C-0118). */
+    val locations: MutableList<LocationUpdate> = mutableListOf()
+
+    /** Точка или конец трансляции. */
+    override suspend fun updateLocation(update: LocationUpdate): BackendResult<Unit> {
+        locations.add(update)
         return action()
     }
 

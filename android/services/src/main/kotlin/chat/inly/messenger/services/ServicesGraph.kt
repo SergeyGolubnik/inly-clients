@@ -78,6 +78,7 @@ import chat.inly.messenger.services.groupcall.HttpGroupCallsBackend
 import chat.inly.messenger.services.lock.AppLock
 import chat.inly.messenger.services.lock.LocalAppLock
 import chat.inly.messenger.services.lock.PreferencesAppLockStore
+import chat.inly.messenger.services.maps.MapTiles
 import chat.inly.messenger.services.messages.ChatServices
 import chat.inly.messenger.services.messages.DeviceChannelEvent
 import chat.inly.messenger.services.messages.HttpMessagePrivacy
@@ -241,6 +242,11 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
             scope = config.scope,
             io = config.dispatchers.io,
         )
+    }
+
+    /** Плитки карты (C-0118, ADR-106); папка создаётся при первом открытии карты. */
+    public val mapTiles: MapTiles by lazy {
+        MapTiles.of({ serverDirectory.current?.mapTiles }, appContext.cacheDir, config.dispatchers.io)
     }
 
     /** Код ссылки приглашения из интента, пока экран его не покажет. */

@@ -83,7 +83,10 @@ final class SettingsViewModel {
     /// Модель из контейнера зависимостей приложения.
     convenience init(container: AppContainer) {
         self.init(settings: container.settings, push: container.push, contacts: container.communication.store,
-                  onAccountDeleted: { [weak messages = container.messages] in messages?.deactivate() })
+                  onAccountDeleted: { [weak messages = container.messages, reminders = container.calendarNotifications.store] in
+                      messages?.deactivate()
+                      reminders.reset()
+                  })
     }
 
     // MARK: - Видимость разделов

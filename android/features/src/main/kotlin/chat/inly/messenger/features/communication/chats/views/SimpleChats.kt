@@ -39,6 +39,7 @@ import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.chats.ChatsSos
 import chat.inly.messenger.features.communication.chats.ChatsUiState
 import chat.inly.messenger.features.communication.model.ChatRow
 import chat.inly.messenger.features.communication.preview.CommunicationPreviewData
@@ -56,6 +57,7 @@ internal fun SimpleChats(
     onAdd: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    sos: ChatsSos? = null,
 ) {
     // Изменения выбора применяются сразу, «Назад» и «Готово» просто возвращают к карточкам.
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -66,6 +68,7 @@ internal fun SimpleChats(
     }
     InlyScreenScaffold(modifier = modifier, spacing = InlySpacing.l) {
         SimpleTitle(stringResource(R.string.simple_favorites))
+        sos?.let { ChatsSosButton(it) }
         if (state.favorites.isEmpty() && state.isLoaded) {
             // Без подходящих чатов сначала предлагаем добавить контакт.
             val hint = if (state.choices.isEmpty()) R.string.simple_no_chats else R.string.simple_empty

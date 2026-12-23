@@ -749,6 +749,67 @@ enum L10n {
         "chat.shopping.pending",
         "chat.shopping.limit",
         "chat.shopping.timer",
+        "chat.albums.title",
+        "chat.albums.empty",
+        "chat.albums.timer",
+        "chat.albums.create",
+        "chat.albums.name",
+        "chat.albums.nameHint",
+        "chat.albums.nameExample",
+        "chat.albums.remove",
+        "chat.albums.removeMessage",
+        "chat.albums.back",
+        "chat.albums.rename",
+        "chat.albums.add",
+        "chat.albums.addHint",
+        "chat.albums.addCount",
+        "chat.albums.drop",
+        "chat.albums.dropHint",
+        "chat.albums.dropCount",
+        "chat.albums.photosEmpty",
+        "chat.albums.noPhotos",
+        "chat.albums.photo",
+        "chat.albums.photoDownload",
+        "chat.albums.photoMissing",
+        "chat.albums.share",
+        "chat.albums.shareHint",
+        "chat.calendar.title",
+        "chat.calendar.empty",
+        "chat.calendar.upcoming",
+        "chat.calendar.past",
+        "chat.calendar.add",
+        "chat.calendar.edit",
+        "chat.calendar.event",
+        "chat.calendar.birthday",
+        "chat.calendar.eventHint",
+        "chat.calendar.birthdayHint",
+        "chat.calendar.date",
+        "chat.calendar.time",
+        "chat.calendar.zone",
+        "chat.calendar.leap",
+        "chat.calendar.turns",
+        "chat.calendar.reminder",
+        "chat.calendar.reminderNone",
+        "chat.calendar.reminderStart",
+        "chat.calendar.reminderHour",
+        "chat.calendar.reminderDay",
+        "chat.calendar.birthdayStart",
+        "chat.calendar.birthdayDay",
+        "chat.calendar.reminderHint",
+        "chat.calendar.reminderOff",
+        "chat.calendar.remove",
+        "chat.calendar.share",
+        "chat.calendar.shareHint",
+        "chat.calendar.timer",
+        "chat.calendar.birthdayOf",
+        "chat.calendar.private",
+        "chat.calendar.day",
+        "chat.calendar.month",
+        "chat.calendar.birthYear",
+        "chat.calendar.noYear",
+        "chat.calendar.now",
+        "chat.calendar.inHour",
+        "chat.calendar.tomorrow",
         "chat.arrival.home",
         "chat.arrival.arrived",
         "chat.arrival.arrivedFemale",
@@ -817,10 +878,83 @@ enum L10n {
         "simple.unread",
         "simple.callName",
         "simple.arrivalHint",
+        "chat.arrival.title",
+        "chat.arrival.to",
+        "chat.arrival.hint",
+        "chat.arrival.localTime",
+        "chat.location.title",
+        "chat.location.messagePoint",
+        "chat.location.messageLive",
+        "chat.location.live",
+        "chat.location.until",
+        "chat.location.ended",
+        "chat.location.updated",
+        "chat.location.accuracy",
+        "chat.location.show",
+        "chat.location.stop",
+        "chat.location.banner",
+        "chat.location.send",
+        "chat.location.liveHeader",
+        "chat.location.liveHint",
+        "chat.location.start",
+        "chat.location.minutes15",
+        "chat.location.hour1",
+        "chat.location.hours8",
+        "chat.location.searching",
+        "chat.location.denied",
+        "chat.location.disabled",
+        "chat.location.approximate",
+        "chat.location.failed",
+        "chat.location.openMaps",
+        "chat.location.showAll",
+        "chat.location.me",
+        "sos.title",
+        "sos.open",
+        "sos.openHint",
+        "sos.hold",
+        "sos.send",
+        "sos.to",
+        "sos.services",
+        "sos.edit",
+        "sos.empty",
+        "sos.noContacts",
+        "sos.place",
+        "sos.placeHint",
+        "sos.placeDenied",
+        "sos.sound",
+        "sos.countdown",
+        "sos.nothingSent",
+        "sos.stateSending",
+        "sos.stateSent",
+        "sos.statePartial",
+        "sos.stateOffline",
+        "sos.stateFailed",
+        "sos.offlineHint",
+        "sos.safe",
+        "sos.ended",
+        "sos.endedHint",
+        "sos.running",
+        "sos.placeSearching",
+        "sos.placeAdded",
+        "sos.placeMissing",
+        "sos.statusSending",
+        "sos.statusWaiting",
+        "sos.statusFailed",
+        "sos.statusSent",
+        "sos.statusDelivered",
+        "sos.statusRead",
+        "sos.statusGone",
+        "sos.textOn",
+        "sos.textOff",
+        "sos.cardOn",
+        "sos.cardOff",
+        "sos.cardEnded",
+        "push.sos.on",
+        "push.sos.off",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
-    static let pluralKeys: [String] = ["chat.poll.votes", "groups.memberCount"]
+    static let pluralKeys: [String] = ["chat.albums.count", "chat.poll.votes", "groups.memberCount"]
 
     /// Аудио: маршруты, устройства, ошибки звука.
     enum Audio {
@@ -1150,16 +1284,74 @@ enum L10n {
     enum Chat {
         /// Чат: изменить / удалить не удалось (en: «Didn't work — check the connection and try again»)
         static var actionFailed: String { Localizer.string("chat.action.failed") }
+        /// Текст (en: «Add photos»).
+        static var albumsAdd: String { Localizer.string("chat.albums.add") }
+        /// Текст (en: «Add: %d»).
+        static func albumsAddCount(_ arg1: Int) -> String { Localizer.format("chat.albums.addCount", arg1) }
+        /// Текст (en: «Select photos from this chat.»).
+        static var albumsAddHint: String { Localizer.string("chat.albums.addHint") }
+        /// Текст (en: «All albums»).
+        static var albumsBack: String { Localizer.string("chat.albums.back") }
+        /// Множественное число (Localizable.stringsdict).
+        static func albumsCount(_ count: Int) -> String { Localizer.plural("chat.albums.count", count) }
+        /// Текст (en: «New album»).
+        static var albumsCreate: String { Localizer.string("chat.albums.create") }
+        /// Текст (en: «Remove photos»).
+        static var albumsDrop: String { Localizer.string("chat.albums.drop") }
+        /// Текст (en: «Remove: %d»).
+        static func albumsDropCount(_ arg1: Int) -> String { Localizer.format("chat.albums.dropCount", arg1) }
+        /// Текст (en: «Photos leave the album for everyone but stay in the chat.»).
+        static var albumsDropHint: String { Localizer.string("chat.albums.dropHint") }
+        /// Текст (en: «Create the first album and collect photos from this chat. Everyone in the group can edi…»).
+        static var albumsEmpty: String { Localizer.string("chat.albums.empty") }
+        /// Текст (en: «Album name»).
+        static var albumsName: String { Localizer.string("chat.albums.name") }
+        /// Текст (en: «Summer 2026»).
+        static var albumsNameExample: String { Localizer.string("chat.albums.nameExample") }
+        /// Текст (en: «Everyone in the group will see it.»).
+        static var albumsNameHint: String { Localizer.string("chat.albums.nameHint") }
+        /// Текст (en: «There are no photos in this chat to add. Disappearing photos can’t be used.»).
+        static var albumsNoPhotos: String { Localizer.string("chat.albums.noPhotos") }
+        /// Текст (en: «Photo %d»).
+        static func albumsPhoto(_ arg1: Int) -> String { Localizer.format("chat.albums.photo", arg1) }
+        /// Текст (en: «Photo %d, tap to download»).
+        static func albumsPhotoDownload(_ arg1: Int) -> String { Localizer.format("chat.albums.photoDownload", arg1) }
+        /// Текст (en: «Photo %d is not available on this device»).
+        static func albumsPhotoMissing(_ arg1: Int) -> String { Localizer.format("chat.albums.photoMissing", arg1) }
+        /// Текст (en: «No photos in this album yet.»).
+        static var albumsPhotosEmpty: String { Localizer.string("chat.albums.photosEmpty") }
+        /// Текст (en: «Delete album for everyone?»).
+        static var albumsRemove: String { Localizer.string("chat.albums.remove") }
+        /// Текст (en: «“%@”. Photos stay in the chat.»).
+        static func albumsRemoveMessage(_ arg1: String) -> String { Localizer.format("chat.albums.removeMessage", arg1) }
+        /// Текст (en: «Rename»).
+        static var albumsRename: String { Localizer.string("chat.albums.rename") }
+        /// Текст (en: «Show to new members»).
+        static var albumsShare: String { Localizer.string("chat.albums.share") }
+        /// Текст (en: «New members can’t see earlier album photos.»).
+        static var albumsShareHint: String { Localizer.string("chat.albums.shareHint") }
+        /// Текст (en: «The message timer doesn’t delete albums, but disappearing photos can’t be added.»).
+        static var albumsTimer: String { Localizer.string("chat.albums.timer") }
+        /// Календарь группы (C-0115) (en: «Albums»)
+        static var albumsTitle: String { Localizer.string("chat.albums.title") }
         /// Текст (en: «I’ve arrived»).
         static var arrivalArrived: String { Localizer.string("chat.arrival.arrived") }
         /// Текст (en: «I’ve arrived»).
         static var arrivalArrivedFemale: String { Localizer.string("chat.arrival.arrivedFemale") }
+        /// Текст (en: «Tap a message and it will be sent right away.»).
+        static var arrivalHint: String { Localizer.string("chat.arrival.hint") }
         /// Текст (en: «I’m home»).
         static var arrivalHome: String { Localizer.string("chat.arrival.home") }
+        /// Текст (en: «%@, sender’s local time»).
+        static func arrivalLocalTime(_ arg1: String) -> String { Localizer.format("chat.arrival.localTime", arg1) }
         /// Текст (en: «Read receipts received»).
         static var arrivalReadGroup: String { Localizer.string("chat.arrival.readGroup") }
         /// Текст (en: «Send “%@”»).
         static func arrivalSend(_ arg1: String) -> String { Localizer.format("chat.arrival.send", arg1) }
+        /// Карточки отметок и геопозиция (C-0121, C-0118) (en: «Let them know»)
+        static var arrivalTitle: String { Localizer.string("chat.arrival.title") }
+        /// Текст (en: «To: %@»).
+        static func arrivalTo(_ arg1: String) -> String { Localizer.format("chat.arrival.to", arg1) }
         /// Текст (en: «Waiting for a connection · Tap to retry»).
         static var arrivalWaiting: String { Localizer.string("chat.arrival.waiting") }
         /// Меню скрепки: камера (en: «Camera»)
@@ -1200,6 +1392,80 @@ enum L10n {
         static var attachPhotos: String { Localizer.string("chat.attach.photos") }
         /// Опросы в группах (C-0070) (en: «Poll»)
         static var attachPoll: String { Localizer.string("chat.attach.poll") }
+        /// Текст (en: «Add event»).
+        static var calendarAdd: String { Localizer.string("chat.calendar.add") }
+        /// Текст (en: «Birth year»).
+        static var calendarBirthYear: String { Localizer.string("chat.calendar.birthYear") }
+        /// Текст (en: «Birthday»).
+        static var calendarBirthday: String { Localizer.string("chat.calendar.birthday") }
+        /// Текст (en: «The day before at 9:00»).
+        static var calendarBirthdayDay: String { Localizer.string("chat.calendar.birthdayDay") }
+        /// Текст (en: «Whose birthday?»).
+        static var calendarBirthdayHint: String { Localizer.string("chat.calendar.birthdayHint") }
+        /// Текст (en: «Birthday: %@»).
+        static func calendarBirthdayOf(_ arg1: String) -> String { Localizer.format("chat.calendar.birthdayOf", arg1) }
+        /// Текст (en: «On the day at 9:00»).
+        static var calendarBirthdayStart: String { Localizer.string("chat.calendar.birthdayStart") }
+        /// Текст (en: «Date»).
+        static var calendarDate: String { Localizer.string("chat.calendar.date") }
+        /// Текст (en: «Day»).
+        static var calendarDay: String { Localizer.string("chat.calendar.day") }
+        /// Текст (en: «Edit event»).
+        static var calendarEdit: String { Localizer.string("chat.calendar.edit") }
+        /// Текст (en: «Add the first event. Everyone in the group can edit the calendar.»).
+        static var calendarEmpty: String { Localizer.string("chat.calendar.empty") }
+        /// Текст (en: «Event»).
+        static var calendarEvent: String { Localizer.string("chat.calendar.event") }
+        /// Текст (en: «What’s planned?»).
+        static var calendarEventHint: String { Localizer.string("chat.calendar.eventHint") }
+        /// Текст (en: «In 1 hour»).
+        static var calendarInHour: String { Localizer.string("chat.calendar.inHour") }
+        /// Текст (en: «In non-leap years, it’s celebrated on February 28.»).
+        static var calendarLeap: String { Localizer.string("chat.calendar.leap") }
+        /// Текст (en: «Month»).
+        static var calendarMonth: String { Localizer.string("chat.calendar.month") }
+        /// Текст (en: «Not specified»).
+        static var calendarNoYear: String { Localizer.string("chat.calendar.noYear") }
+        /// Текст (en: «Starting now»).
+        static var calendarNow: String { Localizer.string("chat.calendar.now") }
+        /// Текст (en: «Past»).
+        static var calendarPast: String { Localizer.string("chat.calendar.past") }
+        /// Текст (en: «Event reminder»).
+        static var calendarPrivate: String { Localizer.string("chat.calendar.private") }
+        /// Текст (en: «Remind on this device»).
+        static var calendarReminder: String { Localizer.string("chat.calendar.reminder") }
+        /// Текст (en: «1 day before»).
+        static var calendarReminderDay: String { Localizer.string("chat.calendar.reminderDay") }
+        /// Текст (en: «Only you get this reminder. It may arrive a little late. If someone changes the event, …»).
+        static var calendarReminderHint: String { Localizer.string("chat.calendar.reminderHint") }
+        /// Текст (en: «1 hour before»).
+        static var calendarReminderHour: String { Localizer.string("chat.calendar.reminderHour") }
+        /// Текст (en: «Don’t remind»).
+        static var calendarReminderNone: String { Localizer.string("chat.calendar.reminderNone") }
+        /// Текст (en: «Notifications for Inly are turned off in device settings.»).
+        static var calendarReminderOff: String { Localizer.string("chat.calendar.reminderOff") }
+        /// Текст (en: «At start time»).
+        static var calendarReminderStart: String { Localizer.string("chat.calendar.reminderStart") }
+        /// Текст (en: «Delete for everyone?»).
+        static var calendarRemove: String { Localizer.string("chat.calendar.remove") }
+        /// Текст (en: «Send to new members»).
+        static var calendarShare: String { Localizer.string("chat.calendar.share") }
+        /// Текст (en: «New members can’t see earlier events yet.»).
+        static var calendarShareHint: String { Localizer.string("chat.calendar.shareHint") }
+        /// Текст (en: «Time»).
+        static var calendarTime: String { Localizer.string("chat.calendar.time") }
+        /// Текст (en: «The message timer doesn’t delete events.»).
+        static var calendarTimer: String { Localizer.string("chat.calendar.timer") }
+        /// Текст (en: «Calendar»).
+        static var calendarTitle: String { Localizer.string("chat.calendar.title") }
+        /// Текст (en: «Tomorrow»).
+        static var calendarTomorrow: String { Localizer.string("chat.calendar.tomorrow") }
+        /// Текст (en: «Turns %lld»).
+        static func calendarTurns(_ arg1: Int) -> String { Localizer.format("chat.calendar.turns", arg1) }
+        /// Текст (en: «Upcoming»).
+        static var calendarUpcoming: String { Localizer.string("chat.calendar.upcoming") }
+        /// Текст (en: «Your time zone: %@. Others see the event in their own time.»).
+        static func calendarZone(_ arg1: String) -> String { Localizer.format("chat.calendar.zone", arg1) }
         /// Чат: вместо композера — контакт в блоке (en: «You blocked this contact. Unblock them in Info to write.»)
         static var composerBlocked: String { Localizer.string("chat.composer.blocked") }
         /// Чат: полоска над композером — изменение сообщения (en: «Editing message»)
@@ -1314,6 +1580,58 @@ enum L10n {
         static var listUnmute: String { Localizer.string("chat.list.unmute") }
         /// Чат: свайп — открепить (en: «Unpin»)
         static var listUnpin: String { Localizer.string("chat.list.unpin") }
+        /// Текст (en: «Accurate to about %d m»).
+        static func locationAccuracy(_ arg1: Int) -> String { Localizer.format("chat.location.accuracy", arg1) }
+        /// Текст (en: «Only an approximate place will be sent: precise location isn’t allowed.»).
+        static var locationApproximate: String { Localizer.string("chat.location.approximate") }
+        /// Текст (en: «This chat can see where you are until %@»).
+        static func locationBanner(_ arg1: String) -> String { Localizer.format("chat.location.banner", arg1) }
+        /// Текст (en: «To share a place, allow location access for Inly in Settings.»).
+        static var locationDenied: String { Localizer.string("chat.location.denied") }
+        /// Текст (en: «Location is turned off on this phone. Turn it on in the phone settings.»).
+        static var locationDisabled: String { Localizer.string("chat.location.disabled") }
+        /// Текст (en: «Sharing has ended»).
+        static var locationEnded: String { Localizer.string("chat.location.ended") }
+        /// Текст (en: «Couldn’t send your place. Try again.»).
+        static var locationFailed: String { Localizer.string("chat.location.failed") }
+        /// Текст (en: «1 hour»).
+        static var locationHour1: String { Localizer.string("chat.location.hour1") }
+        /// Текст (en: «8 hours»).
+        static var locationHours8: String { Localizer.string("chat.location.hours8") }
+        /// Текст (en: «Live location»).
+        static var locationLive: String { Localizer.string("chat.location.live") }
+        /// Текст (en: «Share as you move»).
+        static var locationLiveHeader: String { Localizer.string("chat.location.liveHeader") }
+        /// Текст (en: «The place updates by itself and sharing stops when the time is up.»).
+        static var locationLiveHint: String { Localizer.string("chat.location.liveHint") }
+        /// Текст (en: «Me»).
+        static var locationMe: String { Localizer.string("chat.location.me") }
+        /// Текст (en: «📍 Live location»).
+        static var locationMessageLive: String { Localizer.string("chat.location.messageLive") }
+        /// Текст (en: «📍 Location»).
+        static var locationMessagePoint: String { Localizer.string("chat.location.messagePoint") }
+        /// Текст (en: «15 minutes»).
+        static var locationMinutes15: String { Localizer.string("chat.location.minutes15") }
+        /// Текст (en: «Open in maps app»).
+        static var locationOpenMaps: String { Localizer.string("chat.location.openMaps") }
+        /// Текст (en: «Finding where you are…»).
+        static var locationSearching: String { Localizer.string("chat.location.searching") }
+        /// Текст (en: «Send this place»).
+        static var locationSend: String { Localizer.string("chat.location.send") }
+        /// Текст (en: «Show on map»).
+        static var locationShow: String { Localizer.string("chat.location.show") }
+        /// Текст (en: «Show everyone»).
+        static var locationShowAll: String { Localizer.string("chat.location.showAll") }
+        /// Текст (en: «Share for %@»).
+        static func locationStart(_ arg1: String) -> String { Localizer.format("chat.location.start", arg1) }
+        /// Текст (en: «Stop sharing»).
+        static var locationStop: String { Localizer.string("chat.location.stop") }
+        /// Текст (en: «Location»).
+        static var locationTitle: String { Localizer.string("chat.location.title") }
+        /// Текст (en: «Until %@»).
+        static func locationUntil(_ arg1: String) -> String { Localizer.format("chat.location.until", arg1) }
+        /// Текст (en: «Updated at %@»).
+        static func locationUpdated(_ arg1: String) -> String { Localizer.format("chat.location.updated", arg1) }
         /// Чат группы: список участников при наборе «@» в поле ввода (en: «Group members»)
         static var mentionSuggestions: String { Localizer.string("chat.mention.suggestions") }
         /// Чат: меню — копировать (en: «Copy»)
@@ -2096,6 +2414,10 @@ enum L10n {
         static var messageReplyPlaceholder: String { Localizer.string("push.message.replyPlaceholder") }
         /// Уведомление о сообщении: кнопка поля ответа (en: «Send»)
         static var messageReplySend: String { Localizer.string("push.message.replySend") }
+        /// Уведомление об отбое (en: «SOS is over, all clear»)
+        static var sosOff: String { Localizer.string("push.sos.off") }
+        /// Уведомление о SOS (en: «SOS! Help is needed»)
+        static var sosOn: String { Localizer.string("push.sos.on") }
     }
 
     /// Соединение с моделью (Realtime).
@@ -2340,6 +2662,92 @@ enum L10n {
         static var `open`: String { Localizer.string("simple.open") }
         /// Текст (en: «Unread: %lld»).
         static func unread(_ arg1: Int) -> String { Localizer.format("simple.unread", arg1) }
+    }
+
+    /// SOS близким (C-0117).
+    enum Sos {
+        /// Подпись отменённого SOS (en: «No longer needed»)
+        static var cardEnded: String { Localizer.string("sos.cardEnded") }
+        /// Карточка отбоя (en: «All clear, I’m OK»)
+        static var cardOff: String { Localizer.string("sos.cardOff") }
+        /// Карточка SOS (en: «I need help»)
+        static var cardOn: String { Localizer.string("sos.cardOn") }
+        /// Отсчёт (en: «Sending in %d»)
+        static func countdown(_ arg1: Int) -> String { Localizer.format("sos.countdown", arg1) }
+        /// Кнопка настройки (en: «Who gets the SOS»)
+        static var edit: String { Localizer.string("sos.edit") }
+        /// Никто не выбран (en: «Choose who gets your SOS, up to %d people.»)
+        static func empty(_ arg1: Int) -> String { Localizer.format("sos.empty", arg1) }
+        /// После отбоя (en: «All clear»)
+        static var ended: String { Localizer.string("sos.ended") }
+        /// После отбоя (en: «Letting them know you are OK.»)
+        static var endedHint: String { Localizer.string("sos.endedHint") }
+        /// Кнопка удержания (en: «Hold for 2 seconds»)
+        static var hold: String { Localizer.string("sos.hold") }
+        /// Контактов нет (en: «Add a contact first.»)
+        static var noContacts: String { Localizer.string("sos.noContacts") }
+        /// Во время отсчёта (en: «Nothing has been sent yet.»)
+        static var nothingSent: String { Localizer.string("sos.nothingSent") }
+        /// Совет без сети (en: «Keep Inly open: it will send as soon as there is a connection. If you can, make a phone…»)
+        static var offlineHint: String { Localizer.string("sos.offlineHint") }
+        /// Строка в Настройках (en: «SOS to loved ones»)
+        static var `open`: String { Localizer.string("sos.open") }
+        /// Пояснение строки в Настройках (en: «Hold a button and the people you chose get a loud message.»)
+        static var openHint: String { Localizer.string("sos.openHint") }
+        /// Переключатель точки (en: «Add my location»)
+        static var place: String { Localizer.string("sos.place") }
+        /// Точка (en: «Location added after the SOS»)
+        static var placeAdded: String { Localizer.string("sos.placeAdded") }
+        /// Нет разрешения (en: «Inly has no access to your location. The SOS will go without it.»)
+        static var placeDenied: String { Localizer.string("sos.placeDenied") }
+        /// Пояснение точки (en: «It goes in a separate message right after the SOS. The SOS is sent even without it.»)
+        static var placeHint: String { Localizer.string("sos.placeHint") }
+        /// Точка (en: «Location not found, the SOS went without it»)
+        static var placeMissing: String { Localizer.string("sos.placeMissing") }
+        /// Точка (en: «Finding your location»)
+        static var placeSearching: String { Localizer.string("sos.placeSearching") }
+        /// Кнопка, пока SOS не отменён (en: «SOS is active»)
+        static var running: String { Localizer.string("sos.running") }
+        /// Отбой (en: «I’m OK»)
+        static var safe: String { Localizer.string("sos.safe") }
+        /// Кнопка для программы чтения с экрана (en: «Send SOS»)
+        static var send: String { Localizer.string("sos.send") }
+        /// Inly не вызывает службы (en: «Inly does not call emergency services. If a life is in danger, call 112 or your local n…»)
+        static var services: String { Localizer.string("sos.services") }
+        /// Как звучит у близких (en: «On Android the alarm sounds even in silent mode. On iPhone silent mode mutes it, so agr…»)
+        static var sound: String { Localizer.string("sos.sound") }
+        /// Не ушло никому (en: «The SOS has not been sent»)
+        static var stateFailed: String { Localizer.string("sos.stateFailed") }
+        /// Нет сети (en: «No connection. The SOS has not been sent»)
+        static var stateOffline: String { Localizer.string("sos.stateOffline") }
+        /// Ушло не всем (en: «Not everyone has been sent the SOS»)
+        static var statePartial: String { Localizer.string("sos.statePartial") }
+        /// Уходит (en: «Sending the SOS»)
+        static var stateSending: String { Localizer.string("sos.stateSending") }
+        /// Ушло всем (en: «SOS sent»)
+        static var stateSent: String { Localizer.string("sos.stateSent") }
+        /// Доставка (en: «Delivered»)
+        static var statusDelivered: String { Localizer.string("sos.statusDelivered") }
+        /// Доставка (en: «Not sent»)
+        static var statusFailed: String { Localizer.string("sos.statusFailed") }
+        /// Доставка (en: «Message deleted»)
+        static var statusGone: String { Localizer.string("sos.statusGone") }
+        /// Доставка (en: «Read»)
+        static var statusRead: String { Localizer.string("sos.statusRead") }
+        /// Доставка (en: «Sending»)
+        static var statusSending: String { Localizer.string("sos.statusSending") }
+        /// Доставка (en: «Sent, not delivered yet»)
+        static var statusSent: String { Localizer.string("sos.statusSent") }
+        /// Доставка (en: «Waiting for connection»)
+        static var statusWaiting: String { Localizer.string("sos.statusWaiting") }
+        /// Запасной текст отбоя (en: «SOS is over. I’m OK»)
+        static var textOff: String { Localizer.string("sos.textOff") }
+        /// Запасной текст SOS (en: «🆘 SOS. I need help»)
+        static var textOn: String { Localizer.string("sos.textOn") }
+        /// Заголовок экрана и крупная кнопка (en: «SOS»)
+        static var title: String { Localizer.string("sos.title") }
+        /// Кому уйдёт (en: «Will be sent to: %@»)
+        static func to(_ arg1: String) -> String { Localizer.format("sos.to", arg1) }
     }
 
     /// Перенос на новый телефон по QR (C-0065, ADR-070).

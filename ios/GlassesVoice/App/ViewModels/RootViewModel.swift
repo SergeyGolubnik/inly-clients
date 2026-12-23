@@ -70,6 +70,8 @@ final class RootViewModel {
         // Сообщения (2.0-B, Ф9): канал устройства и лента — только на переднем плане живого приложения.
         if container.mode == .live {
             if isActive { container.messages.activate() } else { container.messages.deactivate() }
+            // Трансляции геопозиции (C-0118): продолжить после перезапуска можно только с открытого экрана.
+            if isActive { container.live.onForeground() }
             // Своё фото после переустановки — с сервера (Ф9c часть 2).
             if isActive { Task { await container.avatars.restoreMyPhoto() } }
             // Каналы (C-0073): ленты и обязанности автора (раздать ключ, новая эпоха) — при каждом открытии.

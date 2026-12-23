@@ -66,6 +66,9 @@ import kotlinx.collections.immutable.persistentListOf
  * @property sticker стикер сообщения (C-0072): вместо пузыря рисуется картинка 160 dp; `null` — сообщение не стикер.
  * @property canClosePoll можно закрыть опрос: свой и открытый (C-0070).
  * @property canRetractPoll можно отменить свой голос: опрос открыт и я голосовал (C-0070).
+ * @property sos карточка SOS вместо текста (C-0117).
+ * @property arrival карточка «Я дома / доехал» вместо текста (C-0121).
+ * @property location карточка геопозиции вместо текста (C-0118).
  */
 @Immutable
 public data class ChatMessageRow(
@@ -111,6 +114,9 @@ public data class ChatMessageRow(
     val canClosePoll: Boolean = false,
     val canRetractPoll: Boolean = false,
     val sticker: ChatSticker? = null,
+    val arrival: ChatArrivalUi? = null,
+    val sos: ChatSosUi? = null,
+    val location: ChatLocationUi? = null,
 ) {
     /**
      * Карточка превью ссылки в пузыре (C-0053).

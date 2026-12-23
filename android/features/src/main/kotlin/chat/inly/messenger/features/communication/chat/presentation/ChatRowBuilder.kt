@@ -53,8 +53,8 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         isMine = outgoing,
         text = if (deleted) UiText.Res(R.string.chat_message_deleted) else UiText.Raw(shown.orEmpty()),
         meta = metaOf(context),
-        status = if (outgoing) statusOf() else InlyMessageStatus.NONE,
-        statusLabel = if (outgoing) statusLabel() else null,
+        status = ownStatus(),
+        statusLabel = ownStatusLabel(),
         header = if (forwarded && !deleted) UiText.Res(R.string.chat_message_forwarded) else null,
         quoteTitle = quote.title,
         quoteText = quote.text,
@@ -63,7 +63,7 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         footnote = footnote(MessageFailure.fromCode(failureCode), context.maxFileBytes),
         footnoteIsError = outgoing && delivery == MessageDelivery.FAILED && !waitingForNetwork,
         isDeleted = deleted,
-        copyText = if (deleted || poll != null || sticker != null) null else shown,
+        copyText = if (deleted || sticker != null || !canTravel) null else shown,
         attachment = picture.takeUnless { attachmentIsLinkImage },
         canReply = rules.canReply,
         canEdit = rules.canEdit,
@@ -86,10 +86,25 @@ internal fun ChatMessage.toRow(context: RowContext, replied: ChatMessage?, view:
         canClosePoll = rules.canClosePoll,
         canRetractPoll = rules.canRetractPoll,
         // Стикер пересылается ссылкой на набор, без перезаливки (ADR-079 п.4).
-        canForward = poll == null,
+        canForward = canTravel && arrivalMark == null && sos == null,
         sticker = sticker,
+        arrival = arrivalCard(context),
+        sos = sosCard(context),
+        location = locationCard(context),
     )
 }
+
+/** Статус есть только у своего сообщения. */
+private fun ChatMessage.ownStatus(): InlyMessageStatus = if (outgoing) statusOf() else InlyMessageStatus.NONE
+
+/** Подпись статуса своего сообщения. */
+private fun ChatMessage.ownStatusLabel() = if (outgoing) statusLabel() else null
+
+/**
+ * Содержимое можно копировать: опрос живёт в своей группе, у геопозиции в тексте лишь запасная подпись (C-0118).
+ * Отметку и геопозицию ещё и не пересылают: это слова и место конкретного человека (ADR-104, ADR-105).
+ */
+private val ChatMessage.canTravel: Boolean get() = poll == null && location == null
 
 /** Карточка превью ссылки: только превью, годное для текста (ядро уже проверило ссылку — `displayLinkPreview`). */
 private fun ChatMessage.linkCard(): ChatMessageRow.ChatLinkPreviewUi? {
@@ -164,7 +179,9 @@ private fun ChatMessage.metaOf(context: RowContext): UiText {
     val time = ChatFormat.time(createdAt, context.locale, context.zone)
     // Исчезающее и не удалённое — время со значком таймера.
     val shown = if (disappearS != null && !deleted) TIMER_MARK + time else time
-    return if (editedAt != null && !deleted) UiText.Res(R.string.chat_message_metaEdited, shown) else UiText.Raw(shown)
+    // Точка обновляется правкой: «изменено» тут ничего не значит.
+    val edited = editedAt != null && !deleted && location == null
+    return if (edited) UiText.Res(R.string.chat_message_metaEdited, shown) else UiText.Raw(shown)
 }
 
 /** Цитата ответа: у удалённого сообщения её нет; ответ на исчезнувшее — «Сообщение исчезло» (C-0068). */
@@ -196,15 +213,21 @@ private fun ChatMessage.rules(context: RowContext): RowRules {
         canReply = sent,
         // Правка опроса не предусмотрена: вопрос и варианты зафиксированы при отправке (ADR-077 п.7); стикер — тоже:
         // у него нет подписи (ADR-079 п.4).
-        canEdit = outgoing && sent && poll == null && sticker == null && (text != null || attachment == null),
+        canEdit = outgoing && sent && !isCard && (text != null || attachment == null),
         canDeleteForEveryone = sent && (outgoing || context.isGroup && context.canManage),
-        canRetry = outgoing && delivery == MessageDelivery.FAILED && MessageFailure.fromCode(failureCode).isRetryable,
+        // Просроченную трансляцию повторять незачем.
+        canRetry = outgoing && delivery == MessageDelivery.FAILED && location?.ended != true &&
+            MessageFailure.fromCode(failureCode).isRetryable,
         canReact = sent,
         canReport = !outgoing && sent && context.isGroup,
         canClosePoll = canClosePoll,
         canRetractPoll = canRetractPoll,
     )
 }
+
+/** Содержимое карточкой: правки текста у него нет. */
+private val ChatMessage.isCard: Boolean
+    get() = poll != null || sticker != null || arrivalMark != null || location != null || sos != null
 
 /** Правила опроса: автор закрывает свой открытый, проголосовавший отзывает свой голос. */
 private fun ChatMessage.pollRules(context: RowContext, sent: Boolean): Pair<Boolean, Boolean> {
@@ -216,6 +239,7 @@ private fun ChatMessage.pollRules(context: RowContext, sent: Boolean): Pair<Bool
 /** Цитата сообщения: начало текста, название вложения или «Сообщение удалено». */
 private fun ChatMessage.quote(): UiText? = when {
     deleted -> UiText.Res(R.string.chat_message_deleted)
+    displayArrival != null -> UiText.Raw(displayArrival?.phrase.orEmpty())
     displayText != null -> UiText.Raw(snippet(displayText.orEmpty()))
     else -> attachment?.kindTitle()
 }
@@ -233,7 +257,8 @@ private fun ChatMessage.statusOf(): InlyMessageStatus = when (delivery) {
 
 /** Сервис повторит доставку сам, когда восстановится соединение. */
 private val ChatMessage.waitingForNetwork: Boolean
-    get() = arrival && delivery == MessageDelivery.FAILED && failureCode == MessageFailure.NETWORK.code
+    get() = sealedOnly && location?.ended != true &&
+        delivery == MessageDelivery.FAILED && failureCode == MessageFailure.NETWORK.code
 
 /** Подпись для TalkBack и видимый статус своей быстрой фразы. */
 private fun ChatMessage.statusLabel(): UiText = UiText.Res(
@@ -244,7 +269,7 @@ private fun ChatMessage.statusLabel(): UiText = UiText.Res(
             R.string.chat_status_sending
         }
         InlyMessageStatus.FAILED -> R.string.chat_status_failed
-        InlyMessageStatus.READ -> if (arrival && GroupChat.isGroup(contactId)) {
+        InlyMessageStatus.READ -> if (sealedOnly && GroupChat.isGroup(contactId)) {
             R.string.chat_arrival_readGroup
         } else {
             R.string.chat_status_read
@@ -254,9 +279,9 @@ private fun ChatMessage.statusLabel(): UiText = UiText.Res(
     },
 )
 
-/** Для быстрой фразы статус всегда виден словами. Для остальных сообщений показываем только причину отказа. */
+/** Для отметки и геопозиции статус всегда виден словами. Для остальных сообщений показываем только причину отказа. */
 private fun ChatMessage.footnote(failure: MessageFailure, maxFileBytes: Long): UiText? = when {
-    outgoing && arrival && !deleted && (waitingForNetwork || delivery != MessageDelivery.FAILED) -> statusLabel()
+    outgoing && sealedOnly && !deleted && (waitingForNetwork || delivery != MessageDelivery.FAILED) -> statusLabel()
     outgoing && delivery == MessageDelivery.FAILED -> failure.sendText(maxFileBytes)
     else -> null
 }

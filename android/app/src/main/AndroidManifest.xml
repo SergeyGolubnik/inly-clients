@@ -9,6 +9,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Тип «камера»: ассистент «смотрит» и с выключенным экраном; сервис берёт тип, только если камера разрешена. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- Геопозиция в чате (C-0118, ADR-105): точка по нажатию и трансляция службой, запущенной с открытого экрана.
+         ACCESS_BACKGROUND_LOCATION намеренно нет. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
     <!-- LiveKit добавляет демонстрацию экрана; её нет (C-0071 «Не входит»), иначе Play требует декларацию mediaProjection. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
     <!-- Микрофон повторён здесь, хотя его уже объявляет :services: Android Lint проверяет пару «тип сервиса —
@@ -25,6 +36,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Напоминания календаря групп (C-0115): перезагрузка стирает будильники, их нужно завести снова. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature
         android:name="android.software.connectionservice"
         android:required="false" />
@@ -160,6 +173,15 @@
             android:name=".call.CallForegroundService"
             android:exported="false"
             android:foregroundServiceType="phoneCall|microphone" />
+        <!-- Идущая трансляция геопозиции (C-0118): запускается только с видимого окна. -->
+        <service
+            android:name=".location.LiveLocationForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <!-- «Остановить» в уведомлении трансляции. -->
+        <receiver
+            android:name=".location.LiveLocationReceiver"
+            android:exported="false" />
         <!-- Самоуправляемые звонки SovaAI в Telecom; привязать службу может только система. -->
         <service
             android:name=".call.InlyConnectionService"
@@ -177,6 +199,17 @@
         <receiver
             android:name=".messages.MessageReplyReceiver"
             android:exported="false" />
+        <!-- Напоминания календаря (C-0115): свой будильник, перезагрузка, обновление, смена времени и пояса. -->
+        <receiver
+            android:name=".calendar.CalendarAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <!-- Аккаунт Inly и синк-адаптер-заглушка для записей в Контактах (C-0018, ADR-042). -->
         <service
             android:name=".contacts.InlyAuthenticatorService"

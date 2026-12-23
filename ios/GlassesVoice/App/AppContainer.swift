@@ -58,6 +58,12 @@ final class AppContainer {
     let stickers: StickerStore
     /// Сообщения «Общения»: история на телефоне, лента, канал устройства.
     let messages: MessagesService
+    /// Напоминания календаря групп (C-0115).
+    let calendarNotifications: CalendarNotifications
+    /// Трансляции геопозиции этого iPhone (C-0118, ADR-105).
+    let live: LiveLocationController
+    /// SOS близким (C-0117, ADR-108).
+    let sos: SosService
     /// Каналы (C-0073, ADR-080): посты ключом эпохи, раздача ключей автором; nil — не живое приложение.
     private(set) var channels: ChannelService?
     /// Связанные устройства (C-0040, ADR-055): компьютер по QR, список, отвязка; метки — привязанным.
@@ -186,6 +192,20 @@ final class AppContainer {
         let channelKeys = ChannelKeyChannel(store: ChannelKeyStore(secure: KeychainStore()))
         messages = AppContainer.makeMessages(mode: mode, clients: clients, communication: communication, callKeys: groupCallKeys,
                                              channelKeys: channelKeys)
+        let reminders = ReminderStore(defaults: defaults)
+        calendarNotifications = CalendarNotifications(store: reminders, messages: messages.store, groups: messages.groups)
+        messages.groups?.onGroupRemoved = { [contactsStore] id in
+            contactsStore.removedGroup(id)
+            reminders.forget(chat: GroupChat.key(id))
+        }
+        live = LiveLocationController(messages: messages, source: SystemLocationSource(),
+                                      journal: LiveJournal(url: mode == .live ? LiveJournal.defaultURL() : nil),
+                                      audience: AppContainer.audience(communication, messages.groups))
+        sos = SosService(messages: messages, source: SystemLocationSource(), defaults: defaults, allows: { [weak communication] id in
+            guard let communication else { return false }
+            // Список ещё не загружен: это не повод терять выбранных.
+            return !communication.hasLoaded || communication.contact(id: id).map { !$0.blocked && !$0.deleted } ?? false
+        })
         let backupKeys = BackupKeyStore()
         // Имена контактов для переноса и копии (ERR-0091): свои метки нового телефона не затираются.
         let contactNames = ContactNames(
@@ -371,6 +391,18 @@ final class AppContainer {
         nowPlaying.handler = router
     }
 
+    /// Кому можно передавать геопозицию: контакт есть и не заблокирован, в группе я состою (C-0118).
+    private static func audience(_ communication: CommunicationService, _ groups: GroupsService?) -> LiveAudience {
+        LiveAudience(allows: { [weak communication, weak groups] key in
+            if let id = GroupChat.groupID(key) { return groups?.find(id).map { !$0.group.isChannel } ?? false }
+            guard let communication else { return false }
+            // Список ещё не загружен: это не повод обрывать передачу.
+            return !communication.hasLoaded || communication.contact(id: key).map { !$0.blocked && !$0.deleted } ?? false
+        }, members: { [weak groups] key in
+            GroupChat.groupID(key).flatMap { groups?.find($0) }.map { Set($0.members.filter { !$0.me }.map { $0.memberID.lowercased() }) }
+        })
+    }
+
     /// Сообщения (2.0-B, Ф9): история — файл только у живого приложения (тесты и превью — в памяти), канал
     /// устройства — только у живого приложения; `-stubBackend` — без сети. Удалённый контакт уносит свой чат.
     private static func makeMessages(mode: Mode, clients: any SessionClientMaking,
@@ -412,7 +444,6 @@ final class AppContainer {
         let messages = MessagesService(backend: backend, store: store, channel: channel)
         messages.onKeysChanged = { [weak e2e] contactID in e2e?.forgetDevices(contactID ?? E2eEngine.selfName) }
         messages.groups = groups
-        groups?.onGroupRemoved = communication.store.removedGroup
         // Исчезающие (C-0068): таймер группы — открытое поле группы, его смена — строка в ленте группы.
         messages.groupTimer = { [weak groups] id in groups?.timer(id) ?? 0 }
         groups?.onTimerChanged = { [weak store] change in store?.noteGroupTimer(change, now: Date()) }
@@ -461,7 +492,8 @@ final class AppContainer {
         notices.shouldPresent = { [weak messages] userInfo in
             guard let contactID = MessageNotifications.contactID(from: userInfo), let messages else { return true }
             Task { await messages.sync() }
-            return messages.openChatID != contactID
+            // SOS показываем и звучим, даже если этот чат уже открыт (C-0117).
+            return MessageNotifications.isSos(userInfo) || messages.openChatID != contactID
         }
     }
 
@@ -516,6 +548,7 @@ final class AppContainer {
         router.listen()
         nowPlaying.configure()
         notices.configure()
+        calendarNotifications.start()
         // Пуши: токен APNs, разрешение, профиль на сервер (26.09).
         push.start()
         // VoIP-пуши звонков (фаза 5): реестр — при каждом запуске (пуш мог разбудить приложение); страна магазина —

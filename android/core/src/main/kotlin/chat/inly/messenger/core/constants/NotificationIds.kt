@@ -29,6 +29,9 @@ public object NotificationIds {
     /** Номер уведомления идущего звонка (foreground-сервис `phoneCall`). */
     public const val CALL_ONGOING_NOTIFICATION: Int = 2004
 
+    /** Идущая трансляция геопозиции (C-0118). */
+    public const val LIVE_LOCATION_NOTIFICATION: Int = 2010
+
     /** Номер уведомления пропущенного звонка и сообщений «открыл ссылку» / «снова на связи». */
     public const val CALL_MISSED_NOTIFICATION: Int = 2005
 
@@ -46,4 +49,16 @@ public object NotificationIds {
 
     /** Номер уведомления «Пропущенный звонок в группе». */
     public const val GROUP_CALL_MISSED_NOTIFICATION: Int = 2009
+
+    /** Канал SOS близких (C-0117): громкость будильника. Звук и громкость канала после создания не меняются. */
+    public const val SOS_CHANNEL: String = "sos"
+
+    /** Номер уведомления SOS; у каждого контакта своя метка. */
+    public const val SOS_NOTIFICATION: Int = 2011
+
+    /** Канал напоминаний календаря групп (C-0115): локальные, без сервера. */
+    public const val CALENDAR_CHANNEL: String = "calendar"
+
+    /** Номер напоминания календаря; у каждого события своя метка. */
+    public const val CALENDAR_NOTIFICATION: Int = 2010
 }

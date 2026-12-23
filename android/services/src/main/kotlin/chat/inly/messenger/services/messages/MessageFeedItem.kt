@@ -11,12 +11,15 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ArrivalMark
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.PollAction
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
 
 /**
@@ -54,6 +57,11 @@ import chat.inly.messenger.services.backend.dto.EnvelopeInDto
  * @property pollAction голос или закрытие опроса (`svc: "vote"`/`"poll_close"`): не в ленту, а в опрос.
  * @property skipped неизвестное сервисное (`svc`): в ленту не попадает, квитанция — как обычно.
  * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property cal тихое изменение календаря группы (C-0115).
+ * @property alb тихое изменение альбома группы (C-0116).
+ * @property arrivalMark карточка «Я дома / доехал» из содержимого (`ar`, C-0121).
+ * @property location геопозиция из содержимого (`loc`, C-0118).
+ * @property sos SOS или отбой из содержимого (`sos`, C-0117).
  */
 internal data class MessageFeedItem(
     val id: String,
@@ -88,7 +96,12 @@ internal data class MessageFeedItem(
     val poll: ChatPoll? = null,
     val pollAction: PollAction? = null,
     val sticker: ChatSticker? = null,
+    val arrivalMark: ArrivalMark? = null,
+    val location: ChatLocation? = null,
+    val sos: SosMark? = null,
     val shop: chat.inly.messenger.models.messages.ShoppingChange? = null,
+    val cal: chat.inly.messenger.models.calendar.CalendarChange? = null,
+    val alb: chat.inly.messenger.models.albums.AlbumChange? = null,
 ) {
     /**
      * Когда исчезает: `created_at` сервера + срок (ADR-075); `null` — не исчезает. Отложенное (C-0069) до доставки не
@@ -97,5 +110,8 @@ internal data class MessageFeedItem(
     val expiresAt: Long? get() = disappearS?.takeIf { it > 0 && deliverAt == null }?.let { createdAt + it }
 
     /** Есть что показать: текст, вложение или строка таймера. */
-    val hasBody: Boolean get() = text != null || attachment != null || disappearSet != null || shop != null
+    val hasBody: Boolean get() = text != null || attachment != null || disappearSet != null || isGroupData
+
+    /** Общие данные группы: покупка, календарь или альбом. */
+    val isGroupData: Boolean get() = shop != null || cal != null || alb != null
 }

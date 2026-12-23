@@ -49,4 +49,6 @@ enum ChatMessageAction: Equatable {
     case closePoll
     /// Касание числа голосов — список проголосовавших (C-0070).
     case showPollVoters
+    /// «Показать на карте» (C-0118).
+    case showLocation
 }

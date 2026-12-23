@@ -220,7 +220,7 @@ extension ContactChatViewModel {
 
     /// «Переслать»: лист выбора контакта.
     func forward(_ row: ChatMessageRow) {
-        guard row.canReact else { return }
+        guard row.canForward else { return }
         forwardTarget = row
     }
 
@@ -304,6 +304,7 @@ extension ContactChatViewModel {
         case .retractVote: await retractVote(messageID: row.id)
         case .closePoll: askClosePoll(messageID: row.id)
         case .showPollVoters: showVoters(messageID: row.id)
+        case .showLocation: if row.location?.hasPoint == true { geo?.viewerID = row.id }
         }
     }
 }

@@ -73,7 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Нижняя часть чата по состоянию [state]; действия — в [actions], опросы — в [polls], стикеры — в [stickers]. */
+/** Нижняя часть чата по состоянию [state]; действия — в [actions], [polls], [stickers] и [onLocation]. */
 @Composable
 internal fun ChatComposerView(
     state: ChatUiState,
@@ -81,6 +81,7 @@ internal fun ChatComposerView(
     modifier: Modifier = Modifier,
     polls: ChatPolls.Intents = ChatPolls.Intents(),
     stickers: ChatStickers.Intents = ChatStickers.Intents(),
+    onLocation: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         // Круг записи кружка: над всем остальным, по центру.
@@ -93,7 +94,7 @@ internal fun ChatComposerView(
             }
             state.linkPreviewBar?.let { bar -> LinkPreviewBar(bar, actions) }
             MentionSuggestions(state.composer.mentions, actions)
-            Composer(state, actions, polls, stickers)
+            Composer(state, actions, polls, stickers, onLocation)
         } else {
             state.writeBlocked?.let { reason ->
                 InlyHintText(text = reason.resolve(), modifier = Modifier.padding(InlySpacing.l))
@@ -253,6 +254,7 @@ private fun Composer(
     actions: ChatComposerActions,
     polls: ChatPolls.Intents,
     stickers: ChatStickers.Intents,
+    onLocation: () -> Unit,
 ) {
     // Состояние композера: текст, ответ, вложения и кнопка записи.
     val composer = state.composer
@@ -269,7 +271,13 @@ private fun Composer(
         onCancelAccessory = actions.onCancelAccessory,
         attachLabel = if (composer.canAttach) stringResource(R.string.chat_attach_menu) else null,
         attachMenu = if (composer.canAttach) {
-            attachItems(actions = actions, polls = polls, canPoll = state.pollAvailable)
+            attachItems(
+                actions = actions,
+                polls = polls,
+                canPoll = state.pollAvailable,
+                // Место можно отправить тем же, кому и отметку: есть получатель, это не канал (C-0118).
+                onLocation = onLocation.takeIf { state.geo.available && state.arrivalTarget != null },
+            )
         } else {
             persistentListOf()
         },
@@ -283,13 +291,15 @@ private fun Composer(
 }
 
 /**
- * Пункты меню скрепки: фото, камера, видео, документ и, в группе, опрос — личные чаты опросов не знают (ADR-077 п.1).
+ * Пункты меню скрепки: фото, камера, видео, документ, геопозиция и, в группе, опрос — личные чаты
+ * опросов не знают (ADR-077 п.1).
  */
 @Composable
 private fun attachItems(
     actions: ChatComposerActions,
     polls: ChatPolls.Intents,
     canPoll: Boolean,
+    onLocation: (() -> Unit)?,
 ): ImmutableList<InlyMenuItem> {
     // Обычные вложения.
     val items = mutableListOf(
@@ -298,6 +308,7 @@ private fun attachItems(
         InlyMenuItem(stringResource(R.string.chat_attach_videoAndroid), actions.onVideo),
         InlyMenuItem(stringResource(R.string.chat_attach_document), actions.onDocument),
     )
+    onLocation?.let { items += InlyMenuItem(stringResource(R.string.chat_location_title), it) }
     if (canPoll) items += InlyMenuItem(stringResource(R.string.chat_attach_poll), polls.create)
     return items.toImmutableList()
 }

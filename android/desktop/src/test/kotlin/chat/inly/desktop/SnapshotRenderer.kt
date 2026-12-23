@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.swing.Swing
 import org.jetbrains.skia.EncodedImageFormat
@@ -25,6 +26,7 @@ internal fun renderSnapshot(
     height: Int,
     dark: Boolean,
     inspect: (ImageComposeScene) -> Unit = {},
+    settleMs: Long = 0,
     content: @Composable () -> Unit,
 ) {
     val png = runBlocking(Dispatchers.Swing) { // Возвращаем байты в поток теста для записи на диск.
@@ -32,6 +34,11 @@ internal fun renderSnapshot(
             InlyDesktopTheme(darkTheme = dark) { content() }
         }
         try {
+            // Фоновая загрузка картинок успевает до снимка.
+            if (settleMs > 0) {
+                scene.render().close()
+                delay(settleMs)
+            }
             scene.render().use { image ->
                 inspect(scene)
                 checkNotNull(image.encodeToData(EncodedImageFormat.PNG)) { file.name }.use { it.bytes }
@@ -40,6 +47,8 @@ internal fun renderSnapshot(
             scene.close()
         }
     }
+    // В свежей копии проекта папки снимков ещё нет.
+    file.absoluteFile.parentFile.mkdirs()
     file.writeBytes(png)
     assertTrue("${file.name}: кадр пустой", file.length() > 1000)
 }

@@ -12,15 +12,26 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import chat.inly.desktop.ui.ChatPane
 import chat.inly.desktop.ui.DesktopStrings
+import chat.inly.desktop.ui.LocationMap
 import chat.inly.desktop.ui.arrivalStatus
 import chat.inly.desktop.ui.arrivalTarget
+import chat.inly.desktop.ui.details
+import chat.inly.desktop.ui.shownPlaces
+import chat.inly.desktop.ui.timeLabel
 import chat.inly.messenger.models.communication.Contact
+import chat.inly.messenger.models.messages.ArrivalKind
+import chat.inly.messenger.models.messages.ArrivalMark
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** Собственные сообщения и статусы. */
 class ArrivalSnapshotTest {
@@ -67,6 +78,39 @@ class ArrivalSnapshotTest {
                     arrivalKey = "family",
                     modifier = Modifier.background(InlyDesktop.colors.screenBackground),
                 )
+            }
+        }
+    }
+
+    /** Карточки отметок и геопозиции (C-0121, C-0118) в обеих темах; карта — без сети. */
+    @Test fun cardThemes() {
+        val at = 1_798_000_000L
+        val mark = ArrivalMark.at(ArrivalKind.HOME, "I’m home", at, ZoneId.systemDefault())
+        val live = ChatLocation(52.52, 13.40, 15, at, 900, until = at + 900)
+        val cards = listOf(
+            row.copy(id = "h", outgoing = false, arrival = false, arrivalMark = mark),
+            row.copy(id = "o", arrivalMark = mark, readAt = 1),
+            row.copy(id = "l", arrival = false, outgoing = false, location = live, editedAt = at),
+            row.copy(id = "e", arrival = false, location = live.finished()),
+        )
+        assertEquals(listOf("l"), shownPlaces(cards, "l").map { it.id })
+        assertEquals(3, live.details().size)
+        assertEquals(listOf(DesktopStrings.locationEnded), live.finished().details())
+        val far = ZoneOffset.ofTotalSeconds((OffsetDateTime.parse(mark.sentAt).offset.totalSeconds + 7_200) % 50_000)
+        assertTrue(DesktopStrings.senderTime("").trimStart(',', ' ') in mark.timeLabel(at, far))
+        for (dark in listOf(false, true)) {
+            val name = if (dark) "dark" else "light"
+            renderSnapshot(File("build/snapshots/cards-$name.png"), 560, 1100, dark) {
+                ChatPane(
+                    title = "Family",
+                    messages = cards,
+                    onSend = {},
+                    arrivalKey = "family",
+                    modifier = Modifier.background(InlyDesktop.colors.screenBackground),
+                )
+            }
+            renderSnapshot(File("build/snapshots/map-$name.png"), 760, 560, dark) {
+                LocationMap(shownPlaces(cards, "l"), { "Anna" }, null) {}
             }
         }
     }

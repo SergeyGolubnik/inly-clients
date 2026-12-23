@@ -37,6 +37,7 @@ internal data class SignedConfig(
  * @property turn адреса своего TURN.
  * @property features флаги функций.
  * @property limits пределы.
+ * @property mapTiles плитки карты (C-0118, ADR-106); `null` — OpenStreetMap.
  * @property desktop последняя версия десктопа (C-0027 Ф6); телефоны не читают.
  */
 @Serializable
@@ -50,6 +51,7 @@ internal data class ConfigPayload(
     val features: ConfigFeatures = ConfigFeatures(),
     val limits: ConfigLimits = ConfigLimits(),
     val desktop: ConfigDesktop? = null,
+    @SerialName("map_tiles") val mapTiles: ConfigMapTiles? = null,
 ) {
     /** Адреса по порядку перебора: меньший `priority` раньше. */
     val orderedUrls: List<String> get() = servers.sortedBy { it.priority }.map { it.url.trimEnd('/') }
@@ -116,6 +118,15 @@ internal data class ConfigLimits(
         const val DEFAULT_CALL_MAX_MINUTES = 240
     }
 }
+
+/**
+ * Плитки карты (C-0118).
+ *
+ * @property url https-шаблон с {z}, {x} и {y}.
+ * @property attribution подпись поставщика.
+ */
+@Serializable
+internal data class ConfigMapTiles(val url: String, val attribution: String)
 
 /**
  * Последняя версия десктопа (C-0027 Ф6).

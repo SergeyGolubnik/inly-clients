@@ -10,10 +10,13 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ArrivalMark
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 
 /**
@@ -37,7 +40,12 @@ import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
  * @property sticker стикер (C-0072, ADR-079): в содержимое `st`, [text] — его эмодзи.
  * @property only адресное тихое (C-0071, ключ кадров звонка): member_id получателей; `null` — вся группа.
  * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property cal тихое изменение календаря группы (C-0115).
+ * @property alb тихое изменение альбома группы (C-0116).
  * @property arrival локальный признак быстрой фразы, запрещает отправку без шифрования при повторе.
+ * @property arrivalMark карточка «Я дома / доехал» (C-0121): в содержимое `ar`.
+ * @property location геопозиция (C-0118): в содержимое `loc`.
+ * @property sos SOS или отбой (C-0117): в содержимое `sos` и открытым признаком в запрос.
  */
 internal data class OutgoingMessage(
     val clientId: String,
@@ -62,7 +70,15 @@ internal data class OutgoingMessage(
     val sticker: ChatSticker? = null,
     val shop: chat.inly.messenger.models.messages.ShoppingChange? = null,
     val arrival: Boolean = false,
+    val cal: chat.inly.messenger.models.calendar.CalendarChange? = null,
+    val alb: chat.inly.messenger.models.albums.AlbumChange? = null,
+    val arrivalMark: ArrivalMark? = null,
+    val location: ChatLocation? = null,
+    val sos: SosMark? = null,
 ) {
+    /** Только в конвертах: ни отметка, ни координаты открыто не уходят (ADR-099, ADR-105). */
+    val sealedOnly: Boolean get() = arrival || arrivalMark != null || location != null || sos != null
+
     /** Тихое сервисное (голос, закрытие, ключ звонка): сервер шлёт sync без пуша. */
-    val silent: Boolean get() = pollId != null || only != null || shop != null
+    val silent: Boolean get() = pollId != null || only != null || shop != null || cal != null || alb != null
 }

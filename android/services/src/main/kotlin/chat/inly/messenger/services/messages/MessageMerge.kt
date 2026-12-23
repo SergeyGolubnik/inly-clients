@@ -12,6 +12,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.services.e2e.SealedMessagesBackend
@@ -37,6 +38,9 @@ internal fun newMessage(item: MessageFeedItem, contactId: String): ChatMessage =
         linkPreview = item.linkPreview,
         poll = item.poll,
         sticker = item.sticker,
+        arrivalMark = item.arrivalMark,
+        location = item.location?.startedAt(item.createdAt),
+        sos = item.sos,
     ).merged(item)
 
 /**
@@ -82,12 +86,37 @@ internal fun ChatMessage.merged(item: MessageFeedItem): ChatMessage {
         senderMemberId = item.senderMemberId ?: senderMemberId,
         senderName = item.senderName ?: senderName,
         memberReactions = item.memberReactions,
-    ).withTimer(item).withPoll(item)
+    ).withTimer(item).withPoll(item).withCards(item, original = this)
+}
+
+/** Срок трансляции — от времени сервера [createdAt]: общие часы для всех получателей (C-0118). */
+private fun ChatLocation.startedAt(createdAt: Long): ChatLocation =
+    if (until == null) copy(until = liveSeconds?.let { createdAt + it }) else this
+
+/**
+ * Карточки отметки (C-0121) и геопозиции (C-0118). Запись без тела (квитанция, заглушка) их не меняет; правка текстом
+ * без карточки от другого клиента возвращает обычный текст; удалённое — без карточек.
+ */
+private fun ChatMessage.withCards(item: MessageFeedItem, original: ChatMessage): ChatMessage {
+    if (item.deleted) return copy(arrivalMark = null, location = null, sos = null)
+    if (item.text == null || item.text == SealedMessagesBackend.unreadable()) return this
+    val next = item.location?.startedAt(item.createdAt)
+    val known = original.location
+    return copy(
+        arrivalMark = item.arrivalMark,
+        sos = item.sos,
+        location = if (known != null && next != null) known.updatedBy(next) else next,
+    )
 }
 
 /** Опрос (C-0070): определение — из содержимого один раз, голоса копит MessagesStore; удалённое — без опроса. */
 private fun ChatMessage.withPoll(item: MessageFeedItem): ChatMessage =
-    copy(poll = if (item.deleted) null else poll ?: item.poll, shop = shop ?: item.shop)
+    copy(
+        poll = if (item.deleted) null else poll ?: item.poll,
+        shop = shop ?: item.shop,
+        cal = cal ?: item.cal,
+        alb = alb ?: item.alb,
+    )
 
 /**
  * Тело сообщения после слияния: удалено у всех; вложение сервера; чужой текст изменён или пришёл впервые.
@@ -131,9 +160,9 @@ private fun ChatMessage.healed(item: MessageFeedItem, original: ChatMessage): Ch
     )
 }
 
-/** Покупка хранится без текста, но целиком восстановлена. */
+/** Покупка и событие хранятся без текста, но целиком восстановлены. */
 private fun ChatMessage.hasLocalBody(): Boolean =
-    shop != null || attachment != null || (text != null && text != SealedMessagesBackend.unreadable())
+    isGroupData || attachment != null || (text != null && text != SealedMessagesBackend.unreadable())
 
 /**
  * Тело из перенесённой истории [copy] для этого сообщения без тела: лента нового телефона могла прийти раньше пакета —
@@ -159,5 +188,10 @@ internal fun ChatMessage.filledFrom(copy: ChatMessage): ChatMessage? {
         poll = poll ?: copy.poll,
         sticker = sticker ?: copy.sticker,
         shop = copy.shop,
+        cal = copy.cal,
+        alb = copy.alb,
+        arrivalMark = arrivalMark ?: copy.arrivalMark,
+        location = location ?: copy.location,
+        sos = sos ?: copy.sos,
     )
 }

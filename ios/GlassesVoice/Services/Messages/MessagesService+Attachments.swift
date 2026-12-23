@@ -18,8 +18,11 @@ extension MessagesService {
     /// сообщения) второй раз не грузится.
     func uploadAttachment(clientID: String, contactID: String) async throws -> String {
         guard let message = store.message(id: clientID, contactID: contactID), let attachment = message.attachment,
-              let name = attachment.localFile, let files = store.files else { throw MessageFailure.server(code: "attachment_missing", status: 0) }
+              let name = attachment.localFile, let files = store.files else { throw MessageFailure.server(code: Self.attachmentMissing, status: 0) }
         if let id = attachment.serverID, attachment.available { return id }
+        guard FileManager.default.fileExists(atPath: files.url(for: name).path) else {
+            throw MessageFailure.server(code: Self.attachmentMissing, status: 0)
+        }
         // Файл целиком (до 25 МБ) и место на сервере.
         let data = try Data(contentsOf: files.url(for: name))
         let slot = try await backend.createAttachment(AttachmentUpload(contactID: contactID, attachment: attachment))
@@ -86,7 +89,7 @@ extension MessagesService {
     /// Автозагрузка новых входящих по правилу «Данных и хранилища» (фото и голосовые — всегда, видео и документы — по Wi‑Fi).
     func autoDownload(_ fresh: [ChatMessage]) {
         for message in fresh {
-            guard let attachment = message.attachment, attachment.available, shouldAutoDownload(attachment.kind) else { continue }
+            guard let attachment = message.attachment, attachment.available, shouldAutoDownload(attachment.kind), !isSpareCopy(message) else { continue }
             Task { await download(messageID: message.id, contactID: message.contactID) }
         }
     }

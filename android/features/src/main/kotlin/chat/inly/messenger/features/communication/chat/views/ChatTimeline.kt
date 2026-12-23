@@ -35,6 +35,7 @@ import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
+import chat.inly.messenger.features.communication.chat.ChatGeo
 import chat.inly.messenger.features.communication.chat.ChatPolls
 import chat.inly.messenger.features.communication.chat.ChatUiState
 import chat.inly.messenger.features.communication.chat.model.ChatEntry
@@ -51,6 +52,7 @@ import java.io.File
  * @param onScrollHandled просьба прокрутить выполнена.
  * @param polls действия опросов (C-0070).
  * @param stickerStore хранилище картинок стикеров (C-0072).
+ * @param geo действия геопозиции (C-0118).
  */
 @Composable
 internal fun ChatTimeline(
@@ -61,6 +63,7 @@ internal fun ChatTimeline(
     modifier: Modifier = Modifier,
     polls: ChatPolls.Intents = ChatPolls.Intents(),
     stickerStore: StickerStore? = null,
+    geo: ChatGeo.Intents = ChatGeo.Intents(),
 ) {
     // Строки снизу вверх: у ленты `reverseLayout` новое сообщение — первый элемент.
     val reversed = state.entries.asReversed()
@@ -115,6 +118,8 @@ internal fun ChatTimeline(
                         actions = actions,
                         polls = polls,
                         stickerStore = stickerStore,
+                        geo = geo,
+                        isSharing = state.geo.isRunning(entry.row.id),
                     )
                 }
             }

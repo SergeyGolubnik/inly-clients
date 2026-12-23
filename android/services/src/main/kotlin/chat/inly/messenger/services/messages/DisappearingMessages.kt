@@ -16,6 +16,7 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import kotlinx.coroutines.Job
@@ -82,9 +83,24 @@ internal fun MessagesStore.purgeExpired(now: Long): Map<String, List<String>> {
     return gone
 }
 
-/** Ближайшее истечение по всей истории, секунды Unix; `null` — исчезающих нет. */
-internal fun MessagesStore.nextExpiry(): Long? =
-    chats.value.values.asSequence().flatten().mapNotNull(ChatMessage::expiresAt).minOrNull()
+/** Завершает трансляции, чей срок вышел к [now]: координаты стираются, карточка остаётся (C-0118, ADR-105). */
+internal fun MessagesStore.finishOverdue(now: Long) {
+    for ((contactId, list) in chats.value) {
+        if (list.none { it.location?.isOverdue(now) == true }) continue
+        edit(contactId) { messages ->
+            messages.map { message ->
+                val place = message.location
+                if (place?.isOverdue(now) == true) message.copy(location = place.finished()) else message
+            }
+        }
+    }
+}
+
+/** Ближайшее истечение по всей истории — исчезающего или трансляции, секунды Unix; `null` — ждать нечего. */
+internal fun MessagesStore.nextExpiry(): Long? = chats.value.values.asSequence().flatten()
+    .flatMap { sequenceOf(it.expiresAt, it.location?.takeUnless(ChatLocation::ended)?.until) }
+    .filterNotNull()
+    .minOrNull()
 
 /**
  * Чистильщик исчезающих: [purge] — сейчас; будильник — корутина до ближайшего истечения, переставляется при каждом
@@ -97,8 +113,9 @@ internal class DisappearingCleaner(private val core: MessagesCore) {
     /** Будильник; `null` — не запущен. */
     private var alarm: Job? = null
 
-    /** Стирает истёкшие сейчас и снимает их закреп. */
+    /** Стирает истёкшие сейчас, снимает их закреп и завершает трансляции, чей срок вышел. */
     fun purge() {
+        core.parts.store.finishOverdue(core.now())
         val gone = core.parts.store.purgeExpired(core.now())
         if (gone.isEmpty()) return
         for ((contactId, ids) in gone) {

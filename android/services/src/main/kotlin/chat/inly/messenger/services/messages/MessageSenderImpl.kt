@@ -14,14 +14,18 @@ package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ArrivalKind
+import chat.inly.messenger.models.messages.ArrivalMark
 import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.backend.BackendResult
 import kotlinx.coroutines.async
 import java.time.Instant
@@ -36,21 +40,58 @@ import java.util.concurrent.atomic.AtomicBoolean
  * @property core общая основа сообщений.
  * @property uploader загрузка файлов вложений.
  */
-@Suppress("TooManyFunctions") // по функции на намерение MessageSender: текст, файл, повтор, таймер, стикер, опрос
+// По функции на намерение MessageSender: текст, файл, повтор, таймер, стикер, опрос, данные группы, отметка, точка.
+@Suppress("TooManyFunctions", "LargeClass")
 internal class MessageSenderImpl(
     private val core: MessagesCore,
     private val uploader: AttachmentUploader,
 ) : MessageSender {
     /** Сохраняем время нажатия в самой фразе. Отправка продолжается при закрытии экрана. */
-    override suspend fun sendArrival(text: String, contactId: String): MessageFailure? {
-        if (text.isBlank() || contactId.isBlank()) return MessageFailure.REJECTED
+    override suspend fun sendArrival(text: String, contactId: String, kind: ArrivalKind): MessageFailure? {
+        if (contactId.isBlank() || text.isBlank() || text.length > ArrivalMark.PHRASE_MAX) {
+            return MessageFailure.REJECTED
+        }
         // Отдельное сообщение, без ссылки на ответ и без изменения поля набора.
         val row = outgoing(contactId, text, null, null, false)
-        val time = Instant.ofEpochSecond(row.createdAt).atZone(ZoneId.systemDefault()).format(ARRIVAL_TIME)
-        core.parts.store.insert(row.copy(text = "${text.trim()} · $time", arrival = true))
+        val zone = ZoneId.systemDefault()
+        val time = Instant.ofEpochSecond(row.createdAt).atZone(zone).format(ARRIVAL_TIME)
+        // Карточка — по отметке, текст остаётся запасным видом (ADR-104).
+        val mark = ArrivalMark.at(kind, text.trim(), row.createdAt, zone)
+        return enqueueSealed(row.copy(text = "${text.trim()} · $time", arrival = true, arrivalMark = mark))
+    }
+
+    /** Геопозиция: отдельное сообщение, поле набора и ответ не трогает. */
+    override suspend fun sendLocation(
+        text: String,
+        contactId: String,
+        location: ChatLocation,
+        onQueued: (String) -> Unit,
+    ): MessageFailure? {
+        if (text.isBlank() || contactId.isBlank() || !location.hasPoint) return MessageFailure.REJECTED
+        return enqueueSealed(outgoing(contactId, text, null, null, false).copy(location = location), onQueued)
+    }
+
+    /** SOS (C-0117): отдельное сообщение, поле набора и ответ не трогает. */
+    override suspend fun sendSos(
+        text: String,
+        contactId: String,
+        mark: SosMark,
+        onQueued: (String) -> Unit,
+    ): MessageFailure? {
+        val time = mark.localTime?.format(ARRIVAL_TIME)
+        val valid = mark.isValid && time != null && text.isNotBlank()
+        if (!valid || contactId.isBlank() || GroupChat.isGroup(contactId)) return MessageFailure.REJECTED
+        val row = outgoing(contactId, "${text.trim()} · $time", null, null, false)
+        return enqueueSealed(row.copy(sos = mark), onQueued)
+    }
+
+    /** Сначала на диск, потом в сеть; отправка продолжается при закрытии экрана. */
+    private suspend fun enqueueSealed(row: ChatMessage, onQueued: (String) -> Unit = {}): MessageFailure? {
+        core.parts.store.insert(row)
+        onQueued(row.id)
         return core.scope.async {
             core.parts.store.flush()
-            deliver(row.id, contactId)
+            deliver(row.id, row.contactId)
         }.await()
     }
 
@@ -188,14 +229,36 @@ internal class MessageSenderImpl(
         return deliver(message.id, contactId)
     }
 
-    /** Покупка переживает перезапуск, не сбрасывает черновик и не получает таймер чата. */
+    /** Изменение календаря уходит той же тихой очередью, что и покупки. */
+    override suspend fun changeCalendar(
+        contactId: String,
+        change: chat.inly.messenger.models.calendar.CalendarChange,
+    ): MessageFailure? = changeGroupData(contactId, change.valid) { it.copy(cal = change) }
+
+    /** Покупка переживает перезапуск и не сбрасывает черновик. */
     override suspend fun changeShopping(
         contactId: String,
         change: chat.inly.messenger.models.messages.ShoppingChange,
+    ): MessageFailure? = changeGroupData(contactId, change.valid) { it.copy(shop = change) }
+
+    /** Изменение альбома; копия фото сначала загружает файл той же очередью, что и обычное вложение. */
+    override suspend fun changeAlbum(
+        contactId: String,
+        change: chat.inly.messenger.models.albums.AlbumChange,
+        photo: ChatAttachment?,
+    ): MessageFailure? =
+        changeGroupData(contactId, change.valid && (change.copy != null) == (photo != null)) {
+            it.copy(alb = change, attachment = photo)
+        }
+
+    /** Общие данные группы: сначала на диск, потом в сеть. Таймер чата к ним не относится. */
+    private suspend fun changeGroupData(
+        contactId: String,
+        valid: Boolean,
+        fill: (ChatMessage) -> ChatMessage,
     ): MessageFailure? {
-        if (!GroupChat.isGroup(contactId) || !change.valid) return MessageFailure.REJECTED
-        // В очередь изменения идут без таймера и без текста чата.
-        val message = outgoing(contactId, null, null, null, false).copy(shop = change, disappearS = null)
+        if (!GroupChat.isGroup(contactId) || !valid) return MessageFailure.REJECTED
+        val message = fill(outgoing(contactId, null, null, null, false).copy(disappearS = null))
         core.parts.store.insert(message)
         core.parts.store.flush()
         return deliver(message.id, contactId)
@@ -283,7 +346,7 @@ internal class MessageSenderImpl(
     private suspend fun deliver(clientId: String, contactId: String): MessageFailure? {
         // Сообщение из истории и итог загрузки его файла (без вложения — пустой).
         val message = core.parts.store.message(contactId, clientId)
-            ?.takeIf { it.text != null || it.attachment != null || it.isService || it.shop != null }
+            ?.takeIf { it.text != null || it.attachment != null || it.isService || it.isGroupData }
             ?: return null
         val upload = if (message.attachment == null) {
             MessageOutcome.Ok<String?>(null)
@@ -293,11 +356,16 @@ internal class MessageSenderImpl(
                 is MessageOutcome.Fail -> uploaded
             }
         }
+        // Начало трансляции пролежало в очереди весь срок: показывать уже нечего, получатель ничего не увидит.
+        if (message.location?.isOver(core.now()) == true) {
+            core.parts.store.update(contactId, clientId) { it.copy(location = it.location?.finished()) }
+            return failed(message, MessageFailure.REJECTED)
+        }
         return when (upload) {
             is MessageOutcome.Fail -> failed(message, upload.failure)
             is MessageOutcome.Ok -> post(message, upload.value).also {
                 // На диске остаётся и окончательный отказ, чтобы заново не отправить его после запуска.
-                if (message.arrival) core.parts.store.flush()
+                if (message.sealedOnly) core.parts.store.flush()
             }
         }
     }
@@ -322,7 +390,12 @@ internal class MessageSenderImpl(
             poll = message.poll?.let { ChatPoll(it.question, it.options, it.multi, it.anon) },
             sticker = message.sticker,
             shop = message.shop,
+            cal = message.cal,
+            alb = message.alb,
             arrival = message.arrival,
+            arrivalMark = message.arrivalMark,
+            location = message.location?.remaining(core.now()),
+            sos = message.sos,
             // Отложенное, чьё время уже подошло (повтор после сбоя), уходит сразу: сервер не принимает прошлое.
             deliverAt = message.deliverAt?.takeIf { it >= core.now() + MIN_LEAD_S },
         )
@@ -362,9 +435,19 @@ internal class MessageSenderImpl(
                 expiresAt = if (sent.deliverAt != null) null else expiry(it, sent.createdAt ?: it.createdAt),
             )
         }
+        // Копия для нового участника ушла: второй такой же файл на диске не нужен.
+        if (message.alb?.copy != null) releaseCopy(message)
         // Вид вложения для журнала.
         val kind = message.attachment?.let { ", ${it.kind.wire}" }.orEmpty()
         AppLog.note("сообщения: отправлено (${message.text?.length ?: 0} знаков$kind)")
+    }
+
+    /** Убирает файл отправленной копии фото; исходное фото остаётся. */
+    private fun releaseCopy(message: ChatMessage) {
+        core.parts.store.update(message.contactId, message.clientId.orEmpty()) {
+            it.copy(attachment = it.attachment?.copy(localFile = null))
+        }
+        message.attachment?.localFile?.let { core.parts.store.files?.remove(it) }
     }
 
     /** Когда исчезнет [message], отправленное в [at]; `null` — не исчезает. */
@@ -372,6 +455,11 @@ internal class MessageSenderImpl(
 
     /** Не ушло: «не отправлено» с кодом причины; передача файла остановлена. */
     private fun failed(message: ChatMessage, failure: MessageFailure): MessageFailure {
+        if (message.alb?.copy != null && failure == MessageFailure.ATTACHMENT_MISSING) {
+            // Файл копии стёрли очисткой хранилища: повтор невозможен, очередь не держим.
+            core.parts.store.remove(message.contactId, message.clientId.orEmpty())
+            return failure
+        }
         core.parts.store.update(message.contactId, message.clientId.orEmpty()) {
             it.copy(
                 delivery = MessageDelivery.FAILED,
@@ -391,4 +479,14 @@ internal class MessageSenderImpl(
         /** Один формат на телефоне и десктопе, в часовом поясе отправителя. */
         val ARRIVAL_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
     }
+}
+
+/** Срок трансляции прошёл, пусть даже карточка уже завершена. */
+private fun ChatLocation.isOver(now: Long): Boolean = isLive && (until ?: Long.MAX_VALUE) <= now
+
+/** Срок трансляции получатель считает от времени сервера: ожидание в очереди из него вычитается (C-0118). */
+private fun ChatLocation.remaining(now: Long): ChatLocation {
+    val seconds = liveSeconds ?: return this
+    val left = until?.let { (it - now).toInt() } ?: seconds
+    return copy(liveSeconds = left.coerceIn(1, seconds))
 }

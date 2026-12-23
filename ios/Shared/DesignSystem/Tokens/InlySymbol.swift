@@ -305,6 +305,13 @@ enum InlySymbol {
     static let groupSelected = "checkmark.circle.fill"
     /// Контакт не выбран в списке создания группы.
     static let groupUnselected = "circle"
+
+    // MARK: Отметки и геопозиция (C-0121, C-0118)
+
+    /// «Я дома».
+    static let home = "house.fill"
+    /// Человек на карте.
+    static let person = "person.fill"
 }
 
 /// Картинка из SF Symbols по имени из `InlySymbol`: `Image(sova:)`.

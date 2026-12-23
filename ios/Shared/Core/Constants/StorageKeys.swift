@@ -139,8 +139,12 @@ enum StorageKeys {
         static let autoDownloadDocuments = "communication.autoDownload.documents"
         /// Простой режим на этой установке (C-0114).
         static let chatSimpleMode = "communication.chatSimpleMode"
+        /// SOS близким (C-0117): кому, прикладывать ли точку и последний SOS. Только на этом iPhone.
+        static let sos = "communication.sos"
         /// Локальные избранные чаты, в порядке выбора.
         static let chatFavorites = "communication.chatFavorites"
+        /// Напоминания о событиях групп на этом телефоне (C-0115).
+        static let calendarReminders = "communication.calendarReminders"
         /// Закреплённые чаты: id контакта → когда закреплён (2.0-B, Ф9c).
         static let chatPinned = "communication.chatPinned"
         /// Чаты в архиве: id контактов (Ф9c).
@@ -184,7 +188,7 @@ enum StorageKeys {
             communicationVisited, communicationBannerDismissed, callOriginalVoiceGain,
             callStartsOnSpeaker, callSpokenHint, callTranslateByDefault, autoDownloadPhotos, autoDownloadVideos, autoDownloadDocuments, callKitServer, callStorefront, debugCallAutoAnswer,
             debugCallAutoAnswerUntil,
-            chatSimpleMode, chatFavorites,
+            chatSimpleMode, chatFavorites, calendarReminders,
             chatPinned, chatArchived, chatAutoTranslate, chatPinnedMessage, hiddenCalls, callJournal,
             backupOff, backupLastAt, backupMedia, backupVideo,
         ]

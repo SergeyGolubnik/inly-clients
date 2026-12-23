@@ -29,13 +29,20 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         // Упоминание в группе (C-0052, ADR-072): свой текст вместо «Новое сообщение»; строки нет в сборке — как было.
         if (inly?["mention"] as? Int) == 1 || (inly?["mention"] as? Bool) == true {
-            // Строки — в бандле приложения (расширение лежит в его PlugIns), затем в своём.
-            let app = Bundle(url: Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent())
-            let text = [app, Bundle.main].compactMap { $0?.localizedString(forKey: "push.mention.new", value: nil, table: nil) }
-                .first { $0 != "push.mention.new" }
+            let text = localized("push.mention.new")
             if let text { content.body = text }
         }
+        // SOS и отбой близкого (C-0117): свой текст, звук и важность уже задал сервер.
+        if let kind = inly?["sos"] as? String, kind == "on" || kind == "off", let text = localized("push.sos.\(kind)") {
+            content.body = text
+        }
         contentHandler(content)
+    }
+
+    /// Строка по ключу: из бандла приложения (расширение лежит в его PlugIns), затем из своего; nil — строки нет.
+    private func localized(_ key: String) -> String? {
+        let app = Bundle(url: Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent())
+        return [app, Bundle.main].compactMap { $0?.localizedString(forKey: key, value: nil, table: nil) }.first { $0 != key }
     }
 
     /// Время вышло — показываем то, что есть.

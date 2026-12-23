@@ -122,6 +122,7 @@ class MainActivity : FragmentActivity() {
             // Канал и лента — пока на экране хоть одно окно приложения или идёт групповой звонок (ERR-0123).
             messagesPresence.windowShown()
             inForeground = messagesPresence.anyWindowShown
+            liveLocation.onForeground()
             // Связанные устройства (C-0040): список и метки привязанным — при каждом открытии.
             lifecycleScope.launch {
                 // Канал устройства должен успеть открыться, иначе кадр меток пропадёт.

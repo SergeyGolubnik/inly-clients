@@ -49,7 +49,7 @@ internal fun ArrivalMenu(target: String, onSend: (String, String) -> Unit, simpl
     val phrases = DesktopStrings.arrivalPhrases
     Box {
         if (simple) {
-            SimpleAction(phrases.first(), DesktopIcon.SEND) { open = true }
+            SimpleAction(phrases.first(), DesktopIcon.HOME) { open = true }
         } else {
             InlyQuietAction(onClick = { open = true }) {
                 InlyLabel(DesktopStrings.arrivalMenu, InlyDesktop.colors.accent, style = InlyDesktop.typography.style(InlyTextStyle.FOOTNOTE_EMPHASIZED))
@@ -66,11 +66,11 @@ internal fun ArrivalMenu(target: String, onSend: (String, String) -> Unit, simpl
 
 /** Часы вместо знака ошибки при ожидании сети. */
 internal val ChatMessage.waitingForNetwork: Boolean
-    get() = arrival && delivery == MessageDelivery.FAILED && failureCode == MessageFailure.NETWORK.code
+    get() = sealedOnly && location?.ended != true && delivery == MessageDelivery.FAILED && failureCode == MessageFailure.NETWORK.code
 
 /** Сервер подтвердил отправку, квитанция подтверждает доставку. В группе чтение может быть частичным. */
 internal fun ChatMessage.arrivalStatus(): String? = when {
-    !outgoing || !arrival || deleted -> null
+    !outgoing || !sealedOnly || deleted -> null
     waitingForNetwork -> DesktopStrings.arrivalWaiting
     delivery == MessageDelivery.FAILED -> DesktopStrings.arrivalFailed
     delivery == MessageDelivery.SENDING -> DesktopStrings.arrivalSending

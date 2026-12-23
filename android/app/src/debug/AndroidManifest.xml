@@ -4,7 +4,7 @@
      проба запускается из карточки проверки переводчика и из Настроек. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application>
+    <application android:networkSecurityConfig="@xml/local_server">
         <!-- Каталог кита «Sova» (Фаза 1): все токены и компоненты (команда запуска — в шапке
              InlyKitGalleryActivity.kt). -->
         <activity

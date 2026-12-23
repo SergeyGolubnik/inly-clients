@@ -10,6 +10,7 @@
 
 package chat.inly.messenger.services.messages
 
+import chat.inly.messenger.models.calendar.CalendarReminder
 import chat.inly.messenger.models.messages.AutoDownloadPolicy
 
 /**
@@ -25,6 +26,8 @@ import chat.inly.messenger.models.messages.AutoDownloadPolicy
  * @property autoDownload правила автозагрузки вложений.
  * @property linkPreviews строить превью ссылок при отправке (C-0053; локально, по умолчанию включено).
  * @property videoNoteMode кнопка записи пишет видеокружок, а не голосовое (C-0054; последний выбор, локально).
+ * @property reminders напоминания календаря (C-0115): `<чат>|<событие>` → выбор, только на этом устройстве.
+ * @property shownReminders отметки показанных напоминаний, старые первыми.
  */
 public data class ChatPrefs(
     val isLoaded: Boolean = false,
@@ -37,6 +40,8 @@ public data class ChatPrefs(
     val videoNoteMode: Boolean = false,
     val simpleMode: Boolean = false,
     val favorites: List<String> = emptyList(),
+    val reminders: Map<String, CalendarReminder> = emptyMap(),
+    val shownReminders: List<String> = emptyList(),
 )
 
 /** Закрепы после закрепа/открепа [messageId] в чате [contactId]: новый — в конец, пустой список убирается. */

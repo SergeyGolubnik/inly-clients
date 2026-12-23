@@ -18,6 +18,7 @@ extension BackendSessionClient {
     private func messagesRequest(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> [String: Any] {
         let reply = try await callsRequest(method, path, body: body)
         guard (200..<300).contains(reply.status) else {
+            if let mismatch = GroupDevicesMismatch(json: reply.object) { throw MessageFailure.groupMismatch(mismatch) }
             throw MessageFailure.from(status: reply.status, code: reply.object["code"] as? String)
         }
         return reply.object

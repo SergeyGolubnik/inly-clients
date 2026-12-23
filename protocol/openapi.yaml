@@ -4914,6 +4914,17 @@ components:
             win_url:
               type: string
               description: https-адрес .msi
+        map_tiles:
+          type: object
+          description: Растровые плитки карты (C-0118, ADR-106) — есть, только когда задан MAP_TILES_URL; без поля клиент берёт OpenStreetMap
+          required: [url, attribution]
+          properties:
+            url:
+              type: string
+              description: https-шаблон с {z}, {x} и {y}
+            attribution:
+              type: string
+              description: Подпись поставщика, всегда видна на карте
     AuthChallenge:
       type: object
       required: [challenge, expires_at]
@@ -5618,6 +5629,11 @@ components:
           maxItems: 50
           uniqueItems: true
           items: {type: string, format: uuid}
+        sos:
+          type: string
+          enum: ['on', 'off']
+          description: 'Личный чат (C-0117, ADR-108): SOS или отбой — пуш сквозь «без звука», on громкий; не хранится. Только с contact_id и envelopes,
+            без deliver_at и attachment_id, иначе 400 bad_request'
         deliver_at:
           type: integer
           format: int64

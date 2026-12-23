@@ -16,6 +16,7 @@ import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.communication.CommunicationService
 import chat.inly.messenger.services.groupcall.GroupCalls
 import chat.inly.messenger.services.groups.GroupsService
+import chat.inly.messenger.services.maps.MapTiles
 import chat.inly.messenger.services.messages.AttachmentPreparer
 import chat.inly.messenger.services.messages.ChatPreferences
 import chat.inly.messenger.services.messages.ChatServices
@@ -34,6 +35,7 @@ import chat.inly.messenger.services.stickers.StickerStore
  * @property chat сервисы чатов: сообщения, локальные данные, вложения, голосовые.
  * @property groupCalls групповые звонки (C-0071); `null` — сборка без них (тесты, просмотр).
  * @property stickers наборы стикеров (C-0072): картинки ленты и листа; `null` — сборка без стикеров (просмотр).
+ * @property mapTiles плитки карты (C-0118); `null` — карта без подложки (тесты, просмотр).
  */
 public class ChatDependencies(
     public val communication: CommunicationService,
@@ -42,6 +44,7 @@ public class ChatDependencies(
     public val chat: ChatServices,
     public val groupCalls: GroupCalls? = null,
     public val stickers: StickerStore? = null,
+    public val mapTiles: MapTiles? = null,
 ) {
     /** Сообщения. */
     internal val messages: MessagesService get() = chat.messages

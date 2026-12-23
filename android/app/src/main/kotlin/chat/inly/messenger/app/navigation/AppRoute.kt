@@ -89,6 +89,10 @@ internal sealed interface AppRoute {
     @Serializable
     data object LinkedDevices : AppRoute
 
+    /** SOS близким (C-0117): из Чатов и Настроек. */
+    @Serializable
+    data object Sos : AppRoute
+
     /** «Перенести на новый телефон» из Настроек → «Мои данные» (C-0065, ADR-070): сканер QR, перенос, стирание. */
     @Serializable
     data object Transfer : AppRoute

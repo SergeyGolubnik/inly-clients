@@ -29,6 +29,7 @@ import chat.inly.messenger.features.communication.chat.ChatShare
  * @property privacy «Конфиденциальность в чатах» из Настроек ([onBack] закрывает).
  * @property storage «Данные и хранилище» из Настроек ([onBack] закрывает).
  * @property linkedDevices «Связанные устройства» из Настроек ([onBack] закрывает).
+ * @property sos SOS близким (C-0117), [onClose] закрывает.
  * @property transfer «Перенести на новый телефон» из Настроек ([onBack] закрывает).
  * @property incomingLink экран ссылки приглашения (код берёт ViewModel из аргументов маршрута).
  * @property groupCreate создание группы (C-0051): [onOpenChat] открывает чат новой группы по ключу чата.
@@ -53,6 +54,7 @@ internal data class ContactSheets(
     val privacy: @Composable (onBack: () -> Unit) -> Unit = {},
     val storage: @Composable (onBack: () -> Unit) -> Unit = {},
     val linkedDevices: @Composable (onBack: () -> Unit) -> Unit = {},
+    val sos: @Composable (onClose: () -> Unit) -> Unit = {},
     val transfer: @Composable (onBack: () -> Unit) -> Unit = {},
     val incomingLink: @Composable (onClose: () -> Unit) -> Unit = {},
     val groupCreate: @Composable (onClose: () -> Unit, onOpenChat: (String) -> Unit) -> Unit = { _, _ -> },

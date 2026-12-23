@@ -35,6 +35,8 @@ struct SettingsScreen: View {
     @State private var recoverySettings: RecoverySettingsViewModel
     /// Открыт лист «Перенести на новый телефон» (C-0065).
     @State private var isTransferPresented = false
+    /// Лист «SOS близким» (C-0117).
+    @State private var isSosPresented = false
 
     /// Копия переписки (C-0065): раздел «Копия переписки».
     private let backup: ChatBackup
@@ -70,6 +72,12 @@ struct SettingsScreen: View {
                         .accessibilityIdentifier(AccessibilityID.simpleMode)
                 } footer: {
                     Text(L10n.Simple.hint)
+                }
+                Section {
+                    Button { isSosPresented = true } label: { Label(L10n.Sos.open, sova: InlySymbol.errorTriangle) }
+                        .accessibilityIdentifier(AccessibilityID.sosOpen)
+                } footer: {
+                    Text(L10n.Sos.openHint)
                 }
                 SettingsCommunicationSection(displayName: Bindable(container.communication.store).displayName,
                                              startsOnSpeaker: Bindable(container.communication.store).callStartsOnSpeaker,
@@ -146,6 +154,9 @@ struct SettingsScreen: View {
         .onDisappear { viewModel.commitSecrets() }
         .sheet(isPresented: $viewModel.isGuidePresented) {
             OnboardingScreen(onboarding: container.onboarding, onDone: viewModel.closeGuide)
+        }
+        .sheet(isPresented: $isSosPresented) {
+            SosScreen(sos: container.sos, communication: container.communication)
         }
         // Перенос на новый телефон (C-0065): лист поверх Настроек, новый телефон показывает QR.
         .sheet(isPresented: $isTransferPresented) {

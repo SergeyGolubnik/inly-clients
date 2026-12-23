@@ -41,6 +41,7 @@ import chat.inly.messenger.features.communication.profile.ProfileViewModel
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationViewModel
 import chat.inly.messenger.features.communication.settings.privacy.ChatPrivacyViewModel
 import chat.inly.messenger.features.communication.settings.storage.StorageViewModel
+import chat.inly.messenger.features.communication.sos.SosViewModel
 import chat.inly.messenger.features.lock.AppLockSettingsViewModel
 import chat.inly.messenger.features.lock.AppLockViewModel
 import chat.inly.messenger.features.onboarding.OnboardingViewModel
@@ -126,6 +127,14 @@ internal object InlyViewModelFactory {
         initializer { StorageViewModel(container.services.chat) }
         initializer { SettingsCommunicationViewModel(container.services.communicationSettings) }
         initializer { LinkedDevicesViewModel(container.services.linkedDevices) }
+        initializer {
+            SosViewModel(
+                sos = requireNotNull(container.services.chat.sos),
+                communication = container.services.communication,
+                preferences = container.services.communicationPrefs,
+                source = container.services.chat.location?.source,
+            )
+        }
     }
 
     /** ViewModel «Общения» (блок D): чаты, приглашение, карточка контакта, «Заблокированные», ссылка, профиль. */
@@ -264,6 +273,7 @@ internal object InlyViewModelFactory {
                 chat = services.chat,
                 groupCalls = services.groupCalls,
                 stickers = services.stickers,
+                mapTiles = services.mapTiles,
             ),
             env = ChatEnvironment(audioBusy = { services.calls.state.value.phase.isLive }),
         )

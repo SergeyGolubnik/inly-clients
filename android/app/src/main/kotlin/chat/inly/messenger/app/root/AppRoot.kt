@@ -45,11 +45,13 @@ import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.backup.BackupSettingsSection
 import chat.inly.messenger.features.backup.BackupSettingsViewModel
 import chat.inly.messenger.features.communication.chats.ChatsScreen
+import chat.inly.messenger.features.communication.chats.ChatsSos
 import chat.inly.messenger.features.communication.chats.ChatsViewModel
 import chat.inly.messenger.features.communication.profile.ProfileSection
 import chat.inly.messenger.features.communication.profile.ProfileViewModel
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationSection
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationViewModel
+import chat.inly.messenger.features.communication.sos.SosViewModel
 import chat.inly.messenger.features.lock.AppLockSettingsSection
 import chat.inly.messenger.features.lock.AppLockSettingsViewModel
 import chat.inly.messenger.features.onboarding.OnboardingScreen
@@ -84,7 +86,9 @@ internal fun AppRoot(factory: ViewModelProvider.Factory, modifier: Modifier = Mo
         onCallHandled = viewModel<CallOpenViewModel>(factory = factory)::onHandled,
         onboarding = onboardingSlot(factory),
         pushConsent = { PushConsentScreen(viewModel = viewModel<PushConsentViewModel>(factory = factory)) },
-        chats = { openInvite, openContact, callByLink, openMessage, openNewGroup ->
+        chats = { openInvite, openContact, callByLink, openMessage, openNewGroup, openSos ->
+            // Кнопка SOS видна, только если выбран получатель или SOS не закрыт.
+            val sos = viewModel<SosViewModel>(factory = factory).uiState.collectAsStateWithLifecycle().value
             ChatsScreen(
                 viewModel = viewModel<ChatsViewModel>(factory = factory),
                 onAddContact = openInvite,
@@ -92,6 +96,11 @@ internal fun AppRoot(factory: ViewModelProvider.Factory, modifier: Modifier = Mo
                 onCallByLink = callByLink,
                 onOpenMessage = openMessage,
                 onNewGroup = openNewGroup,
+                sos = if (sos.isReady) {
+                    ChatsSos(sos.secondsLeft != null || sos.alert?.ended == false, openSos)
+                } else {
+                    null
+                },
             )
         },
         settings = settingsSlot(factory),
@@ -112,6 +121,7 @@ private fun settingsSlot(factory: ViewModelProvider.Factory): @Composable (Setti
             onOpenGuide = navigation.openGuide,
             onOpenLinkedDevices = navigation.openLinkedDevices,
             onOpenTransfer = navigation.openTransfer,
+            onOpenSos = navigation.openSos,
             profile = { ProfileSection(viewModel = viewModel<ProfileViewModel>(factory = factory)) },
             communication = {
                 SettingsCommunicationSection(
@@ -233,7 +243,8 @@ internal fun AppRootContent(
         callByLink: () -> Unit,
         openMessage: (contactId: String, messageId: String) -> Unit,
         openNewGroup: () -> Unit,
-    ) -> Unit = { _, _, _, _, _ -> },
+        openSos: () -> Unit,
+    ) -> Unit = { _, _, _, _, _, _ -> },
     settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
     guide: @Composable (onDone: () -> Unit) -> Unit = {},
     sheets: ContactSheets = ContactSheets(),

@@ -36,6 +36,10 @@ struct CommunicationScreen: View {
     var body: some View {
         NavigationStack(path: $viewModel.path) {
             InlyScreenScaffold {
+                // При выборе избранных кнопка SOS только мешала бы.
+                if !viewModel.showsSimpleChats || simplePage != .choose {
+                    SosEntryButton(sos: container.sos) { viewModel.sheet = .sos }
+                }
                 chatList
             }
             .id(simplePage)
@@ -214,6 +218,8 @@ struct CommunicationScreen: View {
         switch sheet {
         case .callSetup(let target):
             CallSetupSheet(viewModel: CallSetupViewModel(container: container, target: target))
+        case .sos:
+            SosScreen(sos: container.sos, communication: container.communication)
         case .invite:
             InviteSheet(viewModel: InviteViewModel(container: container))
         case .incomingLink(let code):

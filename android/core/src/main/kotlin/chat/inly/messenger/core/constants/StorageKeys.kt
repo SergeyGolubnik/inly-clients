@@ -191,6 +191,15 @@ public object StorageKeys {
         /** Избранные чаты в порядке выбора на устройстве. */
         public const val FAVORITES: String = "messages.favorites"
 
+        /** Напоминания календаря (C-0115), только здесь: JSON `{ "<чат>|<событие>": "start|hour|day" }`. */
+        public const val REMINDERS: String = "messages.calendar.reminders"
+
+        /** Отметки уже показанных напоминаний: JSON-массив строк, последние 200. */
+        public const val REMINDERS_SHOWN: String = "messages.calendar.shown"
+
+        /** SOS близким (C-0117), только здесь: JSON `{ "people": [], "place": false, "alert": {} }`. */
+        public const val SOS: String = "messages.sos"
+
         /** Автозагрузка фото (строка `always|wifi|never`; нет записи — всегда). */
         public const val AUTO_PHOTOS: String = "messages.autoDownload.photos"
 

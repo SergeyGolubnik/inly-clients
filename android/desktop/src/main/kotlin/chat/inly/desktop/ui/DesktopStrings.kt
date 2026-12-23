@@ -113,6 +113,22 @@ object DesktopStrings {
         else -> listOf("I’m home", "I’ve arrived")
     }
 
+    /** SOS близких (C-0117): компьютер только показывает, отправляют с телефона. */
+    val sosNeedHelp: String get() = pick("Нужна помощь", "I need help", "Ich brauche Hilfe")
+
+    /** Отбой. */
+    val sosAllClear: String get() = pick("Отбой, всё в порядке", "All clear, I’m OK", "Entwarnung, alles gut")
+
+    /** SOS, по которому пришёл отбой. */
+    val sosNotNeeded: String get() = pick("Уже не нужна", "No longer needed", "Nicht mehr nötig")
+
+    /** Уведомление о SOS. */
+    val sosNotice: String get() = pick("SOS! Нужна помощь", "SOS! Help is needed", "SOS! Hilfe wird gebraucht")
+
+    /** Уведомление об отбое. */
+    val sosNoticeOff: String get() =
+        pick("Отбой SOS, всё в порядке", "SOS is over, all clear", "SOS beendet, alles gut")
+
     /** Подпись с явным действием отправки. */
     fun arrivalSend(text: String): String = pick("Отправить «$text»", "Send “$text”", "„$text“ senden")
 
@@ -136,6 +152,29 @@ object DesktopStrings {
 
     /** Отчёты в группе могут быть включены не у всех. */
     val arrivalGroupRead: String get() = pick("Есть отметки о прочтении", "Read receipts received", "Lesebestätigungen erhalten")
+
+    /** Время отметки из другого пояса (C-0121). */
+    fun senderTime(time: String): String =
+        pick("$time, местное время отправителя", "$time, sender’s local time", "$time, Ortszeit des Absenders")
+
+    /** Геопозиция (C-0118): только просмотр. */
+    val location: String get() = pick("Геопозиция", "Location", "Standort")
+    val locationLive: String get() = pick("Трансляция геопозиции", "Live location", "Live-Standort")
+    val locationEnded: String get() = pick("Трансляция завершена", "Sharing has ended", "Freigabe beendet")
+    val locationShow: String get() = pick("Показать на карте", "Show on map", "Auf der Karte zeigen")
+    fun locationUntil(time: String): String = pick("До $time", "Until $time", "Bis $time")
+    fun locationUpdated(time: String): String =
+        pick("Обновлено в $time", "Updated at $time", "Aktualisiert um $time")
+    fun locationAccuracy(meters: Int): String =
+        pick("Точность около $meters м", "Accurate to about $meters m", "Auf etwa $meters m genau")
+    val me: String get() = pick("Я", "Me", "Ich")
+    val zoomIn: String get() = pick("Крупнее", "Zoom in", "Vergrößern")
+    val zoomOut: String get() = pick("Мельче", "Zoom out", "Verkleinern")
+    val noMap: String get() = pick(
+        "Карта не загрузилась. Проверь соединение.",
+        "The map didn’t load. Check the connection.",
+        "Die Karte wurde nicht geladen. Prüfe die Verbindung.",
+    )
 
     /** Подсказка поля ввода. */
     val messageHint: String get() = pick("Сообщение", "Message", "Nachricht")
@@ -349,6 +388,221 @@ object DesktopStrings {
         "The message timer does not delete shopping items.",
         "Der Nachrichtentimer löscht keine Einkaufsartikel.",
     )
+
+    /** Альбомы группы (C-0116). */
+    val albumsTitle: String get() = pick(
+        "Альбомы",
+        "Albums",
+        "Alben",
+    )
+    /** Альбомов ещё нет. */
+    val albumsEmpty: String get() = pick(
+        "Создай первый альбом и собери в нём фото из этого чата. Менять альбомы могут все участники группы.",
+        "Create the first album and collect photos from this chat. Everyone in the group can edit albums.",
+        "Leg das erste Album an und sammle darin Fotos aus diesem Chat. Alle in der Gruppe können Alben bearbeiten.",
+    )
+    /** Таймер и исчезающие фото. */
+    val albumsTimer: String get() = pick(
+        "Таймер сообщений не удаляет альбомы, но исчезающие фото в них добавить нельзя.",
+        "The message timer doesn’t delete albums, but disappearing photos can’t be added.",
+        "Der Nachrichtentimer löscht keine Alben, aber selbstlöschende Fotos lassen sich nicht hinzufügen.",
+    )
+    /** Создать альбом. */
+    val albumsCreate: String get() = pick(
+        "Новый альбом",
+        "New album",
+        "Neues Album",
+    )
+    /** Пример названия. */
+    val albumsNameExample: String get() = pick(
+        "Лето на даче",
+        "Summer 2026",
+        "Sommer 2026",
+    )
+    /** Вернуться к списку альбомов. */
+    val albumsBack: String get() = pick(
+        "Все альбомы",
+        "All albums",
+        "Alle Alben",
+    )
+    /** Выбрать фото чата. */
+    val albumsAdd: String get() = pick(
+        "Добавить фото",
+        "Add photos",
+        "Fotos hinzufügen",
+    )
+    /** Подсказка выбора. */
+    val albumsAddHint: String get() = pick(
+        "Отметь фото из этого чата.",
+        "Select photos from this chat.",
+        "Wähle Fotos aus diesem Chat.",
+    )
+    /** Выбрать фото, которые надо убрать. */
+    val albumsDrop: String get() = pick(
+        "Убрать фото",
+        "Remove photos",
+        "Entfernen",
+    )
+    /** Что будет с убранным фото. */
+    val albumsDropHint: String get() = pick(
+        "Из альбома фото исчезнут у всех, в чате останутся.",
+        "Photos leave the album for everyone but stay in the chat.",
+        "Die Fotos verschwinden für alle aus dem Album, bleiben aber im Chat.",
+    )
+    /** В альбоме пусто. */
+    val albumsPhotosEmpty: String get() = pick(
+        "В альбоме пока нет фото.",
+        "No photos in this album yet.",
+        "Noch keine Fotos in diesem Album.",
+    )
+    /** Добавлять нечего. */
+    val albumsNoPhotos: String get() = pick(
+        "В чате нет фото, которые можно добавить. Исчезающие фото не подходят.",
+        "There are no photos in this chat to add. Disappearing photos can’t be used.",
+        "In diesem Chat gibt es keine Fotos zum Hinzufügen. Selbstlöschende Fotos gehen nicht.",
+    )
+    /** Открыть альбомы новичкам. */
+    val albumsShare: String get() = pick(
+        "Показать новым участникам",
+        "Show to new members",
+        "Neuen Mitgliedern zeigen",
+    )
+    /** Почему новичкам не видно фото. */
+    val albumsShareHint: String get() = pick(
+        "Новые участники не видят прежние фото из альбомов.",
+        "New members can’t see earlier album photos.",
+        "Neue Mitglieder sehen frühere Albumfotos nicht.",
+    )
+    /** Добавить отмеченные [n]. */
+    fun albumsAddCount(n: Int): String = pick(
+        "Добавить: $n",
+        "Add: $n",
+        "Hinzufügen: $n",
+    )
+    /** Убрать отмеченные [n]. */
+    fun albumsDropCount(n: Int): String = pick(
+        "Убрать: $n",
+        "Remove: $n",
+        "Entfernen: $n",
+    )
+    /** Подпись плитки номер [n]. */
+    fun albumsPhoto(n: Int): String = pick(
+        "Фото $n",
+        "Photo $n",
+        "Foto $n",
+    )
+    /** Плитка [n], файл ещё на сервере. */
+    fun albumsPhotoDownload(n: Int): String = pick(
+        "Фото $n, нажми, чтобы скачать",
+        "Photo $n, tap to download",
+        "Foto $n, zum Laden tippen",
+    )
+    /** Плитка [n] без файла. */
+    fun albumsPhotoMissing(n: Int): String = pick(
+        "Фото $n недоступно на этом устройстве",
+        "Photo $n is not available on this device",
+        "Foto $n ist auf diesem Gerät nicht verfügbar",
+    )
+    /** Число фото в альбоме. */
+    fun albumsCount(n: Int): String = pick(
+        "$n фото",
+        if (n == 1) "$n photo" else "$n photos",
+        if (n == 1) "$n Foto" else "$n Fotos",
+    )
+    /** Календарь группы (C-0115). */
+    val calendarTitle: String get() = pick("Календарь", "Calendar", "Kalender")
+    /** Пустой календарь. */
+    val calendarEmpty: String get() = pick(
+        "Добавь первое событие. Календарь могут менять все участники группы.",
+        "Add the first event. Everyone in the group can edit the calendar.",
+        "Füge den ersten Termin hinzu. Alle in der Gruppe können den Kalender bearbeiten.",
+    )
+    /** Раздел предстоящих событий. */
+    val calendarUpcoming: String get() = pick("Предстоящие", "Upcoming", "Anstehend")
+    /** Раздел прошедших событий. */
+    val calendarPast: String get() = pick("Прошедшие", "Past", "Vergangen")
+    /** Новое событие. */
+    val calendarAdd: String get() = pick("Добавить событие", "Add event", "Termin hinzufügen")
+    /** Правка события. */
+    val calendarEdit: String get() = pick("Изменить событие", "Edit event", "Termin bearbeiten")
+    /** Обычное событие. */
+    val calendarEvent: String get() = pick("Событие", "Event", "Termin")
+    /** День рождения. */
+    val calendarBirthday: String get() = pick("День рождения", "Birthday", "Geburtstag")
+    /** Подсказка названия. */
+    val calendarEventHint: String get() = pick("Что запланировано?", "What’s planned?", "Was ist geplant?")
+    /** Подсказка имени именинника. */
+    val calendarBirthdayHint: String get() = pick("Чей день рождения?", "Whose birthday?", "Wer hat Geburtstag?")
+    /** Подпись даты. */
+    val calendarDate: String get() = pick("Дата", "Date", "Datum")
+    /** Подпись времени. */
+    val calendarTime: String get() = pick("Время", "Time", "Uhrzeit")
+    /** Когда отмечаем 29 февраля. */
+    val calendarLeap: String get() = pick(
+        "В невисокосный год отмечаем 28 февраля.",
+        "In non-leap years, it’s celebrated on February 28.",
+        "In Nicht-Schaltjahren wird am 28. Februar gefeiert.",
+    )
+    /** Заголовок напоминания. */
+    val calendarReminder: String get() = pick(
+        "Напомнить на этом устройстве",
+        "Remind on this device",
+        "Auf diesem Gerät erinnern",
+    )
+    /** Без напоминания. */
+    val calendarReminderNone: String get() = pick("Не напоминать", "Don’t remind", "Nicht erinnern")
+    /** В момент начала. */
+    val calendarReminderStart: String get() = pick("В момент начала", "At start time", "Zum Beginn")
+    /** За час. */
+    val calendarReminderHour: String get() = pick("За час", "An hour before", "1 Stunde vorher")
+    /** За день. */
+    val calendarReminderDay: String get() = pick("За день", "A day before", "1 Tag vorher")
+    /** Утро дня рождения. */
+    val calendarBirthdayStart: String get() = pick("В этот день, в 9:00", "On the day at 9:00", "Am selben Tag um 9:00")
+    /** Утро накануне. */
+    val calendarBirthdayDay: String get() = pick("Накануне, в 9:00", "The day before at 9:00", "Am Vortag um 9:00")
+    /** Повторить события новым участникам. */
+    val calendarShare: String get() = pick(
+        "Отправить новым участникам",
+        "Send to new members",
+        "An neue Mitglieder senden",
+    )
+    /** Почему новичкам не видно событий. */
+    val calendarShareHint: String get() = pick(
+        "Новые участники пока не видят прежние события.",
+        "New members can’t see earlier events yet.",
+        "Neue Mitglieder sehen frühere Termine noch nicht.",
+    )
+    /** Таймер чата события не удаляет. */
+    val calendarTimer: String get() = pick(
+        "Таймер сообщений не удаляет события.",
+        "The message timer doesn’t delete events.",
+        "Der Nachrichtentimer löscht keine Termine.",
+    )
+    /** Знак напоминания у события. */
+    val calendarPrivate: String get() = pick("Напоминание о событии", "Event reminder", "Terminerinnerung")
+    /** Возраст именинника. */
+    fun calendarTurns(age: Int): String = pick("Исполняется $age", "Turns $age", "Wird $age")
+    /** Пояс, в котором открыта форма. */
+    fun calendarZone(zone: String): String = pick(
+        "Твой часовой пояс: $zone. Остальные увидят событие по своему времени.",
+        "Your time zone: $zone. Others see the event in their own time.",
+        "Deine Zeitzone: $zone. Andere sehen den Termin in ihrer Ortszeit.",
+    )
+    /** Заголовок напоминания о дне рождения. */
+    fun calendarBirthdayOf(name: String): String = pick("День рождения: $name", "Birthday: $name", "Geburtstag: $name")
+    /** Напоминания десктопа приходят только при работающем приложении. */
+    val calendarReminderHint: String get() = pick(
+        "Напоминание придёт только на этот компьютер, пока Inly запущен.",
+        "You’ll get this reminder only on this computer while Inly is running.",
+        "Du bekommst diese Erinnerung nur auf diesem Computer, solange Inly läuft.",
+    )
+    /** Формат даты события. */
+    val calendarDateFormat: String get() = pick("ДД.ММ.ГГГГ", "DD.MM.YYYY", "TT.MM.JJJJ")
+    /** Формат времени. */
+    val calendarTimeFormat: String get() = pick("ЧЧ:ММ", "HH:MM", "HH:MM")
+    /** Формат даты рождения: год по желанию. */
+    val calendarBirthFormat: String get() = pick("ДД.ММ или ДД.ММ.ГГГГ", "DD.MM or DD.MM.YYYY", "TT.MM oder TT.MM.JJJJ")
 
     /** Число голосов опроса (`chat_poll_votes`); ноль — «Пока никто не голосовал». */
     fun pollVotes(count: Int): String = when {

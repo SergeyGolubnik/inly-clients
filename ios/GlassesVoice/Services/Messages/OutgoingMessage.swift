@@ -46,8 +46,18 @@ struct OutgoingMessage: Equatable {
     var sticker: ChatSticker?
     /// Тихое изменение списка покупок группы (C-0112).
     var shop: ShoppingChange?
+    /// Изменение календаря группы, только внутри конверта.
+    var cal: CalendarChange?
+    /// Изменение альбома группы, только внутри конверта.
+    var alb: AlbumChange?
     /// Локальная быстрая фраза. При повторе обязательны конверты, серверу этот признак не передаётся.
     var arrival: Bool?
+    /// Отметка (C-0121) — `ar` в шифрованное содержимое.
+    var arrivalMark: ArrivalMark?
+    /// SOS или отбой (C-0117). Серверу открыт только вид — для громкого пуша.
+    var sos: SosMark?
+    /// Геопозиция (C-0118) — `loc` в шифрованное содержимое.
+    var location: ChatLocation?
     /// Голос или закрытие опроса с этим id: сервисное, без строки в ленте, `silent`.
     var pollID: String?
     /// Голос: номера вариантов (пусто — отозвать); nil при `pollID` — закрытие.
@@ -57,7 +67,10 @@ struct OutgoingMessage: Equatable {
     var only: [String]?
 
     /// Тихое сервисное (голос, закрытие, ключ звонка): сервер шлёт sync без пуша.
-    var silent: Bool { pollID != nil || only != nil || shop != nil }
+    var silent: Bool { pollID != nil || only != nil || shop != nil || cal != nil || alb != nil }
+
+    /// Уходит только в конвертах: быстрая фраза, отметка, геопозиция.
+    var sealedOnly: Bool { arrival == true || arrivalMark != nil || location != nil || sos != nil }
 
     /// JSON-тело запроса.
     var body: [String: Any] {
@@ -67,7 +80,7 @@ struct OutgoingMessage: Equatable {
         if let group = GroupChat.groupID(contactID) { object["group_id"] = group } else { object["contact_id"] = contactID }
         if let envelopes {
             object["envelopes"] = envelopes.map(\.json)
-        } else if arrival != true, !text.isEmpty {
+        } else if !sealedOnly, !text.isEmpty {
             object["text"] = text
         }
         if let attachmentID { object["attachment_id"] = attachmentID }
@@ -75,6 +88,7 @@ struct OutgoingMessage: Equatable {
         if GroupChat.groupID(contactID) != nil, !mentionIDs.isEmpty { object["mentions"] = mentionIDs }
         if let deliverAt { object["deliver_at"] = Int(deliverAt.timeIntervalSince1970) }
         if silent { object["silent"] = true }
+        if let sos, envelopes != nil { object["sos"] = sos.kind.rawValue }
         if let only, GroupChat.groupID(contactID) != nil { object["only"] = only }
         return object
     }

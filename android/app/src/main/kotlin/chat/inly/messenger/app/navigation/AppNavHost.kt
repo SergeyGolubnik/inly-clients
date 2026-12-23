@@ -37,7 +37,8 @@ internal fun AppNavHost(
         callByLink: () -> Unit,
         openMessage: (contactId: String, messageId: String) -> Unit,
         openNewGroup: () -> Unit,
-    ) -> Unit = { _, _, _, _, _ -> },
+        openSos: () -> Unit,
+    ) -> Unit = { _, _, _, _, _, _ -> },
     settings: @Composable (navigation: SettingsNavigation) -> Unit = {},
     guide: @Composable (onDone: () -> Unit) -> Unit = {},
     sheets: ContactSheets = ContactSheets(),
@@ -54,6 +55,7 @@ internal fun AppNavHost(
                 },
                 // Создание группы (C-0051).
                 { navController.navigate(AppRoute.GroupCreate) { launchSingleTop = true } },
+                { navController.navigate(AppRoute.Sos) { launchSingleTop = true } },
             )
         }
         composable<AppRoute.Settings> {
@@ -66,6 +68,7 @@ internal fun AppNavHost(
                     openLinkedDevices = {
                         navController.navigate(AppRoute.LinkedDevices) { launchSingleTop = true }
                     },
+                    openSos = { navController.navigate(AppRoute.Sos) { launchSingleTop = true } },
                     openTransfer = {
                         navController.navigate(AppRoute.Transfer) { launchSingleTop = true }
                     },
@@ -76,6 +79,19 @@ internal fun AppNavHost(
             guide { navController.popBackStack() }
         }
         communicationRoutes(navController, sheets)
+    }
+}
+
+/** Экраны этого телефона: SOS (C-0117), связанные устройства и перенос. */
+private fun NavGraphBuilder.deviceRoutes(navController: NavHostController, sheets: ContactSheets) {
+    composable<AppRoute.LinkedDevices> {
+        sheets.linkedDevices { navController.popBackStack() }
+    }
+    composable<AppRoute.Sos> {
+        sheets.sos { navController.popBackStack() }
+    }
+    composable<AppRoute.Transfer> {
+        sheets.transfer { navController.popBackStack() }
     }
 }
 
@@ -133,12 +149,7 @@ private fun NavGraphBuilder.communicationRoutes(
     composable<AppRoute.Storage> {
         sheets.storage { navController.popBackStack() }
     }
-    composable<AppRoute.LinkedDevices> {
-        sheets.linkedDevices { navController.popBackStack() }
-    }
-    composable<AppRoute.Transfer> {
-        sheets.transfer { navController.popBackStack() }
-    }
+    deviceRoutes(navController, sheets)
     composable<AppRoute.IncomingLink> {
         sheets.incomingLink { navController.popBackStack() }
     }

@@ -14,13 +14,19 @@ package chat.inly.messenger.services.messages.history
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
+import chat.inly.messenger.services.e2e.AlbumDto
+import chat.inly.messenger.services.e2e.ArrivalDto
+import chat.inly.messenger.services.e2e.CalendarDto
 import chat.inly.messenger.services.e2e.LinkPreviewDto
+import chat.inly.messenger.services.e2e.LocationDto
 import chat.inly.messenger.services.e2e.MentionDto
 import chat.inly.messenger.services.e2e.ShoppingDto
+import chat.inly.messenger.services.e2e.SosDto
 import chat.inly.messenger.services.e2e.StickerDto
 import chat.inly.messenger.services.e2e.StoredPollDto
 import chat.inly.messenger.services.messages.StoredAttachment
 import chat.inly.messenger.services.messages.StoredMessage
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -68,7 +74,12 @@ import kotlinx.serialization.json.Json
  * @property deliverAt отложенное своё (C-0069): время доставки; `null` — отправлено.
  * @property poll опрос группы с голосами (C-0070) — JSON `{q, o, multi, anon, votes, closed}`.
  * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property cal тихое изменение календаря группы (C-0115).
+ * @property alb тихое изменение альбома группы (C-0116).
  * @property arrival локальный признак быстрой фразы, запрещает отправку без шифрования при повторе.
+ * @property arrivalMark отметка «Я дома / доехал» — JSON (C-0121).
+ * @property location геопозиция — JSON, у завершённой без координат (C-0118).
+ * @property sos SOS или отбой — JSON (C-0117).
  */
 @Entity(tableName = "messages", primaryKeys = ["contact_id", "id"], indices = [Index("contact_id", "created_at")])
 internal data class MessageRow(
@@ -118,6 +129,11 @@ internal data class MessageRow(
     @ColumnInfo(name = "shop") val shop: String? = null,
     @ColumnInfo(name = "arrival", defaultValue = "0") val arrival: Boolean = false,
     @ColumnInfo(name = "sticker") val sticker: String? = null,
+    @ColumnInfo(name = "cal") val cal: String? = null,
+    @ColumnInfo(name = "alb") val alb: String? = null,
+    @ColumnInfo(name = "arrival_mark") val arrivalMark: String? = null,
+    @ColumnInfo(name = "location") val location: String? = null,
+    @ColumnInfo(name = "sos") val sos: String? = null,
 ) {
     /** Запись истории, из которой строка получена. */
     fun toStored(): StoredMessage = StoredMessage(
@@ -155,7 +171,12 @@ internal data class MessageRow(
         poll = poll?.let(::decodePoll),
         sticker = sticker?.let(::decodeSticker),
         shop = shop?.let { runCatching { POLL_JSON.decodeFromString(ShoppingDto.serializer(), it) }.getOrNull() },
+        cal = cal?.let { runCatching { POLL_JSON.decodeFromString(CalendarDto.serializer(), it) }.getOrNull() },
+        alb = alb?.let { runCatching { POLL_JSON.decodeFromString(AlbumDto.serializer(), it) }.getOrNull() },
         arrival = arrival,
+        arrivalMark = arrivalMark?.let { decodeColumn(ArrivalDto.serializer(), it) },
+        location = location?.let { decodeColumn(LocationDto.serializer(), it) },
+        sos = sos?.let { decodeColumn(SosDto.serializer(), it) },
     )
 
     /** Вложение строки; `null` — вида нет, значит и вложения нет. */
@@ -230,7 +251,12 @@ internal data class MessageRow(
                 poll = message.poll?.let(::encodePoll),
                 sticker = message.sticker?.let(::encodeSticker),
                 shop = message.shop?.let { POLL_JSON.encodeToString(ShoppingDto.serializer(), it) },
+                cal = message.cal?.let { POLL_JSON.encodeToString(CalendarDto.serializer(), it) },
+                alb = message.alb?.let { POLL_JSON.encodeToString(AlbumDto.serializer(), it) },
                 arrival = message.arrival,
+                arrivalMark = message.arrivalMark?.let { POLL_JSON.encodeToString(ArrivalDto.serializer(), it) },
+                location = message.location?.let { POLL_JSON.encodeToString(LocationDto.serializer(), it) },
+                sos = message.sos?.let { POLL_JSON.encodeToString(SosDto.serializer(), it) },
             )
         }
     }
@@ -266,6 +292,10 @@ private fun encodePoll(poll: StoredPollDto): String = POLL_JSON.encodeToString(S
 
 private fun decodePoll(text: String): StoredPollDto? =
     runCatching { POLL_JSON.decodeFromString(StoredPollDto.serializer(), text) }.getOrNull()
+
+/** Поле из JSON-колонки `arrival_mark` (C-0121) или `location` (C-0118); испорченное — без карточки, текст есть. */
+private fun <T> decodeColumn(serializer: KSerializer<T>, text: String): T? =
+    runCatching { POLL_JSON.decodeFromString(serializer, text) }.getOrNull()
 
 /** Стикер в колонке `sticker` — JSON `{p, i, e}` (C-0072). */
 private fun encodeSticker(sticker: StickerDto): String = POLL_JSON.encodeToString(StickerDto.serializer(), sticker)

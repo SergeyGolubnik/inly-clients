@@ -191,6 +191,12 @@ public enum class InlyIcon(@DrawableRes public val resId: Int) {
     /** Цена товара. */
     PRICE(R.drawable.sova_ic_sell),
 
+    /** Отметка «Я дома». */
+    HOME(R.drawable.sova_ic_home),
+
+    /** Карта мельче. */
+    ZOOM_OUT(R.drawable.sova_ic_remove),
+
     /** Место рядом. */
     PLACES(R.drawable.sova_ic_place),
 

@@ -15,9 +15,14 @@ import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.services.e2e.AlbumDto
+import chat.inly.messenger.services.e2e.ArrivalDto
+import chat.inly.messenger.services.e2e.CalendarDto
 import chat.inly.messenger.services.e2e.LinkPreviewDto
+import chat.inly.messenger.services.e2e.LocationDto
 import chat.inly.messenger.services.e2e.MentionDto
 import chat.inly.messenger.services.e2e.ShoppingDto
+import chat.inly.messenger.services.e2e.SosDto
 import chat.inly.messenger.services.e2e.StickerDto
 import chat.inly.messenger.services.e2e.StoredPollDto
 import kotlinx.serialization.Serializable
@@ -127,6 +132,11 @@ internal data class StoredAttachment(
  * @property poll опрос группы с голосами (C-0070).
  * @property sticker стикер (C-0072).
  * @property shop тихое изменение списка покупок группы (C-0112).
+ * @property cal тихое изменение календаря группы (C-0115).
+ * @property alb тихое изменение альбома группы (C-0116).
+ * @property arrivalMark карточка «Я дома / доехал» (C-0121).
+ * @property location геопозиция (C-0118).
+ * @property sos SOS или отбой (C-0117).
  * @property arrival локальный признак быстрой фразы, запрещает отправку без шифрования при повторе.
  */
 @Serializable
@@ -165,7 +175,12 @@ internal data class StoredMessage(
     val poll: StoredPollDto? = null,
     val sticker: StickerDto? = null,
     val shop: ShoppingDto? = null,
+    val cal: CalendarDto? = null,
+    val alb: AlbumDto? = null,
     val arrival: Boolean = false,
+    val arrivalMark: ArrivalDto? = null,
+    val location: LocationDto? = null,
+    val sos: SosDto? = null,
 ) {
     /** Сообщение модели. Отправка, прерванная перезапуском, считается «не отправлено»: повтор — тем же `client_id`. */
     fun toModel(): ChatMessage = ChatMessage(
@@ -204,7 +219,12 @@ internal data class StoredMessage(
         poll = poll?.model(),
         sticker = sticker?.model(),
         shop = shop?.model(),
+        cal = cal?.model(),
+        alb = alb?.model(),
         arrival = arrival,
+        arrivalMark = arrivalMark?.model(),
+        location = location?.model(),
+        sos = sos?.model(),
     )
 
     /** Запись сообщения из модели. */
@@ -252,7 +272,12 @@ internal data class StoredMessage(
             poll = model.poll?.let(StoredPollDto::of),
             sticker = model.sticker?.let(StickerDto::of),
             shop = model.shop?.let(ShoppingDto::of),
+            cal = model.cal?.let(CalendarDto::of),
+            alb = model.alb?.let(AlbumDto::of),
             arrival = model.arrival,
+            arrivalMark = model.arrivalMark?.let(ArrivalDto::of),
+            location = model.location?.let(LocationDto::of),
+            sos = model.sos?.let(SosDto::of),
         )
     }
 }

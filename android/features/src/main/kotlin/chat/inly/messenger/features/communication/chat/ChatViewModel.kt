@@ -26,6 +26,7 @@ import chat.inly.messenger.services.groupcall.GroupCallInfo
 import chat.inly.messenger.services.groupcall.GroupCallState
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.groups.GroupResult
+import chat.inly.messenger.services.maps.MapTiles
 import chat.inly.messenger.services.messages.videonote.VideoNoteRecordingState
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.messages.voice.VoiceRecordingState
@@ -103,8 +104,20 @@ public class ChatViewModel(
     /** Быстрые сообщения текущего чата. */
     internal val arrival = ChatArrival(ctx)
 
+    /** Геопозиция: отправка, трансляция и карта (C-0118). */
+    internal val geo = ChatGeo(ctx)
+
+    /** Плитки карты; `null` — сборка без карты. */
+    internal val mapTiles: MapTiles? get() = deps.mapTiles
+
     /** Покупки этой группы. */
     internal val shopping = ChatShopping(ctx)
+
+    /** Календарь этой группы. */
+    internal val calendar = ChatCalendar(ctx)
+
+    /** Альбомы этой группы. */
+    internal val albums = ChatAlbums(ctx)
 
     /** Лист стикеров открыт (C-0072). */
     private val stickerSheet = MutableStateFlow(false)
@@ -222,6 +235,7 @@ public class ChatViewModel(
         }
         // Стикеры: лист выбора, наборы и недавние — поверх состояния (C-0072).
         .combine(stickersUi) { state, stickers -> state.copy(stickers = stickers) }
+        .combine(geo.state) { state, geo -> state.copy(geo = geo) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     // Запись кружка дошла до предела записи: она уходит сама, один раз — дальше ChatVideoNote.onFinish держит
@@ -253,6 +267,7 @@ public class ChatViewModel(
     /** Экран появился: «Новые сообщения», черновик, чат открыт (входящие прочитаны), свежие контакты и лента. */
     public fun onAppear() {
         arrival.visible = true
+        geo.refresh()
         // Сообщения чата на момент открытия.
         val messages = deps.messages.state.value.messages(contactId)
         local.value = local.value.copy(
@@ -279,6 +294,7 @@ public class ChatViewModel(
     /** Экран ушёл: запись отменена, проигрывание остановлено, чат закрыт, черновик сохранён. */
     public fun onDisappear() {
         arrival.visible = false
+        geo.pause()
         groupObservation?.cancel()
         groupObservation = null
         if (deps.recorder.state.value.isRecording) voice.onCancel()

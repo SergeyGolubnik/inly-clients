@@ -176,6 +176,8 @@ final class MessagesService {
                     for item in page.items where !dropped.contains(item.id) {
                         if let pinned = item.pinned, let contactID = item.contactID { onPinned?(contactID, item.id, pinned) }
                     }
+                    // Прежние координаты трансляции не хранятся: новые сразу на диск, кэш расшифровки стирается (C-0118).
+                    if page.items.contains(where: { $0.location != nil }) { store.flush() }
                     if !dropped.isEmpty {
                         store.flush()
                         try? await backend.acknowledge(ids: Array(Set(dropped)), read: false, cursor: page.next)

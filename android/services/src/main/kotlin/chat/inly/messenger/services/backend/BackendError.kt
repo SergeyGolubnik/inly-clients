@@ -27,11 +27,28 @@ public sealed interface BackendError {
      * @property message русский текст сервера — для журнала, пользователю не показывается.
      * @property retryAfterSeconds через сколько секунд повторить (`retry_after_s`: «Сейчас много звонков»); `null` —
      * не прислано.
+     * @property mismatch у `devices_mismatch` группы — у кого не хватает конвертов и чьи лишние; `null` — не прислано.
      */
     public data class Http(
         val status: Int,
         val code: BackendErrorCode?,
         val message: String,
         val retryAfterSeconds: Int? = null,
+        val mismatch: DevicesMismatch? = null,
     ) : BackendError
+}
+
+/**
+ * Расхождение конвертов группы с составом, который ждёт сервер (`devices_mismatch`, protocol/groups.md).
+ *
+ * @property missing участники, которым не хватает хотя бы одного конверта.
+ * @property extra лишние конверты: участник → номера устройств.
+ */
+public data class DevicesMismatch(val missing: Set<String>, val extra: Map<String, Set<Int>>) {
+    /**
+     * Кого сервер не считает адресатами вовсе: лишние все их конверты из [sent] (участник → номера устройств)
+     * и ни одного недостающего. Сменивший устройство есть и в [missing], поэтому остаётся (ADR-109, ERR-0372).
+     */
+    public fun outsiders(sent: Map<String, Set<Int>>): Set<String> =
+        sent.filter { (member, devices) -> member !in missing && extra[member].orEmpty().containsAll(devices) }.keys
 }

@@ -27,12 +27,19 @@ import chat.inly.messenger.features.communication.chat.presentation.snippet
 import chat.inly.messenger.features.communication.groups.memberCountText
 import chat.inly.messenger.features.communication.presentation.initialsOf
 import chat.inly.messenger.features.communication.presentation.nameOf
+import chat.inly.messenger.models.albums.GroupAlbums
+import chat.inly.messenger.models.albums.canJoinAlbum
+import chat.inly.messenger.models.calendar.CalendarReminder
+import chat.inly.messenger.models.calendar.GroupCalendar
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.models.messages.ShoppingList
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.groups.GroupEntry
+import chat.inly.messenger.services.groups.missingAlbums
+import chat.inly.messenger.services.groups.missingEvents
 import chat.inly.messenger.services.messages.PeerPresence
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -79,7 +86,7 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
                 subtitle(contact, inputs, group),
                 disappearing = timer > 0,
             ),
-            entries = entries(messages, inputs, rowContext(inputs, peerName)),
+            entries = entries(messages, inputs, rowContext(inputs, peerName, SosMark.ended(messages))),
             emptyText = emptyText(inputs.local.searchText, messagesEnabled, groupId != null),
             pinned = pinned(messages, inputs),
             searchText = inputs.local.searchText,
@@ -112,6 +119,8 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             arrivalTarget = arrivalTarget(canWrite, group),
             canShop = canShop,
             shopping = shopping(messages, canShop, inputs.local.shoppingOpen),
+            calendar = calendar(messages, group.takeIf { canShop }, inputs),
+            albums = albums(messages, group.takeIf { canShop && inputs.local.albumsOpen }),
         )
     }
 
@@ -119,11 +128,33 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
     private fun shopping(messages: List<ChatMessage>, allowed: Boolean, open: Boolean): ShoppingList? =
         if (allowed && open) ShoppingList.from(messages) else null
 
+    /** Альбомы и фото, которые можно в них добавить; считаем только при открытом листе. */
+    private fun albums(messages: List<ChatMessage>, group: GroupEntry?): AlbumsUi? = group?.let {
+        AlbumsUi(
+            albums = GroupAlbums.from(messages),
+            photos = messages.filter(ChatMessage::canJoinAlbum).sortedByDescending(ChatMessage::createdAt),
+            canShare = !it.missingAlbums(messages).isEmpty,
+        )
+    }
+
+    /** События и личные напоминания открытого календаря. */
+    private fun calendar(messages: List<ChatMessage>, group: GroupEntry?, inputs: ChatInputs): CalendarUi? {
+        if (group == null || !inputs.local.calendarOpen) return null
+        // Ключи напоминаний хранят и чат, и событие.
+        val prefix = CalendarReminder.prefix(contactId)
+        return CalendarUi(
+            calendar = GroupCalendar.from(messages),
+            reminders = inputs.chatPrefs.reminders.filterKeys { it.startsWith(prefix) }
+                .mapKeys { it.key.removePrefix(prefix) },
+            canShare = group.missingEvents(messages, env.wallClock.nowEpochSeconds(), env.zone()).isNotEmpty(),
+        )
+    }
+
     /** Меню передаёт ключ именно того чата, для которого было показано. */
     private fun arrivalTarget(canWrite: Boolean, group: GroupEntry?): String? =
         contactId.takeIf { canWrite && (groupId == null || group?.allowsArrival(contactId) == true) }
 
-    /** Покупки доступны только участникам обычной группы, открытой сейчас. */
+    /** Покупки и календарь доступны только участникам обычной группы, открытой сейчас. */
     private fun allowsShopping(entry: GroupEntry?, canWrite: Boolean): Boolean {
         // У покинутой группы и в личном чате нет записи в каталоге.
         val group = entry?.group ?: return false
@@ -203,7 +234,11 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
         if (title.isNullOrBlank()) UiText.Res(R.string.groups_chat_untitled) else UiText.Raw(title)
 
     /** Окружение строк ленты: язык, пояс, предел файла и, в группе, отправители и права моей роли. */
-    private fun rowContext(inputs: ChatInputs, peerName: UiText): RowContext {
+    private fun rowContext(
+        inputs: ChatInputs,
+        peerName: UiText,
+        endedSos: Set<Pair<Boolean, String>>,
+    ): RowContext {
         // Группа чата: её участники решают, чьё имя показать над сообщением.
         val group = inputs.group
         return RowContext(
@@ -214,6 +249,8 @@ internal class ChatStateBuilder(private val contactId: String, private val env: 
             senderName = { message -> group?.let { entry -> senderNameOf(message, inputs, entry) } },
             myMemberId = group?.group?.myMemberId,
             canManage = group?.group?.myRole?.canManage == true,
+            members = group?.members?.map { it.memberId }?.toSet(),
+            endedSos = endedSos,
         )
     }
 

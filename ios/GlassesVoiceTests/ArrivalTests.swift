@@ -47,6 +47,8 @@ final class ArrivalTests: XCTestCase {
         let saved = MessagesStore(fileURL: url).lastMessage(for: "family")
         XCTAssertEqual(saved?.arrival, true)
         XCTAssertEqual(saved?.delivery, .sent)
+        XCTAssertEqual(saved?.arrivalMark?.phrase, "Home")
+        XCTAssertEqual(saved?.arrivalMark?.isValid, true)
     }
 
     /// Отсутствие ключей не разрешает открытый запрос. После публикации ключей можно повторить вручную.
@@ -73,7 +75,10 @@ final class ArrivalTests: XCTestCase {
         alice.engine.recheck()
         let accepted = try XCTUnwrap(store.lastMessage(for: "bob"))
         let edit = await service.edit(messageID: accepted.id, contactID: "bob", text: "Updated")
-        XCTAssertNotNil(edit)
+        // Отметка — о моменте: её не правят, и наружу ничего не уходит (C-0121).
+        XCTAssertNil(edit)
         XCTAssertTrue(transport.edits.isEmpty)
+        XCTAssertTrue(transport.sealedEdits.isEmpty)
+        XCTAssertTrue(store.lastMessage(for: "bob")?.text?.hasPrefix("Home") == true)
     }
 }

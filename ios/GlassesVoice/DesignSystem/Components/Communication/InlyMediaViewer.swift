@@ -65,7 +65,9 @@ struct InlyMediaViewer: View {
             .padding(.vertical, InlySpacing.s)
             .background(InlyColor.mediaScrim)
         }
-        .preferredColorScheme(.dark)
+        // Не preferredColorScheme: открытый из листа просмотр оставлял бы сам лист тёмным (ERR-0374).
+        .environment(\.colorScheme, .dark)
+        .statusBarHidden()
         .onAppear {
             guard let videoURL, player == nil else { return }
             let player = AVPlayer(url: videoURL)

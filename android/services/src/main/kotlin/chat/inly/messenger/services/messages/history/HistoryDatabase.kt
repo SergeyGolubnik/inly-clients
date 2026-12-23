@@ -21,9 +21,13 @@ import androidx.room.RoomDatabase
 // Версия 6 (C-0068): disappear_s, expires_at, disappear_set — исчезающие сообщения и строка таймера.
 // Версия 9 (C-0072): sticker — стикер `{p, i, e}`.
 // Версия 11 (C-0113): arrival — фраза о прибытии, по умолчанию false для прежних строк.
+// Версия 12 (C-0115): cal — тихое изменение календаря группы.
+// Версия 13 (C-0121, C-0118): arrival_mark и location — карточка отметки и геопозиция, JSON.
+// Версия 14 (C-0116): alb — тихое изменение альбома группы.
+// Версия 15 (C-0117): sos — SOS и отбой, JSON.
 @Database(
     entities = [MessageRow::class, MetaRow::class],
-    version = 11,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -36,6 +40,10 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 14, to = 15),
     ],
 )
 internal abstract class HistoryDatabase : RoomDatabase() {

@@ -44,6 +44,18 @@ public object TestTags {
     /** Настройки: «Как пользоваться приложением» (как `AccessibilityID.openGuide` iOS). */
     public const val OPEN_GUIDE: String = "openGuide"
 
+    /** Чаты: кнопка «SOS» (C-0117). */
+    public const val SOS_OPEN: String = "sosOpen"
+
+    /** SOS: кнопка удержания. */
+    public const val SOS_HOLD: String = "sosHold"
+
+    /** SOS: отмена отсчёта. */
+    public const val SOS_CANCEL: String = "sosCancel"
+
+    /** SOS: «Я в порядке». */
+    public const val SOS_SAFE: String = "sosSafe"
+
     /** Настройки: «Оценить Sova в Google Play» (как `AccessibilityID.rateApp` iOS). */
     public const val RATE_APP: String = "rateApp"
 

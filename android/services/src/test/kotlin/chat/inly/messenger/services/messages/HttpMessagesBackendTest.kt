@@ -11,6 +11,11 @@
 package chat.inly.messenger.services.messages
 
 import chat.inly.messenger.core.util.WallClock
+import chat.inly.messenger.models.messages.ArrivalKind
+import chat.inly.messenger.models.messages.ArrivalMark
+import chat.inly.messenger.models.messages.ChatLocation
+import chat.inly.messenger.models.messages.SosKind
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.backend.ApiFixtures
 import chat.inly.messenger.services.backend.AuthorizedGateway
 import chat.inly.messenger.services.backend.BackendEndpoint
@@ -25,6 +30,7 @@ import chat.inly.messenger.services.backend.FakeBackendTransport
 import chat.inly.messenger.services.backend.HttpBackendClient
 import chat.inly.messenger.services.backend.MemoryDeviceKey
 import chat.inly.messenger.services.backend.dto.BackendJson
+import chat.inly.messenger.services.backend.dto.EnvelopeOutDto
 import chat.inly.messenger.services.backend.dto.SendRequestDto
 import chat.inly.messenger.services.testing.FakeDispatcherProvider
 import chat.inly.messenger.services.testing.InMemorySecureStore
@@ -54,6 +60,41 @@ class HttpMessagesBackendTest {
         } else {
             reply(request)
         }
+    }
+
+    /** Отметка и точка уходят только конвертами: в теле запроса нет ни фразы, ни координат; без ключей — отказ. */
+    @Test
+    fun cardsNeverReachHttpInTheClear() = runTest {
+        reply = { BackendResponse(HTTP_OK, ApiFixtures.read("messages.response")) }
+        val mark = ArrivalMark(ArrivalKind.HOME, "HOME_PHRASE", "2026-12-22T18:05:00+03:00")
+        val plain = OutgoingMessage("k", "c", "FALLBACK_TEXT", null, null, false, null)
+        val point = ChatLocation(55.7654, 37.6543, 10, 100, 900)
+        for (message in listOf(plain.copy(arrivalMark = mark), plain.copy(location = point))) {
+            assertTrue(backend().send(message) is BackendResult.Failure)
+            assertTrue(transport.requests.none { "FALLBACK_TEXT" in it.body.orEmpty() })
+            val envelopes = listOf(EnvelopeOutDto(to = "peer", deviceNo = 1, type = "msg", body = "AA=="))
+            assertTrue(backend().send(message.copy(envelopes = envelopes)) is BackendResult.Success)
+            val body = transport.requests.last().body.orEmpty()
+            assertTrue(body, "AA==" in body)
+            for (secret in listOf("FALLBACK_TEXT", "HOME_PHRASE", "55.7654", "37.6543", "location", "arrival")) {
+                assertFalse(secret, secret in body)
+            }
+        }
+    }
+
+    /** SOS (C-0117): серверу открыт только вид для громкого пуша, номер и время — нет. */
+    @Test
+    fun sosShowsOnlyItsKind() = runTest {
+        reply = { BackendResponse(HTTP_OK, ApiFixtures.read("messages.response")) }
+        val mark = SosMark(SosKind.ON, "SOS_NUMBER", "2026-12-23T18:05:00+03:00")
+        val message = OutgoingMessage("k", "c", "FALLBACK_TEXT", null, null, false, null, sos = mark)
+        assertTrue(backend().send(message) is BackendResult.Failure)
+        assertTrue(transport.requests.isEmpty())
+        val envelopes = listOf(EnvelopeOutDto(to = "peer", deviceNo = 1, type = "msg", body = "AA=="))
+        assertTrue(backend().send(message.copy(envelopes = envelopes)) is BackendResult.Success)
+        val body = transport.requests.last().body.orEmpty()
+        assertTrue(body, "\"sos\":\"on\"" in body)
+        for (secret in listOf("FALLBACK_TEXT", "SOS_NUMBER", "18:05")) assertFalse(secret, secret in body)
     }
 
     /** Отправка уходит телом контракта, ответ разбирается в id, курсор и язык получателя. */

@@ -141,6 +141,18 @@ private fun runApp() = application {
             }
         }
     }
+    // SOS близких (C-0117): окно выходит вперёд, как при звонке; без трея остаётся только оно.
+    LaunchedEffect(traySupported) {
+        state.watchSos { title, text ->
+            windowVisible = true
+            bringToFront++
+            if (traySupported) trayState.sendNotification(Notification(title, text, Notification.Type.Warning))
+        }
+    }
+    // Напоминания календаря групп: без трея показать их нечем, поэтому и не отмечаем показанными.
+    LaunchedEffect(traySupported) {
+        if (traySupported) state.calendarAlerts.run { title, text -> trayState.sendNotification(Notification(title, text)) }
+    }
     // Клик по значку в Dock (или повторный запуск .app) при скрытом в трей окне — показать окно, как принято на Mac (ERR-0079).
     DisposableEffect(Unit) {
         val desktop = runCatching { java.awt.Desktop.getDesktop() }.getOrNull()

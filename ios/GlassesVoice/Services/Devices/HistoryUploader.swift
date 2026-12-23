@@ -177,9 +177,26 @@ enum HistoryUploader {
         if let shop = message.shop, let data = try? JSONEncoder().encode(shop) {
             object["shop"] = try? JSONSerialization.jsonObject(with: data)
         }
+        if let cal = message.cal, let data = try? JSONEncoder().encode(cal) {
+            object["cal"] = try? JSONSerialization.jsonObject(with: data)
+        }
+        if let alb = message.alb, let data = try? JSONEncoder().encode(alb) {
+            object["alb"] = try? JSONSerialization.jsonObject(with: data)
+        }
         // Стикер (C-0072) — `{p, i, e}`.
         if let sticker = message.sticker {
             object["sticker"] = ["p": sticker.pack, "i": sticker.id, "e": sticker.emoji]
+        }
+        // Отметка (C-0121) и геопозиция (C-0118) — как в e2e.md; у трансляции координаты не переносятся.
+        if let mark = message.arrivalMark, let data = try? JSONEncoder().encode(ArrivalContent(mark)) {
+            object["ar"] = try? JSONSerialization.jsonObject(with: data)
+        }
+        // SOS (C-0117) — как в e2e.md.
+        if let mark = message.sos, let data = try? JSONEncoder().encode(SosContent(mark)) {
+            object["sos"] = try? JSONSerialization.jsonObject(with: data)
+        }
+        if let place = message.location, let data = try? JSONEncoder().encode(LocationContent.packed(place)) {
+            object["loc"] = try? JSONSerialization.jsonObject(with: data)
         }
         if let a = message.attachment {
             var file: [String: Any] = ["kind": a.kind.rawValue, "mime": a.mime, "size": a.size, "name": a.name ?? NSNull(),

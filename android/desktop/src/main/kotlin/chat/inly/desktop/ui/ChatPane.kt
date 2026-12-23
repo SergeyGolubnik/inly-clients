@@ -23,20 +23,22 @@ import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,13 +46,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,8 +57,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -69,6 +68,7 @@ import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -88,21 +88,28 @@ import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTextStyle
+import chat.inly.messenger.models.albums.GroupAlbums
+import chat.inly.messenger.models.albums.canJoinAlbum
+import chat.inly.messenger.models.calendar.CalendarReminder
+import chat.inly.messenger.models.calendar.GroupCalendar
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.SosKind
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.models.messages.ChatSticker
-import chat.inly.messenger.services.stickers.StickerStore
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
-import java.time.LocalDate
+import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
+import chat.inly.messenger.services.maps.MapTiles
+import chat.inly.messenger.services.stickers.StickerStore
 import kotlinx.coroutines.launch
 import java.awt.FileDialog
 import java.awt.Frame
-import chat.inly.messenger.models.messages.LinkPreview
-import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
 import java.io.File
+import java.time.LocalDate
 
 /** Наибольшая ширина пузыря: доля от читаемой колонки, чтобы длинные сообщения не растягивались на окно. */
 private const val BUBBLE_WIDTH_SHARE = 0.75f
@@ -158,17 +165,22 @@ fun ChatPane(
     onArrivalRetry: (ChatMessage) -> Unit = {},
     onShopping: (String, chat.inly.messenger.models.messages.ShoppingChange) -> Unit = { _, _ -> },
     onShoppingRetry: (String, List<String>) -> Unit = { _, _ -> },
+    calendar: DesktopCalendar? = null,
+    albums: DesktopAlbums? = null,
+    calendarReminders: Map<String, CalendarReminder> = emptyMap(),
     onPollClose: (String) -> Unit = {},
     focusMessageId: String? = null,
     onFocusHandled: () -> Unit = {},
     mentionCandidates: (String) -> List<MentionCandidate> = { emptyList() },
     onSendMentions: (String, List<chat.inly.messenger.models.messages.ChatMention>) -> Unit = { text, _ -> onSend(text) },
     myMemberId: String? = null,
+    members: Set<String>? = null,
     linkPreview: LinkPreviewDraft? = null,
     linkLoading: String? = null,
     onDismissLinkPreview: () -> Unit = {},
     onOpenLink: (String) -> Unit = {},
     groupCall: chat.inly.messenger.services.groupcall.GroupCallInfo? = null,
+    mapTiles: MapTiles? = null,
     stickers: StickerStore? = null,
     onSendSticker: (ChatSticker) -> Unit = {},
     chatId: String? = title,
@@ -203,7 +215,7 @@ fun ChatPane(
         return
     }
     // Лента без своих отложенных (C-0069): они в плашке над полем ввода, по возрастанию времени отправки.
-    val feed = remember(messages) { messages.filterNot { it.isUnsent } }
+    val feed = remember(messages, members) { hideLeft(messages, members).filterNot { it.isUnsent } }
     val scheduled = remember(messages) { scheduledOf(messages) }
     // Черновик (C-0046): свой у каждого чата, сохраняется в настройках и возвращается при открытии чата.
     var draft by remember(chatId) { mutableStateOf(initialDraft) }
@@ -212,8 +224,20 @@ fun ChatPane(
     // Диалог имени: открыт кнопкой «Переименовать» в шапке; введённое имя уходит в onRename.
     var renameOpen by remember(chatId) { mutableStateOf(false) }
     var shoppingOpen by remember(shoppingKey) { mutableStateOf(false) }
+    var calendarOpen by remember(shoppingKey) { mutableStateOf(false) }
+    var albumsOpen by remember(shoppingKey) { mutableStateOf(false) }
     // Подтверждение выхода из группы (C-0051): открыто кнопкой «Выйти из группы» в шапке.
     var leaveOpen by remember(chatId) { mutableStateOf(false) }
+    // Сообщение, открытое на карте (C-0118).
+    var placeOf by remember(chatId) { mutableStateOf<String?>(null) }
+    placeOf?.let { opened ->
+        LocationMapDialog(
+            places = shownPlaces(feed, opened),
+            nameOf = { if (it.outgoing) DesktopStrings.me else senderTitle(it) ?: title },
+            tiles = mapTiles,
+            onDismiss = { placeOf = null },
+        )
+    }
     // Положение ленты: плашка закрепа прокручивает к сообщению.
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -250,7 +274,7 @@ fun ChatPane(
                     )
                 }
             }
-            if (!simpleMode && canWrite && arrivalKey != null && !shoppingOpen) ArrivalMenu(arrivalKey, onArrival)
+            if (!simpleMode && canWrite && arrivalKey != null && !shoppingOpen && !calendarOpen && !albumsOpen) ArrivalMenu(arrivalKey, onArrival)
             if (!isGroup) {
                 DesktopIconButton(DesktopIcon.CALL, DesktopStrings.call, onCall, colors.accent)
                 DesktopIconButton(DesktopIcon.VIDEO, DesktopStrings.videoCall, onVideoCall, colors.accent)
@@ -259,8 +283,14 @@ fun ChatPane(
                 androidx.compose.runtime.key(chatId) { SimpleGroupMenu { leaveOpen = true } }
             } else if (canWrite) {
                 if (shoppingKey != null) {
-                    TextButton(onClick = { shoppingOpen = true }) {
+                    TextButton(onClick = { calendarOpen = false; albumsOpen = false; shoppingOpen = true }) {
                         Text(DesktopStrings.shopping, color = colors.accent, maxLines = 1)
+                    }
+                    TextButton(onClick = { shoppingOpen = false; albumsOpen = false; calendarOpen = true }) {
+                        Text(DesktopStrings.calendarTitle, color = colors.accent, maxLines = 1)
+                    }
+                    TextButton(onClick = { shoppingOpen = false; calendarOpen = false; albumsOpen = true }) {
+                        Text(DesktopStrings.albumsTitle, color = colors.accent, maxLines = 1)
                     }
                 }
                 // Выход из группы: подтверждение появляется полосой над полем ввода, как отказ сети.
@@ -288,8 +318,46 @@ fun ChatPane(
             )
             return@Column
         }
+        if (calendarOpen && shoppingKey != null && calendar != null && isGroup && canWrite) {
+            CalendarPane(
+                calendar = remember(messages) { GroupCalendar.from(messages) },
+                reminders = remember(calendarReminders, shoppingKey) {
+                    // Выбор только этой группы, по id события.
+                    val prefix = CalendarReminder.prefix(shoppingKey)
+                    calendarReminders.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+                },
+                onSave = { saved, reminder -> calendar.save(shoppingKey, saved, reminder) },
+                onRemove = { calendar.remove(shoppingKey, it) },
+                onRetry = { calendar.retry(shoppingKey, it) },
+                onDismiss = { calendarOpen = false },
+                canShare = calendar.missing(shoppingKey, messages).isNotEmpty(),
+                onShare = { calendar.share(shoppingKey) },
+                disappearing = disappearing,
+            )
+            return@Column
+        }
+        if (albumsOpen && shoppingKey != null && albums != null && isGroup && canWrite) {
+            AlbumsPane(
+                albums = remember(messages) { GroupAlbums.from(messages) },
+                photos = remember(messages) { messages.filter { it.canJoinAlbum }.sortedByDescending { it.createdAt } },
+                onChange = { albums.change(shoppingKey, it) },
+                onOpen = { photo ->
+                    photo.source?.let { if (photo.localFile != null) onOpenAttachment(it) else onDownload(it.id) }
+                },
+                onRetry = { albums.retry(shoppingKey, it) },
+                onDismiss = { albumsOpen = false },
+                canShare = albums.canShare(shoppingKey, messages),
+                onShare = { albums.share(shoppingKey) },
+                disappearing = disappearing,
+                fileOf = attachmentPath,
+            )
+            return@Column
+        }
         if (simpleMode && canWrite) {
-            SimpleChatActions(arrivalKey, onArrival, shoppingKey.takeIf { isGroup }) { shoppingOpen = true }
+            SimpleChatActions(
+                arrivalKey, onArrival, shoppingKey.takeIf { isGroup },
+                onCalendar = { calendarOpen = true }, onAlbums = { albumsOpen = true }, onShopping = { shoppingOpen = true },
+            )
         }
         PinnedBar(
             pinned = pinned,
@@ -320,6 +388,7 @@ fun ChatPane(
             onPollVote = onPollVote,
             onPollClose = onPollClose,
             stickers = stickers,
+            onShowPlace = { placeOf = it.id },
             modifier = Modifier.weight(1f),
         )
         // Сообщение из поиска (C-0045): эффект объявлен после ленты — запускается позже её прокрутки вниз и перебивает её.
@@ -418,12 +487,15 @@ private fun ChatFeed(
     onPollVote: (String, List<Int>) -> Unit = { _, _ -> },
     onPollClose: (String) -> Unit = {},
     stickers: StickerStore? = null,
+    onShowPlace: (ChatMessage) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Новое сообщение — лента уходит к нему вниз.
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
+    // SOS, по которым пришёл отбой (C-0117).
+    val endedSos = remember(messages) { SosMark.ended(messages) }
     // Приём файлов перетаскиванием: Compose Desktop отдаёт список путей DragData.FilesList.
     val dropTarget = remember(onAttach) {
         object : DragAndDropTarget {
@@ -492,6 +564,8 @@ private fun ChatFeed(
                         onPollVote = { choices -> onPollVote(message.id, choices) },
                         onPollClose = { onPollClose(message.id) },
                         stickers = stickers,
+                        onShowPlace = onShowPlace,
+                        sosEnded = message.displaySos?.let { it.kind == SosKind.ON && (message.outgoing to it.id) in endedSos } == true,
                     )
                 }
             }
@@ -518,9 +592,25 @@ private fun MessageBubble(
     onPollVote: (List<Int>) -> Unit = {},
     onPollClose: () -> Unit = {},
     stickers: StickerStore? = null,
+    onShowPlace: (ChatMessage) -> Unit = {},
+    sosEnded: Boolean = false,
 ) {
     // Палитра кита.
     val colors = InlyDesktop.colors
+    // Крупные карточки: отметка (C-0121) и геопозиция (C-0118).
+    val meta = @Composable { MessageMeta(message = message, isPinned = isPinned, onCard = true) }
+    message.displayArrival?.let { mark ->
+        ArrivalCard(message, mark, senderName, reactions, onArrivalRetry, meta)
+        return
+    }
+    message.displaySos?.let { mark ->
+        SosCard(message, mark, sosEnded, reactions, meta)
+        return
+    }
+    message.displayLocation?.let { place ->
+        LocationCard(message, place, senderName, reactions, { onShowPlace(message) }, meta)
+        return
+    }
     // Стикер (C-0072): картинка без пузыря, время под ней.
     val sticker = message.displaySticker
     if (sticker != null && stickers != null) {
@@ -644,7 +734,7 @@ private fun MessageMeta(message: ChatMessage, isPinned: Boolean, modifier: Modif
         horizontalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
     ) {
         if (isPinned) DesktopIconImage(icon = DesktopIcon.PIN, tint = tint, size = InlySize.iconSmall, description = DesktopStrings.pin)
-        if (message.editedAt != null && !message.deleted) {
+        if (message.editedAt != null && !message.deleted && message.location == null) {
             Text(DesktopStrings.edited, style = InlyDesktop.typography.style(InlyTextStyle.CAPTION), color = tint, maxLines = 1)
         }
         // Исчезающее (C-0068): ⏱ перед временем.

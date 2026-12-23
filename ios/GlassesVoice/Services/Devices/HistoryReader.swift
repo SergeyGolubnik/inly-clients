@@ -144,9 +144,35 @@ enum HistoryReader {
                   let valid = change.normalized else { return nil }
             message.shop = valid
         }
+        if let cal = object["cal"], !(cal is NSNull) {
+            guard GroupChat.isGroup(contactID), message.shop == nil, let fields = cal as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: fields),
+                  let change = try? JSONDecoder().decode(CalendarChange.self, from: data),
+                  let valid = change.normalized else { return nil }
+            message.cal = valid
+        }
+        if let alb = object["alb"], !(alb is NSNull) {
+            guard GroupChat.isGroup(contactID), message.shop == nil, message.cal == nil, let fields = alb as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: fields),
+                  let change = try? JSONDecoder().decode(AlbumChange.self, from: data),
+                  let valid = change.complete(hasFile: message.attachment != nil) else { return nil }
+            message.alb = valid
+        }
         // Стикер (C-0072) — `{p, i, e}`, как `st` в e2e.md.
         if let sticker = object["sticker"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: sticker) {
             message.sticker = (try? JSONDecoder().decode(ChatSticker.self, from: data))?.normalized
+        }
+        // Отметка (C-0121) и геопозиция (C-0118) — как `ar` и `loc` в e2e.md; трансляция переносится завершённой.
+        if let mark = object["ar"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: mark) {
+            message.arrivalMark = (try? JSONDecoder().decode(ArrivalContent.self, from: data))?.model
+        }
+        // SOS (C-0117) — как `sos` в e2e.md.
+        if let mark = object["sos"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: mark) {
+            message.sos = (try? JSONDecoder().decode(SosContent.self, from: data))?.model
+        }
+        if let place = object["loc"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: place) {
+            let model = (try? JSONDecoder().decode(LocationContent.self, from: data))?.model
+            message.location = model?.isLive == true ? model?.finished() : model
         }
         return message
     }

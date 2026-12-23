@@ -17,8 +17,6 @@ import chat.inly.messenger.models.messages.ChatPoll
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.PollAction
 import chat.inly.messenger.models.messages.PollBallot
-import chat.inly.messenger.services.backend.BackendError
-import chat.inly.messenger.services.backend.BackendErrorCode
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.backend.dto.BackendJson
 import chat.inly.messenger.services.backend.dto.EnvelopeInDto
@@ -30,19 +28,12 @@ import chat.inly.messenger.services.groupcall.GroupCallKeyChannel
 import chat.inly.messenger.services.groupcall.GroupCallKeyRing
 import chat.inly.messenger.services.groups.GroupDirectory
 import chat.inly.messenger.services.groups.GroupDto
-import chat.inly.messenger.services.groups.GroupInviteDto
-import chat.inly.messenger.services.groups.GroupJoinDto
-import chat.inly.messenger.services.groups.GroupJoinPreviewDto
 import chat.inly.messenger.services.groups.GroupMemberDto
-import chat.inly.messenger.services.groups.GroupReportDto
-import chat.inly.messenger.services.groups.GroupRequestDto
 import chat.inly.messenger.services.groups.GroupViewDto
-import chat.inly.messenger.services.groups.GroupsBackend
 import chat.inly.messenger.services.messages.FakeMessagesBackend
 import chat.inly.messenger.services.messages.MessageFeedItem
 import chat.inly.messenger.services.messages.MessageFeedPage
 import chat.inly.messenger.services.messages.OutgoingMessage
-import chat.inly.messenger.services.storage.SecureStore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -56,99 +47,6 @@ private const val GROUP = "11111111-1111-1111-1111-111111111111"
 
 /** Проверки групповых конвертов. */
 class GroupSealedTest {
-    private class Memory : SecureStore {
-        private val map = mutableMapOf<String, String>()
-
-        override fun get(key: String): String? = map[key]
-
-        override fun set(key: String, value: String?) {
-            if (value == null) map.remove(key) else map[key] = value
-        }
-    }
-
-    /** Сервер ключей: [contacts] — contact_id → учётная запись, [members] — member_id → учётная запись. */
-    private class Keys(
-        val account: String,
-        val all: MutableMap<String, KeysUploadDto>,
-        val contacts: Map<String, String> = emptyMap(),
-        val members: Map<String, String> = emptyMap(),
-    ) : E2eKeysBackend {
-        val memberAsks = mutableListOf<String>()
-
-        override suspend fun putKeys(keys: KeysUploadDto): BackendResult<Unit> {
-            all[account] = keys
-            return BackendResult.Success(Unit)
-        }
-
-        override suspend fun addPrekeys(keys: PrekeysUploadDto): BackendResult<Unit> = BackendResult.Success(Unit)
-
-        override suspend fun count(): BackendResult<PrekeyCountDto> = BackendResult.Success(PrekeyCountDto(LOTS, LOTS))
-
-        override suspend fun contactBundles(contactId: String): BackendResult<List<BundleDto>> =
-            bundle(contacts[contactId])
-
-        override suspend fun selfBundles(): BackendResult<List<BundleDto>> = BackendResult.Success(emptyList())
-
-        override suspend fun memberBundles(groupId: String, memberId: String): BackendResult<List<BundleDto>> {
-            memberAsks += "$groupId/$memberId"
-            return bundle(members[memberId])
-        }
-
-        private fun bundle(owner: String?): BackendResult<List<BundleDto>> {
-            val k = owner?.let { all[it] } ?: return BackendResult.Success(emptyList())
-            return BackendResult.Success(
-                listOf(
-                    BundleDto(
-                        1,
-                        k.registrationId,
-                        k.identityKey,
-                        k.signedPrekey,
-                        k.kyberLastResort,
-                        k.prekeys.firstOrNull(),
-                    ),
-                ),
-            )
-        }
-    }
-
-    /** Сервер групп: одна группа [GROUP] с участниками глазами [me]. */
-    private class Groups(val view: () -> GroupViewDto?) : GroupsBackend {
-        override suspend fun list(): BackendResult<List<GroupDto>> = BackendResult.Success(listOfNotNull(view()?.group))
-
-        override suspend fun get(id: String): BackendResult<GroupViewDto> =
-            view()?.let { BackendResult.Success(it) }
-                ?: BackendResult.Failure(BackendError.Http(404, BackendErrorCode.GROUP_NOT_FOUND, "nope"))
-
-        override suspend fun create(clientId: String, title: String, contactIds: List<String>) = unused<GroupDto>()
-        override suspend fun update(
-            id: String,
-            title: String?,
-            joinApproval: Boolean?,
-            muted: Boolean?,
-            disappearS: Int?,
-        ) = unused<GroupDto>()
-        override suspend fun delete(id: String) = unused<Unit>()
-        override suspend fun setPhoto(id: String, jpeg: ByteArray?) = unused<Unit>()
-        override suspend fun addMembers(id: String, contactIds: List<String>) = unused<Unit>()
-        override suspend fun removeMember(id: String, memberId: String) = unused<Unit>()
-        override suspend fun setRole(id: String, memberId: String, role: String) = unused<Unit>()
-        override suspend fun invite(id: String, revoke: Boolean) = unused<GroupInviteDto?>()
-        override suspend fun preview(code: String) = unused<GroupJoinPreviewDto>()
-        override suspend fun join(code: String) = unused<GroupJoinDto>()
-        override suspend fun requests(id: String) = unused<List<GroupRequestDto>>()
-        override suspend fun decide(id: String, requestId: String, approve: Boolean) = unused<Unit>()
-        override suspend fun report(
-            id: String,
-            messageId: String,
-            reason: String,
-            envelopes: List<EnvelopeOutDto>,
-        ) = unused<Unit>()
-        override suspend fun reports(id: String) = unused<List<GroupReportDto>>()
-        override suspend fun resolve(id: String, reportId: String, action: String) = unused<Unit>()
-
-        private fun <T> unused(): BackendResult<T> = BackendResult.Failure(BackendError.Network)
-    }
-
     /** Группа глазами участника [myId]; [contactOf] — member_id → моя строка контакта. */
     private fun view(myId: String, contactOf: Map<String, String>) = GroupViewDto(
         group = GroupDto(id = GROUP, title = "Семья", myRole = roleOf(myId), myMemberId = myId),
@@ -209,9 +107,10 @@ class GroupSealedTest {
         assertEquals(SealedMessagesBackend.unreadable(), rejected.text)
 
         // Тем же сеансом передаём тихое изменение. В другой группе оно не должно дать даже заглушки.
-        checkShopping(sealed, aliceServer, GROUP, BOB_M, otherKey) { envelope, key ->
-            bobServer.pages += MessageFeedPage(listOf(item("shop", ALICE_M, envelope).copy(contactId = key)), 3, false)
-            opened(bobServer, bob, bobDir, since = 2)
+        checkGroupData(sealed, aliceServer, GROUP, BOB_M, otherKey) { envelope, key, since ->
+            val row = item("data$since", ALICE_M, envelope).copy(contactId = key)
+            bobServer.pages += MessageFeedPage(listOf(row), since + 1, false)
+            opened(bobServer, bob, bobDir, since)
         }
     }
 
@@ -503,7 +402,6 @@ class GroupSealedTest {
         const val ALICE_M = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
         const val BOB_M = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
         const val VERA_M = "cccccccc-cccc-cccc-cccc-cccccccccccc"
-        const val LOTS = 100
         const val CALL = "dddddddd-dddd-dddd-dddd-dddddddddddd"
     }
 }
@@ -534,6 +432,73 @@ private suspend fun checkShopping(
     val wrong = open(envelope, otherKey)
     assertNull(wrong.shop)
     assertTrue(wrong.skipped)
+}
+
+/** Событие группы тоже видно только адресату внутри своей группы. */
+private suspend fun checkCalendar(
+    sealed: SealedMessagesBackend,
+    server: FakeMessagesBackend,
+    group: String,
+    member: String,
+    otherKey: String,
+    open: suspend (EnvelopeOutDto, String) -> MessageFeedItem,
+) {
+    // День рождения без года: в конверте нет ни времени, ни пояса.
+    val date = chat.inly.messenger.models.calendar.BirthDate(2, 29)
+    val change = chat.inly.messenger.models.calendar.CalendarChange.birthday("Аня", date)
+    val request = OutgoingMessage("k3", GroupChat.key(group), "", null, null, false, null, cal = change)
+    assertTrue(sealed.send(request) is BackendResult.Success)
+    // Серверу достаются только конверты и признак тихой доставки.
+    val sent = server.sent.last()
+    assertTrue(sent.silent && sent.text.isEmpty())
+    // Адресат открывает свою копию.
+    val envelope = checkNotNull(sent.envelopes).single { it.memberId == member }
+    val result = open(envelope, request.contactId)
+    assertEquals(change, result.cal)
+    assertNull(result.text)
+    assertTrue(!result.skipped)
+    // Перенос конверта в другую группу не создаёт строку.
+    val wrong = open(envelope, otherKey)
+    assertNull(wrong.cal)
+    assertTrue(wrong.skipped)
+}
+
+/** Покупки, календарь и альбомы по очереди; последний параметр [open] — курсор ленты. */
+private suspend fun checkGroupData(
+    sealed: SealedMessagesBackend,
+    server: FakeMessagesBackend,
+    group: String,
+    member: String,
+    otherKey: String,
+    open: suspend (EnvelopeOutDto, String, Long) -> MessageFeedItem,
+) {
+    checkShopping(sealed, server, group, member, otherKey) { envelope, key -> open(envelope, key, 2) }
+    checkCalendar(sealed, server, group, member, otherKey) { envelope, key -> open(envelope, key, 3) }
+    checkAlbum(sealed, server, group, member, otherKey) { envelope, key -> open(envelope, key, 4) }
+}
+
+/** Альбом доходит адресату; копия без ключа файла не уходит и чужая группа не принимается. */
+private suspend fun checkAlbum(
+    sealed: SealedMessagesBackend,
+    server: FakeMessagesBackend,
+    group: String,
+    member: String,
+    otherKey: String,
+    open: suspend (EnvelopeOutDto, String) -> MessageFeedItem,
+) {
+    // Название видно только внутри конверта.
+    val change = chat.inly.messenger.models.albums.AlbumChange.create("Дача")
+    val request = OutgoingMessage("k4", GroupChat.key(group), "", null, null, false, null, alb = change)
+    assertTrue(sealed.send(request) is BackendResult.Success)
+    val sent = server.sent.last()
+    assertTrue(sent.silent && sent.text.isEmpty())
+    val envelope = checkNotNull(sent.envelopes).single { it.memberId == member }
+    assertEquals(change, open(envelope, request.contactId).alb)
+    assertTrue(open(envelope, otherKey).let { it.alb == null && it.skipped })
+    // Копия обещает файл, но ключа нет.
+    val copy = change.copy(rev = 2, name = null, copy = change.id, at = 1)
+    assertTrue(sealed.send(request.copy(clientId = "k5", alb = copy)) is BackendResult.Failure)
+    assertEquals("k4", server.sent.last().clientId)
 }
 
 /** Первая страница ленты [server] через обёртку с каталогом [dir]: единственная запись. */

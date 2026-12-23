@@ -22,6 +22,9 @@ import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.ShoppingList
+import chat.inly.messenger.services.location.LiveShare
+import chat.inly.messenger.services.location.LocationAccess
+import chat.inly.messenger.services.location.LocationFix
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.stickers.StickerPack
 import kotlinx.collections.immutable.ImmutableList
@@ -69,8 +72,11 @@ import kotlinx.collections.immutable.persistentListOf
  * @property stickers стикеры (C-0072): открыт ли лист выбора, наборы на устройстве и недавние.
  * @property simpleMode крупные действия над перепиской.
  * @property arrivalTarget адресат быстрых сообщений из меню или null, если они недоступны.
- * @property canShop в обычной группе с правом писать доступен общий список.
+ * @property canShop в обычной группе с правом писать доступны общий список и календарь.
+ * @property geo геопозиция: лист отправки, просмотр карты и идущая трансляция (C-0118).
  * @property shopping текущее состояние покупок при открытом листе, включая очередь отправки.
+ * @property calendar календарь группы при открытом листе.
+ * @property albums альбомы группы при открытом листе.
  */
 @Immutable
 public data class ChatUiState(
@@ -115,6 +121,9 @@ public data class ChatUiState(
     val arrivalTarget: String? = null,
     val canShop: Boolean = false,
     val shopping: ShoppingList? = null,
+    val calendar: CalendarUi? = null,
+    val albums: AlbumsUi? = null,
+    val geo: Geo = Geo(),
 ) {
     /** Поиск открыт. */
     val isSearching: Boolean get() = searchText != null
@@ -383,5 +392,41 @@ public data class ChatUiState(
         val sheet: Boolean = false,
         val packs: List<StickerPack> = emptyList(),
         val recent: List<ChatSticker> = emptyList(),
+    )
+
+    /**
+     * Геопозиция (C-0118).
+     *
+     * @property available отправка есть в сборке.
+     * @property sheet открыт лист отправки; `null` — закрыт.
+     * @property viewer сообщение, открытое на карте; `null` — карта закрыта.
+     * @property running идущая отсюда трансляция этого чата; `null` — нет.
+     */
+    @Immutable
+    public data class Geo(
+        val available: Boolean = false,
+        val sheet: GeoSheet? = null,
+        val viewer: String? = null,
+        val running: LiveShare? = null,
+    ) {
+        /** Сообщение [rowId] — моя идущая трансляция: её можно остановить. */
+        public fun isRunning(rowId: String): Boolean =
+            running != null && (running.messageId ?: running.clientId) == rowId
+    }
+
+    /**
+     * Лист отправки геопозиции.
+     *
+     * @property fix последняя точка телефона; `null` — ещё ищем.
+     * @property access что разрешил человек.
+     * @property enabled геопозиция включена в телефоне.
+     * @property sending отправка началась: второе нажатие не принимается.
+     */
+    @Immutable
+    public data class GeoSheet(
+        val fix: LocationFix? = null,
+        val access: LocationAccess = LocationAccess.NONE,
+        val enabled: Boolean = true,
+        val sending: Boolean = false,
     )
 }

@@ -108,6 +108,12 @@ HTTP v1, только `data` (уведомление строит приложе
 { "inly_kind": "message", "inly_message_id": "<uuid>", "inly_contact_id": "<uuid> | ''", "inly_link": "messages" }
 ```
 
+### SOS и отбой (C-0117, ADR-108)
+Сообщение с открытым `sos` — тот же пуш п. 1 (APNs) и п. 3 (FCM) с признаком `inly.sos: "on" | "off"` / `inly_sos: "on" | "off"`. Уходит и при
+«Без звука» у контакта, при блокировке — нет. Для `on` в APNs ещё `interruption-level: "time-sensitive"`, `relevance-score: 1`,
+`sound: "sos.caf"`. `loc-key` остаётся `push.message.new`, текст меняет расширение уведомлений по `sos`. Android показывает `on` в канале на
+громкости будильника, `off` снимает его и показывает обычное уведомление. Не больше 3 громких `on` на пару за 10 минут, дальше обычный пуш без признака.
+
 ### Группы (C-0051, C-0052)
 Сообщение группы: APNs — как п. 1, `thread-id: g:<group_id>`, `inly: {link, kind: "group_message", message_id, group_id, mention?}`;
 FCM — `{inly_kind: "group_message", inly_message_id, inly_group_id, inly_link: "messages", inly_mention?}`. Участнику из

@@ -50,8 +50,18 @@ struct E2eContent: Codable, Equatable {
     var sticker: ChatSticker?
     /// Тихое изменение списка покупок группы (C-0112).
     var shop: ShoppingChange?
+    /// Тихое изменение календаря группы (C-0115).
+    var cal: CalendarChange?
+    /// Тихое изменение альбома группы (C-0116).
+    var alb: AlbumChange?
     /// Ключи эпох канала (`channel_key`, C-0073): все эпохи.
     var channelKeys: [ChannelEpochKey]?
+    /// Отметка «Я дома» / «Я доехал(а)» (`ar`, C-0121).
+    var arrival: ArrivalContent?
+    /// Геопозиция (`loc`, C-0118).
+    var location: LocationContent?
+    /// SOS или отбой (`sos`, C-0117).
+    var sos: SosContent?
 
     /// Имена полей протокола (`g`, `n` — groups.md).
     enum CodingKeys: String, CodingKey {
@@ -68,7 +78,7 @@ struct E2eContent: Codable, Equatable {
         /// Видеокружок — `vn`.
         case videoNote = "vn"
         /// Срок исчезающего и сервисное — под своими именами.
-        case dt, svc, poll, shop
+        case dt, svc, poll, shop, cal, alb, sos
         /// id опроса голоса — `p`.
         case pollID = "p"
         /// Номера вариантов — `c`.
@@ -85,6 +95,10 @@ struct E2eContent: Codable, Equatable {
         case sticker = "st"
         /// Ключи эпох канала.
         case channelKeys = "ks"
+        /// Отметка.
+        case arrival = "ar"
+        /// Геопозиция.
+        case location = "loc"
     }
 
     /// Собирает содержимое из текста, ключа вложения и (в группе) id группы с именем отправителя.
@@ -92,7 +106,9 @@ struct E2eContent: Codable, Equatable {
          mentions: [ChatMention]? = nil, linkPreview: LinkPreview? = nil, videoNote: Bool? = nil,
          dt: Int? = nil, svc: String? = nil, poll: PollContent? = nil, pollID: String? = nil, choices: [Int]? = nil,
          call: String? = nil, callIdentity: String? = nil, callKey: String? = nil, callKeyIndex: Int? = nil,
-         sticker: ChatSticker? = nil, channelKeys: [ChannelEpochKey]? = nil, shop: ShoppingChange? = nil) {
+         sticker: ChatSticker? = nil, channelKeys: [ChannelEpochKey]? = nil, shop: ShoppingChange? = nil,
+         cal: CalendarChange? = nil, alb: AlbumChange? = nil,
+         arrival: ArrivalContent? = nil, location: LocationContent? = nil, sos: SosContent? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
@@ -111,7 +127,12 @@ struct E2eContent: Codable, Equatable {
         self.callKeyIndex = callKeyIndex
         self.sticker = sticker
         self.shop = shop
+        self.cal = cal
+        self.alb = alb
         self.channelKeys = channelKeys
+        self.arrival = arrival
+        self.location = location
+        self.sos = sos
     }
 
     /// Разбирает JSON; нет `v` — версия 1 (e2e.md: старые сборки Android не писали поле по умолчанию).
@@ -141,6 +162,12 @@ struct E2eContent: Codable, Equatable {
         // Кривой стикер — сообщение остаётся эмодзи-текстом.
         sticker = (try? box.decodeIfPresent(ChatSticker.self, forKey: .sticker))?.flatMap(\.normalized)
         shop = (try? box.decodeIfPresent(ShoppingChange.self, forKey: .shop))?.normalized
+        cal = (try? box.decodeIfPresent(CalendarChange.self, forKey: .cal))?.normalized
+        alb = (try? box.decodeIfPresent(AlbumChange.self, forKey: .alb))?.normalized
         channelKeys = try? box.decodeIfPresent([ChannelEpochKey].self, forKey: .channelKeys)
+        // Кривые отметка и геопозиция — сообщение остаётся запасным текстом.
+        arrival = try? box.decodeIfPresent(ArrivalContent.self, forKey: .arrival)
+        location = try? box.decodeIfPresent(LocationContent.self, forKey: .location)
+        sos = try? box.decodeIfPresent(SosContent.self, forKey: .sos)
     }
 }

@@ -15,6 +15,14 @@ import Foundation
 enum AccessibilityID {
     /// Переключатель простого режима на вкладке настроек.
     static let simpleMode = "simple.mode"
+    /// Кнопка «SOS» в чатах и строка в Настройках (C-0117).
+    static let sosOpen = "sosOpen"
+    /// SOS: кнопка удержания.
+    static let sosHold = "sosHold"
+    /// SOS: отмена отсчёта.
+    static let sosCancel = "sosCancel"
+    /// SOS: «Я в порядке».
+    static let sosSafe = "sosSafe"
     /// Показать обычный список.
     static let simpleAll = "simple.all"
     /// Вернуться к карточкам.
@@ -33,6 +41,42 @@ enum AccessibilityID {
     static let simpleArrival = "simple.arrival"
     /// Открыть покупки.
     static let simpleShopping = "simple.shopping"
+    /// Открыть календарь.
+    static let simpleCalendar = "simple.calendar"
+    /// Открыть альбомы.
+    static let simpleAlbums = "simple.albums"
+    /// Новый альбом.
+    static let albumsCreate = "albums.create"
+    /// Название альбома.
+    static let albumsName = "albums.name"
+    /// Выбрать фото для альбома.
+    static let albumsAdd = "albums.add"
+    /// Подтвердить выбор фото.
+    static let albumsConfirm = "albums.confirm"
+    /// Добавить событие.
+    static let calendarAdd = "calendar.add"
+    /// Название события.
+    static let calendarName = "calendar.name"
+    /// Выбор напоминания.
+    static let calendarReminder = "calendar.reminder"
+    /// Сохранить событие.
+    static let calendarSave = "calendar.save"
+    /// Меню «Ещё» в шапке чата.
+    static let chatMenu = "chat.menu"
+    /// Отметка в меню чата (C-0121).
+    static let chatArrival = "chat.arrival"
+    /// «Скрепка» у поля ввода.
+    static let chatAttach = "chat.attach"
+    /// Фраза в листе отметки (C-0121).
+    static let arrivalPhrase = "arrival.phrase"
+    /// «Отправить эту точку» (C-0118).
+    static let locationSend = "location.send"
+    /// Начать трансляцию.
+    static let locationStart = "location.start"
+    /// «Остановить» на плашке.
+    static let locationStop = "location.stop"
+    /// «Показать на карте» в карточке.
+    static let locationShow = "location.show"
     /// Вкладка «Разговор» в панели вкладок.
     static let tabConversation = "tab.conversation"
     /// Вкладка «Общение» в панели вкладок (2.0).

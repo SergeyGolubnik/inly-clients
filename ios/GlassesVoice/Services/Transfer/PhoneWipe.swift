@@ -12,6 +12,7 @@
 
 import Foundation
 import Security
+import UserNotifications
 
 /// Полное стирание приложения на телефоне.
 enum PhoneWipe {
@@ -35,6 +36,8 @@ enum PhoneWipe {
 
     /// Само стирание.
     private static func wipe() {
+        // Напоминания календаря с названиями событий хранит система, а не папка приложения.
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         if let bundle = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bundle)
             UserDefaults.standard.synchronize()

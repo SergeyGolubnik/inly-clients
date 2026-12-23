@@ -22,6 +22,7 @@ import androidx.compose.runtime.Immutable
  * @property openStorage «Данные и хранилище» (Настройки → «Сообщения»).
  * @property openLinkedDevices «Связанные устройства» (Настройки → «Мои данные»).
  * @property openTransfer «Перенести на новый телефон» (Настройки → «Мои данные», C-0065).
+ * @property openSos «SOS близким» (C-0117).
  */
 @Immutable
 internal data class SettingsNavigation(
@@ -31,4 +32,5 @@ internal data class SettingsNavigation(
     val openStorage: () -> Unit = {},
     val openLinkedDevices: () -> Unit = {},
     val openTransfer: () -> Unit = {},
+    val openSos: () -> Unit = {},
 )

@@ -260,6 +260,71 @@ final class GlassesVoiceUITests: XCTestCase {
         XCTAssertFalse(app.buttons[AccessibilityID.simpleChoose].exists)
     }
 
+    /// F36, F37. Отметка и геопозиция в демо-чате: RU светлая, DE тёмная, EN с крупным шрифтом. Точка — от симулятора
+    /// (`simctl location set`), разрешение — заранее (`simctl privacy grant location`); иначе снимок листа с отказом.
+    @MainActor
+    func testArrivalAndLocationCards() throws {
+        for (lang, dark, size) in [("ru", false, "L"), ("de", true, "L"), ("en", false, "AccessibilityXL")] {
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            let app = XCUIApplication()
+            app.launchArguments += [LaunchArgument.demo.rawValue, LaunchArgument.demoChat.rawValue,
+                                    LaunchArgument.skipReviewPrompt.rawValue, LaunchArgument.skipOnboarding.rawValue,
+                                    LaunchArgument.stubBackend.rawValue, "-AppleLanguages", "(\(lang))",
+                                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"]
+            func capture(_ name: String) {
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "cards-\(lang)-\(name)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+            func tap(_ element: XCUIElement, _ what: String) throws {
+                let exists = element.waitForExistence(timeout: 8)
+                if !exists { capture("missing") }
+                _ = try XCTUnwrap(exists ? element : nil, "\(lang): нет \(what)")
+                for _ in 0..<4 where !element.isHittable { app.swipeUp() }
+                element.tap()
+            }
+            app.launch()
+            try tap(app.buttons[AccessibilityID.chatMenu].firstMatch, "меню чата")
+            try tap(app.buttons[AccessibilityID.chatArrival].firstMatch, "отметка в меню")
+            let phrase = app.buttons[AccessibilityID.arrivalPhrase].firstMatch
+            XCTAssertTrue(phrase.waitForExistence(timeout: 5))
+            XCTAssertGreaterThanOrEqual(phrase.frame.height, 44)
+            capture("1-phrases")
+            try tap(phrase, "фраза")
+            sleep(1)
+            capture("2-arrival")
+            func openSheet() throws {
+                try tap(app.buttons[AccessibilityID.chatAttach].firstMatch, "скрепка")
+                try tap(app.buttons.matching(NSPredicate(format: "label IN %@", ["Геопозиция", "Standort", "Location"])).firstMatch, "геопозиция")
+            }
+            try openSheet()
+            XCTAssertTrue(app.buttons[AccessibilityID.locationSend].firstMatch.waitForExistence(timeout: 10))
+            sleep(2)
+            capture("3-sheet")
+            try tap(app.buttons[AccessibilityID.locationSend].firstMatch, "отправить точку")
+            sleep(3)
+            capture("4-point")
+            try openSheet()
+            try tap(app.buttons[AccessibilityID.locationStart].firstMatch, "начать")
+            let stop = app.buttons[AccessibilityID.locationStop].firstMatch
+            XCTAssertTrue(stop.waitForExistence(timeout: 5))
+            sleep(3)
+            capture("5-live")
+            let show = app.buttons.matching(identifier: AccessibilityID.locationShow)
+            try tap(show.element(boundBy: max(show.count - 1, 0)), "показать на карте")
+            sleep(3)
+            capture("6-map")
+            try tap(app.navigationBars.buttons.firstMatch, "закрыть карту")
+            try tap(stop, "остановить")
+            sleep(1)
+            XCTAssertFalse(stop.exists)
+            capture("7-ended")
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+    }
+
     /// Кадры магазина (C-0036): список чатов, чат, настройки на en/ru/de; вложения «store-<язык>-<N>».
     @MainActor
     func testStoreScreenshots() throws {

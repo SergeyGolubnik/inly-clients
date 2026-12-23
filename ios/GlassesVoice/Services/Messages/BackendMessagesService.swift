@@ -29,7 +29,7 @@ final class BackendMessagesService: MessagesBackendProviding {
 
     /// Отправить.
     func send(_ message: OutgoingMessage) async throws -> SentMessage {
-        if message.arrival == true, message.envelopes?.isEmpty != false { throw MessageFailure.rejected }
+        if message.sealedOnly, message.envelopes?.isEmpty != false { throw MessageFailure.rejected }
         return try await backend().sendMessage(message)
     }
 

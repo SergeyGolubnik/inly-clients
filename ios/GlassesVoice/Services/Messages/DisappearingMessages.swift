@@ -80,9 +80,20 @@ extension MessagesStore {
         insert(message)
     }
 
-    /// Ближайшее истечение по всей истории; nil — исчезающих нет.
+    /// Ближайшее истечение по всей истории: исчезающее или конец трансляции (C-0118); nil — ждать нечего.
     func nextExpiry() -> Date? {
-        archive.chats.values.joined().compactMap(\.expiresAt).min()
+        archive.chats.values.joined().lazy.flatMap { message in
+            [message.expiresAt, message.location.flatMap { $0.isLive && !$0.ended ? $0.until : nil }]
+        }.compactMap { $0 }.min()
+    }
+
+    /// Завершает трансляции, срок которых вышел к `now`: координаты стираются и у получателя (C-0118).
+    func finishOverdue(now: Date) {
+        for (contactID, list) in archive.chats {
+            for message in list where message.location?.isOverdue(now) == true {
+                update(id: message.id, contactID: contactID) { $0.location = $0.location?.finished() }
+            }
+        }
     }
 }
 
@@ -115,6 +126,7 @@ final class DisappearingCleaner {
 
     /// Стирает истёкшие сейчас, снимает их закреп и ставит будильник на следующее.
     func purge() {
+        store.finishOverdue(now: now())
         let gone = store.purgeExpired(now: now())
         if !gone.isEmpty {
             for (contactID, ids) in gone { onPurged?(contactID, ids) }

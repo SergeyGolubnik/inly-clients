@@ -52,6 +52,8 @@ import chat.inly.messenger.features.communication.settings.privacy.ChatPrivacyVi
 import chat.inly.messenger.features.communication.settings.storage.StorageScreen
 import chat.inly.messenger.features.communication.settings.storage.StorageViewModel
 import chat.inly.messenger.features.communication.share.ShareScreen
+import chat.inly.messenger.features.communication.sos.SosScreen
+import chat.inly.messenger.features.communication.sos.SosViewModel
 import chat.inly.messenger.features.settings.devices.LinkedDevicesScreen
 import chat.inly.messenger.features.settings.devices.LinkedDevicesViewModel
 import chat.inly.messenger.features.transfer.TransferSendScreen
@@ -106,6 +108,9 @@ internal fun contactSheets(factory: ViewModelProvider.Factory): ContactSheets = 
     },
     linkedDevices = { onBack ->
         LinkedDevicesScreen(viewModel = viewModel<LinkedDevicesViewModel>(factory = factory), onBack = onBack)
+    },
+    sos = { onClose ->
+        SosScreen(viewModel = viewModel<SosViewModel>(factory = factory), onClose = onClose)
     },
     transfer = { onBack ->
         TransferSendScreen(viewModel = viewModel<TransferSendViewModel>(factory = factory), onBack = onBack)

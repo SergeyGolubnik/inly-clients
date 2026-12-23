@@ -16,45 +16,43 @@ package chat.inly.desktop.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import org.jetbrains.skia.Image as SkiaImage
-import chat.inly.messenger.models.messages.ChatSticker
-import chat.inly.messenger.services.stickers.StickerStore
-import chat.inly.messenger.models.messages.ChatMention
-import chat.inly.messenger.models.messages.LinkPreview
-import chat.inly.messenger.services.desktop.DesktopInstall
 import chat.inly.messenger.models.call.CallTarget
 import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
-import chat.inly.messenger.services.groupcall.GroupCallInfo
+import chat.inly.messenger.models.messages.ArrivalKind
+import chat.inly.messenger.models.messages.SosKind
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
+import chat.inly.messenger.models.messages.ChatSticker
+import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.call.CallControl
 import chat.inly.messenger.services.call.CallPlacement
 import chat.inly.messenger.services.call.CallState
 import chat.inly.messenger.services.call.video.CallVideoSurfaces
+import chat.inly.messenger.services.channels.ChannelPost
 import chat.inly.messenger.services.communication.CommunicationFailure
 import chat.inly.messenger.services.communication.CommunicationResult
 import chat.inly.messenger.services.desktop.DesktopGraph
+import chat.inly.messenger.services.desktop.DesktopInstall
 import chat.inly.messenger.services.desktop.DesktopLink
+import chat.inly.messenger.services.desktop.DesktopPaths
+import chat.inly.messenger.services.desktop.DesktopUpdate
+import chat.inly.messenger.services.desktop.DesktopVersion
 import chat.inly.messenger.services.devices.HistoryTransferState
-import chat.inly.messenger.services.channels.ChannelPost
+import chat.inly.messenger.services.groupcall.GroupCallInfo
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.groups.GroupFailure
 import chat.inly.messenger.services.groups.GroupResult
 import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
-import chat.inly.messenger.services.desktop.DesktopUpdate
-import chat.inly.messenger.services.desktop.DesktopVersion
-import chat.inly.messenger.services.desktop.DesktopPaths
+import chat.inly.messenger.services.maps.MapTiles
 import chat.inly.messenger.services.messages.MessageFailure
 import chat.inly.messenger.services.messages.MessagesState
 import chat.inly.messenger.services.messages.PrepareFailure
 import chat.inly.messenger.services.messages.PrepareOutcome
 import chat.inly.messenger.services.settings.AppAppearance
-import java.awt.Desktop
-import java.io.File
-import java.io.IOException
-import java.util.Locale
+import chat.inly.messenger.services.stickers.StickerStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,6 +74,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.awt.Desktop
+import java.io.File
+import java.io.IOException
+import java.util.Locale
+import org.jetbrains.skia.Image as SkiaImage
 
 /** Размер файла, после которого он показывается в мегабайтах. */
 private const val BYTES_IN_KILO = 1024L
@@ -648,12 +651,13 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Самостоятельная отправка не меняет ни черновик, ни превью ссылки. */
     fun sendArrival(key: String, phrase: String) {
         if (!canSendArrival(key) || phrase !in DesktopStrings.arrivalPhrases) return
-        scope.launch { graph.chat.messages.sendArrival(phrase, key) }
+        val kind = if (phrase == DesktopStrings.arrivalPhrases.first()) ArrivalKind.HOME else ArrivalKind.ARRIVED
+        scope.launch { graph.chat.messages.sendArrival(phrase, key, kind) }
     }
 
     /** Повтор использует прежний идентификатор. */
     fun retryArrival(message: ChatMessage) {
-        if (!message.arrival || !canSendArrival(message.contactId)) return
+        if (!message.sealedOnly || !canSendArrival(message.contactId)) return
         scope.launch { graph.chat.messages.retry(message.id, message.contactId) }
     }
 
@@ -772,12 +776,44 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Наборы стикеров (C-0072). */
     val stickers: StickerStore get() = graph.stickers
 
+    /** Плитки карты геопозиции (C-0118). */
+    val mapTiles: MapTiles get() = graph.mapTiles
+
     /** Отправить стикер [sticker] в открытый чат (C-0072): в «недавние», отказ — полоса «нет сети». */
     fun sendSticker(sticker: ChatSticker) {
         val contactId = selected.value ?: return
         graph.stickers.used(sticker)
         scope.launch { pollFailure(graph.chat.messages.sendSticker(sticker, contactId)) }
     }
+
+    /** Календарь открытой группы (C-0115). */
+    val calendar: DesktopCalendar = DesktopCalendar(graph.chat, scope) {
+        selectedGroup.value?.takeIf { it.group.chatKey == selected.value }
+    }
+
+    /** Альбомы открытой группы (C-0116). */
+    val albums: DesktopAlbums = DesktopAlbums(graph.chat, scope) {
+        selectedGroup.value?.takeIf { it.group.chatKey == selected.value }
+    }
+
+    /** SOS близких: уведомление в трее, даже если окно скрыто (C-0117). */
+    val sosAlerts: chat.inly.desktop.SosAlerts =
+        chat.inly.desktop.SosAlerts(now = { java.time.Instant.now().epochSecond })
+
+    /** Показывает SOS и отбой через [show] — имя контакта и текст. */
+    suspend fun watchSos(show: (String, String) -> Unit) {
+        graph.chat.messages.state.collect { state ->
+            for (item in sosAlerts.fresh(state.chats)) {
+                val name = rows.value.firstOrNull { it.id == item.contactId }?.title ?: DesktopStrings.unnamedContact
+                show(name, if (item.kind == SosKind.ON) DesktopStrings.sosNotice else DesktopStrings.sosNoticeOff)
+            }
+        }
+    }
+
+    /** Напоминания о событиях групп на этом компьютере. */
+    val calendarAlerts: chat.inly.desktop.CalendarAlerts = chat.inly.desktop.CalendarAlerts(
+        chat.inly.messenger.services.messages.ReminderPlanner(graph.chat, now = { java.time.Instant.now().epochSecond }),
+    )
 
     /** Действия привязаны к ключу группы, даже если выделение чата уже сменилось. */
     fun changeShopping(key: String, change: chat.inly.messenger.models.messages.ShoppingChange) {

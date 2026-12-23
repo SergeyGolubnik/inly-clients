@@ -10,7 +10,9 @@
 
 package chat.inly.messenger.services.testing
 
+import chat.inly.messenger.models.messages.ArrivalKind
 import chat.inly.messenger.models.messages.ChatAttachment
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
@@ -147,8 +149,19 @@ public class FakeMessagesService(override val files: AttachmentFiles = FakeAttac
     }
 
     /** Быстрая фраза с явным адресатом. */
-    override suspend fun sendArrival(text: String, contactId: String): MessageFailure? {
+    override suspend fun sendArrival(text: String, contactId: String, kind: ArrivalKind): MessageFailure? {
         calls += "arrival:$contactId"
+        return send(text, contactId)
+    }
+
+    /** Геопозиция с явным адресатом. */
+    override suspend fun sendLocation(
+        text: String,
+        contactId: String,
+        location: ChatLocation,
+        onQueued: (String) -> Unit,
+    ): MessageFailure? {
+        calls += "location:$contactId"
         return send(text, contactId)
     }
 

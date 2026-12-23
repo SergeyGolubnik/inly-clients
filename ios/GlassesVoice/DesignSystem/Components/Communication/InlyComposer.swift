@@ -88,6 +88,7 @@ struct InlyComposer: View {
                             .frame(minWidth: InlySize.minTapHeight, minHeight: InlySize.minTapHeight)
                     }
                     .accessibilityLabel(attachLabel)
+                    .accessibilityIdentifier(AccessibilityID.chatAttach)
                 }
                 // Стикеры (C-0072): круглая кнопка между «скрепкой» и полем, пока не идёт запись.
                 if voice?.isRecording != true, let stickerLabel, let onSticker {

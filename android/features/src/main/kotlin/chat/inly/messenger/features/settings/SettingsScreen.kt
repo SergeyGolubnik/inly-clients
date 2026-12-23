@@ -34,12 +34,15 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.core.logging.AppLog
 import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.content.InlyConfirmDialog
+import chat.inly.messenger.designsystem.components.controls.InlyFormLinkRow
 import chat.inly.messenger.designsystem.components.controls.InlySwitchRow
 import chat.inly.messenger.designsystem.components.layout.InlyScreenScaffold
+import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
+import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.features.settings.presentation.buttonTitle
 import chat.inly.messenger.features.settings.presentation.canDelete
 import chat.inly.messenger.features.settings.preview.SettingsPreviewData
@@ -63,6 +66,7 @@ public fun SettingsScreen(
     lock: @Composable () -> Unit = {},
     recovery: @Composable () -> Unit = {},
     backup: @Composable () -> Unit = {},
+    onOpenSos: () -> Unit = {},
 ) {
     // Состояние экрана; сбор останавливается, когда экран не виден.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -77,6 +81,7 @@ public fun SettingsScreen(
     val callbacks = remember(viewModel) {
         SettingsCallbacks(
             onSimpleMode = viewModel::onSimpleMode,
+            onOpenSos = onOpenSos,
             onTipsChange = viewModel::onTipsChange,
             onEnableNotifications = viewModel::onEnableNotifications,
             onOpenNotificationSettings = { openSystemScreen(context, notificationSettings(context)) },
@@ -137,6 +142,14 @@ internal fun SettingsContent(
                 enabled = state.chatsLoaded,
                 onCheckedChange = callbacks.onSimpleMode,
             )
+        }
+        InlyCard {
+            InlyFormLinkRow(
+                title = stringResource(R.string.sos_open),
+                icon = InlyIcon.ERROR_TRIANGLE,
+                onClick = callbacks.onOpenSos,
+            )
+            InlyHintText(text = stringResource(R.string.sos_openHint))
         }
         profile()
         communication()

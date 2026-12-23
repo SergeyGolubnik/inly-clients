@@ -23,6 +23,9 @@ extension ChatMessage {
         linkPreview = item.linkPreview
         poll = item.poll
         sticker = item.sticker
+        arrivalMark = item.arrivalMark
+        sos = item.sos
+        location = item.location?.started(item.createdAt)
         apply(item)
     }
 
@@ -83,7 +86,26 @@ extension ChatMessage {
         // Стикер (C-0072): правки нет — берётся один раз; удалённое — без стикера.
         if item.deleted { sticker = nil } else if sticker == nil { sticker = item.sticker }
         if shop == nil { shop = item.shop }
+        if cal == nil { cal = item.cal }
+        if alb == nil { alb = item.alb }
+        applyCards(item)
         applyTimer(item)
+    }
+
+    /// Карточки отметки (C-0121) и геопозиции (C-0118). Запись без тела (квитанция, заглушка) их не меняет; правка
+    /// текстом без карточки от другого клиента возвращает обычный текст; удалённое — без карточек.
+    private mutating func applyCards(_ item: MessageFeedItem) {
+        if item.deleted {
+            arrivalMark = nil
+            sos = nil
+            location = nil
+            return
+        }
+        guard let body = item.text, body != L10n.Chat.messageUnreadable else { return }
+        arrivalMark = item.arrivalMark
+        sos = item.sos
+        let next = item.location?.started(item.createdAt)
+        if let known = location, let next { location = known.updated(by: next) } else { location = next }
     }
 
     /// Срок исчезающего после слияния с `item` (C-0068): правка `dt` не меняет и не переносит (e2e.md) — известный срок
@@ -105,11 +127,13 @@ extension ChatMessage {
     /// Тело из пакета `copy` для этого сообщения без тела: лента нового телефона могла прийти раньше пакета — без
     /// конверта для этого устройства, то есть без текста (C-0066, С5 F24). Сообщение с телом не трогается; nil — нечего.
     func filled(from copy: ChatMessage) -> ChatMessage? {
-        let empty = !deleted && shop == nil && attachment == nil && (text == nil || text == L10n.Chat.messageUnreadable)
-        guard empty, !copy.deleted, copy.text != nil || copy.attachment != nil || copy.shop != nil else { return nil }
+        let empty = !deleted && !isGroupData && attachment == nil && (text == nil || text == L10n.Chat.messageUnreadable)
+        guard empty, !copy.deleted, copy.text != nil || copy.attachment != nil || copy.isGroupData else { return nil }
         var result = self
         result.text = copy.text
         result.shop = copy.shop
+        result.cal = copy.cal
+        result.alb = copy.alb
         result.attachment = copy.attachment
         result.mentions = copy.mentions
         result.linkPreview = copy.linkPreview
@@ -120,6 +144,9 @@ extension ChatMessage {
         if result.disappearSet == nil { result.disappearSet = copy.disappearSet }
         if result.poll == nil { result.poll = copy.poll }
         if result.sticker == nil { result.sticker = copy.sticker }
+        if result.arrivalMark == nil { result.arrivalMark = copy.arrivalMark }
+        if result.sos == nil { result.sos = copy.sos }
+        if result.location == nil { result.location = copy.location }
         return result
     }
 }

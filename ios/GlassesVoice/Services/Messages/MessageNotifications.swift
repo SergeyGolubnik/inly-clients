@@ -29,6 +29,11 @@ enum MessageNotifications {
         return UNNotificationCategory(identifier: categoryID, actions: [reply], intentIdentifiers: [], options: [])
     }
 
+    /// Пуш о SOS, но не об отбое (C-0117).
+    nonisolated static func isSos(_ userInfo: [AnyHashable: Any]) -> Bool {
+        (userInfo["inly"] as? [String: Any])?["sos"] as? String == SosMark.Kind.on.rawValue
+    }
+
     /// Контакт пуша «Новое сообщение» (только UUID); nil — не сообщение.
     nonisolated static func contactID(from userInfo: [AnyHashable: Any]) -> String? {
         guard let fields = userInfo["inly"] as? [String: Any], fields["kind"] as? String == "message",
