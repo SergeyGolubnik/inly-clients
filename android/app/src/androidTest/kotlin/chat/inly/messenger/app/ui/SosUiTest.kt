@@ -13,6 +13,7 @@ package chat.inly.messenger.app.ui
 import android.Manifest
 import android.app.NotificationManager
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -107,14 +108,19 @@ class SosUiTest {
     private fun loudNotice(contact: String) {
         val manager = robot.context.getSystemService(NotificationManager::class.java)
         val channel = manager.getNotificationChannel(NotificationIds.SOS_CHANNEL)
-        assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
+        // Звук ведёт приложение: у канала его нет, иначе сигнал звучал бы дважды (ERR-0381).
+        assertNull(channel.sound)
+        val audio = robot.context.getSystemService(AudioManager::class.java)
+        fun sounding() =
+            audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM }
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
         fun shown() = manager.activeNotifications.filter { it.id == NotificationIds.SOS_NOTIFICATION }
         push(contact, "on")
         assertTrue(robot.awaitTrue { shown().singleOrNull()?.notification?.channelId == NotificationIds.SOS_CHANNEL })
+        assertTrue(robot.awaitTrue { sounding() })
         settle("sos-8-notice")
         push(contact, "off")
-        assertTrue(robot.awaitTrue { shown().isEmpty() })
+        assertTrue(robot.awaitTrue { shown().isEmpty() && !sounding() })
     }
 
     /** Пуш о сообщении, как его отдаёт FCM. */

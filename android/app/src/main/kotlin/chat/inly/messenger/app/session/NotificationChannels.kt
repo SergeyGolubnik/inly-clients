@@ -18,11 +18,10 @@ package chat.inly.messenger.app.session
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.RingtoneManager
-import android.net.Uri
+import chat.inly.messenger.app.messages.SosSiren
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.constants.NotificationIds
 
@@ -73,13 +72,15 @@ object NotificationChannels {
             context.getString(R.string.chat_calendar_channel),
             NotificationManager.IMPORTANCE_DEFAULT,
         )
-        context.getSystemService(NotificationManager::class.java)
-            .createNotificationChannels(listOf(session, news, calls, messages, calendar, sos(context)))
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannels(listOf(session, news, calls, messages, calendar, sos(context)))
+        // Прежний канал со звуком: звук канала после создания не меняется, поэтому номер новый.
+        manager.deleteNotificationChannel(NotificationIds.SOS_CHANNEL_OLD)
     }
 
     /**
-     * Канал SOS близких (C-0117, ADR-108). Звук идёт как будильник: слышен в беззвучном режиме и там, где
-     * «Не беспокоить» разрешает будильники. Полный обход «Не беспокоить» человек включает в настройках канала сам.
+     * Канал SOS близких (C-0117, ADR-108, ADR-110): баннер и вибрация. Звук с громкостью будильника ведёт [SosSiren]
+     * сам: One UI при вибрации не играет звук канала даже с USAGE_ALARM (ERR-0381).
      */
     private fun sos(context: Context): NotificationChannel {
         // Важность наивысшая: баннер поверх других приложений.
@@ -88,17 +89,8 @@ object NotificationChannels {
             context.getString(R.string.sos_channel),
             NotificationManager.IMPORTANCE_HIGH,
         )
-        // Имя ресурса, а не номер: номер меняется от сборки к сборке, а канал запоминает адрес навсегда.
-        // Имя берём через R.raw: строку сжатие ресурсов не видит и выбрасывает звук из релиза (ERR-0381).
-        val name = context.resources.getResourceEntryName(R.raw.sos_alert)
-        val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/$name")
-        channel.setSound(
-            sound,
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-        )
+        // Без звука: сигнал играет SosSiren, иначе на части телефонов он звучал бы дважды.
+        channel.setSound(null, null)
         channel.vibrationPattern = SOS_VIBRATION
         channel.enableVibration(true)
         channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC

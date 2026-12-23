@@ -57,6 +57,9 @@ class MessagePushHandler(
     private val isForeground: () -> Boolean,
     private val channels: ChannelService? = null,
 ) {
+    /** Сигнал чужого SOS: канал беззвучный, звук ведёт приложение (ERR-0381). */
+    private val siren = SosSiren(context, scope)
+
     /** Данные пуша FCM: `true` — это пуш сообщения (личного или группы) и он обработан. */
     fun onData(data: Map<String, String>): Boolean = when (data[KIND]) {
         KIND_MESSAGE -> {
@@ -165,6 +168,7 @@ class MessagePushHandler(
         if (contactId.isNotEmpty()) builder.addAction(replyAction(contactId, code))
         val number = if (loud) NotificationIds.SOS_NOTIFICATION else NotificationIds.MESSAGE_NOTIFICATION
         manager.notify(contactId, number, builder.build())
+        if (loud) siren.start(contactId)
     }
 
     /** Уведомление группы [groupId]: заголовок — её название, текст — упоминание или новое сообщение (C-0052). */

@@ -50,8 +50,11 @@ public object NotificationIds {
     /** Номер уведомления «Пропущенный звонок в группе». */
     public const val GROUP_CALL_MISSED_NOTIFICATION: Int = 2009
 
-    /** Канал SOS близких (C-0117): громкость будильника. Звук и громкость канала после создания не меняются. */
-    public const val SOS_CHANNEL: String = "sos"
+    /** Канал SOS близких (C-0117): баннер и вибрация, звук ведёт приложение (ADR-110). */
+    public const val SOS_CHANNEL: String = "sos_alarm"
+
+    /** Прежний канал SOS со своим звуком (сборки 52 и 53): удаляется при запуске. */
+    public const val SOS_CHANNEL_OLD: String = "sos"
 
     /** Номер уведомления SOS; у каждого контакта своя метка. */
     public const val SOS_NOTIFICATION: Int = 2011
