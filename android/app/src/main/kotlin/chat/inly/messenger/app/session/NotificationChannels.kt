@@ -89,7 +89,9 @@ object NotificationChannels {
             NotificationManager.IMPORTANCE_HIGH,
         )
         // Имя ресурса, а не номер: номер меняется от сборки к сборке, а канал запоминает адрес навсегда.
-        val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/sos_alert")
+        // Имя берём через R.raw: строку сжатие ресурсов не видит и выбрасывает звук из релиза (ERR-0381).
+        val name = context.resources.getResourceEntryName(R.raw.sos_alert)
+        val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/$name")
         channel.setSound(
             sound,
             AudioAttributes.Builder()
