@@ -60,7 +60,9 @@ final class SosInteropTests: XCTestCase {
         defer { messages.deactivate() }
         let defaults = try XCTUnwrap(UserDefaults(suiteName: prefix))
         defer { UserDefaults().removePersistentDomain(forName: prefix) }
-        let sos = SosService(messages: messages, source: SosPoint(), defaults: defaults, allows: { $0 == contact }, pause: { _ in })
+        let live = LiveLocationController(messages: messages, source: SosPoint(), journal: LiveJournal(url: nil),
+                                          audience: LiveAudience(allows: { _ in true }, members: { _ in nil }))
+        let sos = SosService(messages: messages, live: live, source: SosPoint(), defaults: defaults, allows: { $0 == contact }, pause: { _ in })
         try await sendOwn(sos, messages, contact)
         try await receive(messages, contact)
         #else

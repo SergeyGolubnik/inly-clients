@@ -89,7 +89,8 @@ final class LiveLocationTests: XCTestCase {
         await begin()
         let sent = try XCTUnwrap(backend.sent.first)
         XCTAssertNil(sent.body["location"])
-        XCTAssertFalse(sent.body.description.contains("52"))
+        // Случайный client_id сам может содержать «52».
+        XCTAssertFalse(sent.body.filter { $0.key != "client_id" }.description.contains("52"), "\(sent.body)")
         await move(6, 53)
         XCTAssertTrue(backend.locations.isEmpty, "слишком скоро")
         await move(60, 54)

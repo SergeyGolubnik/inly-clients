@@ -147,8 +147,10 @@ struct SosScreen: View {
             .inlyCard()
         }
         VStack(alignment: .leading, spacing: InlySpacing.s) {
-            Toggle(L10n.Sos.place, isOn: Binding(get: { sos.saved.place }, set: setPlace)).inlyFont(.body)
-            InlyHintText(text: L10n.Sos.placeHint)
+            Toggle(L10n.Sos.place, isOn: Binding(get: { sos.saved.place || sos.isLive }, set: setPlace)).inlyFont(.body)
+                // Трансляция из Настроек уже включает точку.
+                .disabled(sos.isLive)
+            InlyHintText(text: sos.isLive ? L10n.Sos.liveHint : L10n.Sos.placeHint)
             if isPlaceDenied { line(L10n.Sos.placeDenied, InlyColor.warning) }
         }
         .inlyCard()
@@ -160,7 +162,7 @@ struct SosScreen: View {
     }
 
     /// Точка нужна, но разрешения нет.
-    private var isPlaceDenied: Bool { sos.saved.place && access == .none }
+    private var isPlaceDenied: Bool { (sos.saved.place || sos.isLive) && access == .none }
 
     /// Разрешение спрашиваем заранее: в беде системный вопрос помешает.
     private func setPlace(_ enabled: Bool) {
@@ -200,6 +202,7 @@ enum SosTitle {
         case .none: return nil
         case .searching: return L10n.Sos.placeSearching
         case .added: return L10n.Sos.placeAdded
+        case .live: return L10n.Sos.placeLive
         case .missing: return L10n.Sos.placeMissing
         }
     }

@@ -50,9 +50,16 @@ public class OnboardingViewModel(
         }
     }
 
-    /** «Пропустить»: онбординг завершается с любой страницы. */
-    public fun onSkipClick() {
-        finish(skipped = true)
+    /**
+     * «Пропустить»: онбординг завершается с любой страницы. При первом показе [offersRestore] сначала последняя
+     * страница: восстановление и перенос есть только там, позже к ним не вернуться (ERR-0383).
+     */
+    public fun onSkipClick(offersRestore: Boolean = false) {
+        if (offersRestore && !_uiState.value.isLast) {
+            _uiState.update { it.copy(index = it.pages.lastIndex) }
+        } else {
+            finish(skipped = true)
+        }
     }
 
     /** Экран обработал событие «онбординг закончен». */

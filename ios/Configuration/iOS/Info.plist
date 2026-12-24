@@ -90,7 +90,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>The local network is needed to receive photos and video from the Meta glasses camera over Wi‑Fi.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is used only when you choose to share it in a chat. It goes encrypted to the people in that chat; Inly’s server can’t read it.</string>
+	<string>Your location is used only when you share it in a chat or send an SOS with location turned on. It goes encrypted to the people in that chat or those you chose for SOS; Inly’s server can’t read it.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Speech recognition turns your voice messages to SovaAI into text right on this iPhone; only the text is sent to SovaAI as your question.</string>
 	<key>NSUserActivityTypes</key>

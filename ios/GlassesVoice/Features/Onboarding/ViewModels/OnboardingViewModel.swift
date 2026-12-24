@@ -52,9 +52,14 @@ final class OnboardingViewModel {
         }
     }
 
-    /// Онбординг пройден или пропущен: запомнить и закрыть.
-    func finish() {
-        finish(skipped: true)
+    /// «Пропустить»: запомнить и закрыть. При первом показе (`offersRestore`) сначала последняя страница:
+    /// восстановление и перенос есть только там, позже к ним не вернуться (ERR-0383).
+    func skip(offersRestore: Bool = false) {
+        if offersRestore, !isLast {
+            withAnimation(InlyMotion.pageTurn) { index = pages.count - 1 }
+        } else {
+            finish(skipped: true)
+        }
     }
 
     /// Завершает онбординг с отметкой кнопки, которой воспользовались.

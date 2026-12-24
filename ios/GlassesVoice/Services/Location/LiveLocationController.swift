@@ -89,7 +89,9 @@ final class LiveLocationController {
     }
 
     /// Трансляция на `seconds` с точки `fix`; прежняя в этом чате останавливается.
-    func start(in contactID: String, text: String, _ fix: LocationFix, seconds: Int) async -> MessageFailure? {
+    /// `onQueued` получает id трансляции до отправки: по нему её останавливает отбой SOS.
+    func start(in contactID: String, text: String, _ fix: LocationFix, seconds: Int,
+               onQueued: (String) -> Void = { _ in }) async -> MessageFailure? {
         guard ChatLocation.durations.contains(seconds) else { return .rejected }
         shares.filter { $0.contactID == contactID && !$0.stopped }.forEach { stop($0.clientID) }
         latest = fix
@@ -101,6 +103,7 @@ final class LiveLocationController {
             sent[clientID] = Sent(fix: fix, at: messages.now())
             resumed = true
             change { $0.append(LiveShare(clientID: clientID, contactID: contactID, text: text, seconds: seconds, until: until)) }
+            onQueued(clientID)
         }
     }
 

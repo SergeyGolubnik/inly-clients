@@ -55,7 +55,7 @@ public class SosViewModel(
                 choices = known.contacts.filterNot { it.blocked || it.deleted }
                     .map { SosUiState.Person(it.id, name(it.id), it.id in state.people) },
                 withPlace = state.withPlace,
-                placeDenied = state.withPlace && allowed == LocationAccess.NONE,
+                placeDenied = (state.withPlace || state.live) && allowed == LocationAccess.NONE,
                 secondsLeft = state.secondsLeft,
                 alert = state.alert?.let { alert ->
                     SosUiState.Alert(
@@ -67,6 +67,8 @@ public class SosViewModel(
                         rows = alert.rows.map { SosUiState.Row(it.contactId, name(it.contactId), it.status) },
                     )
                 },
+                button = state.button,
+                live = state.live,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), SosUiState())
 

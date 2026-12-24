@@ -17,6 +17,10 @@ struct SavedSos: Codable, Equatable {
     var place = false
     /// Последний SOS.
     var alert: SavedSosAlert?
+    /// Кнопка SOS убрана из «Чатов». Необязательное: без него записи прежних версий не прочитались бы, и люди пропали.
+    var hidden: Bool?
+    /// Вместо одной точки сразу включать трансляцию. Необязательное по той же причине.
+    var live: Bool?
 }
 
 /// Последний SOS.
@@ -27,7 +31,7 @@ struct SavedSosAlert: Codable, Equatable {
     let people: [String]
     /// Отбой дан.
     var ended = false
-    /// Сообщения с точкой: контакт и id. После отбоя неотправленные убираются.
+    /// Сообщения с точкой или трансляцией: контакт и id. После отбоя неотправленные убираются, трансляции кончаются.
     var places: [String: String] = [:]
 }
 
@@ -39,6 +43,8 @@ enum SosPlace: Equatable {
     case searching
     /// Уходит следом.
     case added
+    /// Идёт трансляция.
+    case live
     /// Не нашли или нельзя.
     case missing
 }

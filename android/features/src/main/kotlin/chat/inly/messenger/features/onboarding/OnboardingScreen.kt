@@ -68,7 +68,7 @@ public fun OnboardingScreen(
         state = state,
         onPageChange = viewModel::onPageChange,
         onNext = viewModel::onNextClick,
-        onSkip = viewModel::onSkipClick,
+        onSkip = { viewModel.onSkipClick(offersRestore = onRestore != null || onTransfer != null) },
         modifier = modifier,
         onRestore = onRestore,
         onTransfer = onTransfer,

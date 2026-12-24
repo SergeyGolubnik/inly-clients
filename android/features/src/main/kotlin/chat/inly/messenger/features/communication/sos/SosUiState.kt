@@ -23,6 +23,8 @@ import chat.inly.messenger.services.sos.SosStatus
  * @property placeDenied точка нужна, но разрешения нет.
  * @property secondsLeft отсчёт; `null` — не идёт.
  * @property alert отправленный SOS; `null` — нет.
+ * @property button показывать кнопку в «Чатах».
+ * @property live сразу включать трансляцию местоположения.
  */
 @Immutable
 public data class SosUiState(
@@ -32,12 +34,17 @@ public data class SosUiState(
     val placeDenied: Boolean = false,
     val secondsLeft: Int? = null,
     val alert: Alert? = null,
+    val button: Boolean = true,
+    val live: Boolean = false,
 ) {
     /** Кто получит. */
     val chosen: List<Person> get() = choices.filter { it.chosen }
 
-    /** Кнопка SOS нужна вне настроек: есть кому слать или SOS ещё не закрыт. */
-    val isReady: Boolean get() = chosen.isNotEmpty() || alert != null || secondsLeft != null
+    /** Идёт отсчёт или SOS без отбоя. */
+    val isActive: Boolean get() = secondsLeft != null || alert?.ended == false
+
+    /** Кнопка в «Чатах»: есть кому слать или SOS не закрыт. Идущий SOS виден и с выключенной кнопкой: нужен отбой. */
+    val isReady: Boolean get() = isActive || (button && (chosen.isNotEmpty() || alert != null))
 
     /**
      * Контакт.

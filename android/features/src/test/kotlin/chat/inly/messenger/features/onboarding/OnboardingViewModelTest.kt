@@ -88,6 +88,17 @@ class OnboardingViewModelTest {
         assertFalse(viewModel.uiState.value.isFinished)
     }
 
+    /** Первый показ: «Пропустить» не обходит восстановление и перенос, второе нажатие завершает (ERR-0383). */
+    @Test
+    fun skipStopsAtRestoreFirst() {
+        val viewModel = OnboardingViewModel(onboarding)
+        viewModel.onSkipClick(offersRestore = true)
+        assertTrue(viewModel.uiState.value.isLast)
+        assertEquals(0, onboarding.finishCount)
+        viewModel.onSkipClick(offersRestore = true)
+        assertEquals(1, onboarding.finishCount)
+    }
+
     /** Онбординг: четыре страницы в порядке iOS — свои рядом, без номера, переписка у вас, голос и видео. */
     @Test
     fun hasFourPagesInOrder() {

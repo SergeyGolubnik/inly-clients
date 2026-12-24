@@ -11,6 +11,7 @@
 package chat.inly.messenger.services.sos
 
 import chat.inly.messenger.core.logging.AppLog
+import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.models.messages.SosKind
@@ -43,6 +44,8 @@ import java.util.UUID
  * @property chats история по чатам.
  * @property send SOS или отбой: контакт, текст, отметка.
  * @property sendPlace точка: контакт, текст, точка, её id в очереди.
+ * @property startLive трансляция: контакт, текст, точка, её id в очереди.
+ * @property stopLive остановить трансляцию по id; законченную не трогает.
  * @property retry повтор: id, контакт.
  * @property remove убрать у себя: id, контакт.
  */
@@ -50,6 +53,8 @@ internal class SosMessages(
     val chats: Flow<Map<String, List<ChatMessage>>>,
     val send: suspend (String, String, SosMark) -> MessageFailure?,
     val sendPlace: suspend (String, String, LocationFix, (String) -> Unit) -> MessageFailure?,
+    val startLive: suspend (String, String, LocationFix, (String) -> Unit) -> MessageFailure?,
+    val stopLive: (String) -> Unit,
     val retry: suspend (String, String) -> MessageFailure?,
     val remove: (String, String) -> Unit,
 )
@@ -99,6 +104,8 @@ internal class SosController(
                 withPlace = saved.place,
                 secondsLeft = seconds,
                 alert = saved.alert?.view(chats, live.first, live.second),
+                button = !saved.hidden,
+                live = saved.live,
             )
         }.stateIn(scope, SharingStarted.Eagerly, SosState())
 
@@ -120,6 +127,14 @@ internal class SosController(
 
     override fun setWithPlace(enabled: Boolean) {
         scope.launch { store.change { it.copy(place = enabled) } }
+    }
+
+    override fun setLive(enabled: Boolean) {
+        scope.launch { store.change { it.copy(live = enabled) } }
+    }
+
+    override fun setButton(shown: Boolean) {
+        scope.launch { store.change { it.copy(hidden = !shown) } }
     }
 
     override fun arm(texts: SosTexts, seconds: Int) {
@@ -153,7 +168,11 @@ internal class SosController(
         store.change { it.copy(alert = alert) }
         AppLog.note("sos: отправка, получателей ${alert.people.size}")
         send(alert.people, texts.alert, mark)
-        if (store.saved.first().place) sendPlace(alert, texts.place)
+        val saved = store.saved.first()
+        when {
+            saved.live -> sendPlace(alert, texts.live, live = true)
+            saved.place -> sendPlace(alert, texts.place, live = false)
+        }
     }
 
     /** Отдельное сообщение каждому: сбой у одного не держит остальных. */
@@ -170,29 +189,33 @@ internal class SosController(
         }
     }
 
-    /** Точка ищется уже после SOS и не задерживает его; отбой раньше точки её отменяет. */
-    private suspend fun sendPlace(alert: SavedAlert, text: String) {
+    /** Точка или трансляция [live] ищется уже после SOS и не задерживает его; отбой раньше точки её отменяет. */
+    private suspend fun sendPlace(alert: SavedAlert, text: String, live: Boolean) {
         place.value = SosPlace.SEARCHING
         val fix = if (source.access() == LocationAccess.NONE || !source.isEnabled()) null else findPlace()
         val active = store.saved.first().alert?.takeIf { it.id == alert.id && !it.ended }
         place.value = when {
             active == null -> SosPlace.NONE
             fix == null -> SosPlace.MISSING
+            live -> SosPlace.LIVE
             else -> SosPlace.ADDED
         }
         if (active == null || fix == null) return
+        val start = if (live) messages.startLive else messages.sendPlace
         alert.people.forEach { id ->
-            scope.launch { messages.sendPlace(id, text, fix) { row -> remember(alert.id, id, row) } }
+            scope.launch { start(id, text, fix) { row -> remember(alert.id, id, row) } }
         }
     }
 
-    /** Точка встала в очередь: если отбой придёт раньше сети, её надо будет убрать. */
+    /** Точка или трансляция встала в очередь: отбой её уберёт или остановит. Отбой уже был — останавливаем сразу. */
     private fun remember(alertId: String, contactId: String, messageId: String) {
         scope.launch {
             store.change { saved ->
                 val alert = saved.alert?.takeIf { it.id == alertId } ?: return@change saved
                 saved.copy(alert = alert.copy(places = alert.places + (contactId to messageId)))
             }
+            val active = store.saved.first().alert?.takeIf { it.id == alertId && !it.ended }
+            if (active == null) messages.stopLive(messageId)
         }
     }
 
@@ -219,9 +242,10 @@ internal class SosController(
         }
     }
 
-    /** После отбоя неотправленные SOS и точка из очереди убираются, иначе они ушли бы при появлении сети. */
+    /** После отбоя трансляции кончаются, а неотправленное убирается, иначе оно ушло бы при появлении сети. */
     private fun dropUnsent(alert: SavedAlert?, chats: Map<String, List<ChatMessage>>) {
         if (alert?.ended != true) return
+        alert.places.values.forEach(messages.stopLive)
         alert.people.forEach { id ->
             val place = chats[id]?.firstOrNull { it.outgoing && it.id == alert.places[id] }
             listOfNotNull(chats[id]?.message(alert.id, SosKind.ON), place)
@@ -246,17 +270,20 @@ internal class SosController(
         scope.launch { store.change { if (it.alert?.ended == true) it.copy(alert = null) else it } }
     }
 
-    private companion object {
-        const val SECOND = 1_000L
+    internal companion object {
+        /** Срок трансляции при SOS, секунды: самый долгий, раньше её кончает отбой. */
+        val LIVE_SECONDS = ChatLocation.DURATIONS.last()
+
+        private const val SECOND = 1_000L
 
         /** Дольше точку не ищем, мс. */
-        const val SEARCH_MILLIS = 30_000L
+        private const val SEARCH_MILLIS = 30_000L
 
         /** С такой точностью больше не ждём, метры. */
-        const val GOOD_METERS = 100
+        private const val GOOD_METERS = 100
 
         /** Точка без точности — хуже любой известной. */
-        fun radius(fix: LocationFix?): Int = fix?.accuracy ?: Int.MAX_VALUE
+        private fun radius(fix: LocationFix?): Int = fix?.accuracy ?: Int.MAX_VALUE
     }
 }
 

@@ -43,6 +43,8 @@ struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View,
                 TextField(L10n.Invite.nameTitle, text: $displayName, prompt: Text(L10n.Invite.namePrompt))
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled(true)
+                    // «Готово» вместо «↵»: видно, чем закрыть клавиатуру (ERR-0385).
+                    .submitLabel(.done)
                 InlyHintText(text: L10n.Invite.nameFootnote)
             }
         } header: {

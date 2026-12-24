@@ -988,6 +988,14 @@
 "sos.open" = "SOS an Vertraute";
 /* Пояснение строки в Настройках */
 "sos.openHint" = "Halte eine Taste, und ausgewählte Personen bekommen eine laute Nachricht.";
+/* Выключатель кнопки SOS в «Чатах» */
+"sos.button" = "SOS-Taste in „Chats“";
+/* Пояснение выключателя */
+"sos.buttonHint" = "Schalte sie aus, um die Taste vom Hauptbildschirm zu entfernen. SOS bleibt hier in den Einstellungen.";
+/* Выключатель трансляции при SOS */
+"sos.live" = "Live-Standort sofort teilen";
+/* Пояснение трансляции */
+"sos.liveHint" = "Ausgewählte Personen sehen, wo du bist, bis du auf „Mir geht es gut“ tippst, höchstens 8 Stunden. Der SOS geht sofort raus, ohne auf den Standort zu warten.";
 /* Кнопка удержания */
 "sos.hold" = "2 Sekunden halten";
 /* Кнопка для программы чтения с экрана */
@@ -1038,6 +1046,8 @@
 "sos.placeSearching" = "Standort wird gesucht";
 /* Точка */
 "sos.placeAdded" = "Standort folgt dem SOS";
+/* Идёт трансляция */
+"sos.placeLive" = "Live-Standort ist an";
 /* Точка */
 "sos.placeMissing" = "Standort nicht gefunden, SOS ohne ihn";
 /* Доставка */

@@ -919,6 +919,10 @@
     <string name="sos_title">SOS</string>
     <string name="sos_open">SOS близким</string>
     <string name="sos_openHint">Удержи кнопку, и выбранные люди получат громкое сообщение.</string>
+    <string name="sos_button">Кнопка SOS в «Чатах»</string>
+    <string name="sos_buttonHint">Выключи, чтобы убрать кнопку с главного экрана. SOS останется здесь, в Настройках.</string>
+    <string name="sos_live">Сразу включать трансляцию местоположения</string>
+    <string name="sos_liveHint">Выбранные люди видят, где ты, пока не нажмёшь «Я в порядке», но не дольше 8 часов. SOS уходит сразу, не дожидаясь геопозиции.</string>
     <string name="sos_hold">Удерживай 2 секунды</string>
     <string name="sos_send">Отправить SOS</string>
     <string name="sos_to">Получат: %1$s</string>
@@ -944,6 +948,7 @@
     <string name="sos_running">SOS активен</string>
     <string name="sos_placeSearching">Ищем геопозицию</string>
     <string name="sos_placeAdded">Геопозиция отправляется следом</string>
+    <string name="sos_placeLive">Трансляция местоположения включена</string>
     <string name="sos_placeMissing">Геопозиция не найдена, SOS без неё</string>
     <string name="sos_statusSending">Отправляется</string>
     <string name="sos_statusWaiting">Ждёт сети</string>

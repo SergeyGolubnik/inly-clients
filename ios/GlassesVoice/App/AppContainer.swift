@@ -201,7 +201,7 @@ final class AppContainer {
         live = LiveLocationController(messages: messages, source: SystemLocationSource(),
                                       journal: LiveJournal(url: mode == .live ? LiveJournal.defaultURL() : nil),
                                       audience: AppContainer.audience(communication, messages.groups))
-        sos = SosService(messages: messages, source: SystemLocationSource(), defaults: defaults, allows: { [weak communication] id in
+        sos = SosService(messages: messages, live: live, source: SystemLocationSource(), defaults: defaults, allows: { [weak communication] id in
             guard let communication else { return false }
             // Список ещё не загружен: это не повод терять выбранных.
             return !communication.hasLoaded || communication.contact(id: id).map { !$0.blocked && !$0.deleted } ?? false

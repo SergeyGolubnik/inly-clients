@@ -83,15 +83,26 @@ class SosUiTest {
         robot.shot("sos-3-countdown")
         tap(R.string.common_action_cancel)
         assertNull(services.chat.sos?.state?.value?.alert)
+        tap(R.string.common_action_close)
+        hideButtonAndShare()
 
+        // Крупный шрифт: вход в SOS мог остаться выше экрана.
+        robot.scrollToTop()
+        // Касание ещё едущего списка его только останавливает.
+        Thread.sleep(SETTLE_MS)
+        tap(R.string.sos_open)
         press(HOLD_MS)
         assertNotNull(fresh(robot.textSelector(robot.text(R.string.sos_safe))))
+        // Точка нашлась — трансляция идёт.
+        assertTrue(robot.awaitTrue(LIVE_MS) { services.chat.location?.running?.value?.size == 1 })
         settle("sos-4-sent")
         tap(R.string.common_action_close)
         robot.openTab(robot.text(R.string.chat_list_title))
         assertNotNull(fresh(robot.textSelector(robot.text(R.string.sos_running))))
         settle("sos-5-chats")
         tap(By.descStartsWith(NAME))
+        Thread.sleep(SETTLE_MS)
+        showCard()
         assertNotNull(fresh(robot.textSelector(robot.text(R.string.sos_cardOn))))
         settle("sos-6-card")
         robot.device.pressBack()
@@ -100,8 +111,31 @@ class SosUiTest {
         tap(R.string.sos_safe)
         assertNotNull(fresh(robot.textSelector(robot.text(R.string.sos_ended))))
         settle("sos-7-ended")
+        assertTrue(robot.awaitTrue { services.chat.location?.running?.value?.isEmpty() == true })
         tap(R.string.common_action_done)
+        // SOS закрыт: убранная кнопка не возвращается.
+        assertNotNull(robot.await(By.descStartsWith(NAME)))
+        assertTrue(robot.awaitTrue { robot.find(robot.text(R.string.sos_title)) == null })
+        assertNull(robot.find(robot.text(R.string.sos_running)))
+        settle("sos-9-hidden")
         loudNotice(contact)
+    }
+
+    /** Блок SOS в Настройках: кнопка из «Чатов» уходит, трансляция включается. */
+    private fun hideButtonAndShare() {
+        // Экран SOS успевает закрыться: касание во время анимации теряется.
+        Thread.sleep(SETTLE_MS)
+        robot.openTab(robot.text(R.string.chat_list_title))
+        assertNotNull(fresh(robot.textSelector(robot.text(R.string.sos_title))))
+        robot.openTab(robot.text(R.string.common_screen_settings))
+        Thread.sleep(SETTLE_MS)
+        tap(R.string.sos_button)
+        tap(R.string.sos_live)
+        assertTrue(robot.awaitTrue { container.services.chat.sos?.state?.value?.let { it.live && !it.button } == true })
+        settle("sos-2b-settings")
+        robot.openTab(robot.text(R.string.chat_list_title))
+        assertTrue(robot.awaitTrue { robot.find(robot.text(R.string.sos_title)) == null })
+        robot.openTab(robot.text(R.string.common_screen_settings))
     }
 
     /** Чужой SOS: свой канал с громкостью будильника даже при открытом приложении; отбой его снимает. */
@@ -157,18 +191,52 @@ class SosUiTest {
     /** Нажатие по [selector]. */
     private fun tap(selector: BySelector) {
         robot.retrying {
-            checkNotNull(fresh(selector) ?: robot.scrollTo(selector)) { "Нет элемента $selector" }.click()
+            checkNotNull(fresh(selector) ?: reach(selector)) { "Нет элемента $selector" }.click()
         }
         robot.device.waitForIdle()
     }
 
+    /** Карточка SOS в чате: при крупном шрифте трансляция под ней занимает весь экран, ленту надо отмотать вверх. */
+    private fun showCard() {
+        val device = robot.device
+        val center = device.displayWidth / 2
+        repeat(CARD_SWIPES) {
+            if (robot.find(robot.text(R.string.sos_cardOn)) != null) return
+            // Жест ниже плашки трансляции: на ней список не листается.
+            device.swipe(center, device.displayHeight / 2, center, device.displayHeight * 4 / 5, SWIPE_STEPS)
+            Thread.sleep(SETTLE_MS)
+        }
+    }
+
+    /** Листает вниз по полстраницы с остановкой: при крупном шрифте целая страница проскакивает строку. */
+    private fun reach(selector: BySelector): UiObject2? {
+        repeat(MAX_STEPS) {
+            if (!robot.scrollPage(half = true)) return robot.device.findObject(selector)
+            Thread.sleep(SETTLE_MS)
+            robot.device.findObject(selector)?.let { return it }
+        }
+        return null
+    }
+
     /** Параметры проверки. */
     private companion object {
+        /** Сколько раз листать по полстраницы. */
+        const val MAX_STEPS = 14
+
+        /** Сколько раз отматывать чат к карточке. */
+        const val CARD_SWIPES = 3
+
+        /** Плавность смахивания. */
+        const val SWIPE_STEPS = 20
+
         /** Имя контакта-заглушки. */
         const val NAME = "Anna"
 
         /** Первый запуск и отсчёт, мс. */
         const val LONG_MS = 20_000L
+
+        /** Поиск точки и начало трансляции, мс. */
+        const val LIVE_MS = 35_000L
 
         /** Пауза перед снимком, мс. */
         const val SETTLE_MS = 700L

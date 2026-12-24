@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -90,7 +91,7 @@ internal class LiveLocationController(
     private var access: LiveAudience? = null
 
     /** Что и когда ушло последним по каждой трансляции. */
-    private val sent = mutableMapOf<String, Sent>()
+    private val sent = ConcurrentHashMap<String, Sent>()
 
     /** Одна отправка за раз: точки и конец не обгоняют друг друга. */
     private val lock = Mutex()
@@ -126,6 +127,15 @@ internal class LiveLocationController(
         text: String,
         fix: LocationFix,
         seconds: Int,
+    ): MessageFailure? = start(contactId, text, fix, seconds) {}
+
+    /** То же; [onQueued] получает id трансляции до отправки: по нему её останавливает отбой SOS. */
+    suspend fun start(
+        contactId: String,
+        text: String,
+        fix: LocationFix,
+        seconds: Int,
+        onQueued: (String) -> Unit,
     ): MessageFailure? {
         if (seconds !in ChatLocation.DURATIONS) return MessageFailure.REJECTED
         shares.value.filter { it.contactId == contactId && !it.stopped }.forEach { stop(it.clientId) }
@@ -136,13 +146,14 @@ internal class LiveLocationController(
             sent[clientId] = Sent(fix, parts.wallClock.nowEpochSeconds())
             change { it + LiveShare(clientId, contactId, text, seconds, until) }
             resumed.value = true
+            onQueued(clientId)
         }
     }
 
     override fun stop(clientId: String) {
+        val share = shares.value.firstOrNull { it.clientId == clientId && !it.stopped } ?: return
         // Сначала журнал: даже если процесс умрёт сейчас, конец уйдёт после запуска.
         change { list -> list.map { if (it.clientId == clientId) it.copy(stopped = true) else it } }
-        val share = shares.value.firstOrNull { it.clientId == clientId } ?: return
         parts.store.update(share.contactId, clientId) { it.copy(location = it.location?.finished()) }
         AppLog.note("геопозиция: трансляция остановлена")
     }

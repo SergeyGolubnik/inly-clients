@@ -73,12 +73,7 @@ struct SettingsScreen: View {
                 } footer: {
                     Text(L10n.Simple.hint)
                 }
-                Section {
-                    Button { isSosPresented = true } label: { Label(L10n.Sos.open, sova: InlySymbol.errorTriangle) }
-                        .accessibilityIdentifier(AccessibilityID.sosOpen)
-                } footer: {
-                    Text(L10n.Sos.openHint)
-                }
+                SosSettingsSection(sos: container.sos) { isSosPresented = true }
                 SettingsCommunicationSection(displayName: Bindable(container.communication.store).displayName,
                                              startsOnSpeaker: Bindable(container.communication.store).callStartsOnSpeaker,
                                              showsMessages: container.features.messagesAvailable) {
@@ -122,6 +117,8 @@ struct SettingsScreen: View {
                 }
             }
             .inlyFormBackdrop()
+            // Клавиатура закрывает вкладки: прокрутка её убирает (ERR-0385).
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle(L10n.Common.screenSettings)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

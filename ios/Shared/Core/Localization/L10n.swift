@@ -911,6 +911,10 @@ enum L10n {
         "sos.title",
         "sos.open",
         "sos.openHint",
+        "sos.button",
+        "sos.buttonHint",
+        "sos.live",
+        "sos.liveHint",
         "sos.hold",
         "sos.send",
         "sos.to",
@@ -936,6 +940,7 @@ enum L10n {
         "sos.running",
         "sos.placeSearching",
         "sos.placeAdded",
+        "sos.placeLive",
         "sos.placeMissing",
         "sos.statusSending",
         "sos.statusWaiting",
@@ -2666,6 +2671,10 @@ enum L10n {
 
     /// SOS близким (C-0117).
     enum Sos {
+        /// Выключатель кнопки SOS в «Чатах» (en: «SOS button in Chats»)
+        static var button: String { Localizer.string("sos.button") }
+        /// Пояснение выключателя (en: «Turn it off to remove the button from the main screen. SOS stays here in Settings.»)
+        static var buttonHint: String { Localizer.string("sos.buttonHint") }
         /// Подпись отменённого SOS (en: «No longer needed»)
         static var cardEnded: String { Localizer.string("sos.cardEnded") }
         /// Карточка отбоя (en: «All clear, I’m OK»)
@@ -2684,6 +2693,10 @@ enum L10n {
         static var endedHint: String { Localizer.string("sos.endedHint") }
         /// Кнопка удержания (en: «Hold for 2 seconds»)
         static var hold: String { Localizer.string("sos.hold") }
+        /// Выключатель трансляции при SOS (en: «Share live location right away»)
+        static var live: String { Localizer.string("sos.live") }
+        /// Пояснение трансляции (en: «The people you chose see where you are until you tap “I’m OK”, for up to 8 hours. The S…»)
+        static var liveHint: String { Localizer.string("sos.liveHint") }
         /// Контактов нет (en: «Add a contact first.»)
         static var noContacts: String { Localizer.string("sos.noContacts") }
         /// Во время отсчёта (en: «Nothing has been sent yet.»)
@@ -2702,6 +2715,8 @@ enum L10n {
         static var placeDenied: String { Localizer.string("sos.placeDenied") }
         /// Пояснение точки (en: «It goes in a separate message right after the SOS. The SOS is sent even without it.»)
         static var placeHint: String { Localizer.string("sos.placeHint") }
+        /// Идёт трансляция (en: «Live location is on»)
+        static var placeLive: String { Localizer.string("sos.placeLive") }
         /// Точка (en: «Location not found, the SOS went without it»)
         static var placeMissing: String { Localizer.string("sos.placeMissing") }
         /// Точка (en: «Finding your location»)

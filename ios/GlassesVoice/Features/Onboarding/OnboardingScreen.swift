@@ -43,7 +43,9 @@ struct OnboardingScreen: View {
         let showsTransfer = onTransfer != nil && viewModel.isLast
         let showsSecond = showsRestore || showsTransfer
         return VStack(spacing: 0) {
-            OnboardingTopBar(skipTitle: viewModel.skipTitle) { viewModel.finish() }
+            OnboardingTopBar(skipTitle: viewModel.skipTitle) {
+                viewModel.skip(offersRestore: onRestore != nil || onTransfer != nil)
+            }
             OnboardingPager(pages: viewModel.pages, selection: $viewModel.index) { height in
                 OnboardingViewModel.illustrationSide(pageHeight: height,
                                                      isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)

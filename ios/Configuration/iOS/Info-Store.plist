@@ -60,7 +60,7 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Contacts are used only when you tap “Save to contacts”: Inly adds a link to the person in your phone’s Contacts so you can message or call them from there. Your contacts are not sent anywhere.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is used only when you choose to share it in a chat. It goes encrypted to the people in that chat; Inly’s server can’t read it.</string>
+	<string>Your location is used only when you share it in a chat or send an SOS with location turned on. It goes encrypted to the people in that chat or those you chose for SOS; Inly’s server can’t read it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used for calls and voice messages. Audio goes only to the person you are talking to and is not stored by Inly.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

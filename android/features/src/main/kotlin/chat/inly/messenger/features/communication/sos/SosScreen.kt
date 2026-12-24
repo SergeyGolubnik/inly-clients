@@ -67,7 +67,11 @@ public fun SosScreen(viewModel: SosViewModel, onClose: () -> Unit, modifier: Mod
         viewModel.onAccessChanged()
     }
     // Тексты сообщений на языке отправителя.
-    val texts = SosTexts(stringResource(R.string.sos_textOn), "📍 " + stringResource(R.string.chat_location_title))
+    val texts = SosTexts(
+        alert = stringResource(R.string.sos_textOn),
+        place = "📍 " + stringResource(R.string.chat_location_title),
+        live = stringResource(R.string.chat_location_messageLive),
+    )
     val safe = stringResource(R.string.sos_textOff)
     SosContent(
         state = state,
@@ -265,8 +269,10 @@ private fun People(state: SosUiState, intents: SosIntents, onPick: () -> Unit, o
     InlyCard {
         InlySwitchRow(
             title = stringResource(R.string.sos_place),
-            subtitle = stringResource(R.string.sos_placeHint),
-            checked = state.withPlace,
+            // Трансляция из Настроек уже включает точку.
+            subtitle = stringResource(if (state.live) R.string.sos_liveHint else R.string.sos_placeHint),
+            checked = state.withPlace || state.live,
+            enabled = !state.live,
             onCheckedChange = intents.onPlace,
         )
         if (state.placeDenied) InlyText(stringResource(R.string.sos_placeDenied), color = InlyTheme.colors.warning)
@@ -294,6 +300,7 @@ private fun placeText(place: SosPlace): Int? = when (place) {
     SosPlace.NONE -> null
     SosPlace.SEARCHING -> R.string.sos_placeSearching
     SosPlace.ADDED -> R.string.sos_placeAdded
+    SosPlace.LIVE -> R.string.sos_placeLive
     SosPlace.MISSING -> R.string.sos_placeMissing
 }
 

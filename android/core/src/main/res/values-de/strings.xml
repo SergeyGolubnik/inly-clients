@@ -903,6 +903,10 @@
     <string name="sos_title">SOS</string>
     <string name="sos_open">SOS an Vertraute</string>
     <string name="sos_openHint">Halte eine Taste, und ausgewählte Personen bekommen eine laute Nachricht.</string>
+    <string name="sos_button">SOS-Taste in „Chats“</string>
+    <string name="sos_buttonHint">Schalte sie aus, um die Taste vom Hauptbildschirm zu entfernen. SOS bleibt hier in den Einstellungen.</string>
+    <string name="sos_live">Live-Standort sofort teilen</string>
+    <string name="sos_liveHint">Ausgewählte Personen sehen, wo du bist, bis du auf „Mir geht es gut“ tippst, höchstens 8 Stunden. Der SOS geht sofort raus, ohne auf den Standort zu warten.</string>
     <string name="sos_hold">2 Sekunden halten</string>
     <string name="sos_send">SOS senden</string>
     <string name="sos_to">Geht an: %1$s</string>
@@ -928,6 +932,7 @@
     <string name="sos_running">SOS ist aktiv</string>
     <string name="sos_placeSearching">Standort wird gesucht</string>
     <string name="sos_placeAdded">Standort folgt dem SOS</string>
+    <string name="sos_placeLive">Live-Standort ist an</string>
     <string name="sos_placeMissing">Standort nicht gefunden, SOS ohne ihn</string>
     <string name="sos_statusSending">Wird gesendet</string>
     <string name="sos_statusWaiting">Wartet auf Verbindung</string>

@@ -44,12 +44,16 @@ final class SosServiceTests: XCTestCase {
     private var ticks = 0
     /// Сервис сообщений.
     private var messages: MessagesService!
+    /// Трансляции.
+    private var live: LiveLocationController!
     /// SOS.
     private var sos: SosService!
 
     /// Новый сервис.
     override func setUp() async throws {
         messages = MessagesService(backend: backend, store: store)
+        live = LiveLocationController(messages: messages, source: source, journal: LiveJournal(url: nil),
+                                      audience: LiveAudience(allows: { _ in true }, members: { _ in nil }), runsLoops: false)
         sos = service()
     }
 
@@ -61,7 +65,7 @@ final class SosServiceTests: XCTestCase {
 
     /// Сервис над теми же данными — как после перезапуска.
     private func service() -> SosService {
-        SosService(messages: messages, source: source, defaults: UserDefaults(suiteName: suite)!,
+        SosService(messages: messages, live: live, source: source, defaults: UserDefaults(suiteName: suite)!,
                    allows: { [unowned self] in allowed.contains($0) }, search: .milliseconds(300), pause: { [unowned self] _ in
                        while ticks == 0 {
                            try Task.checkCancellation()
@@ -173,6 +177,61 @@ final class SosServiceTests: XCTestCase {
         XCTAssertEqual(sos.rows.map(\.status), [.sent])
         sos.finish()
         XCTAssertNil(sos.saved.alert)
+    }
+
+    /// Трансляция начинается каждому после SOS вместо точки и кончается с отбоем, даже после перезапуска.
+    func testLiveFollowsAndStops() async throws {
+        sos.choose("anna", true)
+        sos.choose("mike", true)
+        sos.setLive(true)
+        await fire()
+        XCTAssertTrue(live.shares.isEmpty)
+        await wait("поиск точки") { source.feed != nil }
+        source.feed?.yield(LocationFix(latitude: 55, longitude: 37, accuracy: 10, at: Date()))
+        await wait("трансляции") { live.running.count == 2 }
+        XCTAssertEqual(sos.place, .live)
+        XCTAssertEqual(Set(live.running.map(\.seconds)), [SosService.liveSeconds])
+        await wait("id сохранены") { sos.saved.alert?.places.count == 2 }
+        sos = service()
+        sos.standDown()
+        XCTAssertTrue(live.running.isEmpty)
+    }
+
+    /// Отбой раньше первой точки: трансляция не начинается.
+    func testStandDownBeforeLive() async {
+        sos.choose("anna", true)
+        sos.setLive(true)
+        await fire()
+        await wait("поиск точки") { source.feed != nil }
+        sos.standDown()
+        source.feed?.yield(LocationFix(latitude: 55, longitude: 37, accuracy: 10, at: Date()))
+        await wait("поиск закончен") { sos.place == .none }
+        XCTAssertTrue(live.shares.isEmpty)
+    }
+
+    /// Кнопку убирают в Настройках: люди остаются, идущий SOS виден до отбоя, после него кнопка снова скрыта.
+    func testHiddenButton() async {
+        sos.choose("anna", true)
+        XCTAssertTrue(sos.isReady)
+        sos.setButton(false)
+        XCTAssertFalse(sos.isReady)
+        sos = service()
+        XCTAssertFalse(sos.isReady)
+        XCTAssertEqual(sos.people, ["anna"])
+        await fire()
+        XCTAssertTrue(sos.isReady)
+        sos.standDown()
+        XCTAssertFalse(sos.isReady)
+        sos.setButton(true)
+        XCTAssertTrue(sos.isReady)
+    }
+
+    /// Запись прежней версии читается: выбранные люди не пропадают, кнопка видна.
+    func testOldRecordKeepsPeople() {
+        UserDefaults(suiteName: suite)!.set(Data(#"{"people":["anna"],"place":true}"#.utf8), forKey: StorageKeys.Defaults.sos)
+        sos = service()
+        XCTAssertEqual(sos.people, ["anna"])
+        XCTAssertTrue(sos.saved.place && sos.showsButton && sos.isReady)
     }
 
     /// Повтор — тем же сообщением; после перезапуска отбой находит всех и тот же номер.

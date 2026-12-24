@@ -22,6 +22,12 @@ public interface SosService {
     /** Прикладывать точку. */
     public fun setWithPlace(enabled: Boolean)
 
+    /** Сразу после SOS включать трансляцию местоположения; сильнее [setWithPlace]. */
+    public fun setLive(enabled: Boolean)
+
+    /** Показывать кнопку SOS в «Чатах». */
+    public fun setButton(shown: Boolean)
+
     /** Начинает отсчёт [seconds] секунд; по его концу SOS уходит с текстами [texts]. */
     public fun arm(texts: SosTexts, seconds: Int)
 
@@ -55,8 +61,9 @@ public interface SosService {
  *
  * @property alert запасной текст SOS.
  * @property place запасной текст точки, без координат.
+ * @property live запасной текст трансляции, без координат.
  */
-public data class SosTexts(val alert: String, val place: String)
+public data class SosTexts(val alert: String, val place: String, val live: String)
 
 /**
  * Состояние SOS.
@@ -66,6 +73,8 @@ public data class SosTexts(val alert: String, val place: String)
  * @property withPlace прикладывать точку.
  * @property secondsLeft осталось до отправки; `null` — отсчёта нет.
  * @property alert отправленный SOS; `null` — нет.
+ * @property button показывать кнопку в «Чатах».
+ * @property live сразу включать трансляцию местоположения.
  */
 public data class SosState(
     val isLoaded: Boolean = false,
@@ -73,6 +82,8 @@ public data class SosState(
     val withPlace: Boolean = false,
     val secondsLeft: Int? = null,
     val alert: SosAlert? = null,
+    val button: Boolean = true,
+    val live: Boolean = false,
 )
 
 /**
@@ -140,6 +151,9 @@ public enum class SosPlace {
 
     /** Ушла следом за SOS. */
     ADDED,
+
+    /** Идёт трансляция. */
+    LIVE,
 
     /** Не нашли или нет разрешения. */
     MISSING,

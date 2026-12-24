@@ -1266,6 +1266,10 @@
     <string name="sos_title">SOS</string>
     <string name="sos_open">SOS to loved ones</string>
     <string name="sos_openHint">Hold a button and the people you chose get a loud message.</string>
+    <string name="sos_button">SOS button in Chats</string>
+    <string name="sos_buttonHint">Turn it off to remove the button from the main screen. SOS stays here in Settings.</string>
+    <string name="sos_live">Share live location right away</string>
+    <string name="sos_liveHint">The people you chose see where you are until you tap “I’m OK”, for up to 8 hours. The SOS goes out at once, without waiting for the location.</string>
     <string name="sos_hold">Hold for 2 seconds</string>
     <string name="sos_send">Send SOS</string>
     <string name="sos_to">Will be sent to: %1$s</string>
@@ -1291,6 +1295,7 @@
     <string name="sos_running">SOS is active</string>
     <string name="sos_placeSearching">Finding your location</string>
     <string name="sos_placeAdded">Location added after the SOS</string>
+    <string name="sos_placeLive">Live location is on</string>
     <string name="sos_placeMissing">Location not found, the SOS went without it</string>
     <string name="sos_statusSending">Sending</string>
     <string name="sos_statusWaiting">Waiting for connection</string>

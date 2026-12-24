@@ -85,9 +85,22 @@ class SosViewModelTest {
         sos.state.value = SosState(isLoaded = true, people = listOf("a"), withPlace = true)
         assertTrue(model.uiState.value.isReady && model.uiState.value.placeDenied)
         assertEquals(UiText.Raw("Аня"), model.uiState.value.chosen.single().name)
-        model.onHeld(SosTexts("SOS", "P"), accessible = false)
-        model.onHeld(SosTexts("SOS", "P"), accessible = true)
+        model.onHeld(SosTexts("SOS", "P", "L"), accessible = false)
+        model.onHeld(SosTexts("SOS", "P", "L"), accessible = true)
         assertEquals(listOf(5, 10), sos.armed)
+    }
+
+    /** Кнопка убрана: её нет ни до, ни после SOS, но пока SOS идёт, она видна для отбоя. */
+    @Test
+    fun hiddenButtonReturnsOnlyWhileActive() {
+        val anna = SosUiState.Person("a", UiText.Raw("Anna"), chosen = true)
+        val hidden = SosUiState(isLoaded = true, choices = listOf(anna), button = false)
+        fun alert(ended: Boolean) = SosUiState.Alert(ended, UiText.Raw(""), false, false, SosPlace.NONE, emptyList())
+        assertFalse(hidden.isReady)
+        assertTrue(hidden.copy(secondsLeft = 3).isReady)
+        assertTrue(hidden.copy(alert = alert(ended = false)).isReady)
+        assertFalse(hidden.copy(alert = alert(ended = true)).isReady)
+        assertTrue(hidden.copy(button = true).isReady)
     }
 
     /** Записывает отсчёты. */
@@ -98,6 +111,10 @@ class SosViewModelTest {
         override fun choose(contactId: String, chosen: Boolean) = Unit
 
         override fun setWithPlace(enabled: Boolean) = Unit
+
+        override fun setLive(enabled: Boolean) = Unit
+
+        override fun setButton(shown: Boolean) = Unit
 
         override fun arm(texts: SosTexts, seconds: Int) {
             armed += seconds

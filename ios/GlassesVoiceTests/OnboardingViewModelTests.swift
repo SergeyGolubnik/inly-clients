@@ -79,7 +79,7 @@ final class OnboardingViewModelTests: XCTestCase {
         var closed = false
         // Модель на второй странице.
         let viewModel = OnboardingViewModel(onboarding: service, initialPage: .invite) { closed = true }
-        viewModel.finish()
+        viewModel.skip()
         XCTAssertTrue(closed)
         XCTAssertFalse(service.present)
     }
@@ -90,15 +90,27 @@ final class OnboardingViewModelTests: XCTestCase {
         service.presentIfNeeded()
         let viewModel = OnboardingViewModel(onboarding: service, initialPage: .video)
         viewModel.next()
-        viewModel.finish()
+        viewModel.skip()
         XCTAssertFalse(service.present, "инструкция закрыта")
     }
 
     /// Кнопка пропуска закрывает инструкцию, не завися от текущей страницы.
     func testSkipClosesTheGuide() throws {
         let service = try makeService()
-        OnboardingViewModel(onboarding: service, initialPage: .invite).finish()
+        OnboardingViewModel(onboarding: service, initialPage: .invite).skip()
         XCTAssertFalse(service.present, "инструкция закрыта пропуском")
+    }
+
+    /// Первый показ: «Пропустить» не обходит восстановление и перенос, второе нажатие завершает (ERR-0383).
+    func testSkipStopsAtRestoreFirst() throws {
+        let service = try makeService()
+        service.presentIfNeeded()
+        let viewModel = OnboardingViewModel(onboarding: service)
+        viewModel.skip(offersRestore: true)
+        XCTAssertTrue(viewModel.isLast)
+        XCTAssertTrue(service.present)
+        viewModel.skip(offersRestore: true)
+        XCTAssertFalse(service.present)
     }
 
     /// Страницы «Контура»: заголовок и текст приходят из файлов строк, сцена у каждой своя.

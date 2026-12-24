@@ -148,6 +148,10 @@ internal class MessagesGraph(private val graph: ServicesGraph, private val confi
                 sendPlace = { id, text, fix, onQueued ->
                     messages.sendLocation(text, id, LiveLocationController.point(fix), onQueued)
                 },
+                startLive = { id, text, fix, onQueued ->
+                    live.start(id, text, fix, SosController.LIVE_SECONDS, onQueued)
+                },
+                stopLive = live::stop,
                 retry = messages::retry,
                 remove = messages::deleteForMe,
             ),

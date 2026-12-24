@@ -1652,6 +1652,14 @@
 "sos.open" = "SOS to loved ones";
 /* Пояснение строки в Настройках */
 "sos.openHint" = "Hold a button and the people you chose get a loud message.";
+/* Выключатель кнопки SOS в «Чатах» */
+"sos.button" = "SOS button in Chats";
+/* Пояснение выключателя */
+"sos.buttonHint" = "Turn it off to remove the button from the main screen. SOS stays here in Settings.";
+/* Выключатель трансляции при SOS */
+"sos.live" = "Share live location right away";
+/* Пояснение трансляции */
+"sos.liveHint" = "The people you chose see where you are until you tap “I’m OK”, for up to 8 hours. The SOS goes out at once, without waiting for the location.";
 /* Кнопка удержания */
 "sos.hold" = "Hold for 2 seconds";
 /* Кнопка для программы чтения с экрана */
@@ -1702,6 +1710,8 @@
 "sos.placeSearching" = "Finding your location";
 /* Точка */
 "sos.placeAdded" = "Location added after the SOS";
+/* Идёт трансляция */
+"sos.placeLive" = "Live location is on";
 /* Точка */
 "sos.placeMissing" = "Location not found, the SOS went without it";
 /* Доставка */

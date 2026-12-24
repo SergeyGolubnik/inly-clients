@@ -5,4 +5,4 @@
 "NSPhotoLibraryAddUsageDescription" = "Lets you save photos and videos from chats to your library. Inly only adds them and does not see your other photos.";
 "NSContactsUsageDescription" = "Contacts are used only when you tap “Save to contacts”: Inly adds a link to the person in your phone’s Contacts so you can message or call them from there. Your contacts are not sent anywhere.";
 "NSFaceIDUsageDescription" = "Face ID unlocks Inly instead of typing the passcode.";
-"NSLocationWhenInUseUsageDescription" = "Your location is used only when you choose to share it in a chat. It goes encrypted to the people in that chat; Inly’s server can’t read it.";
+"NSLocationWhenInUseUsageDescription" = "Your location is used only when you share it in a chat or send an SOS with location turned on. It goes encrypted to the people in that chat or those you chose for SOS; Inly’s server can’t read it.";

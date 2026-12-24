@@ -143,6 +143,55 @@ class SosControllerTest {
         assertTrue(rig.backend.sent.none { it.location != null })
     }
 
+    /** Выключенная кнопка не трогает выбранных людей и переживает перезапуск. */
+    @Test
+    fun hiddenButtonKeepsPeople() = check {
+        choose("anna")
+        assertTrue(sos.state.value.button)
+        sos.setButton(false)
+        runCurrent()
+        val next = controller()
+        runCurrent()
+        assertFalse(next.state.value.button)
+        assertEquals(listOf("anna"), next.state.value.people)
+    }
+
+    /** Трансляция начинается каждому после SOS вместо точки и кончается с отбоем, даже после перезапуска. */
+    @Test
+    fun liveStartsAfterSosAndStopsWithIt() = check {
+        choose("anna", "mike")
+        sos.setLive(true)
+        runCurrent()
+        fire()
+        assertEquals(2, rig.backend.sent.size)
+        assertTrue(started.isEmpty())
+        source.points.emit(FIX)
+        runCurrent()
+        assertEquals(setOf("anna", "mike"), started.toSet())
+        assertTrue(rig.backend.sent.none { it.location != null })
+        assertEquals(SosPlace.LIVE, sos.state.value.alert?.place)
+        assertTrue(stopped.isEmpty())
+        val next = controller()
+        runCurrent()
+        next.standDown("OK")
+        runCurrent()
+        assertEquals(setOf("live-anna", "live-mike"), stopped)
+    }
+
+    /** Отбой раньше первой точки: трансляция не начинается. */
+    @Test
+    fun liveIsCancelledByStandDown() = check {
+        choose("anna")
+        sos.setLive(true)
+        runCurrent()
+        fire()
+        sos.standDown("OK")
+        runCurrent()
+        source.points.emit(FIX)
+        advanceTimeBy(31_000)
+        assertTrue(started.isEmpty())
+    }
+
     /** Нет сети: статус честный, повтор уходит тем же сообщением. */
     @Test
     fun offlineIsHonest() = check {
@@ -201,6 +250,10 @@ class SosControllerTest {
         assertEquals(setOf(number), off.map { it.sos?.id }.toSet())
     }
 
+    /** Кому и какие трансляции начаты и остановлены. */
+    private val started = mutableListOf<String>()
+    private val stopped = mutableSetOf<String>()
+
     private fun controller() = SosController(
         messages = SosMessages(
             chats = rig.store.chats,
@@ -208,6 +261,12 @@ class SosControllerTest {
             sendPlace = { id, text, fix, onQueued ->
                 rig.service.sendLocation(text, id, LiveLocationController.point(fix), onQueued)
             },
+            startLive = { id, _, _, onQueued ->
+                started += id
+                onQueued("live-$id")
+                null
+            },
+            stopLive = { stopped += it },
             retry = rig.service::retry,
             remove = rig.service::deleteForMe,
         ),
@@ -264,7 +323,7 @@ class SosControllerTest {
     private companion object {
         const val SECONDS = SosService.COUNTDOWN
         const val NOW = 1_798_000_000L
-        val TEXTS = SosTexts("SOS", "Place")
+        val TEXTS = SosTexts("SOS", "Place", "Live")
         val FIX = LocationFix(52.5, 13.4, 10, NOW)
     }
 }

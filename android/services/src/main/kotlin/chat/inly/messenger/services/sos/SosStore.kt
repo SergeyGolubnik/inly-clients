@@ -29,12 +29,16 @@ import java.io.IOException
  * @property people выбранные контакты в порядке выбора.
  * @property place прикладывать точку.
  * @property alert последний SOS.
+ * @property hidden кнопка SOS убрана из «Чатов».
+ * @property live вместо одной точки сразу включать трансляцию.
  */
 @Serializable
 internal data class SavedSos(
     val people: List<String> = emptyList(),
     val place: Boolean = false,
     val alert: SavedAlert? = null,
+    val hidden: Boolean = false,
+    val live: Boolean = false,
 )
 
 /**
@@ -44,7 +48,7 @@ internal data class SavedSos(
  * @property at время нажатия.
  * @property people кому уходил.
  * @property ended отбой дан.
- * @property places сообщения с точкой: контакт и id. После отбоя неотправленные убираются.
+ * @property places сообщения с точкой или трансляцией: контакт и id. После отбоя они убираются или кончаются.
  */
 @Serializable
 internal data class SavedAlert(

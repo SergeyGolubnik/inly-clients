@@ -51,6 +51,7 @@ import chat.inly.messenger.features.communication.profile.ProfileSection
 import chat.inly.messenger.features.communication.profile.ProfileViewModel
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationSection
 import chat.inly.messenger.features.communication.settings.SettingsCommunicationViewModel
+import chat.inly.messenger.features.communication.sos.SosSettingsBlock
 import chat.inly.messenger.features.communication.sos.SosViewModel
 import chat.inly.messenger.features.lock.AppLockSettingsSection
 import chat.inly.messenger.features.lock.AppLockSettingsViewModel
@@ -87,7 +88,7 @@ internal fun AppRoot(factory: ViewModelProvider.Factory, modifier: Modifier = Mo
         onboarding = onboardingSlot(factory),
         pushConsent = { PushConsentScreen(viewModel = viewModel<PushConsentViewModel>(factory = factory)) },
         chats = { openInvite, openContact, callByLink, openMessage, openNewGroup, openSos ->
-            // Кнопка SOS видна, только если выбран получатель или SOS не закрыт.
+            // Кнопка SOS видна, если выбран получатель и её не убрали в Настройках, или пока SOS идёт.
             val sos = viewModel<SosViewModel>(factory = factory).uiState.collectAsStateWithLifecycle().value
             ChatsScreen(
                 viewModel = viewModel<ChatsViewModel>(factory = factory),
@@ -97,7 +98,7 @@ internal fun AppRoot(factory: ViewModelProvider.Factory, modifier: Modifier = Mo
                 onOpenMessage = openMessage,
                 onNewGroup = openNewGroup,
                 sos = if (sos.isReady) {
-                    ChatsSos(sos.secondsLeft != null || sos.alert?.ended == false, openSos)
+                    ChatsSos(sos.isActive, openSos)
                 } else {
                     null
                 },
@@ -121,7 +122,7 @@ private fun settingsSlot(factory: ViewModelProvider.Factory): @Composable (Setti
             onOpenGuide = navigation.openGuide,
             onOpenLinkedDevices = navigation.openLinkedDevices,
             onOpenTransfer = navigation.openTransfer,
-            onOpenSos = navigation.openSos,
+            sos = { SosSettingsBlock(viewModel<SosViewModel>(factory = factory), onOpen = navigation.openSos) },
             profile = { ProfileSection(viewModel = viewModel<ProfileViewModel>(factory = factory)) },
             communication = {
                 SettingsCommunicationSection(

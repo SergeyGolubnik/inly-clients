@@ -71,6 +71,9 @@ final class GlassesVoiceUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons[AccessibilityID.onboardingSkip].waitForExistence(timeout: 10), "первый запуск показывает онбординг")
         app.buttons[AccessibilityID.onboardingSkip].tap()
+        // Первое нажатие ведёт к восстановлению и переносу (ERR-0383).
+        XCTAssertTrue(app.buttons[AccessibilityID.onboardingRestore].waitForExistence(timeout: 5))
+        app.buttons[AccessibilityID.onboardingSkip].tap()
         let allow = app.buttons[AccessibilityID.pushConsentAllow]
         XCTAssertTrue(allow.waitForExistence(timeout: 5), "после онбординга — лист «Уведомления»")
         XCTAssertTrue(app.buttons[AccessibilityID.pushConsentLater].exists)

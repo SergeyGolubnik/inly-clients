@@ -36,6 +36,8 @@ final class SosService {
     @ObservationIgnored private var counting: Task<Void, Never>?
     /// Сообщения.
     @ObservationIgnored private let messages: MessagesService
+    /// Трансляции этого iPhone.
+    @ObservationIgnored private let live: LiveLocationController
     /// Точки телефона.
     @ObservationIgnored let source: any LocationSource
     /// Настройки.
@@ -53,12 +55,16 @@ final class SosService {
     static let searchLimit = Duration.seconds(30)
     /// С такой точностью больше не ждём, метры.
     private static let goodMeters = 100
+    /// Срок трансляции при SOS, секунды: самый долгий, раньше её кончает отбой.
+    static let liveSeconds = ChatLocation.durations.last ?? 0
 
     /// Читает сохранённое; ничего не отправляет.
-    init(messages: MessagesService, source: any LocationSource, defaults: UserDefaults, allows: @escaping (String) -> Bool,
+    init(messages: MessagesService, live: LiveLocationController, source: any LocationSource, defaults: UserDefaults,
+         allows: @escaping (String) -> Bool,
          now: @escaping () -> Date = Date.init, search: Duration = SosService.searchLimit,
          pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.messages = messages
+        self.live = live
         self.source = source
         self.defaults = defaults
         self.allows = allows
@@ -73,8 +79,11 @@ final class SosService {
     /// Кто получит: удалённые и заблокированные пропускаются.
     var people: [String] { saved.people.filter(allows) }
 
-    /// Есть кому слать или SOS ещё не закрыт: кнопка видна в чатах.
-    var isReady: Bool { !people.isEmpty || saved.alert != nil || secondsLeft != nil }
+    /// Кнопка в «Чатах» включена.
+    var showsButton: Bool { saved.hidden != true }
+
+    /// Кнопка в «Чатах»: есть кому слать или SOS не закрыт. Идущий SOS виден и с выключенной кнопкой: нужен отбой.
+    var isReady: Bool { isActive || (showsButton && (!people.isEmpty || saved.alert != nil)) }
 
     /// SOS отправлен и отбоя ещё нет, или идёт отсчёт.
     var isActive: Bool { secondsLeft != nil || saved.alert?.ended == false }
@@ -98,6 +107,15 @@ final class SosService {
 
     /// Прикладывать точку.
     func setWithPlace(_ enabled: Bool) { change { $0.place = enabled } }
+
+    /// Сразу после SOS включать трансляцию местоположения; сильнее одной точки.
+    var isLive: Bool { saved.live == true }
+
+    /// Включает трансляцию при SOS.
+    func setLive(_ enabled: Bool) { change { $0.live = enabled } }
+
+    /// Показывать кнопку SOS в «Чатах».
+    func setButton(_ shown: Bool) { change { $0.hidden = !shown } }
 
     /// Начинает отсчёт. Идёт SOS или некому слать — ничего.
     func arm(seconds: Int) {
@@ -140,7 +158,7 @@ final class SosService {
         change { $0.alert = alert }
         AppLog.shared.note(.talk, "sos: отправка, получателей \(alert.people.count)")
         async let texts: Void = send(L10n.Sos.textOn, .at(.on, id: alert.id, date: now()), to: alert.people)
-        if saved.place { await sendPlace(alert) }
+        if isLive || saved.place { await sendPlace(alert, live: isLive) }
         await texts
     }
 
@@ -158,8 +176,8 @@ final class SosService {
         dropUnsent()
     }
 
-    /// Точка ищется уже после SOS и не задерживает его; отбой раньше точки её отменяет.
-    private func sendPlace(_ alert: SavedSosAlert) async {
+    /// Точка или трансляция ищется уже после SOS и не задерживает его; отбой раньше точки её отменяет.
+    private func sendPlace(_ alert: SavedSosAlert, live isLive: Bool) async {
         place = .searching
         let fix = source.access().isAllowed ? await findPlace() : nil
         guard saved.alert?.id == alert.id, saved.alert?.ended == false else {
@@ -170,18 +188,30 @@ final class SosService {
             place = .missing
             return
         }
-        place = .added
+        place = isLive ? .live : .added
         await withTaskGroup(of: Void.self) { group in
             for id in alert.people {
                 group.addTask { @MainActor in
-                    await self.messages.sendLocation(text: "📍 " + L10n.Chat.locationTitle, to: id,
-                                                     LiveLocationController.point(fix)) { row in
-                        self.change { if $0.alert?.id == alert.id { $0.alert?.places[id] = row } }
+                    if isLive {
+                        _ = await self.live.start(in: id, text: L10n.Chat.locationMessageLive, fix, seconds: Self.liveSeconds) { row in
+                            self.remember(row, of: alert, for: id)
+                        }
+                    } else {
+                        await self.messages.sendLocation(text: "📍 " + L10n.Chat.locationTitle, to: id,
+                                                         LiveLocationController.point(fix)) { row in
+                            self.remember(row, of: alert, for: id)
+                        }
                     }
                 }
             }
         }
         dropUnsent()
+    }
+
+    /// Точка или трансляция встала в очередь: отбой её уберёт или остановит. Отбой уже был — останавливаем сразу.
+    private func remember(_ row: String, of alert: SavedSosAlert, for id: String) {
+        change { if $0.alert?.id == alert.id { $0.alert?.places[id] = row } }
+        if saved.alert?.id != alert.id || saved.alert?.ended == true { live.stop(row) }
     }
 
     /// Точная точка сразу, иначе лучшая за `search`.
@@ -217,9 +247,10 @@ final class SosService {
         }
     }
 
-    /// После отбоя неотправленные SOS и точка из очереди убираются, иначе они ушли бы при появлении сети.
+    /// После отбоя трансляции кончаются, а неотправленные SOS и точка убираются, иначе они ушли бы при появлении сети.
     private func dropUnsent() {
         guard let alert = saved.alert, alert.ended else { return }
+        alert.places.values.forEach(live.stop)
         for id in alert.people {
             let place = alert.places[id].flatMap { messages.store.message(id: $0, contactID: id) }
             for row in [message(alert.id, .on, to: id), place].compactMap({ $0 }) where row.delivery == .failed {

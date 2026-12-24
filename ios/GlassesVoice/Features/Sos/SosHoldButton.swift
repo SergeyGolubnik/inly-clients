@@ -52,7 +52,7 @@ struct SosHoldButton: View {
     }
 }
 
-/// Вход в SOS над списком чатов; никто не выбран — кнопки нет.
+/// Вход в SOS над списком чатов; никто не выбран или кнопку убрали в Настройках — её нет.
 struct SosEntryButton: View {
     /// SOS этого телефона.
     let sos: SosService

@@ -31,7 +31,7 @@ class OnboardingSkipUiTest {
     @get:Rule
     val shot = FailureShot(robot)
 
-    /** «Пропустить» закрывает онбординг с первой страницы. */
+    /** Первое «Пропустить» ведёт к восстановлению и переносу (ERR-0383), второе закрывает онбординг. */
     @Test
     fun skipClosesOnboarding() {
         // Когда: «Пропустить» на первой странице.
@@ -39,6 +39,10 @@ class OnboardingSkipUiTest {
         // Кнопка «Пропустить» первой страницы.
         val skip = checkNotNull(robot.await(By.res(TestTags.ONBOARDING_SKIP))) { "Нет «Пропустить»" }
         skip.click()
+        assertNotNull(robot.await(robot.textSelector(robot.text(R.string.onboarding_restore))))
+        robot.retrying {
+            checkNotNull(robot.await(By.res(TestTags.ONBOARDING_SKIP))) { "Нет «Пропустить»" }.click()
+        }
 
         // Тогда: онбординга нет — дальше согласие или вкладки; кнопки «Пропустить» на экране нет.
         robot.device.waitForIdle()
