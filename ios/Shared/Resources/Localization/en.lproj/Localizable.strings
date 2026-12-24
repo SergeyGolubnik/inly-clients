@@ -1286,11 +1286,11 @@
 /* Заголовок экрана восстановления */
 "recovery.restore.title" = "Restore by phrase";
 /* Восстановление: пояснение над полями */
-"recovery.restore.intro" = "Enter the 12 words in order. You can paste the whole phrase into the first field.";
+"recovery.restore.intro" = "Paste your recovery phrase or type its 12 words with spaces.";
 /* Подпись поля восстановления (%lld — номер слова) */
 "recovery.restore.word" = "Word %lld";
 /* Подсказка в пустом поле восстановления */
-"recovery.restore.placeholder" = "Enter word";
+"recovery.restore.placeholder" = "12 words";
 /* «Восстановить» — главная кнопка */
 "recovery.restore.action.restore" = "Restore";
 /* Введено не 12 слов */

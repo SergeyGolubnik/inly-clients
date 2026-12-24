@@ -61,7 +61,7 @@ final class RecoveryViewModelTests: XCTestCase {
         // Модель восстановления.
         let provider = RecoveryFake()
         let model = RecoveryRestoreViewModel(provider: provider)
-        model.words = bad
+        model.phrase = bad.joined(separator: " ")
         await model.restore()
         XCTAssertTrue(provider.recoverCalls.isEmpty)
         XCTAssertEqual(model.message, L10n.Recovery.restoreErrorChecksum)
@@ -73,7 +73,7 @@ final class RecoveryViewModelTests: XCTestCase {
         // Модель с пятью словами.
         let provider = RecoveryFake()
         let model = RecoveryRestoreViewModel(provider: provider)
-        model.words = Array(phrase.prefix(5))
+        model.phrase = phrase.prefix(5).joined(separator: " ")
         await model.restore()
         XCTAssertTrue(provider.recoverCalls.isEmpty)
         XCTAssertEqual(model.message, L10n.Recovery.restoreErrorCount)
@@ -85,7 +85,7 @@ final class RecoveryViewModelTests: XCTestCase {
         let provider = RecoveryFake()
         provider.recoverFailure = .invalid
         let model = RecoveryRestoreViewModel(provider: provider)
-        model.words = phrase
+        model.phrase = phrase.joined(separator: " ")
         await model.restore()
         XCTAssertEqual(model.message, L10n.Recovery.restoreErrorInvalid)
         XCTAssertFalse(model.isDone)
@@ -97,7 +97,7 @@ final class RecoveryViewModelTests: XCTestCase {
         let provider = RecoveryFake()
         provider.recoverFailure = .rateLimited
         let model = RecoveryRestoreViewModel(provider: provider)
-        model.words = phrase
+        model.phrase = phrase.joined(separator: " ")
         await model.restore()
         XCTAssertEqual(model.message, L10n.Recovery.restoreErrorRateLimited)
     }
@@ -107,21 +107,22 @@ final class RecoveryViewModelTests: XCTestCase {
         // Верная фраза уходит на сервер.
         let provider = RecoveryFake()
         let model = RecoveryRestoreViewModel(provider: provider)
-        model.words = phrase
+        model.phrase = phrase.joined(separator: " ")
         await model.restore()
         XCTAssertEqual(provider.recoverCalls, [phrase])
         XCTAssertTrue(model.isDone)
-        XCTAssertEqual(model.words, Array(repeating: "", count: RecoveryPhrase.wordCount))
+        XCTAssertEqual(model.phrase, "")
         XCTAssertNil(model.message)
     }
 
-    /// Вставка всей фразы в первое поле разносится по двенадцати полям.
-    func testPastingWholePhraseFillsAllFields() {
-        // Модель и вставка фразы строкой.
-        let model = RecoveryRestoreViewModel(provider: RecoveryFake())
-        model.words[0] = phrase.joined(separator: " ")
-        model.wordChanged(at: 0)
-        XCTAssertEqual(model.words, phrase)
+    /// Фраза из письма: заглавные, запятая и перевод строки не мешают.
+    func testRestoreAcceptsPastedSeparators() async {
+        let provider = RecoveryFake()
+        let model = RecoveryRestoreViewModel(provider: provider)
+        model.phrase = " " + phrase[0].uppercased() + ", " + phrase.dropFirst().joined(separator: " \n") + " "
+        await model.restore()
+        XCTAssertEqual(provider.recoverCalls, [phrase])
+        XCTAssertTrue(model.isDone)
     }
 
     /// Раздел Настроек: включённая фраза показывает дату, «Выключить» выключает её на сервере.

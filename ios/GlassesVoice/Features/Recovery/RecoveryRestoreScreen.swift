@@ -2,8 +2,8 @@
 //  RecoveryRestoreScreen.swift
 //  Inly · Резервная фраза · Восстановление
 //
-//  Что делает: экран восстановления учётной записи — 12 полей с номерами (вставка всей фразы разносится по полям),
-//  подсказка слов, ошибки по проверке на телефоне, «Восстановить» и шаг «Аккаунт восстановлен» с итогом возврата
+//  Что делает: экран восстановления учётной записи — одно поле на всю фразу,
+//  ошибки по проверке на телефоне, «Восстановить» и шаг «Аккаунт восстановлен» с итогом возврата
 //  переписки из копии и кнопками «Записать новую» и «Позже».
 //  Зачем: при первом входе на новом телефоне 12 слов возвращают учётную запись (C-0050, ADR-069), а включённая копия —
 //  и переписку (C-0065, ADR-070).
@@ -21,8 +21,6 @@ struct RecoveryRestoreScreen: View {
     private let backup: ChatBackup?
     /// Онбординг завершён: «Позже» или фраза записана.
     private let onFinish: () -> Void
-    /// Поле в фокусе: под ним подсказка слов.
-    @FocusState private var focusedField: Int?
 
     /// Экран поверх готовой модели; `backup` — копия переписки для строки итога.
     init(viewModel: RecoveryRestoreViewModel, backup: ChatBackup? = nil, onFinish: @escaping () -> Void) {
@@ -58,21 +56,13 @@ struct RecoveryRestoreScreen: View {
         }
     }
 
-    /// Двенадцать полей, подсказка слов и «Восстановить».
+    /// Поле фразы и «Восстановить».
     private var form: some View {
         VStack(alignment: .leading, spacing: InlySpacing.l) {
             Text(L10n.Recovery.restoreIntro)
                 .inlyFont(.body)
                 .foregroundStyle(InlyColor.secondaryStyle)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: InlySpacing.s), count: 2),
-                      spacing: InlySpacing.s) {
-                ForEach(Array(viewModel.words.indices), id: \.self) { index in
-                    wordField(index: index)
-                }
-            }
-            if let focusedField, let hint = viewModel.suggestion(at: focusedField) {
-                InlyHintText(text: hint)
-            }
+            phraseField
             if let message = viewModel.message {
                 InlyStatusText(text: message, kind: .warning)
             }
@@ -136,29 +126,20 @@ struct RecoveryRestoreScreen: View {
         }
     }
 
-    /// Поле слова с номером; поле с ошибкой — красной обводкой.
-    private func wordField(index: Int) -> some View {
-        HStack(spacing: InlySpacing.s) {
-            Text("\(index + 1)")
-                .inlyFont(.caption2)
-                .foregroundStyle(InlyColor.textSecondary)
-                .frame(minWidth: InlySize.iconColumn, alignment: .trailing)
-            TextField(L10n.Recovery.restorePlaceholder, text: $viewModel.words[index])
-                .inlyFont(.body)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled(true)
-                // Слова BIP39 английские: латинская клавиатура и при русской раскладке.
-                .keyboardType(.asciiCapable)
-                .submitLabel(.next)
-                .focused($focusedField, equals: index)
-                // «Далее» ведёт к следующему слову, после последнего клавиатура закрывается (ERR-0394).
-                .onSubmit { focusedField = index + 1 < viewModel.words.count ? index + 1 : nil }
-                .onChange(of: viewModel.words[index]) { viewModel.wordChanged(at: index) }
-        }
-        .padding(InlySpacing.sm)
-        .background(InlyColor.surfaceCard, in: RoundedRectangle(cornerRadius: InlyRadius.banner))
-        .overlay(RoundedRectangle(cornerRadius: InlyRadius.banner)
-            .stroke(viewModel.errorField == index ? InlyColor.error : InlyColor.surfaceCardStroke))
+    /// Одно поле на всю фразу; с ошибкой — красной обводкой.
+    private var phraseField: some View {
+        TextField(L10n.Recovery.restorePlaceholder, text: $viewModel.phrase, axis: .vertical)
+            .inlyFont(.body)
+            .lineLimit(3...6)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled(true)
+            // Слова BIP39 английские: латинская клавиатура и при русской раскладке.
+            .keyboardType(.asciiCapable)
+            .onChange(of: viewModel.phrase) { viewModel.phraseChanged() }
+            .padding(InlySpacing.sm)
+            .background(InlyColor.surfaceCard, in: RoundedRectangle(cornerRadius: InlyRadius.banner))
+            .overlay(RoundedRectangle(cornerRadius: InlyRadius.banner)
+                .stroke(viewModel.message != nil ? InlyColor.error : InlyColor.surfaceCardStroke))
     }
 }
 

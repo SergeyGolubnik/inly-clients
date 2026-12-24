@@ -24,7 +24,6 @@ import chat.inly.messenger.services.backup.ChatBackup
 import chat.inly.messenger.services.recovery.PhraseCheck
 import chat.inly.messenger.services.recovery.RecoveryPhrase
 import chat.inly.messenger.services.recovery.RecoveryService
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,21 +58,9 @@ public class RecoveryRestoreViewModel(
         }
     }
 
-    /** Слово [word] введено в поле [index]; фраза, вставленная целиком, расходится по всем полям (как на iPhone). */
-    public fun onWordChange(index: Int, word: String) {
-        _uiState.update { state ->
-            if (index !in state.words.indices) return@update state
-            // Слова фразы с заменённым: сервер и словарь знают только строчные.
-            val words = state.words.toMutableList()
-            // Вставка из заметки или письма: слова через пробел, запятую или с новой строки.
-            val parts = word.lowercase().split(' ', ',', '\n', '\t').filter { it.isNotEmpty() }
-            if (parts.size >= words.size) {
-                words.indices.forEach { words[it] = parts[it] }
-            } else {
-                words[index] = word.trim().lowercase()
-            }
-            state.copy(words = words.toImmutableList(), wrongField = null, message = null)
-        }
+    /** Введённая или вставленная фраза; прежнее сообщение снимается, только если текст другой: поле шлёт и повторы. */
+    public fun onPhraseChange(phrase: String) {
+        _uiState.update { if (it.phrase == phrase) it else it.copy(phrase = phrase, message = null) }
     }
 
     /** «Восстановить»: сначала проверка на телефоне, потом запрос к серверу. */
@@ -81,19 +68,14 @@ public class RecoveryRestoreViewModel(
         // Текущее состояние формы.
         val state = _uiState.value
         if (state.busy || state.restored) return
-        // Первое незаполненное поле: неполную фразу на сервер не шлём.
-        val blank = state.words.indexOfFirst { it.isBlank() }
-        if (blank >= 0) {
-            _uiState.value = state.copy(message = UiText.Res(R.string.recovery_restore_fillAll), wrongField = blank)
-            return
-        }
-        when (val check = RecoveryPhrase.check(state.words)) {
+        // Слова из заметки или письма: через пробел, запятую или с новой строки.
+        val words = state.phrase.lowercase().split(SEPARATORS).filter { it.isNotEmpty() }
+        when (val check = RecoveryPhrase.check(words)) {
             is PhraseCheck.Valid -> recover(check)
             is PhraseCheck.WrongCount ->
                 _uiState.value = state.copy(message = UiText.Res(R.string.recovery_restore_fillAll))
             is PhraseCheck.UnknownWord -> _uiState.value = state.copy(
                 message = UiText.Res(R.string.recovery_restore_unknownWord, check.index + 1),
-                wrongField = check.index,
             )
             PhraseCheck.BadChecksum ->
                 _uiState.value = state.copy(message = UiText.Res(R.string.recovery_restore_badChecksum))
@@ -122,17 +104,22 @@ public class RecoveryRestoreViewModel(
 
     /** Отправляет верную фразу [phrase] на сервер. */
     private fun recover(phrase: PhraseCheck.Valid) {
-        _uiState.update { it.copy(busy = true, message = null, wrongField = null) }
+        _uiState.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
             when (val result = recovery.recover(phrase)) {
                 is BackendResult.Success -> _uiState.update {
-                    // Фраза погашена сервером — слова в памяти больше не держим.
-                    it.copy(busy = false, restored = true, words = RecoveryRestoreUiState().words)
+                    // Фраза погашена сервером — в памяти её больше не держим.
+                    it.copy(busy = false, restored = true, phrase = "")
                 }
                 is BackendResult.Failure -> _uiState.update {
                     it.copy(busy = false, message = result.error.recoveryReason())
                 }
             }
         }
+    }
+
+    private companion object {
+        /** Разделители слов. */
+        val SEPARATORS = Regex("[\\s,]+")
     }
 }

@@ -2,7 +2,7 @@
 //  RecoveryRestoreViewModel.swift
 //  Inly · Резервная фраза · Восстановление
 //
-//  Что делает: ведёт восстановление учётной записи по 12 словам — поля с номерами, вставка всей фразы в первое поле,
+//  Что делает: ведёт восстановление учётной записи по 12 словам — одно поле на всю фразу,
 //  проверка слов на телефоне (`RecoveryPhrase.check`), отправка на сервер, тексты отказов и шаг «запишите новую».
 //  Зачем: на сервер уходит только верная фраза (C-0050, ADR-069, protocol/recovery.md); после успеха прежняя фраза
 //  погашена — человеку предложено записать новую.
@@ -17,11 +17,9 @@ import Observation
 @MainActor
 @Observable
 final class RecoveryRestoreViewModel {
-    /// Двенадцать слов фразы, пустое поле — не введено.
-    var words: [String] = Array(repeating: "", count: RecoveryPhrase.wordCount)
-    /// Поле с ошибкой (слова нет в словаре); nil — нет.
-    private(set) var errorField: Int?
-    /// Сообщение под полями; nil — нет.
+    /// Фраза как введена: 12 слов через пробел, запятую или с новой строки.
+    var phrase = ""
+    /// Сообщение под полем; nil — нет.
     private(set) var message: String?
     /// Идёт восстановление на сервере.
     private(set) var isBusy = false
@@ -46,28 +44,20 @@ final class RecoveryRestoreViewModel {
         self.init(provider: container.recovery)
     }
 
-    /// Подсказка слов под полем `index`: что ещё есть в словаре с таким началом.
-    func suggestion(at index: Int) -> String? {
-        guard words.indices.contains(index) else { return nil }
-        let hints = RecoveryPhrase.suggestions(words[index])
-        return hints.isEmpty ? nil : hints.joined(separator: ", ")
+    /// Слова введённой фразы.
+    private var words: [String] {
+        phrase.lowercased().split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
     }
 
-    /// Слово изменилось: снять ошибку и разнести по полям фразу целиком, если её вставили в одно поле.
-    func wordChanged(at index: Int) {
-        errorField = nil
+    /// Фраза изменилась: прежнее сообщение снимается.
+    func phraseChanged() {
         message = nil
-        guard words.indices.contains(index) else { return }
-        // Слова, разделённые пробелами или запятыми: вставка целой фразы в первое поле.
-        let parts = words[index].lowercased().split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
-        guard parts.count >= RecoveryPhrase.wordCount else { return }
-        words = Array(parts.prefix(RecoveryPhrase.wordCount))
     }
 
     /// «Восстановить»: проверить фразу на телефоне и отправить её на сервер.
     func restore() async {
         guard !isBusy, !isDone else { return }
-        errorField = nil
+        let words = words
         switch RecoveryPhrase.check(words) {
         case .valid:
             break
@@ -75,7 +65,6 @@ final class RecoveryRestoreViewModel {
             message = L10n.Recovery.restoreErrorCount
             return
         case let .unknownWord(index):
-            errorField = index
             message = L10n.Recovery.restoreErrorWord(index + 1)
             return
         case .badChecksum:
@@ -85,7 +74,7 @@ final class RecoveryRestoreViewModel {
         isBusy = true
         do {
             try await provider.recover(words: words)
-            words = Array(repeating: "", count: RecoveryPhrase.wordCount)
+            phrase = ""
             message = nil
             isDone = true
         } catch let failure as RecoveryFailure {

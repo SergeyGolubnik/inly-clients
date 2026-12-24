@@ -460,7 +460,8 @@
     <string name="recovery_create_done_action">Fertig</string>
     <string name="recovery_word_number">Wort %1$d</string>
     <string name="recovery_restore_title">Per Phrase wiederherstellen</string>
-    <string name="recovery_restore_message">Gib die 12 Wörter der Wiederherstellungsphrase in der richtigen Reihenfolge ein.</string>
+    <string name="recovery_restore_message">Füge deine Wiederherstellungsphrase ein oder gib die 12 Wörter mit Leerzeichen ein.</string>
+    <string name="recovery_restore_phraseHint">12 Wörter</string>
     <string name="recovery_restore_fieldHint">Wort</string>
     <string name="recovery_restore_action">Wiederherstellen</string>
     <string name="recovery_restore_fillAll">Fülle alle 12 Wörter aus.</string>

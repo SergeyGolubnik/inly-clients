@@ -246,7 +246,7 @@ private fun RecoveryAnswerField(label: String, answer: String, error: Boolean, o
  * клавиатуре уходило на подсказку, а не в следующее поле (ERR-0394). Слово набрано целиком — подсказка не нужна.
  */
 @Composable
-internal fun RecoverySuggestions(prefix: String, onPick: (String) -> Unit) {
+private fun RecoverySuggestions(prefix: String, onPick: (String) -> Unit) {
     // Слова словаря BIP39, начинающиеся с введённого.
     val suggestions = RecoveryPhrase.suggestions(prefix)
     if (suggestions.isEmpty() || suggestions.singleOrNull() == prefix) return

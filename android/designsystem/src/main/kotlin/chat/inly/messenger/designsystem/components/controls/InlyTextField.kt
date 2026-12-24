@@ -32,7 +32,7 @@ import chat.inly.messenger.designsystem.tokens.InlyRadius
 
 /**
  * Поле короткого текста. `placeholder` — подсказка в пустом поле; `keyboardOptions` — своя клавиатура (слова резервной
- * фразы — латиница без заглавных, C-0050).
+ * фразы — латиница без заглавных, C-0050); `singleLine = false` — длинный текст переносится, поле растёт.
  */
 @Composable
 public fun InlyTextField(
@@ -46,6 +46,7 @@ public fun InlyTextField(
         imeAction = ImeAction.Done,
     ),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = true,
 ) {
     // Палитра темы: рамка в фокусе и курсор — акцент.
     val colors = InlyTheme.colors
@@ -57,7 +58,7 @@ public fun InlyTextField(
         placeholder = { InlyText(text = placeholder, color = colors.textSecondary, maxLines = 1) },
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        singleLine = true,
+        singleLine = singleLine,
         shape = InlyRadius.languageChipShape,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,

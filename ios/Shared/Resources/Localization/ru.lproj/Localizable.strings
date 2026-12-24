@@ -684,9 +684,9 @@
 "recovery.create.done.title" = "Фраза создана";
 "recovery.create.done.text" = "Сохраните 12 слов — фраза вернёт аккаунт на новом телефоне.";
 "recovery.restore.title" = "Восстановление по фразе";
-"recovery.restore.intro" = "Введите 12 слов по порядку. Можно вставить всю фразу в первое поле.";
+"recovery.restore.intro" = "Вставьте резервную фразу или введите 12 слов через пробел.";
 "recovery.restore.word" = "Слово %lld";
-"recovery.restore.placeholder" = "Введите слово";
+"recovery.restore.placeholder" = "12 слов";
 "recovery.restore.action.restore" = "Восстановить";
 "recovery.restore.error.count" = "Введите все 12 слов";
 "recovery.restore.error.word" = "Проверьте слово %lld — его нет в списке";

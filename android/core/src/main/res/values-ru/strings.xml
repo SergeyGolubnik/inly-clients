@@ -467,7 +467,8 @@
     <string name="recovery_create_done_action">Готово</string>
     <string name="recovery_word_number">Слово %1$d</string>
     <string name="recovery_restore_title">Восстановить по фразе</string>
-    <string name="recovery_restore_message">Введите 12 слов резервной фразы по порядку.</string>
+    <string name="recovery_restore_message">Вставьте резервную фразу или введите 12 слов через пробел.</string>
+    <string name="recovery_restore_phraseHint">12 слов</string>
     <string name="recovery_restore_fieldHint">слово</string>
     <string name="recovery_restore_action">Восстановить</string>
     <string name="recovery_restore_fillAll">Заполните все 12 слов.</string>

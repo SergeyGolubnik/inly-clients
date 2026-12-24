@@ -683,9 +683,9 @@
 "recovery.create.done.title" = "Die Phrase ist erstellt";
 "recovery.create.done.text" = "Bewahre die 12 Wörter auf — die Phrase holt dein Konto auf ein neues Telefon zurück.";
 "recovery.restore.title" = "Per Phrase wiederherstellen";
-"recovery.restore.intro" = "Gib die 12 Wörter der Reihe nach ein. Du kannst die ganze Phrase in das erste Feld einfügen.";
+"recovery.restore.intro" = "Füge deine Wiederherstellungsphrase ein oder gib die 12 Wörter mit Leerzeichen ein.";
 "recovery.restore.word" = "Wort %lld";
-"recovery.restore.placeholder" = "Wort eingeben";
+"recovery.restore.placeholder" = "12 Wörter";
 "recovery.restore.action.restore" = "Wiederherstellen";
 "recovery.restore.error.count" = "Gib alle 12 Wörter ein";
 "recovery.restore.error.word" = "Prüfe Wort %lld — es steht nicht in der Liste";

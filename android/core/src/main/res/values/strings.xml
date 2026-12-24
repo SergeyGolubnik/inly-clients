@@ -823,7 +823,8 @@
     <string name="recovery_create_done_action">Done</string>
     <string name="recovery_word_number">Word %1$d</string>
     <string name="recovery_restore_title">Restore by phrase</string>
-    <string name="recovery_restore_message">Enter the 12 words of your recovery phrase in order.</string>
+    <string name="recovery_restore_message">Paste your recovery phrase or type its 12 words with spaces.</string>
+    <string name="recovery_restore_phraseHint">12 words</string>
     <string name="recovery_restore_fieldHint">word</string>
     <string name="recovery_restore_action">Restore</string>
     <string name="recovery_restore_fillAll">Fill in all 12 words.</string>

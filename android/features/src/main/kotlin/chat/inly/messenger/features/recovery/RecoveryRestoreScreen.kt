@@ -17,20 +17,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.core.R
@@ -44,9 +36,6 @@ import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
 import chat.inly.messenger.designsystem.theme.InlyTheme
-import chat.inly.messenger.designsystem.tokens.InlyRadius
-import chat.inly.messenger.designsystem.tokens.InlySize
-import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.features.recovery.preview.PreviewRecovery
 import chat.inly.messenger.services.backup.BackupState
 import chat.inly.messenger.services.backup.RestoreOutcome
@@ -86,7 +75,7 @@ public fun RecoveryRestoreScreen(
     } else {
         RestoreForm(
             state = state,
-            onWordChange = viewModel::onWordChange,
+            onPhraseChange = viewModel::onPhraseChange,
             onRestore = viewModel::onRestore,
             onCancel = onCancel,
             modifier = modifier,
@@ -107,22 +96,15 @@ public fun RecoveryRestoreScreen(
     }
 }
 
-/** Форма из 12 полей: слова вводятся по порядку, подсказки — под последним заполняемым полем. */
+/** Форма с одним полем на всю фразу: её вставляют или набирают через пробел, «Готово» сразу восстанавливает. */
 @Composable
 private fun RestoreForm(
     state: RecoveryRestoreUiState,
-    onWordChange: (Int, String) -> Unit,
+    onPhraseChange: (String) -> Unit,
     onRestore: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Номер поля, в которое вводили последним: под ним показываются подсказки слов.
-    var active by remember { mutableStateOf<Int?>(null) }
-    // Порядок полей задан явно: обычный «следующий» не видел полей ниже экрана и уводил фокус не туда (ERR-0394).
-    val fields = remember { List(state.words.size) { FocusRequester() } }
-    val focus = LocalFocusManager.current
-    // К слову после [index]; после последнего клавиатура закрывается и видна кнопка «Восстановить».
-    val next: (Int) -> Unit = { index -> fields.getOrNull(index + 1)?.requestFocus() ?: focus.clearFocus() }
     InlyScreenScaffold(modifier = modifier) {
         InlyText(
             text = stringResource(R.string.recovery_restore_title),
@@ -132,30 +114,15 @@ private fun RestoreForm(
             text = stringResource(R.string.recovery_restore_message),
             style = InlyTheme.typography.body,
         )
-        state.words.forEachIndexed { index, word ->
-            RestoreField(
-                number = index + 1,
-                word = word,
-                error = state.wrongField == index,
-                focus = fields[index],
-                onNext = { next(index) },
-                onWordChange = { text ->
-                    active = index
-                    onWordChange(index, text)
-                    // Пробел после слова — то же «Далее»: фразу можно набирать подряд.
-                    if (text.isNotBlank() && text.last().isWhitespace()) next(index)
-                },
-            )
-            if (active == index) {
-                RecoverySuggestions(
-                    prefix = word,
-                    onPick = { picked ->
-                        onWordChange(index, picked)
-                        next(index)
-                    },
-                )
-            }
-        }
+        InlyTextField(
+            value = state.phrase,
+            // Enter внешней клавиатуры в многострочном поле — перевод строки; здесь это тоже «Готово».
+            onValueChange = { text -> if (text == state.phrase + "\n") onRestore() else onPhraseChange(text) },
+            placeholder = stringResource(R.string.recovery_restore_phraseHint),
+            singleLine = false,
+            keyboardOptions = PhraseWordKeyboard.copy(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onRestore() }),
+        )
         state.message?.let { message ->
             InlyText(
                 text = message.resolve(),
@@ -171,43 +138,6 @@ private fun RestoreForm(
             enabled = !state.busy,
         )
         InlyQuietButton(title = stringResource(R.string.common_action_cancel), onClick = onCancel)
-    }
-}
-
-/** Поле одного слова с номером; неверное поле обведено цветом ошибки. */
-@Composable
-private fun RestoreField(
-    number: Int,
-    word: String,
-    error: Boolean,
-    focus: FocusRequester,
-    onNext: () -> Unit,
-    onWordChange: (String) -> Unit,
-) {
-    // Палитра темы: номер и рамка неверного поля — цвет ошибки.
-    val colors = InlyTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
-        InlyText(
-            text = stringResource(R.string.recovery_word_number, number),
-            style = InlyTheme.typography.caption,
-            color = if (error) colors.error else colors.textSecondary,
-        )
-        InlyTextField(
-            value = word,
-            onValueChange = { onWordChange(it.lowercase()) },
-            placeholder = stringResource(R.string.recovery_restore_fieldHint),
-            keyboardOptions = PhraseWordKeyboard,
-            keyboardActions = KeyboardActions(onNext = { onNext() }),
-            modifier = Modifier
-                .focusRequester(focus)
-                .then(
-                    if (error) {
-                        Modifier.border(InlySize.hairline, colors.error, InlyRadius.languageChipShape)
-                    } else {
-                        Modifier
-                    },
-                ),
-        )
     }
 }
 

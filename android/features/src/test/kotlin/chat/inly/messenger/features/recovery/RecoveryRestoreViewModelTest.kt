@@ -32,7 +32,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,28 +66,30 @@ class RecoveryRestoreViewModelTest {
         // Тогда: сервер не звали, показано «проверьте слова и их порядок».
         assertEquals(0, recovery.recoverCalls)
         assertEquals(UiText.Res(R.string.recovery_restore_badChecksum), viewModel.uiState.value.message)
-        assertNull(viewModel.uiState.value.wrongField)
     }
 
-    /** Фраза, вставленная в одно поле, расходится по всем двенадцати (ERR-0394). */
+    /** Фраза из письма: заглавная буква, запятая и перевод строки не мешают (ERR-0394). */
     @Test
-    fun pastedPhraseFillsAllFields() = runTest {
-        // Дано: пустая форма и 12 слов из письма, с запятой и переводом строки.
-        val viewModel = RecoveryRestoreViewModel(FakeRecovery())
-        val words = List(RecoveryPhrase.WORD_COUNT) { "word$it" }
+    fun pastedPhraseWithSeparatorsRecovers() = runTest {
+        // Дано: верная фраза с лишними разделителями.
+        val recovery = FakeRecovery()
+        val viewModel = RecoveryRestoreViewModel(recovery)
+        val words = RecoveryPhrase.generate()
 
-        // Когда: всё вставлено в третье поле.
-        viewModel.onWordChange(2, "  Word0, " + words.drop(1).joinToString(separator = " \n"))
+        // Когда: она вставлена и нажато «Восстановить».
+        viewModel.onPhraseChange("  " + words.first().uppercase() + ", " + words.drop(1).joinToString(" \n") + " ")
+        viewModel.onRestore()
         advanceUntilIdle()
 
-        // Тогда: поля заполнены по порядку.
-        assertEquals(words, viewModel.uiState.value.words.toList())
+        // Тогда: запрос ушёл, фраза стёрта из состояния.
+        assertEquals(1, recovery.recoverCalls)
+        assertEquals("", viewModel.uiState.value.phrase)
     }
 
-    /** Незаполненное поле: подсвечено, на сервер ничего не ушло. */
+    /** Не хватает слова: сообщение, на сервер ничего не ушло. */
     @Test
-    fun blankWordIsHighlighted() = runTest {
-        // Дано: верная фраза, но последнее поле пустое.
+    fun missingWordIsReported() = runTest {
+        // Дано: верная фраза, но без последнего слова.
         val recovery = FakeRecovery()
         val viewModel = RecoveryRestoreViewModel(recovery)
 
@@ -97,9 +98,8 @@ class RecoveryRestoreViewModelTest {
         viewModel.onRestore()
         advanceUntilIdle()
 
-        // Тогда: подсвечено последнее поле, сервер не звали.
+        // Тогда: просьба ввести все 12 слов, сервер не звали.
         assertEquals(0, recovery.recoverCalls)
-        assertEquals(RecoveryPhrase.WORD_COUNT - 1, viewModel.uiState.value.wrongField)
         assertEquals(UiText.Res(R.string.recovery_restore_fillAll), viewModel.uiState.value.message)
     }
 
@@ -158,9 +158,9 @@ class RecoveryRestoreViewModelTest {
         assertEquals(RestoreOutcome.Imported(messages = 5, files = 0), viewModel.uiState.value.backup?.restored)
     }
 
-    /** Вводит [words] в поля формы по порядку. */
+    /** Вводит [words] через пробел. */
     private fun fill(viewModel: RecoveryRestoreViewModel, words: List<String>) {
-        words.forEachIndexed { index, word -> viewModel.onWordChange(index, word) }
+        viewModel.onPhraseChange(words.joinToString(" "))
     }
 
     /** Постоянные. */
