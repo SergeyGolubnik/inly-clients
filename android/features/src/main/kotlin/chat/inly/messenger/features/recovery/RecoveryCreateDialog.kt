@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -240,18 +241,25 @@ private fun RecoveryAnswerField(label: String, answer: String, error: Boolean, o
     }
 }
 
-/** Подсказки словаря по началу слова [prefix]; нажатие подставляет слово целиком. */
+/**
+ * Подсказки словаря по началу слова [prefix]; нажатие подставляет слово целиком. Фокус не берут: иначе «Далее» на
+ * клавиатуре уходило на подсказку, а не в следующее поле (ERR-0394). Слово набрано целиком — подсказка не нужна.
+ */
 @Composable
-private fun RecoverySuggestions(prefix: String, onPick: (String) -> Unit) {
+internal fun RecoverySuggestions(prefix: String, onPick: (String) -> Unit) {
     // Слова словаря BIP39, начинающиеся с введённого.
     val suggestions = RecoveryPhrase.suggestions(prefix)
-    if (suggestions.isEmpty()) return
+    if (suggestions.isEmpty() || suggestions.singleOrNull() == prefix) return
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
     ) {
         suggestions.forEach { word ->
-            InlyQuietButton(title = word, onClick = { onPick(word) })
+            InlyQuietButton(
+                title = word,
+                onClick = { onPick(word) },
+                modifier = Modifier.focusProperties { canFocus = false },
+            )
         }
     }
 }

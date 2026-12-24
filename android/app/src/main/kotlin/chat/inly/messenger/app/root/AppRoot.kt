@@ -143,7 +143,7 @@ private fun settingsSlot(factory: ViewModelProvider.Factory): @Composable (Setti
 
 /**
  * Онбординг первого запуска: восстановление учётной записи по резервной фразе (C-0050, ADR-069) и перенос с другого
- * телефона по QR (C-0065, ADR-070). Оба экрана открываются поверх онбординга; итог завершает его как кнопка «Начать».
+ * телефона по QR (C-0065, ADR-070). Оба экрана открываются вместо онбординга; итог завершает его как кнопка «Начать».
  */
 private fun onboardingSlot(factory: ViewModelProvider.Factory): @Composable () -> Unit = {
     // ViewModel онбординга: его же завершает восстановление, как кнопка «Начать» на последней странице.
@@ -153,11 +153,14 @@ private fun onboardingSlot(factory: ViewModelProvider.Factory): @Composable () -
     // Открыт экран переноса с другого телефона поверх онбординга.
     var transferring by rememberSaveable { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
-        OnboardingScreen(
-            viewModel = onboarding,
-            onRestore = { restoring = true },
-            onTransfer = { transferring = true },
-        )
+        // Под открытым экраном онбординга нет: «Далее» на клавиатуре уходило бы на его кнопки (ERR-0394).
+        if (!restoring && !transferring) {
+            OnboardingScreen(
+                viewModel = onboarding,
+                onRestore = { restoring = true },
+                onTransfer = { transferring = true },
+            )
+        }
         if (restoring) {
             RecoveryRestoreScreen(
                 viewModel = viewModel<RecoveryRestoreViewModel>(factory = factory),

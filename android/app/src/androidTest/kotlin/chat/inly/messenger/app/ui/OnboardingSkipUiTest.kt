@@ -15,8 +15,8 @@ import androidx.test.uiautomator.By
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.contracts.LaunchOption
 import chat.inly.messenger.core.contracts.TestTags
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,9 +36,10 @@ class OnboardingSkipUiTest {
     fun skipClosesOnboarding() {
         // Когда: «Пропустить» на первой странице.
         robot.launch(LaunchOption.FIRST_LAUNCH)
-        // Кнопка «Пропустить» первой страницы.
-        val skip = checkNotNull(robot.await(By.res(TestTags.ONBOARDING_SKIP))) { "Нет «Пропустить»" }
-        skip.click()
+        // «Пропустить» первой страницы; сразу после запуска дерево экрана ещё меняется.
+        robot.retrying {
+            checkNotNull(robot.await(By.res(TestTags.ONBOARDING_SKIP))) { "Нет «Пропустить»" }.click()
+        }
         assertNotNull(robot.await(robot.textSelector(robot.text(R.string.onboarding_restore))))
         robot.retrying {
             checkNotNull(robot.await(By.res(TestTags.ONBOARDING_SKIP))) { "Нет «Пропустить»" }.click()
@@ -47,6 +48,6 @@ class OnboardingSkipUiTest {
         // Тогда: онбординга нет — дальше согласие или вкладки; кнопки «Пропустить» на экране нет.
         robot.device.waitForIdle()
         assertNotNull(robot.await(By.pkg(robot.context.packageName)))
-        assertEquals(null, robot.find(robot.text(R.string.onboarding_action_skip)))
+        assertTrue("«Пропустить» исчезло", robot.awaitGone(robot.text(R.string.onboarding_action_skip)))
     }
 }

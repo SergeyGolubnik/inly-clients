@@ -70,6 +70,21 @@ class RecoveryRestoreViewModelTest {
         assertNull(viewModel.uiState.value.wrongField)
     }
 
+    /** Фраза, вставленная в одно поле, расходится по всем двенадцати (ERR-0394). */
+    @Test
+    fun pastedPhraseFillsAllFields() = runTest {
+        // Дано: пустая форма и 12 слов из письма, с запятой и переводом строки.
+        val viewModel = RecoveryRestoreViewModel(FakeRecovery())
+        val words = List(RecoveryPhrase.WORD_COUNT) { "word$it" }
+
+        // Когда: всё вставлено в третье поле.
+        viewModel.onWordChange(2, "  Word0, " + words.drop(1).joinToString(separator = " \n"))
+        advanceUntilIdle()
+
+        // Тогда: поля заполнены по порядку.
+        assertEquals(words, viewModel.uiState.value.words.toList())
+    }
+
     /** Незаполненное поле: подсвечено, на сервер ничего не ушло. */
     @Test
     fun blankWordIsHighlighted() = runTest {

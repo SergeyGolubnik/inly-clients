@@ -59,13 +59,19 @@ public class RecoveryRestoreViewModel(
         }
     }
 
-    /** Слово [word] введено в поле [index]. */
+    /** Слово [word] введено в поле [index]; фраза, вставленная целиком, расходится по всем полям (как на iPhone). */
     public fun onWordChange(index: Int, word: String) {
         _uiState.update { state ->
             if (index !in state.words.indices) return@update state
             // Слова фразы с заменённым: сервер и словарь знают только строчные.
             val words = state.words.toMutableList()
-            words[index] = word.trim().lowercase()
+            // Вставка из заметки или письма: слова через пробел, запятую или с новой строки.
+            val parts = word.lowercase().split(' ', ',', '\n', '\t').filter { it.isNotEmpty() }
+            if (parts.size >= words.size) {
+                words.indices.forEach { words[it] = parts[it] }
+            } else {
+                words[index] = word.trim().lowercase()
+            }
             state.copy(words = words.toImmutableList(), wrongField = null, message = null)
         }
     }

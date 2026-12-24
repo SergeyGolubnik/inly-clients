@@ -18,17 +18,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,7 +50,6 @@ import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.features.recovery.preview.PreviewRecovery
 import chat.inly.messenger.services.backup.BackupState
 import chat.inly.messenger.services.backup.RestoreOutcome
-import chat.inly.messenger.services.recovery.RecoveryPhrase
 
 /**
  * Восстановление учётной записи по фразе. `onDone` — «Позже» или конец записи новой фразы: онбординг завершается;
@@ -118,6 +118,11 @@ private fun RestoreForm(
 ) {
     // Номер поля, в которое вводили последним: под ним показываются подсказки слов.
     var active by remember { mutableStateOf<Int?>(null) }
+    // Порядок полей задан явно: обычный «следующий» не видел полей ниже экрана и уводил фокус не туда (ERR-0394).
+    val fields = remember { List(state.words.size) { FocusRequester() } }
+    val focus = LocalFocusManager.current
+    // К слову после [index]; после последнего клавиатура закрывается и видна кнопка «Восстановить».
+    val next: (Int) -> Unit = { index -> fields.getOrNull(index + 1)?.requestFocus() ?: focus.clearFocus() }
     InlyScreenScaffold(modifier = modifier) {
         InlyText(
             text = stringResource(R.string.recovery_restore_title),
@@ -132,13 +137,23 @@ private fun RestoreForm(
                 number = index + 1,
                 word = word,
                 error = state.wrongField == index,
+                focus = fields[index],
+                onNext = { next(index) },
                 onWordChange = { text ->
                     active = index
                     onWordChange(index, text)
+                    // Пробел после слова — то же «Далее»: фразу можно набирать подряд.
+                    if (text.isNotBlank() && text.last().isWhitespace()) next(index)
                 },
             )
             if (active == index) {
-                RecoverySuggestions(prefix = word, onPick = { picked -> onWordChange(index, picked) })
+                RecoverySuggestions(
+                    prefix = word,
+                    onPick = { picked ->
+                        onWordChange(index, picked)
+                        next(index)
+                    },
+                )
             }
         }
         state.message?.let { message ->
@@ -161,7 +176,14 @@ private fun RestoreForm(
 
 /** Поле одного слова с номером; неверное поле обведено цветом ошибки. */
 @Composable
-private fun RestoreField(number: Int, word: String, error: Boolean, onWordChange: (String) -> Unit) {
+private fun RestoreField(
+    number: Int,
+    word: String,
+    error: Boolean,
+    focus: FocusRequester,
+    onNext: () -> Unit,
+    onWordChange: (String) -> Unit,
+) {
     // Палитра темы: номер и рамка неверного поля — цвет ошибки.
     val colors = InlyTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs)) {
@@ -175,28 +197,17 @@ private fun RestoreField(number: Int, word: String, error: Boolean, onWordChange
             onValueChange = { onWordChange(it.lowercase()) },
             placeholder = stringResource(R.string.recovery_restore_fieldHint),
             keyboardOptions = PhraseWordKeyboard,
-            modifier = if (error) {
-                Modifier.border(InlySize.hairline, colors.error, InlyRadius.languageChipShape)
-            } else {
-                Modifier
-            },
+            keyboardActions = KeyboardActions(onNext = { onNext() }),
+            modifier = Modifier
+                .focusRequester(focus)
+                .then(
+                    if (error) {
+                        Modifier.border(InlySize.hairline, colors.error, InlyRadius.languageChipShape)
+                    } else {
+                        Modifier
+                    },
+                ),
         )
-    }
-}
-
-/** Подсказки словаря по началу слова [prefix]; нажатие подставляет слово целиком. */
-@Composable
-private fun RecoverySuggestions(prefix: String, onPick: (String) -> Unit) {
-    // Слова словаря BIP39, начинающиеся с введённого.
-    val suggestions = RecoveryPhrase.suggestions(prefix)
-    if (suggestions.isEmpty()) return
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
-    ) {
-        suggestions.forEach { word ->
-            InlyQuietButton(title = word, onClick = { onPick(word) })
-        }
     }
 }
 

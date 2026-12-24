@@ -102,19 +102,17 @@ public class AndroidBackup internal constructor(
     private val mutableState = MutableStateFlow(loadState())
     private val mutableAsk = MutableStateFlow(false)
 
-    /** Восстановление по фразе ждёт доступа к Drive (ключ фразы в памяти); окно Google — один раз. */
+    /** Восстановление по фразе ждёт доступа к Drive (ключ фразы в памяти). */
     @Volatile
     private var restorePending = false
-
-    @Volatile
-    private var restoreAsked = false
 
     /** Состояние для экрана. */
     override val state: StateFlow<BackupState> = mutableState.asStateFlow()
 
     /**
-     * Пора один раз спросить аккаунт Google: копия включена, фраза есть, аккаунт ещё не спрашивали — или переписка
-     * после восстановления по фразе ждёт доступа. Activity вызывает [connect] и показывает окно.
+     * Пора один раз спросить аккаунт Google: копия включена, фраза есть, аккаунт ещё не спрашивали. Activity вызывает
+     * [connect] и показывает окно. После восстановления по фразе окно само не открывается: его зовёт кнопка на экране
+     * итога, а вход в Google сразу за вводом слов выглядел обязательным (ERR-0391).
      */
     public val askAccount: StateFlow<Boolean> = mutableAsk.asStateFlow()
 
@@ -127,7 +125,7 @@ public class AndroidBackup internal constructor(
      * нужно окно Google — его PendingIntent (ответ — в [onConsent]); Play services нет — `null`.
      */
     override suspend fun connect(): PendingIntent? {
-        if (restorePending) restoreAsked = true else store.set(StorageKeys.Secure.BACKUP_ASKED, "true")
+        if (!restorePending) store.set(StorageKeys.Secure.BACKUP_ASKED, "true")
         refreshAsk()
         return when (val grant = drive.grant()) {
             is DriveGrant.NeedsConsent -> grant.intent.also { access(BackupAccess.NEEDS_ACCOUNT) }
@@ -259,8 +257,8 @@ public class AndroidBackup internal constructor(
 
     private fun refreshAsk() {
         val current = mutableState.value
-        val waitingRestore = restorePending && !restoreAsked && current.access != BackupAccess.UNAVAILABLE
-        mutableAsk.value = waitingRestore || current.enabled &&
+        mutableAsk.value = current.enabled &&
+            !restorePending &&
             current.access != BackupAccess.CONNECTED &&
             current.access != BackupAccess.UNAVAILABLE &&
             store.get(StorageKeys.Secure.BACKUP_ASKED) != "true" &&

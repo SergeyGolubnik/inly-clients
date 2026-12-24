@@ -151,6 +151,8 @@ struct RecoveryRestoreScreen: View {
                 .keyboardType(.asciiCapable)
                 .submitLabel(.next)
                 .focused($focusedField, equals: index)
+                // «Далее» ведёт к следующему слову, после последнего клавиатура закрывается (ERR-0394).
+                .onSubmit { focusedField = index + 1 < viewModel.words.count ? index + 1 : nil }
                 .onChange(of: viewModel.words[index]) { viewModel.wordChanged(at: index) }
         }
         .padding(InlySpacing.sm)
