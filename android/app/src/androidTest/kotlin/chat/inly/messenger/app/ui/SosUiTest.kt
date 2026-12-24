@@ -155,6 +155,19 @@ class SosUiTest {
         settle("sos-8-notice")
         push(contact, "off")
         assertTrue(robot.awaitTrue { shown().isEmpty() && !sounding() })
+        silencedByChat(contact, ::shown, ::sounding)
+    }
+
+    /** Открытие чата глушит сигнал; при уже открытом чате он звучит до первого касания (ERR-0390). */
+    private fun silencedByChat(contact: String, shown: () -> List<*>, sounding: () -> Boolean) {
+        push(contact, "on")
+        assertTrue(robot.awaitTrue { shown().isNotEmpty() && sounding() })
+        tap(By.descStartsWith(NAME))
+        assertTrue(robot.awaitTrue { shown().isEmpty() && !sounding() })
+        push(contact, "on")
+        assertTrue(robot.awaitTrue { shown().isNotEmpty() && sounding() })
+        robot.device.click(robot.device.displayWidth / 2, robot.device.displayHeight / 2)
+        assertTrue(robot.awaitTrue { shown().isEmpty() && !sounding() })
     }
 
     /** Пуш о сообщении, как его отдаёт FCM. */
@@ -211,8 +224,10 @@ class SosUiTest {
     /** Листает вниз по полстраницы с остановкой: при крупном шрифте целая страница проскакивает строку. */
     private fun reach(selector: BySelector): UiObject2? {
         repeat(MAX_STEPS) {
-            if (!robot.scrollPage(half = true)) return robot.device.findObject(selector)
+            val moved = robot.scrollPage(half = true)
             Thread.sleep(SETTLE_MS)
+            // Список встал: дерево могло не успеть обновиться, ждём элемент дольше.
+            if (!moved) return fresh(selector)
             robot.device.findObject(selector)?.let { return it }
         }
         return null

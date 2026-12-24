@@ -34,6 +34,20 @@ enum MessageNotifications {
         (userInfo["inly"] as? [String: Any])?["sos"] as? String == SosMark.Kind.on.rawValue
     }
 
+    /// Пуш о SOS именно этого чата.
+    nonisolated static func isSos(_ userInfo: [AnyHashable: Any], of chatID: String) -> Bool {
+        isSos(userInfo) && contactID(from: userInfo) == chatID.lowercased()
+    }
+
+    /// Чат открыт: уведомления о его SOS больше не нужны, снятие обрывает и сигнал (ERR-0390).
+    static func silenceSos(of chatID: String) async {
+        let center = UNUserNotificationCenter.current()
+        let ids = await center.deliveredNotifications()
+            .filter { isSos($0.request.content.userInfo, of: chatID) }
+            .map(\.request.identifier)
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+    }
+
     /// Контакт пуша «Новое сообщение» (только UUID); nil — не сообщение.
     nonisolated static func contactID(from userInfo: [AnyHashable: Any]) -> String? {
         guard let fields = userInfo["inly"] as? [String: Any], fields["kind"] as? String == "message",

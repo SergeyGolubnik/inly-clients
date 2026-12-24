@@ -47,6 +47,10 @@ struct AppRootView: View {
                 if phase == .background { container.chatBackup.onBackground() }
                 if phase == .active { container.appLock.movedToForeground() }
             }
+            // Чат на экране: сигнал его SOS больше не нужен (ERR-0390).
+            .task(id: visibleChatID) {
+                if let visibleChatID { await MessageNotifications.silenceSos(of: visibleChatID) }
+            }
             // Окно блокировки: экран кода или заставка в переключателе приложений, пока код задан.
             .onChange(of: lockWindowState, initial: true) { _, state in
                 if state.visible {
@@ -56,6 +60,11 @@ struct AppRootView: View {
                     lockWindow.hide()
                 }
             }
+    }
+
+    /// Чат, который человек видит сейчас: сцена активна и не закрыта кодом.
+    private var visibleChatID: String? {
+        scenePhase == .active && !container.appLock.isLocked ? container.messages.openChatID : nil
     }
 
     /// Нужно ли окно блокировки и закрывает ли оно приложение заставкой.

@@ -60,6 +60,26 @@ class MessagePushHandler(
     /** Сигнал чужого SOS: канал беззвучный, звук ведёт приложение (ERR-0381). */
     private val siren = SosSiren(context, scope)
 
+    /** Чат на экране: его SOS уже видят, сигнал не нужен (ERR-0390). */
+    @Volatile
+    private var visibleChat: String? = null
+
+    /** Чат [contactId] на экране (`null` — ушёл): его сигнал SOS замолкает, уведомление снимается. */
+    fun onChatVisible(contactId: String?) {
+        visibleChat = contactId
+        onTouch()
+    }
+
+    /** Касание приложения: SOS, пришедший при уже открытом чате, звучит до первого касания. */
+    fun onTouch() {
+        visibleChat?.let(::silenceSos)
+    }
+
+    /** Снимает уведомление SOS контакта [contactId]; [SosSiren] замолкает вслед за ним. */
+    private fun silenceSos(contactId: String) {
+        context.getSystemService(NotificationManager::class.java).cancel(contactId, NotificationIds.SOS_NOTIFICATION)
+    }
+
     /** Данные пуша FCM: `true` — это пуш сообщения (личного или группы) и он обработан. */
     fun onData(data: Map<String, String>): Boolean = when (data[KIND]) {
         KIND_MESSAGE -> {
@@ -109,8 +129,7 @@ class MessagePushHandler(
             SosKind.ON.wire -> show(contactId, SosKind.ON)
             SosKind.OFF.wire -> {
                 // Отбой снимает тревогу, даже если приложение на виду.
-                context.getSystemService(NotificationManager::class.java)
-                    .cancel(contactId, NotificationIds.SOS_NOTIFICATION)
+                silenceSos(contactId)
                 if (!isForeground()) show(contactId, SosKind.OFF)
             }
             else -> if (!isForeground()) show(contactId)

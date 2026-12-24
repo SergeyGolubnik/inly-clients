@@ -312,4 +312,12 @@ final class SosServiceTests: XCTestCase {
         XCTAssertFalse(MessageNotifications.isSos(["inly": ["kind": "message", "sos": "off"]]))
         XCTAssertFalse(MessageNotifications.isSos(["inly": ["kind": "message"]]))
     }
+
+    /// Открытый чат снимает только свой SOS (ERR-0390).
+    func testSilencesOnlyOpenChat() {
+        let id = "8dbf1686-527c-4bfb-bf3f-dc3733c34df4"
+        XCTAssertTrue(MessageNotifications.isSos(["inly": ["kind": "message", "sos": "on", "contact_id": id]], of: id.uppercased()))
+        XCTAssertFalse(MessageNotifications.isSos(["inly": ["kind": "message", "sos": "on", "contact_id": id]], of: UUID().uuidString))
+        XCTAssertFalse(MessageNotifications.isSos(["inly": ["kind": "message", "sos": "off", "contact_id": id]], of: id))
+    }
 }

@@ -15,9 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import chat.inly.messenger.app.InlyApplication
 import chat.inly.messenger.app.call.GroupCallIntents
 import chat.inly.messenger.app.contacts.rememberPhoneContactActions
 import chat.inly.messenger.app.di.InlyViewModelFactory
@@ -169,6 +171,7 @@ private fun ChatSheet(
     val chatViewModel = viewModel<ChatViewModel>(factory = factory)
     // Окно группового звонка открывается там же, где набор звонка 1:1: отдельной activity поверх экрана.
     val context = LocalContext.current
+    if (groupId == null) SilenceSos(contactId)
     ChatScreen(
         viewModel = chatViewModel,
         onBack = onBack,
@@ -179,6 +182,18 @@ private fun ChatSheet(
         onGroupCall = { groupId, video -> context.startActivity(GroupCallIntents.start(context, groupId, video)) },
         onJoinGroupCall = { callId -> context.startActivity(GroupCallIntents.join(context, callId)) },
     )
+}
+
+/** Чат [contactId] виден и не закрыт кодом: сигнал его SOS замолкает (ERR-0390). */
+@Composable
+private fun SilenceSos(contactId: String) {
+    val container = (LocalContext.current.applicationContext as InlyApplication).container
+    val locked by container.services.appLock.locked.collectAsStateWithLifecycle()
+    if (locked) return
+    LifecycleResumeEffect(contactId) {
+        container.messagePush.onChatVisible(contactId)
+        onPauseOrDispose { container.messagePush.onChatVisible(null) }
+    }
 }
 
 /** Экраны групп (C-0051) поверх остальных: создание, «Инфо о группе», вступление по ссылке. */

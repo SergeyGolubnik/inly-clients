@@ -135,6 +135,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** Касание экрана: сигнал SOS открытого чата замолкает. На экране кода чат не виден, сигнал остаётся. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        (application as InlyApplication).container.messagePush.onTouch()
+    }
+
     /** Приложение скрыто: канал закрыт, история записана на диск. */
     override fun onStop() {
         (application as InlyApplication).container.apply {
