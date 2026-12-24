@@ -53,7 +53,7 @@ struct ChannelScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if viewModel.canPost { composer }
         }
-        .background(InlyColor.screenBackground)
+        .inlyBackdrop(.chat)
         .toolbar(.visible, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)

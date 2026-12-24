@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.controls.InlyDestructiveFormRow
-import chat.inly.messenger.designsystem.components.controls.InlyFormLinkRow
 import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.components.text.InlyOverlineHeader
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
@@ -28,32 +27,18 @@ import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 
 /**
- * Мои данные: [deleteTitle] — подпись кнопки; [canDelete] — кнопка доступна; [onOpenDevices] открывает «Связанные
- * устройства»; [onOpenTransfer] — «Перенести на новый телефон».
+ * Мои данные: [deleteTitle] — подпись кнопки; [canDelete] — кнопка доступна.
  */
 @Composable
 internal fun SettingsMyDataSection(
     deleteTitle: String,
     canDelete: Boolean,
     onDelete: () -> Unit,
-    onOpenDevices: () -> Unit,
-    onOpenTransfer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
         InlyOverlineHeader(title = stringResource(R.string.settings_data_header))
         InlyCard {
-            // Перенос учётной записи и переписки на новый телефон (C-0065, ADR-070) — над устройствами.
-            InlyFormLinkRow(
-                title = stringResource(R.string.transfer_settings_row),
-                icon = InlyIcon.QR_CODE,
-                onClick = onOpenTransfer,
-            )
-            InlyFormLinkRow(
-                title = stringResource(R.string.linked_devices_title),
-                icon = InlyIcon.PHONE,
-                onClick = onOpenDevices,
-            )
             InlyDestructiveFormRow(title = deleteTitle, icon = InlyIcon.DELETE, onClick = { if (canDelete) onDelete() })
             InlyHintText(text = stringResource(R.string.settings_data_footerAndroid))
         }
@@ -68,15 +53,11 @@ private fun SettingsMyDataSectionPreview() {
             deleteTitle = stringResource(R.string.settings_data_delete),
             canDelete = true,
             onDelete = {},
-            onOpenDevices = {},
-            onOpenTransfer = {},
         )
         SettingsMyDataSection(
             deleteTitle = stringResource(R.string.settings_data_deleting),
             canDelete = false,
             onDelete = {},
-            onOpenDevices = {},
-            onOpenTransfer = {},
         )
     }
 }

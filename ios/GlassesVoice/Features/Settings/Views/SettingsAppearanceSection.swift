@@ -14,12 +14,20 @@ import SwiftUI
 struct SettingsAppearanceSection: View {
     /// Выбранная тема.
     @Binding var appearance: AppAppearance
+    /// «Простой режим».
+    @Binding var simpleMode: Bool
 
-    /// Сегментированный выбор темы.
+    /// Выбор темы и «Простой режим».
     var body: some View {
         Section {
             InlySegmentedPicker(title: L10n.Settings.appearancePicker, selection: $appearance) { $0.title }
                 .accessibilityIdentifier(AccessibilityID.appearancePicker)
+            VStack(alignment: .leading, spacing: InlySpacing.xxs) {
+                Toggle(L10n.Simple.mode, isOn: $simpleMode)
+                    .tint(InlyColor.accent)
+                    .accessibilityIdentifier(AccessibilityID.simpleMode)
+                InlyHintText(text: L10n.Simple.hint)
+            }
         } header: {
             Text(L10n.Settings.appearanceHeader)
         }
@@ -29,8 +37,9 @@ struct SettingsAppearanceSection: View {
 #if DEBUG
 #Preview("Оформление") {
     @Previewable @State var appearance = AppAppearance.system
+    @Previewable @State var simple = false
     Form {
-        SettingsAppearanceSection(appearance: $appearance)
+        SettingsAppearanceSection(appearance: $appearance, simpleMode: $simple)
     }
 }
 #endif

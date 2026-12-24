@@ -1,14 +1,25 @@
 //
 //  InlyBackdrop.swift
 //  Едва заметная фирменная подложка простых экранов (списки, чаты, настройки), 20.11:
-//  фон экрана + два мягких пятна акцента по углам, чтобы экран не выглядел пустым и не мешал чтению.
+//  фон экрана + два мягких пятна акцента по углам + узор «Контур» (C-0124), чтобы экран не выглядел пустым и не мешал чтению.
+//  Плитка узора — InlyPattern.imageset, её собирает design/pattern/build.py. Аналог на Android — InlyBackdrop.kt.
 //  Связи: `InlyColor.screenBackground`, `InlyColor.accent`; `InlyScreenScaffold`, `ContactChatScreen`, формы настроек.
 //
 
 import SwiftUI
 
-/// Фон экрана с мягким градиентом акцента.
+/// Насколько виден узор: в чате ярче, на экранах со списками и формами тише, чтобы не спорить с текстом.
+enum InlyPattern: Double {
+    case screen = 0.07
+    case chat = 0.13
+}
+
+/// Фон экрана с мягким градиентом акцента и узором.
 struct InlyBackdrop: View {
+    /// Насколько виден узор.
+    var pattern = InlyPattern.screen
+    /// «Увеличить контраст»: узор убираем, остаётся ровный фон.
+    @Environment(\.colorSchemeContrast) private var contrast
     /// Тема: в тёмной пятна чуть ярче, чтобы их было видно.
     @Environment(\.colorScheme) private var colorScheme
 
@@ -25,6 +36,12 @@ struct InlyBackdrop: View {
                                center: .topLeading, startRadius: 0, endRadius: radius)
                 RadialGradient(colors: [InlyColor.accent.opacity(strength * 0.7), .clear],
                                center: .bottomTrailing, startRadius: 0, endRadius: radius)
+                if contrast == .standard {
+                    Image(.inlyPattern)
+                        .resizable(resizingMode: .tile)
+                        .foregroundStyle(InlyColor.accent)
+                        .opacity(pattern.rawValue)
+                }
             }
         }
         .ignoresSafeArea()
@@ -35,8 +52,8 @@ struct InlyBackdrop: View {
 
 extension View {
     /// Фирменная подложка под экран (вместо плоского `screenBackground`).
-    func inlyBackdrop() -> some View {
-        background { InlyBackdrop() }
+    func inlyBackdrop(_ pattern: InlyPattern = .screen) -> some View {
+        background { InlyBackdrop(pattern: pattern) }
     }
 
     /// Подложка под `Form`/`List`: системный фон списка скрыт.

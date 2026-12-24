@@ -11,11 +11,16 @@
 
 package chat.inly.messenger.app.ui
 
+import android.graphics.Point
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.contracts.LaunchOption
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,9 +49,14 @@ class SettingsUiTest {
         // Дано: ожидаемый порядок заголовков разделов (подписи из ресурсов).
         val expected = listOf(
             robot.text(R.string.settings_profile_header),
+            robot.text(R.string.settings_notifications_header),
             robot.text(R.string.settings_calls_header),
             robot.text(R.string.settings_messages_header),
             robot.text(R.string.communication_section_contacts),
+            robot.text(R.string.settings_appearance_header),
+            robot.text(R.string.settings_lock_header),
+            robot.text(R.string.settings_help_header),
+            robot.text(R.string.settings_data_header),
         )
 
         // Когда: листаем экран сверху вниз и записываем, в каком порядке заголовки впервые показались.
@@ -87,9 +97,66 @@ class SettingsUiTest {
         assertNotNull(robot.await(title))
     }
 
+    /** Клавиатура поля имени закрывается прокруткой и касанием пустого места (ERR-0392). */
+    @Test
+    fun keyboardClosesByScrollAndTap() {
+        robot.device.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")
+        robot.scrollToTop()
+
+        // Прокрутка пальцем.
+        openKeyboard()
+        robot.scrollPage(half = true)
+        assertTrue("прокрутка убрала клавиатуру", keyboardBecomes(shown = false))
+
+        // Касание подсказки под полем: там ни кнопки, ни поля.
+        robot.scrollToTop()
+        openKeyboard()
+        checkNotNull(robot.device.findObject(By.text(robot.text(R.string.invite_name_footnote)))).let {
+            robot.device.click(it.visibleCenter.x, it.visibleCenter.y)
+        }
+        assertTrue("касание убрало клавиатуру", keyboardBecomes(shown = false))
+    }
+
+    /** Середина поля имени на прокрученном доверху экране. */
+    private var field: Point? = null
+
+    /** Касается поля имени: первое касание может лишь остановить ещё идущую прокрутку. */
+    private fun openKeyboard() {
+        repeat(TAPS) {
+            robot.scrollToTop()
+            // Прокрутка у края ещё пружинит и съедает касание.
+            SystemClock.sleep(SETTLE_MS)
+            // Дерево UiAutomator после прокрутки бывает устаревшим, а поле наверху всегда на одном месте.
+            val found = Until.findObject(By.clazz("android.widget.EditText"))
+            field = field ?: robot.device.wait(found, WAIT_MS)?.visibleCenter
+            field?.let { robot.device.executeShellCommand("input tap ${it.x} ${it.y}") }
+            if (keyboardBecomes(shown = true)) return
+        }
+        throw AssertionError("клавиатура не открылась")
+    }
+
+    /** Ждёт, пока клавиатура станет [shown]. */
+    private fun keyboardBecomes(shown: Boolean): Boolean {
+        repeat(POLLS) {
+            val state = robot.device.executeShellCommand("dumpsys input_method")
+            if (state.contains("mInputShown=true") == shown) return true
+            SystemClock.sleep(POLL_MS)
+        }
+        return false
+    }
+
     /** Константы теста. */
     private companion object {
         /** Предел страниц прокрутки. */
         const val MAX_PAGES = 8
+
+        /** Ожидание поля, мс. */
+        const val WAIT_MS = 5_000L
+
+        /** Опросы клавиатуры. */
+        const val POLLS = 15
+        const val POLL_MS = 200L
+        const val TAPS = 3
+        const val SETTLE_MS = 1_000L
     }
 }

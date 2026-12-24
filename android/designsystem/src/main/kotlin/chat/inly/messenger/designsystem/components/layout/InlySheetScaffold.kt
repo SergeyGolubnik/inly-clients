@@ -62,6 +62,7 @@ public fun InlySheetScaffold(
         modifier = modifier
             .fillMaxSize()
             .background(InlyTheme.colors.screenBackground)
+            .dismissesKeyboard()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         SheetHeader(title, closeTitle, closeTestTag, onClose)

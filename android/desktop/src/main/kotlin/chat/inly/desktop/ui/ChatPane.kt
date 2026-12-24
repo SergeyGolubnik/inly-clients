@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import chat.inly.desktop.InlyDesktop
 import chat.inly.messenger.designsystem.tokens.InlyOpacity
+import chat.inly.messenger.designsystem.tokens.InlyPattern
 import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
@@ -191,7 +192,7 @@ fun ChatPane(
     val colors = InlyDesktop.colors
     if (title == null) {
         Box(
-            modifier = modifier.fillMaxSize().background(colors.screenBackground),
+            modifier = modifier.fillMaxSize().desktopBackdrop(),
             contentAlignment = Alignment.Center,
         ) {
             // Пустое состояние (C-0063): знак Inly, приглашение выбрать чат и откуда берутся переписки.
@@ -243,11 +244,12 @@ fun ChatPane(
     val scope = rememberCoroutineScope()
     // Закреплённые этого чата, самые новые первыми.
     val pinned = remember(feed, pinnedIds) { pinnedOf(feed, pinnedIds) }
-    Column(modifier = modifier.fillMaxSize().background(colors.screenBackground)) {
+    Column(modifier = modifier.fillMaxSize().desktopBackdrop(InlyPattern.CHAT)) {
         // Шапка чата: аватарка и имя слева, иконки «Позвонить», «Видео», «Переименовать» справа (C-0063).
         // В группе (C-0051) под названием — «N участников», а справа вместо звонков — «Выйти из группы».
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = InlySize.markHeader + InlySpacing.s)
+            modifier = Modifier.fillMaxWidth().background(colors.screenBackground)
+                .heightIn(min = InlySize.markHeader + InlySpacing.s)
                 .padding(start = InlySpacing.l, end = InlySpacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),

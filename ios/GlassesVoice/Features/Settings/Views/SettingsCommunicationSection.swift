@@ -15,27 +15,14 @@
 
 import SwiftUI
 
-/// Разделы «Общения» в Настройках.
-struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View, StorageDestination: View,
-                                    DevicesDestination: View, PhotoRow: View>: View {
+/// Раздел «Профиль» — первым в Настройках: фото и имя для приглашений.
+struct SettingsProfileSection<PhotoRow: View>: View {
     /// Имя для приглашений.
     @Binding var displayName: String
-    /// Начинать звонок без гарнитуры на громкой связи.
-    @Binding var startsOnSpeaker: Bool
-    /// Сообщения включены на сервере — показывать их настройки.
-    let showsMessages: Bool
-    /// Страница «Заблокированные».
-    @ViewBuilder let blockedDestination: () -> Destination
-    /// Страница «Конфиденциальность в чатах» (Ф9c).
-    @ViewBuilder let privacyDestination: () -> PrivacyDestination
-    /// Страница «Данные и хранилище» (Ф9b).
-    @ViewBuilder let storageDestination: () -> StorageDestination
-    /// Страница «Связанные устройства» (C-0040).
-    @ViewBuilder let devicesDestination: () -> DevicesDestination
-    /// Строка «Фото профиля» (план 2026-10-15-user-avatar) — первой в разделе.
+    /// Строка «Фото профиля» (план 2026-10-15-user-avatar).
     @ViewBuilder let photoRow: () -> PhotoRow
 
-    /// Разделы по смыслу — профиль, звонки, сообщения, контакты; каждая подсказка — под своей строкой.
+    /// Фото, имя и подсказка.
     var body: some View {
         Section {
             photoRow()
@@ -50,6 +37,24 @@ struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View,
         } header: {
             Text(L10n.Settings.profileHeader)
         }
+    }
+}
+
+/// Разделы «Общения» в Настройках.
+struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View, StorageDestination: View>: View {
+    /// Начинать звонок без гарнитуры на громкой связи.
+    @Binding var startsOnSpeaker: Bool
+    /// Сообщения включены на сервере — показывать их настройки.
+    let showsMessages: Bool
+    /// Страница «Заблокированные».
+    @ViewBuilder let blockedDestination: () -> Destination
+    /// Страница «Конфиденциальность в чатах» (Ф9c).
+    @ViewBuilder let privacyDestination: () -> PrivacyDestination
+    /// Страница «Данные и хранилище» (Ф9b).
+    @ViewBuilder let storageDestination: () -> StorageDestination
+
+    /// Разделы по смыслу — звонки, сообщения, контакты; каждая подсказка — под своей строкой.
+    var body: some View {
         Section {
             hintedToggle(L10n.Communication.settingsStartOnSpeaker, symbol: InlySymbol.speaker, isOn: $startsOnSpeaker,
                          hint: L10n.Communication.settingsStartOnSpeakerFooter)
@@ -66,11 +71,6 @@ struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View,
                 }
             } header: {
                 Text(L10n.Settings.messagesHeader)
-            }
-        }
-        Section {
-            NavigationLink(destination: devicesDestination) {
-                Label(L10n.LinkedDevices.title, sova: InlySymbol.phone)
             }
         }
         Section {
@@ -98,22 +98,16 @@ struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View,
 
 #if DEBUG
 #Preview("Общение в Настройках") {
-    // Имя превью.
-    @Previewable @State var name = String("Anna")
     // Громкая связь превью.
     @Previewable @State var speaker = false
     NavigationStack {
         Form {
-            SettingsCommunicationSection(displayName: $name, startsOnSpeaker: $speaker, showsMessages: true) {
+            SettingsCommunicationSection(startsOnSpeaker: $speaker, showsMessages: true) {
                 Text(L10n.Contact.blockedTitle)
             } privacyDestination: {
                 Text(L10n.Communication.settingsPrivacy)
             } storageDestination: {
                 Text(L10n.Settings.storageTitle)
-            } devicesDestination: {
-                Text(L10n.LinkedDevices.title)
-            } photoRow: {
-                Text(L10n.Communication.settingsPhoto)
             }
         }
     }

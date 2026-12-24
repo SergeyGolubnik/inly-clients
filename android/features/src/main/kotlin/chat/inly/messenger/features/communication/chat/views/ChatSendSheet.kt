@@ -38,7 +38,12 @@ internal fun ChatSendSheet(pending: ChatUiState.Pending, actions: ChatSheetActio
     var caption by rememberSaveable { mutableStateOf("") }
     var hd by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    InlyBottomSheet(title = pending.title.resolve(), onDismiss = actions.onCancelPending, modifier = modifier) {
+    InlyBottomSheet(
+        title = pending.title.resolve(),
+        onDismiss = actions.onCancelPending,
+        modifier = modifier,
+        scrolls = true,
+    ) {
         InlyHintText(text = Formatter.formatShortFileSize(context, pending.detailBytes))
         InlyTextField(
             value = caption,

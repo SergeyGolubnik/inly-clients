@@ -32,9 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.core.R
 import chat.inly.messenger.core.logging.AppLog
-import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.content.InlyConfirmDialog
-import chat.inly.messenger.designsystem.components.controls.InlySwitchRow
 import chat.inly.messenger.designsystem.components.layout.InlyScreenScaffold
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviews
@@ -44,6 +42,7 @@ import chat.inly.messenger.features.settings.presentation.buttonTitle
 import chat.inly.messenger.features.settings.presentation.canDelete
 import chat.inly.messenger.features.settings.preview.SettingsPreviewData
 import chat.inly.messenger.features.settings.views.SettingsAppearanceSection
+import chat.inly.messenger.features.settings.views.SettingsDevicesSection
 import chat.inly.messenger.features.settings.views.SettingsHelpSection
 import chat.inly.messenger.features.settings.views.SettingsLanguageSection
 import chat.inly.messenger.features.settings.views.SettingsMyDataSection
@@ -132,18 +131,9 @@ internal fun SettingsContent(
 ) {
     InlyScreenScaffold(modifier = modifier) {
         InlyText(text = stringResource(R.string.common_screen_settings), style = InlyTheme.typography.screenTitle)
-        InlyCard {
-            InlySwitchRow(
-                title = stringResource(R.string.simple_mode),
-                subtitle = stringResource(R.string.simple_hint),
-                checked = state.simpleMode,
-                enabled = state.chatsLoaded,
-                onCheckedChange = callbacks.onSimpleMode,
-            )
-        }
-        sos()
+        // Порядок (C-0124): я и близкие → ежедневное → вид → защита → устройства → справка → удаление в самом низу.
         profile()
-        communication()
+        sos()
         SettingsNotificationsSection(
             tipsEnabled = state.tipsEnabled,
             footer = state.notificationsFooter.resolve(),
@@ -153,19 +143,25 @@ internal fun SettingsContent(
             onEnable = callbacks.onEnableNotifications,
             onOpenSettings = callbacks.onOpenNotificationSettings,
         )
-        SettingsAppearanceSection(appearance = state.appearance, onChange = callbacks.onAppearanceChange)
-        SettingsHelpSection(onOpenGuide = callbacks.onOpenGuide)
+        communication()
+        SettingsAppearanceSection(
+            appearance = state.appearance,
+            onChange = callbacks.onAppearanceChange,
+            simpleMode = state.simpleMode,
+            simpleModeEnabled = state.chatsLoaded,
+            onSimpleMode = callbacks.onSimpleMode,
+        )
         if (showsLanguage) SettingsLanguageSection(onOpen = callbacks.onOpenLanguage)
         lock()
         recovery()
         backup()
+        SettingsDevicesSection(onOpenDevices = callbacks.onOpenLinkedDevices, onOpenTransfer = callbacks.onOpenTransfer)
+        SettingsHelpSection(onOpenGuide = callbacks.onOpenGuide)
         SettingsPrivacySection()
         SettingsMyDataSection(
             deleteTitle = state.deleteState.buttonTitle().resolve(),
             canDelete = state.deleteState.canDelete,
             onDelete = callbacks.onDeleteData,
-            onOpenDevices = callbacks.onOpenLinkedDevices,
-            onOpenTransfer = callbacks.onOpenTransfer,
         )
     }
 }

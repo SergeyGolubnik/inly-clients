@@ -56,6 +56,7 @@ internal fun ChatDisappearSheet(
         title = stringResource(R.string.chat_disappear_title),
         onDismiss = onDismiss,
         modifier = modifier,
+        scrolls = true,
     ) {
         InlyHintText(text = stringResource(R.string.chat_disappear_hint))
         DisappearLabels.CHOICES.forEach { seconds ->

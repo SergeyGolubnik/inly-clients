@@ -157,9 +157,6 @@ fun SettingsContent(
                 color = colors.textPrimary,
             )
             // Разделы — карточками, как формы настроек на телефоне (C-0063).
-            SettingsCard(null) {
-                SimpleModeToggle(simpleMode, onSimpleModeChange)
-            }
             SettingsCard(DesktopStrings.name) {
                 BasicTextField(
                     value = displayName,
@@ -188,6 +185,8 @@ fun SettingsContent(
                     ThemeChoice(DesktopStrings.themeLight, AppAppearance.LIGHT, appearance, onAppearanceChange, Modifier.weight(1f))
                     ThemeChoice(DesktopStrings.themeDark, AppAppearance.DARK, appearance, onAppearanceChange, Modifier.weight(1f))
                 }
+                HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
+                SimpleModeToggle(simpleMode, onSimpleModeChange)
             }
             // История с телефона (C-0042): телефон собирает пакет заново и присылает его на этот компьютер.
             SettingsCard(DesktopStrings.historySection) {

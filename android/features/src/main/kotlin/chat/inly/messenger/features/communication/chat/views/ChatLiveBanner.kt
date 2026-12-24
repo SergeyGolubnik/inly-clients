@@ -40,6 +40,7 @@ internal fun ChatLiveBanner(until: Long, onStop: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(InlyTheme.colors.screenBackground)
             .background(InlyTheme.colors.accent.copy(alpha = InlyOpacity.bannerFill))
             .padding(horizontal = InlySpacing.l, vertical = InlySpacing.s),
         verticalArrangement = Arrangement.spacedBy(InlySpacing.s),

@@ -11,6 +11,7 @@
 
 package chat.inly.messenger.features.communication.chat.views
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import chat.inly.messenger.designsystem.components.controls.InlyMenuItem
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.features.communication.chat.ChatUiState
@@ -47,7 +49,8 @@ import kotlinx.collections.immutable.toPersistentList
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatHeaderView(state: ChatUiState, actions: ChatHeaderActions, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    // Шапка ровная: узор переписки не спорит с именем и кнопками.
+    Column(modifier = modifier.fillMaxWidth().background(InlyTheme.colors.screenBackground)) {
         if (state.isSearching) {
             SearchRow(state.searchText.orEmpty(), actions)
         } else {

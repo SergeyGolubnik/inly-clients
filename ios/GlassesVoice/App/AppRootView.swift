@@ -31,6 +31,8 @@ struct AppRootView: View {
     var body: some View {
         MainTabView(container: container)
             .appModals(onboarding: container.onboarding, push: container.push)
+            // Прокрутка пальцем убирает клавиатуру на всех экранах и листах (ERR-0392); чат и канал задают своё.
+            .scrollDismissesKeyboard(.immediately)
             .onAppear { viewModel.appear() }
             // Онбординг закрыт — лист согласия на уведомления (26.09, ADR-0018).
             .onChange(of: container.onboarding.present) { wasPresented, isPresented in

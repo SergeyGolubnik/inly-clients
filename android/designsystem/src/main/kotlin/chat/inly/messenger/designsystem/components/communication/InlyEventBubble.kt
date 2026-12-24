@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
 import chat.inly.messenger.designsystem.components.labels.InlyChip
@@ -55,7 +56,11 @@ public fun InlyEventBubble(
         Row(
             modifier = Modifier
                 .background(
-                    color = if (isMine) colors.accent.copy(alpha = InlyOpacity.bannerFill) else colors.surfaceCard,
+                    color = if (isMine) {
+                        colors.accent.copy(alpha = InlyOpacity.bannerFill).compositeOver(colors.screenBackground)
+                    } else {
+                        colors.surfaceCard
+                    },
                     shape = InlyBubbleShape(isMine = isMine, hasTail = showsTail),
                 )
                 .padding(

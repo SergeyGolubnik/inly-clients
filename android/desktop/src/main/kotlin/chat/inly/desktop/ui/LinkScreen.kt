@@ -58,7 +58,7 @@ private val QR_QUIET = 16.dp
 @Composable
 fun LinkScreen(qr: String?, offline: Boolean, modifier: Modifier = Modifier) {
     val colors = InlyDesktop.colors
-    Box(modifier = modifier.fillMaxSize().background(colors.screenBackground), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().desktopBackdrop(), contentAlignment = Alignment.Center) {
         // Карточка (C-0063): слева QR, справа знак, заголовок и шаги кружками-номерами — как экран входа в веб-версии.
         Row(
             modifier = Modifier

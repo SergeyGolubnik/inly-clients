@@ -71,6 +71,7 @@ import chat.inly.messenger.designsystem.components.content.InlyProgressIndicator
 import chat.inly.messenger.designsystem.components.controls.InlyDropdownMenu
 import chat.inly.messenger.designsystem.components.controls.InlyMenuItem
 import chat.inly.messenger.designsystem.components.labels.InlyChip
+import chat.inly.messenger.designsystem.components.layout.inlyChatBackdrop
 import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.components.text.InlyStatusKind
 import chat.inly.messenger.designsystem.components.text.InlyStatusText
@@ -163,7 +164,7 @@ private fun ChannelContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(InlyTheme.colors.screenBackground)
+            .inlyChatBackdrop()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         ChannelHeader(state = state, viewModel = viewModel, onBack = onBack, onOpenInfo = onOpenInfo)
@@ -208,6 +209,7 @@ private fun ChannelHeader(
         backLabel = stringResource(R.string.common_action_close),
         onBack = onBack,
         onTitleClick = onOpenInfo,
+        modifier = Modifier.background(InlyTheme.colors.screenBackground),
         subtitle = state.subscriberText.resolve(),
         actions = { if (state.canPost) ChannelMenu(state = state, viewModel = viewModel) },
     )

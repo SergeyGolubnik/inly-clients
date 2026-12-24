@@ -14,7 +14,6 @@
 package chat.inly.messenger.features.communication.chat
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import chat.inly.messenger.designsystem.components.layout.inlyChatBackdrop
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.communication.chat.views.ChatAlbumsHost
@@ -213,7 +213,7 @@ internal fun ChatContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(InlyTheme.colors.screenBackground)
+            .inlyChatBackdrop()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         ChatHeaderView(state = state, actions = header)

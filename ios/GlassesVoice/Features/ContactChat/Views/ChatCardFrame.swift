@@ -35,6 +35,8 @@ struct ChatCardFrame<Content: View>: View {
             .padding(InlySpacing.l)
             .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : InlySize.illustrationCanvas, alignment: .leading)
             .background(fill, in: shape)
+            // Ровный фон под полупрозрачной заливкой: узор переписки не спорит с текстом (C-0124).
+            .background(InlyColor.screenBackground, in: shape)
             .overlay(shape.stroke(InlyColor.surfaceCardStroke))
             .contentShape(.contextMenuPreview, shape)
             if !row.isMine, !typeSize.isAccessibilitySize { Spacer(minLength: InlySpacing.screenPadding) }

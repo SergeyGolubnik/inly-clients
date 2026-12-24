@@ -97,12 +97,15 @@ private val vectors = mutableMapOf<DesktopIcon, ImageVector>()
 private val androidColorRef = Regex("=\"[@?][^\"]*\"")
 
 /** Вектор иконки из ресурсов kit/. */
-private fun vectorOf(icon: DesktopIcon): ImageVector = vectors.getOrPut(icon) {
-    val raw = DesktopIcon::class.java.getResourceAsStream("/kit/${icon.file}.xml")
+private fun vectorOf(icon: DesktopIcon): ImageVector = vectors.getOrPut(icon) { loadKitVector(icon.file) }
+
+/** Вектор кита по имени файла в designsystem/res/drawable без «.xml». */
+internal fun loadKitVector(file: String): ImageVector {
+    val raw = DesktopIcon::class.java.getResourceAsStream("/kit/$file.xml")
         ?.use { it.readBytes().decodeToString() }
-        ?: error("нет иконки kit/${icon.file}.xml")
+        ?: error("нет рисунка kit/$file.xml")
     val xml = raw.replace(androidColorRef, "=\"#FFFFFFFF\"")
-    loadXmlImageVector(InputSource(StringReader(xml)), Density(1f))
+    return loadXmlImageVector(InputSource(StringReader(xml)), Density(1f))
 }
 
 /** Иконка кита размером [size], цветом [tint]; [description] — для VoiceOver, `null` — иконка декоративная. */

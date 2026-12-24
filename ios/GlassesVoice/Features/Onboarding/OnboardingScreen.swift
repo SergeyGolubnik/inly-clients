@@ -73,7 +73,7 @@ struct OnboardingScreen: View {
                     .inlyReadableWidth()
             }
         }
-        .background(InlyColor.screenBackground)
+        .inlyBackdrop()
     }
 }
 

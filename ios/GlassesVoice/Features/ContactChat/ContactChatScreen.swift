@@ -53,7 +53,7 @@ struct ContactChatScreen: View {
     /// Лента, нижняя панель, шапка и листы.
     var body: some View {
         timeline
-            .inlyBackdrop()
+            .inlyBackdrop(.chat)
             .safeAreaInset(edge: .top) {
                 VStack(spacing: 0) {
                     searchBar

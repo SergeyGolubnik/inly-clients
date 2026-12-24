@@ -69,6 +69,13 @@ class SimpleModeUiTest {
     /** Строка настройки доступна и при выходе. */
     private fun toggleMode() {
         robot.openTab(robot.text(R.string.common_screen_settings))
+        // Строка — в «Оформлении», ниже первой страницы (C-0124).
+        robot.scrollToTop()
+        var pages = 0
+        while (robot.find(robot.text(R.string.simple_mode)) == null && pages < MAX_PAGES) {
+            robot.scrollPage(half = true)
+            pages++
+        }
         robot.tap(robot.text(R.string.simple_mode))
         robot.shot("simple-settings")
         robot.openTab(robot.text(R.string.chat_list_title))
@@ -140,6 +147,9 @@ class SimpleModeUiTest {
 
         /** Ожидание первой отрисовки перед прокруткой, мс. */
         const val RENDER_MS = 1_500L
+
+        /** Предел полстраниц прокрутки настроек. */
+        const val MAX_PAGES = 16
 
         /** Ожидание экрана звонка, мс. */
         const val CALL_WAIT_MS = 20_000L

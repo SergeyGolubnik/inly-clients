@@ -27,6 +27,11 @@ struct InlyEventBubble: View {
     /// Направление интерфейса: хвостик своего пузыря — у правого края, при ar/he — у левого.
     @Environment(\.layoutDirection) private var layoutDirection
 
+    /// Контур пузыря.
+    private var shape: InlyBubbleShape {
+        InlyBubbleShape(edge: isMine ? .trailing : .leading, hasTail: showsTail, rightToLeft: layoutDirection == .rightToLeft)
+    }
+
     /// Пузырь у своего края.
     var body: some View {
         HStack {
@@ -42,9 +47,9 @@ struct InlyEventBubble: View {
             }
             .padding(InlySpacing.bannerPadding)
             .padding(isMine ? .trailing : .leading, InlySize.bubbleTail)
-            .background((isMine ? InlyColor.accent.opacity(InlyOpacity.bannerFill) : InlyColor.surfaceCard),
-                        in: InlyBubbleShape(edge: isMine ? .trailing : .leading, hasTail: showsTail,
-                                            rightToLeft: layoutDirection == .rightToLeft))
+            .background(isMine ? InlyColor.accent.opacity(InlyOpacity.bannerFill) : InlyColor.surfaceCard, in: shape)
+            // Ровный фон под полупрозрачной заливкой: узор переписки не спорит с текстом (C-0124).
+            .background(InlyColor.screenBackground, in: shape)
             if !isMine { Spacer(minLength: InlySpacing.screen) }
         }
         .accessibilityElement(children: .combine)

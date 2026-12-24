@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
 import chat.inly.messenger.designsystem.components.text.InlyText
@@ -55,8 +56,8 @@ internal fun ChatCardFrame(
 ) {
     val colors = InlyTheme.colors
     val fill = when {
-        row.highlighted -> colors.accent.copy(alpha = InlyOpacity.chipFill * 2)
-        row.isMine -> colors.accent.copy(alpha = InlyOpacity.bannerFill)
+        row.highlighted -> colors.accent.copy(alpha = InlyOpacity.chipFill * 2).compositeOver(colors.screenBackground)
+        row.isMine -> colors.accent.copy(alpha = InlyOpacity.bannerFill).compositeOver(colors.screenBackground)
         else -> colors.surfaceCard
     }
     Box(

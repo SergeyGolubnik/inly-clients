@@ -47,12 +47,12 @@ final class GlassesVoiceUITests: XCTestCase {
                                 LaunchArgument.stubBackend.rawValue]
         app.launch()
         openSettingsTab(app)
-        let appearance = app.descendants(matching: .any)[AccessibilityID.appearancePicker]
-        scrollTo(appearance, in: app)
-        XCTAssertTrue(appearance.waitForExistence(timeout: 5), "тема оформления")
         let tips = app.switches[AccessibilityID.settingsPushTips]
         scrollTo(tips, in: app)
         XCTAssertTrue(tips.waitForExistence(timeout: 5), "«Советы и новости»")
+        let appearance = app.descendants(matching: .any)[AccessibilityID.appearancePicker]
+        scrollTo(appearance, in: app)
+        XCTAssertTrue(appearance.waitForExistence(timeout: 5), "тема оформления")
         let guide = app.buttons[AccessibilityID.openGuide]
         scrollTo(guide, in: app)
         XCTAssertTrue(guide.waitForExistence(timeout: 5), "«Как пользоваться приложением»")
@@ -214,6 +214,7 @@ final class GlassesVoiceUITests: XCTestCase {
         app.launch()
         openSettingsTab(app)
         let toggle = app.switches[AccessibilityID.simpleMode].firstMatch
+        scrollTo(toggle, in: app)
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         if toggle.value as? String != "1" { toggle.switches.firstMatch.tap() }
         XCTAssertEqual(toggle.value as? String, "1")
@@ -257,6 +258,7 @@ final class GlassesVoiceUITests: XCTestCase {
         try button(AccessibilityID.simpleDone).tap()
         XCTAssertFalse(app.buttons[AccessibilityID.simpleCall].exists)
         openSettingsTab(app)
+        scrollTo(toggle, in: app)
         toggle.switches.firstMatch.tap()
         XCTAssertEqual(toggle.value as? String, "0")
         openCommunicationTab(app)

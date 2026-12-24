@@ -24,6 +24,7 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.core.contracts.TestTags
 import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.controls.InlySegmentedPicker
+import chat.inly.messenger.designsystem.components.controls.InlySwitchRow
 import chat.inly.messenger.designsystem.components.text.InlyOverlineHeader
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
@@ -37,12 +38,15 @@ import kotlinx.collections.immutable.toImmutableList
 /** Варианты по порядку выбора, как на iOS. */
 private val OPTIONS: ImmutableList<AppAppearance> = AppAppearance.entries.toImmutableList()
 
-/** Раздел «Оформление»: выбранная тема [appearance]; [onChange] — выбрана другая. */
+/** Раздел «Оформление»: выбранная тема [appearance]; [onChange] — выбрана другая; [simpleMode] — «Простой режим». */
 @Composable
 internal fun SettingsAppearanceSection(
     appearance: AppAppearance,
     onChange: (AppAppearance) -> Unit,
     modifier: Modifier = Modifier,
+    simpleMode: Boolean = false,
+    simpleModeEnabled: Boolean = true,
+    onSimpleMode: (Boolean) -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
         InlyOverlineHeader(title = stringResource(R.string.settings_appearance_header))
@@ -54,6 +58,13 @@ internal fun SettingsAppearanceSection(
                 onSelect = onChange,
                 modifier = Modifier.testTag(TestTags.APPEARANCE_PICKER),
             ) { option -> option.title().resolve() }
+            InlySwitchRow(
+                title = stringResource(R.string.simple_mode),
+                subtitle = stringResource(R.string.simple_hint),
+                checked = simpleMode,
+                enabled = simpleModeEnabled,
+                onCheckedChange = onSimpleMode,
+            )
         }
     }
 }

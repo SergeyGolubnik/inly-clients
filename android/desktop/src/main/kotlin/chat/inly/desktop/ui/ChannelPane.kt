@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import chat.inly.desktop.InlyDesktop
 import chat.inly.messenger.designsystem.tokens.InlyOpacity
+import chat.inly.messenger.designsystem.tokens.InlyPattern
 import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
@@ -179,7 +180,7 @@ fun ChannelPane(
     var draft by remember(channelId) { mutableStateOf("") }
     var pendingDelete by remember(channelId) { mutableStateOf<String?>(null) }
     var sending by remember(channelId) { mutableStateOf(false) }
-    Column(modifier = modifier.fillMaxSize().background(colors.screenBackground)) {
+    Column(modifier = modifier.fillMaxSize().desktopBackdrop(InlyPattern.CHAT)) {
         ChannelHeader(title = title, subscriberCount = subscriberCount)
         HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
         if (waitingKey) ChannelWaitingStrip()
@@ -246,7 +247,8 @@ private fun ChannelHeader(title: String, subscriberCount: Int) {
     // Название канала: пустое имя показывается как «Канал».
     val shown = title.ifBlank { DesktopStrings.channelFallback }
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = InlySize.markHeader + InlySpacing.s)
+        modifier = Modifier.fillMaxWidth().background(colors.screenBackground)
+                .heightIn(min = InlySize.markHeader + InlySpacing.s)
             .padding(start = InlySpacing.l, end = InlySpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),

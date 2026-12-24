@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.buttons.InlySecondaryButton
 import chat.inly.messenger.designsystem.components.content.InlyAvatar
+import chat.inly.messenger.designsystem.components.content.InlyCard
 import chat.inly.messenger.designsystem.components.controls.InlySwitchRow
 import chat.inly.messenger.designsystem.components.controls.InlyTextField
 import chat.inly.messenger.designsystem.components.text.InlyHintText
@@ -95,40 +96,42 @@ internal fun ProfileContent(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(InlySpacing.m)) {
         InlyOverlineHeader(title = stringResource(R.string.settings_profile_header))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(InlySpacing.l),
-        ) {
-            InlyAvatar(initials = state.initials, photo = state.photo, size = InlySize.avatarLarge)
-            Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
-                InlySecondaryButton(
-                    title = stringResource(R.string.communication_settings_photoChoose),
-                    onClick = onPickPhoto,
-                    icon = InlyIcon.ADD_PHOTO,
-                    enabled = !state.isBusy,
-                )
-                if (state.canRemovePhoto) {
+        InlyCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(InlySpacing.l),
+            ) {
+                InlyAvatar(initials = state.initials, photo = state.photo, size = InlySize.avatarLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
                     InlySecondaryButton(
-                        title = stringResource(R.string.communication_settings_photoRemove),
-                        onClick = onRemovePhoto,
+                        title = stringResource(R.string.communication_settings_photoChoose),
+                        onClick = onPickPhoto,
+                        icon = InlyIcon.ADD_PHOTO,
+                        enabled = !state.isBusy,
                     )
+                    if (state.canRemovePhoto) {
+                        InlySecondaryButton(
+                            title = stringResource(R.string.communication_settings_photoRemove),
+                            onClick = onRemovePhoto,
+                        )
+                    }
                 }
             }
+            state.error?.let { InlyStatusText(text = it.resolve(), kind = InlyStatusKind.WARNING) }
+            InlyHintText(text = stringResource(R.string.communication_settings_photoFooter))
+            InlyTextField(
+                value = state.name,
+                onValueChange = onNameChange,
+                placeholder = stringResource(R.string.invite_name_prompt),
+            )
+            InlyHintText(text = stringResource(R.string.invite_name_footnote))
+            InlySwitchRow(
+                title = stringResource(R.string.call_setup_previewName),
+                checked = state.showName,
+                onCheckedChange = onShowNameChange,
+            )
         }
-        state.error?.let { InlyStatusText(text = it.resolve(), kind = InlyStatusKind.WARNING) }
-        InlyHintText(text = stringResource(R.string.communication_settings_photoFooter))
-        InlyTextField(
-            value = state.name,
-            onValueChange = onNameChange,
-            placeholder = stringResource(R.string.invite_name_prompt),
-        )
-        InlyHintText(text = stringResource(R.string.invite_name_footnote))
-        InlySwitchRow(
-            title = stringResource(R.string.call_setup_previewName),
-            checked = state.showName,
-            onCheckedChange = onShowNameChange,
-        )
     }
 }
 

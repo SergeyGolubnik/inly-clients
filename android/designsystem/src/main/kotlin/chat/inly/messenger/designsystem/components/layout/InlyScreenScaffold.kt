@@ -11,7 +11,6 @@
 
 package chat.inly.messenger.designsystem.components.layout
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +47,8 @@ public fun InlyScreenScaffold(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(InlyTheme.colors.screenBackground)
+            .inlyBackdrop()
+            .dismissesKeyboard()
             .verticalScroll(rememberScrollState()),
     ) {
         Column(

@@ -12,7 +12,6 @@
 
 package chat.inly.messenger.features.onboarding
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +31,7 @@ import chat.inly.messenger.core.contracts.TestTags
 import chat.inly.messenger.designsystem.components.buttons.InlyButtonSize
 import chat.inly.messenger.designsystem.components.buttons.InlyPrimaryButton
 import chat.inly.messenger.designsystem.components.buttons.InlyQuietButton
+import chat.inly.messenger.designsystem.components.layout.inlyBackdrop
 import chat.inly.messenger.designsystem.components.layout.inlyReadableWidth
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
@@ -92,7 +92,7 @@ internal fun OnboardingContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(InlyTheme.colors.screenBackground)
+            .inlyBackdrop()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         OnboardingTopBar(onSkip = onSkip)

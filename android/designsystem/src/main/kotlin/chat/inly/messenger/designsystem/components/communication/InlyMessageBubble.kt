@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
@@ -147,8 +148,8 @@ private fun bubbleFill(isMine: Boolean, highlighted: Boolean): Color {
     // Палитра темы.
     val colors = InlyTheme.colors
     return when {
-        highlighted -> colors.accent.copy(alpha = InlyOpacity.chipFill * 2)
-        isMine -> colors.accent.copy(alpha = InlyOpacity.bannerFill)
+        highlighted -> colors.accent.copy(alpha = InlyOpacity.chipFill * 2).compositeOver(colors.screenBackground)
+        isMine -> colors.accent.copy(alpha = InlyOpacity.bannerFill).compositeOver(colors.screenBackground)
         else -> colors.surfaceCard
     }
 }

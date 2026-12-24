@@ -33,6 +33,7 @@ internal fun ChatDeleteSheet(
         title = stringResource(R.string.chat_delete_title),
         onDismiss = actions.onDismissDelete,
         modifier = modifier,
+        scrolls = true,
     ) {
         InlyDestructiveButton(title = stringResource(R.string.chat_delete_forMe), onClick = actions.onDeleteForMe)
         if (target.canForEveryone) {

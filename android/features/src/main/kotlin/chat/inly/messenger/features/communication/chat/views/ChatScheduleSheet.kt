@@ -79,6 +79,7 @@ internal fun ChatScheduleSheet(
         title = stringResource(R.string.chat_schedule_title),
         onDismiss = onDismiss,
         modifier = modifier,
+        scrolls = true,
     ) {
         InlyHintText(text = stringResource(R.string.chat_schedule_hint))
         // Сегодняшний вечер: предлагается, пока он не наступил.

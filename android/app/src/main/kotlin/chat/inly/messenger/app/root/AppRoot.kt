@@ -18,7 +18,6 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -40,6 +39,7 @@ import chat.inly.messenger.app.messages.ChatOpenViewModel
 import chat.inly.messenger.app.navigation.ContactSheets
 import chat.inly.messenger.app.navigation.SettingsNavigation
 import chat.inly.messenger.app.share.ShareRequestsViewModel
+import chat.inly.messenger.designsystem.components.layout.inlyBackdrop
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.backup.BackupSettingsSection
@@ -258,7 +258,7 @@ internal fun AppRootContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(InlyTheme.colors.screenBackground),
+            .inlyBackdrop(),
     ) {
         // Первый слой; под листом уведомлений он скрыт от TalkBack.
         Box(

@@ -31,6 +31,7 @@ internal fun ChatForwardSheet(forward: ChatUiState.Forward, actions: ChatSheetAc
         title = stringResource(R.string.chat_forward_title),
         onDismiss = actions.onDismissForward,
         modifier = modifier,
+        scrolls = true,
     ) {
         if (forward.rows.isEmpty()) {
             InlyHintText(text = stringResource(R.string.chat_forward_empty))

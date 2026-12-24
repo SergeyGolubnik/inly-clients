@@ -35,6 +35,7 @@ internal fun ChatReportSheet(
         title = stringResource(R.string.groups_report_title),
         onDismiss = actions.onDismissReport,
         modifier = modifier,
+        scrolls = true,
     ) {
         ReasonButton(stringResource(R.string.groups_reason_spam), REASON_SPAM, actions)
         ReasonButton(stringResource(R.string.groups_reason_abuse), REASON_ABUSE, actions)

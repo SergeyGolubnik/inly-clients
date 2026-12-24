@@ -162,6 +162,8 @@ struct InlyMessageBubble: View {
         .padding(isMedia ? InlySpacing.xxs : InlySpacing.bannerPadding)
         .padding(tailEdge, InlySize.bubbleTail)
         .background(fill, in: shape)
+        // Заливка полупрозрачная: под ней ровный фон, чтобы узор переписки не спорил с текстом (C-0124).
+        .background(InlyColor.screenBackground, in: shape)
         .overlay {
             if highlighted {
                 shape.stroke(InlyColor.accent, lineWidth: InlySize.selectionStroke)

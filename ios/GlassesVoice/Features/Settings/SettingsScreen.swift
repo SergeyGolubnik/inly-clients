@@ -67,46 +67,31 @@ struct SettingsScreen: View {
                     DeveloperSettingsSections(viewModel: viewModel, focusedSecret: $focusedSecret)
                 }
                 #endif
-                Section {
-                    Toggle(L10n.Simple.mode, isOn: Bindable(container.communication.store).simpleMode)
-                        .accessibilityIdentifier(AccessibilityID.simpleMode)
-                } footer: {
-                    Text(L10n.Simple.hint)
+                // Порядок (C-0124): я и близкие → ежедневное → вид → защита → устройства → справка → удаление в самом низу.
+                SettingsProfileSection(displayName: Bindable(container.communication.store).displayName) {
+                    SettingsProfilePhotoRow(viewModel: ProfilePhotoViewModel(container: container))
                 }
                 SosSettingsSection(sos: container.sos) { isSosPresented = true }
-                SettingsCommunicationSection(displayName: Bindable(container.communication.store).displayName,
-                                             startsOnSpeaker: Bindable(container.communication.store).callStartsOnSpeaker,
+                SettingsNotificationsSection(isTipsEnabled: $viewModel.isPushTipsEnabled, footer: viewModel.notificationsFooter,
+                                             systemSettingsURL: viewModel.notificationSettingsURL,
+                                             showsEnable: viewModel.showsEnableNotifications, onEnable: viewModel.enableNotifications)
+                SettingsCommunicationSection(startsOnSpeaker: Bindable(container.communication.store).callStartsOnSpeaker,
                                              showsMessages: container.features.messagesAvailable) {
                     BlockedContactsScreen(viewModel: BlockedContactsViewModel(container: container))
                 } privacyDestination: {
                     ChatPrivacyScreen(viewModel: ChatPrivacyViewModel(container: container))
                 } storageDestination: {
                     SettingsStorageScreen(viewModel: SettingsStorageViewModel(container: container))
-                } devicesDestination: {
-                    LinkedDevicesScreen(viewModel: LinkedDevicesViewModel(container: container))
-                } photoRow: {
-                    SettingsProfilePhotoRow(viewModel: ProfilePhotoViewModel(container: container))
                 }
-                // Перенос на новый телефон — рядом со «Связанными устройствами» (C-0065): учётная запись уходит на новый.
-                if viewModel.deleteState != .done {
-                    Section {
-                        Button {
-                            isTransferPresented = true
-                        } label: {
-                            Label(L10n.Transfer.settingsRow, sova: InlySymbol.phone)
-                        }
-                    }
-                }
-                SettingsNotificationsSection(isTipsEnabled: $viewModel.isPushTipsEnabled, footer: viewModel.notificationsFooter,
-                                             systemSettingsURL: viewModel.notificationSettingsURL,
-                                             showsEnable: viewModel.showsEnableNotifications, onEnable: viewModel.enableNotifications)
-                SettingsAppearanceSection(appearance: $viewModel.appearance)
-                SettingsHelpSection(reviewURL: viewModel.reviewURL, onOpenGuide: viewModel.openGuide)
+                SettingsAppearanceSection(appearance: $viewModel.appearance,
+                                          simpleMode: Bindable(container.communication.store).simpleMode)
                 if let lockSettings { SettingsLockSection(viewModel: lockSettings) }
                 if viewModel.deleteState != .done {
                     SettingsRecoverySection(viewModel: recoverySettings)
                     SettingsBackupSection(backup: backup)
                 }
+                devicesSection
+                SettingsHelpSection(reviewURL: viewModel.reviewURL, onOpenGuide: viewModel.openGuide)
                 SettingsPrivacySection(policyURL: viewModel.privacyURL, onUnlockDeveloper: viewModel.unlockDeveloper)
                 if viewModel.showsMyDataSection {
                     SettingsMyDataSection(deleteTitle: viewModel.deleteState.buttonTitle,
@@ -158,6 +143,20 @@ struct SettingsScreen: View {
         // Перенос на новый телефон (C-0065): лист поверх Настроек, новый телефон показывает QR.
         .sheet(isPresented: $isTransferPresented) {
             TransferSendScreen(viewModel: TransferSendViewModel(provider: transfer))
+        }
+    }
+
+    /// Устройства: «Связанные устройства» и перенос на новый телефон (C-0065), пока учётная запись жива.
+    private var devicesSection: some View {
+        Section {
+            NavigationLink {
+                LinkedDevicesScreen(viewModel: LinkedDevicesViewModel(container: container))
+            } label: {
+                Label(L10n.LinkedDevices.title, sova: InlySymbol.phone)
+            }
+            if viewModel.deleteState != .done {
+                Button { isTransferPresented = true } label: { Label(L10n.Transfer.settingsRow, sova: InlySymbol.phone) }
+            }
         }
     }
 }
