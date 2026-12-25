@@ -95,6 +95,8 @@ final class StorageKeysTests: XCTestCase {
         "openAIKey": "live.openAIKey",
         "backupKey": "backup.mbk",
         "backupPhraseWrap": "backup.phraseWrap",
+        "backupAutoKey": "backup.autoKey", "autoRecoveryId": "recovery.auto.id",
+        "autoRecoveryOwner": "recovery.auto.owner", "autoRecoveryPending": "recovery.auto.pending",
     ]
 
     /// Каждая константа UserDefaults равна литералу из снимка.
@@ -151,6 +153,8 @@ final class StorageKeysTests: XCTestCase {
             "deviceId": K.deviceId, "deviceKey": K.deviceKey, "deviceToken": K.deviceToken,
             "appToken": K.appToken, "openAIKey": K.openAIKey,
             "backupKey": K.backupKey, "backupPhraseWrap": K.backupPhraseWrap,
+            "backupAutoKey": K.backupAutoKey, "autoRecoveryId": K.autoRecoveryId,
+            "autoRecoveryOwner": K.autoRecoveryOwner, "autoRecoveryPending": K.autoRecoveryPending,
         ]
         XCTAssertEqual(actual, keychainSnapshot)
         XCTAssertEqual(Set(K.allAccounts), Set(keychainSnapshot.values), "StorageKeys.Keychain.allAccounts covers exactly the snapshot")

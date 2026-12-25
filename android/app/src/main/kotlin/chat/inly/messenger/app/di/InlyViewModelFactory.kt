@@ -78,6 +78,7 @@ internal object InlyViewModelFactory {
                     onboarding = container.services.onboarding,
                     push = container.services.push,
                     links = RootLinks(container.services.pushTaps, container.services.incomingLinks),
+                    ensureReturn = container.services.autoRestore::ensure,
                 )
             }
             initializer { OnboardingViewModel(onboarding = container.services.onboarding) }
@@ -88,7 +89,13 @@ internal object InlyViewModelFactory {
             initializer { AppLockSettingsViewModel(container.services.appLock, container.biometric::canUse) }
             // Резервная фраза (C-0050): раздел Настроек и восстановление учётной записи при первом входе.
             initializer { RecoverySettingsViewModel(container.services.recovery) }
-            initializer { RecoveryRestoreViewModel(container.services.recovery, container.services.backup) }
+            initializer {
+                RecoveryRestoreViewModel(
+                    container.services.recovery,
+                    container.services.backup,
+                    container.services.autoRestore,
+                )
+            }
             // Копия переписки (C-0065): раздел Настроек.
             initializer { BackupSettingsViewModel(container.services.backup) }
             // Перенос на новый телефон по QR (C-0065, ADR-070): новый телефон показывает QR, старый сканирует.

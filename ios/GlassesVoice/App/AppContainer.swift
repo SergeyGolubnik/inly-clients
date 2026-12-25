@@ -100,6 +100,8 @@ final class AppContainer {
     private let clients: any SessionClientMaking
     /// Резервная фраза (C-0050): включить, выключить, восстановить учётную запись на этом телефоне.
     let recovery: RecoveryService
+    /// Автоматический возврат аккаунта на новом телефоне (C-0125, ADR-114).
+    let autoRestore: AutoRestore
     /// Копия переписки в iCloud (C-0065, ADR-070).
     let chatBackup: ChatBackup
     /// Перенос на новый телефон по QR (C-0065).
@@ -242,6 +244,14 @@ final class AppContainer {
                                        // Переписка из копии в iCloud (C-0065) — экран показывает итог.
                                        Task { await chatBackup?.restore() }
                                    })
+        let autoRestore = AutoRestore(backupKeys: backupKeys, deviceID: { DeviceIdentity.shared.deviceId },
+                                      name: { [weak communication] in communication?.store.trimmedDisplayName ?? "" },
+                                      send: { [clients] method, path, body in
+                                          guard let backend = clients.makeBackendClient() else { throw RecoveryFailure.failed }
+                                          return try await backend.callsRequest(method, path, body: body).status
+                                      },
+                                      enter: { [recovery] entropy in try await recovery.recover(entropy: entropy) })
+        self.autoRestore = autoRestore
         transfer = TransferService(client: { [clients] in clients.makeBackendClient() },
                                    store: { [weak messages] in messages?.store },
                                    afterReceive: { [weak messages, weak push, weak communication] in
@@ -251,8 +261,12 @@ final class AppContainer {
                                        await communication?.refresh()
                                        // Группы новой учётной записи: вкладка могла появиться ещё под прежней (C-0066).
                                        try? await messages?.groups?.refresh()
+                                       await autoRestore.ensure()
                                    },
-                                   afterSend: { [weak chatBackup] in chatBackup?.stopAfterTransfer() },
+                                   afterSend: { [weak chatBackup] in
+                                       chatBackup?.stopAfterTransfer()
+                                       autoRestore.forget()
+                                   },
                                    names: contactNames)
         thumbnails = AttachmentThumbnails(files: messages.store.files)
         if mode == .live, let groups = messages.groups {

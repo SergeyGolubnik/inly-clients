@@ -35,6 +35,8 @@ enum BackendEndpoint {
     static let authRecover = "v1/auth/recover"
     /// Резервная фраза телефона: `GET` состояние, `PUT` включить/заменить, `DELETE` выключить.
     static let accountRecovery = "v1/account/recovery"
+    /// Ключ автоматического возврата: `PUT` сохранить/заменить, `DELETE` убрать (C-0125).
+    static let accountRecoveryAuto = "v1/account/recovery/auto"
     /// Перенос на новый телефон (C-0065): заявка старого (`POST`), отмена `DELETE …/{id}`, `POST …/{id}/commit`.
     static let accountTransfer = "v1/account/transfer"
     /// Состояние переноса для нового телефона без токена: `GET …/{nonce}`.

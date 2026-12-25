@@ -239,6 +239,18 @@ public object StorageKeys {
         /** MBK, обёрнутый ключом фразы: JSON `{"iv","ct"}` (protocol/history-transfer.md § «Ключи»). */
         public const val BACKUP_PHRASE_WRAP: String = "backup.phraseWrap"
 
+        /** `recovery_id` ключа автоматического возврата этого телефона (C-0125, ADR-114); нет записи — ключа нет. */
+        public const val AUTO_RECOVERY_ID: String = "recovery.auto.id"
+
+        /** Учётная запись (device_id), для которой ключ автоматического возврата уже согласован с сервером. */
+        public const val AUTO_RECOVERY_OWNER: String = "recovery.auto.owner"
+
+        /** Ключ уже в хранилище телефона, но сервер ещё не подтвердил: следующий запуск дошлёт его же. */
+        public const val AUTO_RECOVERY_PENDING: String = "recovery.auto.pending"
+
+        /** Ключ обёртки копии от ключа автоматического возврата, 32 байта base64url. */
+        public const val BACKUP_AUTO_KEY: String = "backup.autoKey"
+
         /** Копия переписки выключена флажком: "true" / нет записи (по умолчанию вкл., ADR-070 § «Пересмотр»). */
         public const val BACKUP_OFF: String = "backup.off"
 

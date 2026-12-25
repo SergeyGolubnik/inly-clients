@@ -25,6 +25,12 @@ struct AppModalsModifier: ViewModifier {
     @State private var isRestoring = false
     /// Открыт экран переноса с другого телефона (поверх онбординга).
     @State private var isTransferring = false
+    /// Аккаунты, найденные в связке iCloud; непустой список открывает «С возвращением» (C-0125).
+    @State private var found: [AutoKey] = []
+    /// «Начать заново»: найденный аккаунт больше не предлагается.
+    @State private var isReturnDeclined = false
+    /// Приложение на экране: ключ возврата проверяется при каждом возвращении.
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Содержимое с модальными окнами.
     func body(content: Content) -> some View {
@@ -38,6 +44,13 @@ struct AppModalsModifier: ViewModifier {
                         RecoveryRestoreScreen(viewModel: RecoveryRestoreViewModel(provider: container.recovery),
                                               backup: container.chatBackup, onFinish: finishAfterRestore)
                     }
+                    // Аккаунт нашёлся сам — предлагается раньше страниц знакомства (C-0125, ADR-114).
+                    .fullScreenCover(isPresented: isReturning) {
+                        RecoveryRestoreScreen(viewModel: RecoveryRestoreViewModel(provider: container.recovery, auto: container.autoRestore),
+                                              backup: container.chatBackup, found: found,
+                                              onSkip: { isReturnDeclined = true }, onFinish: finishAfterReturn)
+                    }
+                    .task { await lookForAccount() }
                     // Перенос с другого телефона — тоже поверх онбординга (C-0065, Ф4b).
                     .fullScreenCover(isPresented: $isTransferring) {
                         TransferReceiveScreen(viewModel: TransferReceiveViewModel(provider: container.transfer),
@@ -48,6 +61,36 @@ struct AppModalsModifier: ViewModifier {
             .sheet(isPresented: pushConsentShown) {
                 if let push { PushConsentScreen(push: push) }
             }
+            // Ключ возврата — только когда знакомство позади: до этого аккаунт может быть пустым.
+            .task(id: scenePhase == .active && !onboarding.present) {
+                guard scenePhase == .active, onboarding.isSeen else { return }
+                await container.autoRestore.ensure()
+            }
+    }
+
+    /// Открыт ли экран «С возвращением».
+    private var isReturning: Binding<Bool> {
+        Binding(get: { !found.isEmpty && !isReturnDeclined && !isRestoring && !isTransferring },
+                set: { shown in if !shown { isReturnDeclined = true } })
+    }
+
+    /// Ищет ключ: на новом iPhone связка iCloud приезжает не сразу, поэтому несколько попыток.
+    private func lookForAccount() async {
+        for _ in 0..<Self.lookups where found.isEmpty {
+            found = container.autoRestore.found()
+            guard found.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if Task.isCancelled { return }
+        }
+    }
+
+    /// Сколько раз искать ключ с шагом 2 с.
+    private static let lookups = 30
+
+    /// Аккаунт вернулся: закрыть экран и онбординг.
+    private func finishAfterReturn() {
+        isReturnDeclined = true
+        onboarding.finish()
     }
 
     /// Восстановление закончено: закрыть экран и онбординг так же, как кнопка «Готово».

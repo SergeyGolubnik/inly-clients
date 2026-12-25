@@ -65,6 +65,11 @@ final class RecoveryService {
     /// записать новую. Отказы — `RecoveryFailure`.
     func recover(words: [String]) async throws {
         guard case .valid(let entropy) = RecoveryPhrase.check(words) else { throw RecoveryFailure.badPhrase }
+        try await recover(entropy: entropy)
+    }
+
+    /// Восстановить учётную запись по секрету: из фразы или из ключа автоматического возврата (C-0125).
+    func recover(entropy: Data) async throws {
         guard let backend = client() else { throw RecoveryFailure.failed }
         try await backend.recoverAccount(entropy: entropy)
         backupKeys?.rememberRecovered(BackupCrypto.phraseKey(entropy))

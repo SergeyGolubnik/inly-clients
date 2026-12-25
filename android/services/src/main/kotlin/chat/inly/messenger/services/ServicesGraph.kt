@@ -40,8 +40,7 @@ import chat.inly.messenger.services.backend.OkHttpBackendTransport
 import chat.inly.messenger.services.backend.StoredDeviceDataEraser
 import chat.inly.messenger.services.backup.AndroidBackup
 import chat.inly.messenger.services.backup.BackupKeyStore
-import chat.inly.messenger.services.backup.BackupService
-import chat.inly.messenger.services.backup.DriveAccess
+import chat.inly.messenger.services.backup.androidBackupOf
 import chat.inly.messenger.services.call.CallGraph
 import chat.inly.messenger.services.call.CallJournal
 import chat.inly.messenger.services.call.CallLauncher
@@ -91,8 +90,11 @@ import chat.inly.messenger.services.push.BackendPushTaps
 import chat.inly.messenger.services.push.PushService
 import chat.inly.messenger.services.push.PushTaps
 import chat.inly.messenger.services.push.StoredPushService
+import chat.inly.messenger.services.recovery.AutoRestore
+import chat.inly.messenger.services.recovery.BlockStoreVault
 import chat.inly.messenger.services.recovery.HttpRecoveryService
 import chat.inly.messenger.services.recovery.RecoveryService
+import chat.inly.messenger.services.recovery.autoRestoreOf
 import chat.inly.messenger.services.settings.AppSettings
 import chat.inly.messenger.services.settings.AppearanceSettings
 import chat.inly.messenger.services.settings.DataStoreAppSettings
@@ -117,7 +119,6 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -455,8 +456,14 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
                 chat.groups?.refresh()
                 // Переписка из копии в облаке (C-0065): нужен доступ к Drive без окна — иначе ключ фразы ждёт экран.
                 config.scope.launch { backup.restore() }
+                config.scope.launch { autoRestore.ensure() }
             },
         )
+    }
+
+    /** Автоматический возврат аккаунта на новом телефоне (C-0125, ADR-114). */
+    public val autoRestore: AutoRestore by lazy {
+        autoRestoreOf(httpBackend.gateway, BlockStoreVault(appContext), secureStore, identity)
     }
 
     /** Ключ копии переписки и его обёртка ключом фразы (C-0065, ADR-070). */
@@ -464,21 +471,7 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
 
     /** Копия переписки в скрытой папке Google Drive пользователя (C-0065, ADR-070 § «Пересмотр»). */
     public val backup: AndroidBackup by lazy {
-        AndroidBackup(
-            drive = DriveAccess(appContext),
-            client = OkHttpClient(),
-            store = secureStore,
-            keys = backupKeys,
-            service = BackupService(
-                messages = { chat.messages },
-                keys = backupKeys,
-                deviceId = { identity.deviceId()?.value },
-                tempDir = File(appContext.cacheDir, "backup"),
-                io = config.dispatchers.io,
-                names = contactNames,
-            ),
-            tempDir = File(appContext.cacheDir, "backup-drive"),
-        )
+        androidBackupOf(appContext, secureStore, backupKeys, identity, contactNames) { chat.messages }
     }
 
     /** Приложение ушло в фон: копия переписки, если прошлой больше суток (не держит экран). */
@@ -500,19 +493,23 @@ public class ServicesGraph(context: Context, private val config: ServicesConfig)
                 push.resync()
                 // Группы новой учётной записи (C-0066).
                 chat.groups?.refresh()
+                config.scope.launch { autoRestore.ensure() }
             },
             // Новый телефон пишет копию под тем же device_id — этот больше не пишет (фраза без обёртки → NoPhrase).
-            afterSend = { backupKeys.dropPhraseWrap() },
+            afterSend = {
+                backupKeys.dropPhraseWrap()
+                autoRestore.forget()
+            },
         )
     }
 
     /** «Удалить мои данные»; после переноса — стирание только телефона. */
     public val dataEraser: DeviceDataEraser =
-        StoredDeviceDataEraser(backend, settingsStore, avatars, chat.messages, forget = {
+        StoredDeviceDataEraser(backend, settingsStore, avatars, chat.messages, autoRestore::forget) {
             identity.forget()
             // Как после установки (ERR-0092): система стирает всё приложение, ключи Keystore тоже, и закрывает его.
             appContext.getSystemService(ActivityManager::class.java)?.clearApplicationUserData()
-        })
+        }
 
     /**
      * Звук разговора на одном маршруте: через него идёт звук звонка. Создаётся при первом разговоре; само создание

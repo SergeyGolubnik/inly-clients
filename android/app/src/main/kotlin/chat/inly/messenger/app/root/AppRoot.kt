@@ -152,9 +152,23 @@ private fun onboardingSlot(factory: ViewModelProvider.Factory): @Composable () -
     var restoring by rememberSaveable { mutableStateOf(false) }
     // Открыт экран переноса с другого телефона поверх онбординга.
     var transferring by rememberSaveable { mutableStateOf(false) }
+    // «Начать заново»: найденный аккаунт больше не предлагается, остаются фраза и перенос.
+    var declined by rememberSaveable { mutableStateOf(false) }
+    val restore = viewModel<RecoveryRestoreViewModel>(factory = factory)
+    // Аккаунт нашёлся сам: он предлагается раньше страниц знакомства (C-0125, ADR-114).
+    val returning = !declined && !restoring && !transferring &&
+        restore.uiState.collectAsStateWithLifecycle().value.found.isNotEmpty()
     Box(modifier = Modifier.fillMaxSize()) {
         // Под открытым экраном онбординга нет: «Далее» на клавиатуре уходило бы на его кнопки (ERR-0394).
-        if (!restoring && !transferring) {
+        if (returning) {
+            RecoveryRestoreScreen(
+                viewModel = restore,
+                onCancel = { declined = true },
+                onDone = { onboarding.onSkipClick(offersRestore = false) },
+                automatic = true,
+            )
+        }
+        if (!returning && !restoring && !transferring) {
             OnboardingScreen(
                 viewModel = onboarding,
                 onRestore = { restoring = true },
@@ -163,7 +177,7 @@ private fun onboardingSlot(factory: ViewModelProvider.Factory): @Composable () -
         }
         if (restoring) {
             RecoveryRestoreScreen(
-                viewModel = viewModel<RecoveryRestoreViewModel>(factory = factory),
+                viewModel = restore,
                 onCancel = { restoring = false },
                 onDone = {
                     restoring = false

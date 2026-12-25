@@ -19,13 +19,20 @@ struct RecoveryRestoreScreen: View {
     @State private var viewModel: RecoveryRestoreViewModel
     /// Копия переписки: итог возврата после восстановления; nil — не показываем (превью и тесты).
     private let backup: ChatBackup?
+    /// Аккаунты, найденные без фразы; пусто — обычная форма с фразой (C-0125).
+    private let found: [AutoKey]
+    /// «Начать заново»: найденный аккаунт не нужен.
+    private let onSkip: () -> Void
     /// Онбординг завершён: «Позже» или фраза записана.
     private let onFinish: () -> Void
 
     /// Экран поверх готовой модели; `backup` — копия переписки для строки итога.
-    init(viewModel: RecoveryRestoreViewModel, backup: ChatBackup? = nil, onFinish: @escaping () -> Void) {
+    init(viewModel: RecoveryRestoreViewModel, backup: ChatBackup? = nil, found: [AutoKey] = [],
+         onSkip: @escaping () -> Void = {}, onFinish: @escaping () -> Void) {
         _viewModel = State(initialValue: viewModel)
         self.backup = backup
+        self.found = found
+        self.onSkip = onSkip
         self.onFinish = onFinish
     }
 
@@ -36,6 +43,8 @@ struct RecoveryRestoreScreen: View {
             ScrollView {
                 if viewModel.isDone {
                     done
+                } else if !found.isEmpty {
+                    returnForm
                 } else {
                     form
                 }
@@ -43,7 +52,7 @@ struct RecoveryRestoreScreen: View {
             .contentMargins(.horizontal, InlySpacing.screenSide, for: .scrollContent)
             .padding(.vertical, InlySpacing.screenPadding)
             .background(InlyColor.screenBackground)
-            .navigationTitle(L10n.Recovery.restoreTitle)
+            .navigationTitle(found.isEmpty ? L10n.Recovery.restoreTitle : L10n.Recovery.autoTitle)
             .navigationBarTitleDisplayMode(.inline)
             // Вводимые слова — под заглушкой при записи экрана и в переключателе приложений.
         }
@@ -79,20 +88,54 @@ struct RecoveryRestoreScreen: View {
         .inlyReadableWidth()
     }
 
+    /// Аккаунт нашёлся сам: возвращается одним нажатием (C-0125, ADR-114).
+    private var returnForm: some View {
+        VStack(alignment: .leading, spacing: InlySpacing.l) {
+            Text(L10n.Recovery.autoMessage)
+                .inlyFont(.body)
+                .foregroundStyle(InlyColor.secondaryStyle)
+            if let message = viewModel.message {
+                InlyStatusText(text: message, kind: .warning)
+            }
+            // Обычно аккаунт один; имя в кнопке нужно, чтобы различить несколько.
+            ForEach(found) { key in
+                Button(key.name.isEmpty ? L10n.Recovery.autoAction : L10n.Recovery.autoActionNamed(key.name)) {
+                    Task { await viewModel.returnAccount(key) }
+                }
+                .buttonStyle(.inlyPrimary(.tall))
+                .frame(maxWidth: InlySize.controlWidth)
+                .disabled(viewModel.isBusy)
+            }
+            if viewModel.isBusy {
+                ProgressView()
+            } else {
+                Button(L10n.Recovery.autoSkip, action: onSkip)
+                    .buttonStyle(.inlyQuiet)
+            }
+        }
+        .inlyReadableWidth()
+    }
+
     /// Аккаунт восстановлен: итог возврата переписки, записать новую фразу или позже.
     private var done: some View {
         VStack(alignment: .leading, spacing: InlySpacing.l) {
             Text(L10n.Recovery.restoreDoneTitle)
                 .inlyFont(.sheetTitle)
-            Text(L10n.Recovery.restoreDoneText)
+            Text(viewModel.isAutomatic ? L10n.Recovery.autoDone : L10n.Recovery.restoreDoneText)
                 .inlyFont(.body)
                 .foregroundStyle(InlyColor.secondaryStyle)
             if let backup { restoreStatus(backup) }
-            Button(L10n.Recovery.restoreActionNewPhrase) { viewModel.startCreate() }
-                .buttonStyle(.inlyPrimary(.tall))
-                .frame(maxWidth: InlySize.controlWidth)
-            Button(L10n.Recovery.restoreActionLater, action: onFinish)
-                .buttonStyle(.inlyQuiet)
+            if viewModel.isAutomatic {
+                Button(L10n.Recovery.autoFinish, action: onFinish)
+                    .buttonStyle(.inlyPrimary(.tall))
+                    .frame(maxWidth: InlySize.controlWidth)
+            } else {
+                Button(L10n.Recovery.restoreActionNewPhrase) { viewModel.startCreate() }
+                    .buttonStyle(.inlyPrimary(.tall))
+                    .frame(maxWidth: InlySize.controlWidth)
+                Button(L10n.Recovery.restoreActionLater, action: onFinish)
+                    .buttonStyle(.inlyQuiet)
+            }
         }
         .inlyReadableWidth()
     }

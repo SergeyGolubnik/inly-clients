@@ -19,7 +19,8 @@ extension BackendSessionClient {
         let reply = try await callsRequest("GET", BackendEndpoint.accountRecovery, body: nil)
         guard (200..<300).contains(reply.status), let enabled = reply.object["enabled"] as? Bool else { throw RecoveryFailure.failed }
         return RecoveryStatus(enabled: enabled,
-                              createdAt: (reply.object["created_at"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) })
+                              createdAt: (reply.object["created_at"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) },
+                              autoCreatedAt: (reply.object["auto_created_at"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) })
     }
 
     /// Включить или заменить фразу `words`: `PUT /v1/account/recovery` — только recovery_id и verifier.

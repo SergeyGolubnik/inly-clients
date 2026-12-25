@@ -41,6 +41,9 @@ internal object BackendEndpoint {
     /** Резервная фраза телефона: `GET` состояние, `PUT` включить/заменить, `DELETE` выключить. */
     const val ACCOUNT_RECOVERY = "v1/account/recovery"
 
+    /** Ключ автоматического возврата: `PUT` сохранить/заменить, `DELETE` убрать (C-0125). */
+    const val ACCOUNT_RECOVERY_AUTO = "v1/account/recovery/auto"
+
     /** «Удалить мои данные». */
     const val DELETE = "v1/delete"
 

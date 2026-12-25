@@ -24,6 +24,7 @@ import java.io.IOException
  * @property store настройки приложения.
  * @property avatars фото профиля на телефоне.
  * @property messages сообщения на телефоне: история и файлы вложений.
+ * @property forgetReturn стереть ключ автоматического возврата из облачного хранилища телефона (C-0125).
  * @property forget забыть устройство и стереть всё приложение, как после установки (только [eraseLocal]; на Android —
  *   `clearApplicationUserData`, процесс закрывается).
  */
@@ -32,6 +33,7 @@ internal class StoredDeviceDataEraser(
     private val store: DataStore<Preferences>,
     private val avatars: AvatarService,
     private val messages: MessagesSession,
+    private val forgetReturn: suspend () -> Unit = {},
     private val forget: suspend () -> Unit = {},
 ) : DeviceDataEraser {
     /** Стирает данные. */
@@ -43,6 +45,7 @@ internal class StoredDeviceDataEraser(
             return result
         }
         messages.deactivate()
+        forgetReturn()
         AppLog.note("удаление на сервере подтверждено")
         return result
     }
@@ -50,6 +53,7 @@ internal class StoredDeviceDataEraser(
     /** Стирает данные только на телефоне (после переноса на новый телефон). */
     override suspend fun eraseLocal() {
         clearPhone()
+        forgetReturn()
         forget()
         AppLog.note("данные на телефоне стёрты после переноса")
     }

@@ -39,8 +39,38 @@ public class BackupKeyStore internal constructor(private val store: SecureStore)
         store.set(StorageKeys.Secure.BACKUP_PHRASE_WRAP, json.encodeToString(WrappedKey.serializer(), wrapped))
     }
 
-    /** Обёртки для заголовка копии; фразы нет — пусто (копию не включать). */
-    internal fun wraps(): List<BackupWrap> =
+    /** Ключ автоматического возврата сменился; `null` — его больше нет. */
+    internal fun setAutoKey(key: ByteArray?) {
+        store.set(StorageKeys.Secure.BACKUP_AUTO_KEY, key?.let(encoder::encodeToString))
+    }
+
+    /** Обёртки для заголовка копии: ключом фразы и ключом возврата; нет ни одной — копию не включать. */
+    internal fun wraps(): List<BackupWrap> = phraseWrap() + autoWrap()
+
+    /** Записана ли фраза на этом телефоне. */
+    internal val hasPhrase: Boolean get() = phraseWrap().isNotEmpty()
+
+    /** Копия открыта на новом телефоне: оставить её ключ и обёртку фразы [wraps], если своей фразы ещё нет. */
+    internal fun adopt(mbk: ByteArray, wraps: List<BackupWrap>) {
+        if (hasPhrase) return
+        adopt(mbk)
+        // Авто-ключ фразу не гасит: записанные слова должны и дальше открывать копию.
+        wraps.firstOrNull { it.type == BackupFile.WRAP_PHRASE }?.let {
+            val wrapped = json.encodeToString(WrappedKey.serializer(), WrappedKey(it.iv, it.ct))
+            store.set(StorageKeys.Secure.BACKUP_PHRASE_WRAP, wrapped)
+        }
+    }
+
+    /** MBK под ключом автоматического возврата; обёртка каждый раз новая, поэтому смена MBK её не ломает. */
+    private fun autoWrap(): List<BackupWrap> =
+        store.get(StorageKeys.Secure.BACKUP_AUTO_KEY)
+            ?.let(decoder::decode)
+            ?.let { BackupCrypto.wrapMbk(it, mbk()) }
+            ?.let { listOf(BackupWrap(BackupFile.WRAP_AUTO, it.iv, it.ct)) }
+            .orEmpty()
+
+    /** MBK под ключом фразы. */
+    private fun phraseWrap(): List<BackupWrap> =
         store.get(StorageKeys.Secure.BACKUP_PHRASE_WRAP)
             ?.let { runCatching { json.decodeFromString(WrappedKey.serializer(), it) }.getOrNull() }
             ?.let { listOf(BackupWrap(BackupFile.WRAP_PHRASE, it.iv, it.ct)) }
@@ -61,8 +91,7 @@ public class BackupKeyStore internal constructor(private val store: SecureStore)
 
     /** Открыть MBK из обёрток копии ключом [phraseKey]. */
     internal fun unwrap(phraseKey: ByteArray, wraps: List<BackupWrap>): ByteArray? =
-        wraps.filter { it.type == BackupFile.WRAP_PHRASE }
-            .firstNotNullOfOrNull { BackupCrypto.unwrapMbk(phraseKey, WrappedKey(it.iv, it.ct)) }
+        wraps.firstNotNullOfOrNull { BackupCrypto.unwrapMbk(phraseKey, WrappedKey(it.iv, it.ct)) }
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }

@@ -55,6 +55,12 @@ final class RecoverySettingsViewModel {
         return L10n.Recovery.settingsStatusCreated(date.formatted(date: .abbreviated, time: .omitted))
     }
 
+    /// Пояснение раздела: включён ли автоматический возврат и зачем нужна фраза.
+    var footer: String {
+        guard let status else { return L10n.Recovery.settingsFooter }
+        return (status.autoCreatedAt == nil ? L10n.Recovery.autoOff : L10n.Recovery.autoOn) + "\n\n" + L10n.Recovery.settingsFooter
+    }
+
     /// Загрузить состояние фразы с сервера (появление раздела).
     func load() async {
         isLoading = true

@@ -334,7 +334,7 @@ public class BackupService internal constructor(
         if (labels.isNotEmpty()) names.apply(labels)
         if (profile.isNotBlank()) names.applyProfile(profile.toString())
         // Новой фразы ещё нет — берём ключ прежней копии: вложения в папке не придётся грузить заново.
-        if (keys.wraps().isEmpty()) keys.adopt(opened.mbk)
+        keys.adopt(opened.mbk, opened.header.wraps)
         val count = chats.values.sumOf { it.size }
         AppLog.note("копия: восстановлено сообщений $count, вложений $files")
         return RestoreOutcome.Imported(count, files)

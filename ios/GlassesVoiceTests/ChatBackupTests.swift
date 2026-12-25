@@ -358,9 +358,9 @@ final class ChatBackupTests: XCTestCase {
     /// Ключи копии на своих записях Keychain.
     private func keys() -> BackupKeyStore {
         let suffix = UUID().uuidString
-        let key = "test.backup.mbk.\(suffix)", wrap = "test.backup.wrap.\(suffix)"
-        accounts += [key, wrap]
-        return BackupKeyStore(keyAccount: key, wrapAccount: wrap)
+        let key = "test.backup.mbk.\(suffix)", wrap = "test.backup.wrap.\(suffix)", auto = "test.backup.auto.\(suffix)"
+        accounts += [key, wrap, auto]
+        return BackupKeyStore(keyAccount: key, wrapAccount: wrap, autoAccount: auto)
     }
 
     /// Своё отправленное сообщение чата c1.

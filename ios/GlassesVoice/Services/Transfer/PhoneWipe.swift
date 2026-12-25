@@ -42,8 +42,9 @@ enum PhoneWipe {
             UserDefaults.standard.removePersistentDomain(forName: bundle)
             UserDefaults.standard.synchronize()
         }
+        // Записи iCloud не трогаем: после переноса там уже ключ нового телефона (C-0125). Свой ключ стёр `AutoRestore.forget`.
         for itemClass in [kSecClassGenericPassword, kSecClassInternetPassword, kSecClassKey, kSecClassCertificate, kSecClassIdentity] {
-            SecItemDelete([kSecClass: itemClass, kSecAttrSynchronizable: kSecAttrSynchronizableAny] as CFDictionary)
+            SecItemDelete([kSecClass: itemClass, kSecAttrSynchronizable: false] as CFDictionary)
         }
         let manager = FileManager.default
         let folders: [URL] = [.documentDirectory, .applicationSupportDirectory, .cachesDirectory]

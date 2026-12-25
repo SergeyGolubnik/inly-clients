@@ -18,13 +18,17 @@ final class BackupKeyStore: @unchecked Sendable {
     private let keyAccount: String
     /// Имя записи обёртки.
     private let wrapAccount: String
+    /// Имя записи ключа автоматического возврата (C-0125).
+    private let autoAccount: String
     /// Ключ фразы после восстановления — до открытия копии.
     private var recoveredPhraseKey: Data?
 
     /// Хранилище на записях `keyAccount` / `wrapAccount` (тесты передают свои).
-    init(keyAccount: String = StorageKeys.Keychain.backupKey, wrapAccount: String = StorageKeys.Keychain.backupPhraseWrap) {
+    init(keyAccount: String = StorageKeys.Keychain.backupKey, wrapAccount: String = StorageKeys.Keychain.backupPhraseWrap,
+         autoAccount: String = StorageKeys.Keychain.backupAutoKey) {
         self.keyAccount = keyAccount
         self.wrapAccount = wrapAccount
+        self.autoAccount = autoAccount
     }
 
     /// MBK; нет — создаётся.
@@ -53,20 +57,48 @@ final class BackupKeyStore: @unchecked Sendable {
 
     /// Фоновая копия могла начаться до удаления аккаунта. Не возвращать его ключи после очистки.
     private func save(_ value: String, account: String) {
-        if account == StorageKeys.Keychain.backupKey || account == StorageKeys.Keychain.backupPhraseWrap {
+        if [StorageKeys.Keychain.backupKey, StorageKeys.Keychain.backupPhraseWrap, StorageKeys.Keychain.backupAutoKey].contains(account) {
             DeviceIdentity.shared.withAccountKeys { KeychainStore.set(value, account: account) }
         } else {
             KeychainStore.set(value, account: account)
         }
     }
 
-    /// Обёртки для заголовка копии; фразы нет — пусто (копию не пишем).
+    /// Ключ автоматического возврата сменился; nil — его больше нет.
+    func setAutoKey(_ key: Data?) {
+        lock.withLock { save(key?.base64URL ?? "", account: autoAccount) }
+    }
+
+    /// Обёртки для заголовка копии: ключом фразы и ключом возврата; нет ни одной — копию не пишем.
     func wraps() -> [BackupWrap] {
+        phraseWrap() + autoWrap()
+    }
+
+    /// Копия открыта на новом телефоне: оставить её ключ и обёртку фразы, если своей фразы ещё нет.
+    func adopt(_ mbk: Data, wraps: [BackupWrap]) {
+        guard phraseWrap().isEmpty else { return }
+        adopt(mbk)
+        // Авто-ключ фразу не гасит: записанные слова должны и дальше открывать копию.
+        guard let phrase = wraps.first(where: { $0.type == BackupFile.wrapPhrase }),
+              let json = try? JSONEncoder().encode(WrappedKey(iv: phrase.iv, ct: phrase.ct)) else { return }
+        lock.withLock { save(String(decoding: json, as: UTF8.self), account: wrapAccount) }
+    }
+
+    /// MBK под ключом фразы.
+    private func phraseWrap() -> [BackupWrap] {
         lock.withLock {
             guard let json = KeychainStore.get(account: wrapAccount), !json.isEmpty,
                   let wrapped = try? JSONDecoder().decode(WrappedKey.self, from: Data(json.utf8)) else { return [] }
             return [BackupWrap(type: BackupFile.wrapPhrase, iv: wrapped.iv, ct: wrapped.ct)]
         }
+    }
+
+    /// MBK под ключом возврата; обёртка каждый раз новая, поэтому смена MBK её не ломает.
+    private func autoWrap() -> [BackupWrap] {
+        let stored = lock.withLock { KeychainStore.get(account: autoAccount).flatMap { Data(base64URL: $0) } }
+        guard let stored, stored.count == BackupCrypto.keyBytes,
+              let wrapped = BackupCrypto.wrapMbk(phraseKey: stored, mbk: mbk()) else { return [] }
+        return [BackupWrap(type: BackupFile.wrapAuto, iv: wrapped.iv, ct: wrapped.ct)]
     }
 
     /// Фраза выключена или учётная запись ушла на новый телефон: обёртка стирается, копия больше не пишется.
@@ -92,8 +124,7 @@ final class BackupKeyStore: @unchecked Sendable {
 
     /// Открыть MBK из обёрток копии ключом фразы.
     func unwrap(phraseKey: Data, wraps: [BackupWrap]) -> Data? {
-        wraps.filter { $0.type == BackupFile.wrapPhrase }
-            .lazy.compactMap { BackupCrypto.unwrapMbk(phraseKey: phraseKey, wrapped: WrappedKey(iv: $0.iv, ct: $0.ct)) }.first
+        wraps.lazy.compactMap { BackupCrypto.unwrapMbk(phraseKey: phraseKey, wrapped: WrappedKey(iv: $0.iv, ct: $0.ct)) }.first
     }
 
     /// MBK как есть (без создания); nil — нет.

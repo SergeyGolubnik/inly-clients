@@ -9,6 +9,9 @@ CallVideoSurface.kt
 LocalAppLock.kt
 # Копия переписки (C-0065): доступ к Google Drive и Android-обвязка; общее ядро (BackupService, BackupFile) — на обеих
 DriveAccess.kt
+AndroidBackupFactory.kt
+AutoRestoreFactory.kt
+BlockStoreVault.kt
 AndroidBackup.kt
 # Групповые звонки (C-0071): комната на LiveKit Android; десктоп в звонок не входит, только видит, что он идёт
 GroupCalls.kt

@@ -86,6 +86,26 @@ class RecoveryRestoreViewModelTest {
         assertEquals("", viewModel.uiState.value.phrase)
     }
 
+    /** Аккаунт нашёлся сам: возвращается без фразы, итог о записанных словах не говорит. */
+    @Test
+    fun foundAccountReturnsWithoutPhrase() = runTest {
+        // Дано: на телефоне лежит ключ прежнего аккаунта.
+        val recovery = FakeRecovery()
+        val auto = FakeAutoRestore()
+        val viewModel = RecoveryRestoreViewModel(recovery, auto = auto)
+        advanceUntilIdle()
+        assertEquals(auto.keys, viewModel.uiState.value.found)
+
+        // Когда: нажато «Вернуть».
+        viewModel.onReturn(auto.keys.first())
+        advanceUntilIdle()
+
+        // Тогда: аккаунт возвращён, фразой не пользовались.
+        assertEquals(true, viewModel.uiState.value.restored)
+        assertEquals(true, viewModel.uiState.value.automatic)
+        assertEquals(0, recovery.recoverCalls)
+    }
+
     /** Не хватает слова: сообщение, на сервер ничего не ушло. */
     @Test
     fun missingWordIsReported() = runTest {

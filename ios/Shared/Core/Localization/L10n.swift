@@ -956,6 +956,16 @@ enum L10n {
         "sos.cardEnded",
         "push.sos.on",
         "push.sos.off",
+        "recovery.auto.title",
+        "recovery.auto.message",
+        "recovery.auto.action",
+        "recovery.auto.actionNamed",
+        "recovery.auto.skip",
+        "recovery.auto.stale",
+        "recovery.auto.done",
+        "recovery.auto.finish",
+        "recovery.auto.on",
+        "recovery.auto.off",
     ]
 
     /// Ключи с формами множественного числа (`Localizable.stringsdict`).
@@ -993,7 +1003,7 @@ enum L10n {
     enum Backup {
         /// Копия не сохранилась (en: «The backup wasn't saved. We'll try again later»)
         static var failed: String { Localizer.string("backup.failed") }
-        /// Подвал раздела: что и куда сохраняется (C-0065) (en: «Chats are saved daily to a hidden Inly folder in your iCloud, encrypted. Only your reco…»)
+        /// Подвал раздела: что и куда сохраняется (C-0065) (en: «Chats are saved daily to a hidden Inly folder in your iCloud, encrypted. Only your retu…»)
         static var footer: String { Localizer.string("backup.footer") }
         /// «Копия переписки» — заголовок раздела Настроек (en: «Chat backup»)
         static var header: String { Localizer.string("backup.header") }
@@ -2433,6 +2443,26 @@ enum L10n {
 
     /// Резервная фраза: Настройки, создание, восстановление (C-0050, ADR-069).
     enum Recovery {
+        /// Возврат без фразы: кнопка (en: «Return account»)
+        static var autoAction: String { Localizer.string("recovery.auto.action") }
+        /// Возврат без фразы: кнопка с именем (%@ — имя) (en: «Return: %@»)
+        static func autoActionNamed(_ arg1: String) -> String { Localizer.format("recovery.auto.actionNamed", arg1) }
+        /// Возврат без фразы: итог (en: «Your contacts and groups are here.»)
+        static var autoDone: String { Localizer.string("recovery.auto.done") }
+        /// Возврат без фразы: закрыть итог (en: «Done»)
+        static var autoFinish: String { Localizer.string("recovery.auto.finish") }
+        /// Возврат без фразы: пояснение (en: «We found your account in your iCloud Keychain. You can bring it back with one tap. Inly…»)
+        static var autoMessage: String { Localizer.string("recovery.auto.message") }
+        /// Настройки: автоматического возврата ещё нет (en: «Automatic return is not set up yet. Open Inly with an internet connection.»)
+        static var autoOff: String { Localizer.string("recovery.auto.off") }
+        /// Настройки: автоматический возврат включён (en: «Automatic return is on. On a new iPhone with your Apple Account and iCloud Keychain on,…»)
+        static var autoOn: String { Localizer.string("recovery.auto.on") }
+        /// Возврат без фразы: отказаться (en: «Start fresh»)
+        static var autoSkip: String { Localizer.string("recovery.auto.skip") }
+        /// Возврат без фразы: ключ больше не подходит (en: «This account was deleted or already returned on another phone.»)
+        static var autoStale: String { Localizer.string("recovery.auto.stale") }
+        /// Возврат без фразы: заголовок (en: «Welcome back»)
+        static var autoTitle: String { Localizer.string("recovery.auto.title") }
         /// «Проверить» — кнопка шага проверки (en: «Check»)
         static var createActionSubmit: String { Localizer.string("recovery.create.action.submit") }
         /// Создание, шаг 3: неверное слово (%lld — номер слова) (en: «Wrong word %lld. Check the word and its number.»)
@@ -2483,9 +2513,9 @@ enum L10n {
         static var restoreErrorRateLimited: String { Localizer.string("recovery.restore.error.rateLimited") }
         /// Слова нет в словаре (%lld — номер слова) (en: «Check word %lld — it's not in the list»)
         static func restoreErrorWord(_ arg1: Int) -> String { Localizer.format("recovery.restore.error.word", arg1) }
-        /// Восстановление: пояснение над полями (en: «Enter the 12 words in order. You can paste the whole phrase into the first field.»)
+        /// Восстановление: пояснение над полями (en: «Paste your recovery phrase or type its 12 words with spaces.»)
         static var restoreIntro: String { Localizer.string("recovery.restore.intro") }
-        /// Подсказка в пустом поле восстановления (en: «Enter word»)
+        /// Подсказка в пустом поле восстановления (en: «12 words»)
         static var restorePlaceholder: String { Localizer.string("recovery.restore.placeholder") }
         /// Заголовок экрана восстановления (en: «Restore by phrase»)
         static var restoreTitle: String { Localizer.string("recovery.restore.title") }
@@ -2505,13 +2535,13 @@ enum L10n {
         static var settingsDisableTitle: String { Localizer.string("recovery.settings.disable.title") }
         /// Состояние фразы не загрузилось (en: «Couldn't load the recovery phrase. Check your connection.»)
         static var settingsFailed: String { Localizer.string("recovery.settings.failed") }
-        /// Подвал раздела: что даёт фраза (C-0050) (en: «Twelve words restore your account on a new phone, and with chat backup on — your chats …»)
+        /// Подвал раздела: что даёт фраза (C-0050) (en: «A recovery phrase is only needed to switch between iPhone and Android without your old …»)
         static var settingsFooter: String { Localizer.string("recovery.settings.footer") }
-        /// «Резервная фраза» — заголовок раздела Настроек, SettingsRecoverySection (en: «Recovery phrase»)
+        /// «Резервная фраза» — заголовок раздела Настроек, SettingsRecoverySection (en: «Account return»)
         static var settingsHeader: String { Localizer.string("recovery.settings.header") }
         /// «Создана 3 дек. 2026» — состояние раздела, дата уже отформатирована (en: «Created %@»)
         static func settingsStatusCreated(_ arg1: String) -> String { Localizer.format("recovery.settings.status.created", arg1) }
-        /// «Не создана» — состояние раздела (en: «Not created»)
+        /// «Не создана» — состояние раздела (en: «No recovery phrase»)
         static var settingsStatusNone: String { Localizer.string("recovery.settings.status.none") }
     }
 

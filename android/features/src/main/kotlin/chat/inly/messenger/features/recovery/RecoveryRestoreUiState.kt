@@ -13,11 +13,16 @@ package chat.inly.messenger.features.recovery
 import androidx.compose.runtime.Immutable
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.services.backup.BackupState
+import chat.inly.messenger.services.recovery.AutoKey
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Состояние восстановления по фразе.
  *
  * @property phrase введённая фраза как есть: 12 слов через пробел, запятую или с новой строки.
+ * @property found аккаунты, которые можно вернуть без фразы (C-0125).
+ * @property automatic аккаунт вернулся без фразы: записанные слова продолжают работать.
  * @property message сообщение под формой.
  * @property busy идёт запрос к серверу.
  * @property restored учётная запись восстановлена: предложить записать новую фразу.
@@ -26,6 +31,8 @@ import chat.inly.messenger.services.backup.BackupState
 @Immutable
 public data class RecoveryRestoreUiState(
     val phrase: String = "",
+    val found: ImmutableList<AutoKey> = persistentListOf(),
+    val automatic: Boolean = false,
     val message: UiText? = null,
     val busy: Boolean = false,
     val restored: Boolean = false,

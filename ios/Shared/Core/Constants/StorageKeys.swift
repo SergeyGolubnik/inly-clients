@@ -213,8 +213,17 @@ enum StorageKeys {
         static let backupKey = "backup.mbk"
         /// MBK под ключом фразы: JSON `{"iv","ct"}` (protocol/history-transfer.md § «Ключи»).
         static let backupPhraseWrap = "backup.phraseWrap"
+        /// Ключ обёртки копии от ключа автоматического возврата (C-0125, ADR-114).
+        static let backupAutoKey = "backup.autoKey"
+        /// `recovery_id` ключа автоматического возврата этого телефона.
+        static let autoRecoveryId = "recovery.auto.id"
+        /// Учётная запись, для которой этот ключ согласован с сервером.
+        static let autoRecoveryOwner = "recovery.auto.owner"
+        /// Ключ уже в связке, но сервер ещё не подтвердил: следующий запуск дошлёт его же.
+        static let autoRecoveryPending = "recovery.auto.pending"
 
         /// Все имена записей Keychain — для проверки снимка и отсутствия дублей в тесте.
-        static let allAccounts: [String] = [deviceId, deviceKey, deviceToken, appToken, openAIKey, backupKey, backupPhraseWrap]
+        static let allAccounts: [String] = [deviceId, deviceKey, deviceToken, appToken, openAIKey, backupKey, backupPhraseWrap,
+                                            backupAutoKey, autoRecoveryId, autoRecoveryOwner, autoRecoveryPending]
     }
 }

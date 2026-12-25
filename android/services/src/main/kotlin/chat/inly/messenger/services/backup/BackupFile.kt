@@ -82,6 +82,9 @@ internal object BackupFile {
     /** Тип обёртки ключом фразы. */
     const val WRAP_PHRASE = "phrase"
 
+    /** Обёртка ключом автоматического возврата (C-0125, ADR-114). */
+    const val WRAP_AUTO = "auto"
+
     private val MAGIC = "INLYBAK1".toByteArray()
     private const val MAX_HEADER = 64 * 1024
     private val json = Json {

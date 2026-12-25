@@ -53,6 +53,15 @@ public fun RecoverySettingsSection(viewModel: RecoverySettingsViewModel, modifie
     }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
         InlyOverlineHeader(title = stringResource(R.string.recovery_settings_header))
+        state.status?.let { status ->
+            InlyText(
+                text = stringResource(
+                    if (status.autoCreatedAt == null) R.string.recovery_auto_off else R.string.recovery_auto_on,
+                ),
+                style = InlyTheme.typography.footnote,
+                color = InlyTheme.colors.textSecondary,
+            )
+        }
         RecoveryCard(
             state = state,
             onCreate = viewModel::onCreate,

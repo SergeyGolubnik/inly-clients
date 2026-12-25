@@ -176,14 +176,14 @@ final class BackupService: @unchecked Sendable {
         }
         guard storage.fetch(name, to: local) else { return .notFound }
         switch BackupFile.read(local, to: plain, unwrap: { keys.unwrap(phraseKey: phraseKey, wraps: $0) }) {
-        case .opened(_, let mbk): return await importBackup(storage, plain: plain, mbk: mbk)
+        case .opened(let header, let mbk): return await importBackup(storage, plain: plain, mbk: mbk, wraps: header.wraps)
         case .wrongKey: return .wrongPhrase
         case .notBackup, .corrupt: return .corrupt
         }
     }
 
     /// Открытая копия → база телефона; вложения — из облака.
-    private func importBackup(_ storage: BackupStorage, plain: URL, mbk: Data) async -> RestoreOutcome {
+    private func importBackup(_ storage: BackupStorage, plain: URL, mbk: Data, wraps: [BackupWrap]) async -> RestoreOutcome {
         let files = await MainActor.run { store()?.files }
         var refs: [FileRef] = []
         var labels: [String: String] = [:]
@@ -204,7 +204,7 @@ final class BackupService: @unchecked Sendable {
             if !ownName.isEmpty { self.names.applyProfile(ownName) }
         }
         // Новой фразы ещё нет — берём ключ прежней копии: вложения в облаке не придётся грузить заново.
-        if keys.wraps().isEmpty { keys.adopt(mbk) }
+        keys.adopt(mbk, wraps: wraps)
         AppLog.trace(.talk, "копия: восстановлено сообщений \(count), вложений \(restored)")
         return .imported(messages: count, files: restored)
     }

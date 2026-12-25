@@ -658,13 +658,13 @@
 
 /* Wiederherstellungsphrase (C-0050, ADR-069) */
 "recovery.onboarding.restore" = "Ich habe eine Wiederherstellungsphrase";
-"recovery.settings.header" = "Wiederherstellungsphrase";
+"recovery.settings.header" = "Konto zurückholen";
 "recovery.settings.status.created" = "Erstellt %@";
-"recovery.settings.status.none" = "Nicht erstellt";
+"recovery.settings.status.none" = "Keine Wiederherstellungsphrase";
 "recovery.settings.action.create" = "Phrase erstellen";
 "recovery.settings.action.recreate" = "Neue Phrase erstellen";
 "recovery.settings.action.disable" = "Deaktivieren";
-"recovery.settings.footer" = "Zwölf Wörter stellen dein Konto auf einem neuen Telefon wieder her – und mit Chat-Backup auch deine Chats.";
+"recovery.settings.footer" = "Eine Wiederherstellungsphrase brauchst du nur für den Wechsel zwischen iPhone und Android ohne altes Telefon.";
 "recovery.settings.failed" = "Die Phrase konnte nicht geladen werden. Prüfe die Verbindung.";
 "recovery.settings.disable.title" = "Wiederherstellungsphrase deaktivieren?";
 "recovery.settings.disable.message" = "Mit diesen Wörtern kannst du dein Konto dann nicht mehr zurückholen.";
@@ -710,7 +710,7 @@
 "backup.now" = "Jetzt sichern";
 "backup.media" = "Fotos und Dateien";
 "backup.video" = "Videos";
-"backup.footer" = "Deine Chats werden täglich verschlüsselt in einem versteckten Inly-Ordner in deiner iCloud gespeichert. Nur deine Wiederherstellungsphrase öffnet sie – weder Apple noch wir.";
+"backup.footer" = "Deine Chats werden täglich verschlüsselt in einem versteckten Inly-Ordner in deiner iCloud gespeichert. Nur dein Rückkehrschlüssel oder deine Wiederherstellungsphrase öffnet sie – weder Apple noch wir.";
 "backup.restore.running" = "Chats werden aus der Sicherung zurückgeholt…";
 "backup.restore.done" = "Chats sind zurück: %lld Nachrichten";
 "backup.restore.notFound" = "Keine Chat-Sicherung in iCloud";
@@ -1078,3 +1078,13 @@
 "push.sos.on" = "SOS! Hilfe wird gebraucht";
 /* Уведомление об отбое */
 "push.sos.off" = "SOS beendet, alles gut";
+"recovery.auto.title" = "Willkommen zurück";
+"recovery.auto.message" = "Dein Konto wurde im iCloud-Schlüsselbund gefunden. Ein Tippen holt es zurück. Auf dem bisherigen Telefon meldet sich Inly davon ab.";
+"recovery.auto.action" = "Konto zurückholen";
+"recovery.auto.actionNamed" = "Zurückholen: %@";
+"recovery.auto.skip" = "Neu beginnen";
+"recovery.auto.stale" = "Dieses Konto wurde gelöscht oder schon auf einem anderen Telefon zurückgeholt.";
+"recovery.auto.done" = "Deine Kontakte und Gruppen sind da.";
+"recovery.auto.finish" = "Fertig";
+"recovery.auto.on" = "Die automatische Rückkehr ist aktiv. Auf einem neuen iPhone mit deinem Apple Account und aktivem iCloud-Schlüsselbund holt ein Tippen dein Konto zurück.";
+"recovery.auto.off" = "Die automatische Rückkehr ist noch nicht eingerichtet. Öffne Inly mit Internetverbindung.";

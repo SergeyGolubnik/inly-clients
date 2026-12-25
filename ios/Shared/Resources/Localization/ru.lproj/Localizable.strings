@@ -659,20 +659,20 @@
 
 /* Резервная фраза (C-0050, ADR-069) */
 "recovery.onboarding.restore" = "У меня есть резервная фраза";
-"recovery.settings.header" = "Резервная фраза";
+"recovery.settings.header" = "Возврат аккаунта";
 "recovery.settings.status.created" = "Создана %@";
-"recovery.settings.status.none" = "Не создана";
+"recovery.settings.status.none" = "Резервная фраза не создана";
 "recovery.settings.action.create" = "Создать фразу";
 "recovery.settings.action.recreate" = "Создать новую";
 "recovery.settings.action.disable" = "Выключить";
-"recovery.settings.footer" = "Двенадцать слов вернут учётную запись на новом телефоне, а при включённой копии — и переписку.";
+"recovery.settings.footer" = "Резервная фраза нужна только для перехода между iPhone и Android без старого телефона.";
 "recovery.settings.failed" = "Не удалось загрузить фразу. Проверьте связь.";
 "recovery.settings.disable.title" = "Выключить резервную фразу?";
 "recovery.settings.disable.message" = "Восстановить аккаунт по этим словам больше не получится.";
 "recovery.settings.disable.failed" = "Не удалось выключить фразу. Проверьте связь.";
 "recovery.create.title" = "Резервная фраза";
 "recovery.create.intro.title" = "Сохраните 12 слов";
-"recovery.create.intro.text" = "12 слов возвращают ваш аккаунт на новом телефоне, а при включённой копии — и переписку. Запишите их на бумаге или сохраните снимком экрана в надёжном месте.";
+"recovery.create.intro.text" = "12 слов возвращают ваш аккаунт на новом телефоне, а при включённой копии — и переписку.\n\nЗапишите их на бумаге или сохраните снимком экрана в надёжном месте.";
 "recovery.create.words.title" = "Ваши 12 слов";
 "recovery.create.words.text" = "Запишите их по порядку на бумаге или сделайте снимок экрана и храните его в надёжном месте.";
 "recovery.create.check.title" = "Проверьте себя";
@@ -711,7 +711,7 @@
 "backup.now" = "Создать копию сейчас";
 "backup.media" = "Фото и файлы";
 "backup.video" = "Видео";
-"backup.footer" = "Раз в сутки переписка сохраняется в скрытую папку Inly в вашем iCloud, зашифрованной. Открыть её можно только вашей резервной фразой — ни Apple, ни мы её не прочитаем.";
+"backup.footer" = "Раз в сутки переписка сохраняется в скрытую папку Inly в вашем iCloud, зашифрованной. Открыть её можно только ключом автоматического возврата или резервной фразой. Ни Apple, ни мы её не прочитаем.";
 "backup.restore.running" = "Возвращаем переписку из копии…";
 "backup.restore.done" = "Переписка возвращена: сообщений — %lld";
 "backup.restore.notFound" = "Копии переписки в iCloud нет";
@@ -1079,3 +1079,13 @@
 "push.sos.on" = "SOS! Нужна помощь";
 /* Уведомление об отбое */
 "push.sos.off" = "Отбой SOS, всё в порядке";
+"recovery.auto.title" = "С возвращением";
+"recovery.auto.message" = "Аккаунт нашёлся в Связке ключей iCloud. Его можно вернуть одним нажатием. На прежнем телефоне Inly выйдет из него.";
+"recovery.auto.action" = "Вернуть аккаунт";
+"recovery.auto.actionNamed" = "Вернуть: %@";
+"recovery.auto.skip" = "Начать заново";
+"recovery.auto.stale" = "Этот аккаунт уже удалён или возвращён на другом телефоне.";
+"recovery.auto.done" = "Контакты и группы на месте.";
+"recovery.auto.finish" = "Готово";
+"recovery.auto.on" = "Автоматический возврат включён. На новом iPhone с вашим Аккаунтом Apple и включённой Связкой ключей iCloud аккаунт вернётся одним нажатием.";
+"recovery.auto.off" = "Автоматический возврат ещё не настроен. Откройте Inly при подключении к интернету.";

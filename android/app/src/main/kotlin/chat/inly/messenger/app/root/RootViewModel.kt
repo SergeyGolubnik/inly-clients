@@ -30,12 +30,14 @@ import kotlinx.coroutines.launch
  *
  * @property onboarding сервис онбординга: показ при первом запуске.
  * @property push пуши: лист согласия, разрешение, профиль.
+ * @property ensureReturn ключ автоматического возврата есть у аккаунта (C-0125); до конца онбординга не зовётся.
  * @property links просьбы перейти на экран: касание пуша и ссылка приглашения.
  */
 internal class RootViewModel(
     private val onboarding: OnboardingService,
     private val push: PushService,
     private val links: RootLinks,
+    private val ensureReturn: suspend () -> Unit = {},
 ) : ViewModel() {
     /** Состояние корня: выводится из сервисов, пока на него кто-то подписан. */
     val uiState: StateFlow<RootUiState> =
@@ -56,11 +58,13 @@ internal class RootViewModel(
      */
     fun onAppear() {
         push.refresh()
+        if (onboarding.state.value.isSeen == true) viewModelScope.launch { ensureReturn() }
         push.offerIfDue(isBlocked = isBlocked(), onboardingSeen = onboarding.state.value.isSeen == true)
     }
 
     /** Онбординг закрыт: лист согласия на уведомления — после анимации закрытия. */
     fun onOnboardingClosed() {
+        viewModelScope.launch { ensureReturn() }
         viewModelScope.launch {
             delay(PUSH_PROMPT_DELAY_MILLIS)
             push.offerAfterOnboarding()

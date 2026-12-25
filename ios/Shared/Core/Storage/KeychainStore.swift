@@ -95,6 +95,14 @@ struct KeychainStore: SecureStoring {
         }
         set("", for: StorageKeys.Keychain.backupKey)
         set("", for: StorageKeys.Keychain.backupPhraseWrap)
+        set("", for: StorageKeys.Keychain.backupAutoKey)
+        // Удалённый аккаунт не должен предлагаться на новом телефоне: ключ уходит и из iCloud (C-0125).
+        let vault = AutoKeyVault(service: AutoKeyVault.service(for: service))
+        for account in [StorageKeys.Keychain.autoRecoveryId, StorageKeys.Keychain.autoRecoveryPending] {
+            if let id = string(for: account) { vault.remove(id) }
+            set("", for: account)
+        }
+        set("", for: StorageKeys.Keychain.autoRecoveryOwner)
     }
 
     /// Пишет сбой операции Keychain в журнал (без значения секрета).

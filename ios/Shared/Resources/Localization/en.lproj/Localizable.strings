@@ -1234,11 +1234,11 @@
 /* «У меня есть резервная фраза» — кнопка на последней странице онбординга (C-0050, Ф4b) */
 "recovery.onboarding.restore" = "I have a recovery phrase";
 /* «Резервная фраза» — заголовок раздела Настроек, SettingsRecoverySection */
-"recovery.settings.header" = "Recovery phrase";
+"recovery.settings.header" = "Account return";
 /* «Создана 3 дек. 2026» — состояние раздела, дата уже отформатирована */
 "recovery.settings.status.created" = "Created %@";
 /* «Не создана» — состояние раздела */
-"recovery.settings.status.none" = "Not created";
+"recovery.settings.status.none" = "No recovery phrase";
 /* «Создать фразу» — кнопка, когда фразы нет */
 "recovery.settings.action.create" = "Create phrase";
 /* «Создать новую» — кнопка, когда фраза есть */
@@ -1246,7 +1246,7 @@
 /* «Выключить» — кнопка, когда фраза есть */
 "recovery.settings.action.disable" = "Turn off";
 /* Подвал раздела: что даёт фраза (C-0050) */
-"recovery.settings.footer" = "Twelve words restore your account on a new phone, and with chat backup on — your chats too.";
+"recovery.settings.footer" = "A recovery phrase is only needed to switch between iPhone and Android without your old phone.";
 /* Состояние фразы не загрузилось */
 "recovery.settings.failed" = "Couldn't load the recovery phrase. Check your connection.";
 /* Подтверждение «Выключить»: заголовок */
@@ -1338,7 +1338,7 @@
 /* Видео среди вложений */
 "backup.video" = "Videos";
 /* Подвал раздела: что и куда сохраняется (C-0065) */
-"backup.footer" = "Chats are saved daily to a hidden Inly folder in your iCloud, encrypted. Only your recovery phrase opens them — not Apple, not us.";
+"backup.footer" = "Chats are saved daily to a hidden Inly folder in your iCloud, encrypted. Only your return key or recovery phrase opens them — not Apple, not us.";
 /* Идёт возврат переписки из копии после восстановления */
 "backup.restore.running" = "Bringing back your chats from the backup…";
 /* Сколько сообщений вернулось (%lld — число сообщений) */
@@ -1742,3 +1742,23 @@
 "push.sos.on" = "SOS! Help is needed";
 /* Уведомление об отбое */
 "push.sos.off" = "SOS is over, all clear";
+/* Возврат без фразы: заголовок */
+"recovery.auto.title" = "Welcome back";
+/* Возврат без фразы: пояснение */
+"recovery.auto.message" = "We found your account in your iCloud Keychain. You can bring it back with one tap. Inly on your previous phone will sign out of it.";
+/* Возврат без фразы: кнопка */
+"recovery.auto.action" = "Return account";
+/* Возврат без фразы: кнопка с именем (%@ — имя) */
+"recovery.auto.actionNamed" = "Return: %@";
+/* Возврат без фразы: отказаться */
+"recovery.auto.skip" = "Start fresh";
+/* Возврат без фразы: ключ больше не подходит */
+"recovery.auto.stale" = "This account was deleted or already returned on another phone.";
+/* Возврат без фразы: итог */
+"recovery.auto.done" = "Your contacts and groups are here.";
+/* Возврат без фразы: закрыть итог */
+"recovery.auto.finish" = "Done";
+/* Настройки: автоматический возврат включён */
+"recovery.auto.on" = "Automatic return is on. On a new iPhone with your Apple Account and iCloud Keychain on, one tap brings your account back.";
+/* Настройки: автоматического возврата ещё нет */
+"recovery.auto.off" = "Automatic return is not set up yet. Open Inly with an internet connection.";

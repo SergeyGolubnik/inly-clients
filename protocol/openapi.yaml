@@ -455,6 +455,58 @@ paths:
           content:
             application/json:
               schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [phone_only]}}}]}
+  /v1/account/recovery/auto:
+    put:
+      operationId: setAutoRecovery
+      tags: [device]
+      summary: Включить или заменить ключ автоматического возврата (C-0125, ADR-114)
+      description: Клиент шлёт recovery_id и verifier = SHA-256(recovery_auth); секрет на сервер не уходит. Новая запись заменяет прежнюю, резервная фраза не меняется.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoverySetRequest'
+      responses:
+        '204':
+          description: Сохранено
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [bad_request]}}}]}
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: phone_only
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [phone_only]}}}]}
+        '409':
+          description: recovery_taken
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [recovery_taken]}}}]}
+    delete:
+      operationId: deleteAutoRecovery
+      tags: [device]
+      summary: Выключить автоматический возврат (идемпотентно)
+      responses:
+        '204':
+          description: Выключено
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [unauthorized]}}}]}
+        '403':
+          description: phone_only
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/Error'}, {properties: {code: {enum: [phone_only]}}}]}
   /v1/delete:
     post:
       operationId: deleteMyData
@@ -5006,10 +5058,11 @@ components:
         verifier: {type: string, description: 'SHA-256(recovery_auth), 32 байта, base64url'}
     RecoveryStatus:
       type: object
-      required: [enabled, created_at]
+      required: [enabled, created_at, auto_created_at]
       properties:
         enabled: {type: boolean}
         created_at: {type: [integer, 'null'], description: Когда создана текущая фраза; null — выключена}
+        auto_created_at: {type: [integer, 'null'], description: Когда телефон сохранил ключ автоматического возврата; null — выключен (C-0125)}
     AuthToken:
       type: object
       required: [token, token_expires_at]

@@ -255,6 +255,7 @@ public class AndroidBackup internal constructor(
         refreshAsk()
     }
 
+    /** Окно Google само — только у тех, кто записал фразу: с одним авто-ключом оно встало бы перед каждым новичком. */
     private fun refreshAsk() {
         val current = mutableState.value
         mutableAsk.value = current.enabled &&
@@ -262,7 +263,7 @@ public class AndroidBackup internal constructor(
             current.access != BackupAccess.CONNECTED &&
             current.access != BackupAccess.UNAVAILABLE &&
             store.get(StorageKeys.Secure.BACKUP_ASKED) != "true" &&
-            keys.wraps().isNotEmpty()
+            keys.hasPhrase
     }
 
     private fun loadState(): BackupState = BackupState(

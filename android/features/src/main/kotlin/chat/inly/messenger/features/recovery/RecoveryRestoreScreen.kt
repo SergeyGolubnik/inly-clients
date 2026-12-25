@@ -39,6 +39,7 @@ import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.recovery.preview.PreviewRecovery
 import chat.inly.messenger.services.backup.BackupState
 import chat.inly.messenger.services.backup.RestoreOutcome
+import chat.inly.messenger.services.recovery.AutoKey
 
 /**
  * Восстановление учётной записи по фразе. `onDone` — «Позже» или конец записи новой фразы: онбординг завершается;
@@ -50,6 +51,7 @@ public fun RecoveryRestoreScreen(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     onCancel: () -> Unit = {},
+    automatic: Boolean = false,
 ) {
     // Состояние формы: слова, ошибка, ожидание и итог.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,6 +74,8 @@ public fun RecoveryRestoreScreen(
             },
             modifier = modifier,
         )
+    } else if (automatic) {
+        ReturnForm(state = state, onReturn = viewModel::onReturn, onCancel = onCancel, modifier = modifier)
     } else {
         RestoreForm(
             state = state,
@@ -141,6 +145,42 @@ private fun RestoreForm(
     }
 }
 
+/** Ключ нашёлся на телефоне: аккаунт возвращается одним нажатием (C-0125, ADR-114). */
+@Composable
+private fun ReturnForm(
+    state: RecoveryRestoreUiState,
+    onReturn: (AutoKey) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    InlyScreenScaffold(modifier = modifier) {
+        InlyText(text = stringResource(R.string.recovery_auto_title), style = InlyTheme.typography.screenTitle)
+        InlyText(text = stringResource(R.string.recovery_auto_message), style = InlyTheme.typography.body)
+        state.message?.let { message ->
+            InlyText(
+                text = message.resolve(),
+                style = InlyTheme.typography.footnote,
+                color = InlyTheme.colors.error,
+            )
+        }
+        if (state.busy) InlyProgressIndicator()
+        // Обычно аккаунт один; имя в кнопке нужно, чтобы различить несколько.
+        state.found.forEach { key ->
+            InlyPrimaryButton(
+                title = if (key.name.isBlank()) {
+                    stringResource(R.string.recovery_auto_action)
+                } else {
+                    stringResource(R.string.recovery_auto_actionNamed, key.name)
+                },
+                onClick = { onReturn(key) },
+                size = InlyButtonSize.TALL,
+                enabled = !state.busy,
+            )
+        }
+        InlyQuietButton(title = stringResource(R.string.recovery_auto_skip), onClick = onCancel)
+    }
+}
+
 /** Итог: учётная запись восстановлена, прежняя фраза погашена, переписка возвращается из копии. */
 @Composable
 private fun RestoredContent(
@@ -156,10 +196,20 @@ private fun RestoredContent(
             style = InlyTheme.typography.screenTitle,
         )
         InlyText(
-            text = stringResource(R.string.recovery_restore_done_message),
+            text = stringResource(
+                if (state.automatic) R.string.recovery_auto_done else R.string.recovery_restore_done_message,
+            ),
             style = InlyTheme.typography.body,
         )
         BackupRestoreNotice(backup = state.backup, onChooseAccount = onChooseAccount)
+        if (state.automatic) {
+            InlyPrimaryButton(
+                title = stringResource(R.string.recovery_create_done_action),
+                onClick = onLater,
+                size = InlyButtonSize.TALL,
+            )
+            return@InlyScreenScaffold
+        }
         InlyPrimaryButton(
             title = stringResource(R.string.recovery_restore_writeNew),
             onClick = onWriteNew,

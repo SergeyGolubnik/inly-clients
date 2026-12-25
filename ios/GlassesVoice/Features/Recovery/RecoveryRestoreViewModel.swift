@@ -25,6 +25,8 @@ final class RecoveryRestoreViewModel {
     private(set) var isBusy = false
     /// Учётная запись восстановлена: предложение записать новую фразу.
     private(set) var isDone = false
+    /// Аккаунт вернулся без фразы: записанные слова продолжают работать (C-0125).
+    private(set) var isAutomatic = false
     /// Открыт поток создания новой фразы.
     private(set) var isCreating = false
     /// Поток создания новой фразы после восстановления.
@@ -33,9 +35,13 @@ final class RecoveryRestoreViewModel {
     /// Куда отправлять фразу и откуда брать новую.
     @ObservationIgnored private let provider: RecoveryProviding
 
+    /// Возврат без фразы; nil — его нет.
+    @ObservationIgnored private let auto: AutoRestoring?
+
     /// Модель над сервисом резервной фразы.
-    init(provider: RecoveryProviding) {
+    init(provider: RecoveryProviding, auto: AutoRestoring? = nil) {
         self.provider = provider
+        self.auto = auto
         create = RecoveryCreateViewModel(provider: provider)
     }
 
@@ -77,6 +83,25 @@ final class RecoveryRestoreViewModel {
             phrase = ""
             message = nil
             isDone = true
+        } catch let failure as RecoveryFailure {
+            message = text(for: failure)
+        } catch {
+            message = L10n.Recovery.restoreErrorNetwork
+        }
+        isBusy = false
+    }
+
+    /// «Вернуть аккаунт»: вводить ничего не нужно.
+    func returnAccount(_ key: AutoKey) async {
+        guard let auto, !isBusy, !isDone else { return }
+        isBusy = true
+        message = nil
+        do {
+            try await auto.recover(key)
+            isAutomatic = true
+            isDone = true
+        } catch RecoveryFailure.invalid {
+            message = L10n.Recovery.autoStale
         } catch let failure as RecoveryFailure {
             message = text(for: failure)
         } catch {

@@ -17,6 +17,8 @@ enum BackupFile {
     static let chunk = 524_288
     /// Вид обёртки ключом фразы.
     static let wrapPhrase = "phrase"
+    /// Обёртка ключом автоматического возврата (C-0125, ADR-114).
+    static let wrapAuto = "auto"
     /// Начало файла.
     private static let magic = Data("INLYBAK1".utf8)
     /// Предел заголовка.

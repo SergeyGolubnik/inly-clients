@@ -15,4 +15,6 @@ struct RecoveryStatus: Equatable {
     let enabled: Bool
     /// Когда создана; nil — выключена.
     let createdAt: Date?
+    /// Когда сохранён ключ автоматического возврата; nil — его нет (C-0125).
+    var autoCreatedAt: Date?
 }

@@ -17,9 +17,11 @@ import kotlinx.serialization.Serializable
  *
  * @property enabled фраза включена.
  * @property createdAt когда создана (unix-секунды); `null` — выключена.
+ * @property autoCreatedAt когда сохранён ключ автоматического возврата; `null` — его нет (C-0125).
  */
 @Serializable
 public data class RecoveryStatus(
     val enabled: Boolean,
     @SerialName("created_at") val createdAt: Long? = null,
+    @SerialName("auto_created_at") val autoCreatedAt: Long? = null,
 )

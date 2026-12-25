@@ -39,7 +39,7 @@ struct SettingsRecoverySection: View {
         } header: {
             Text(L10n.Recovery.settingsHeader)
         } footer: {
-            Text(L10n.Recovery.settingsFooter)
+            Text(viewModel.footer)
         }
     }
 
