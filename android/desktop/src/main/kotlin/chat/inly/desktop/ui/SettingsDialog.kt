@@ -13,8 +13,12 @@
 package chat.inly.desktop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,25 +26,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import chat.inly.messenger.designsystem.tokens.InlyRadius
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -54,16 +49,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import chat.inly.desktop.InlyDesktop
+import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTextStyle
 import chat.inly.messenger.services.communication.CommunicationPreferences
 import chat.inly.messenger.services.settings.AppAppearance
+import chat.inly.messenger.services.settings.ReadingSettings
+import chat.inly.messenger.services.settings.ReadingTextSize
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -83,6 +89,7 @@ fun SettingsDialog(state: DesktopAppState, onDismiss: () -> Unit) {
     val displayName by state.displayName.collectAsState()
     val photo by state.myPhoto.collectAsState()
     val appearance by state.appearance.collectAsState()
+    val reading by state.reading.collectAsState()
     val prefs by state.chatPreferences.collectAsState()
     val serverUrl by state.serverUrl.collectAsState()
     // Новая версия: спрашивается при открытии окна (конфиг обновляется в фоне).
@@ -99,6 +106,8 @@ fun SettingsDialog(state: DesktopAppState, onDismiss: () -> Unit) {
             onPickPhoto = { choosePhoto(state) },
             onRemovePhoto = state::removeMyPhoto,
             appearance = appearance,
+            reading = reading,
+            onReadingChange = state::setReading,
             simpleMode = prefs.simpleMode,
             onSimpleModeChange = state::setSimpleMode,
             onAppearanceChange = state::setAppearance,
@@ -136,6 +145,8 @@ fun SettingsContent(
     onClose: () -> Unit,
     simpleMode: Boolean = false,
     onSimpleModeChange: (Boolean) -> Unit = {},
+    reading: ReadingSettings = ReadingSettings(),
+    onReadingChange: (ReadingSettings) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -187,6 +198,20 @@ fun SettingsContent(
                 }
                 HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
                 SimpleModeToggle(simpleMode, onSimpleModeChange)
+            }
+            // Режим чтения (C-0126, ADR-116): размер, контраст, жирный текст — видны сразу во всём окне.
+            SettingsCard(DesktopStrings.readingSize) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(colors.controlFill, InlyRadius.capsule).padding(InlySpacing.xxs),
+                ) {
+                    val pick = { size: ReadingTextSize -> onReadingChange(reading.copy(textSize = size)) }
+                    ThemeChoice(DesktopStrings.readingSystem, ReadingTextSize.SYSTEM, reading.textSize, pick, Modifier.weight(1f))
+                    ThemeChoice(DesktopStrings.readingLarge, ReadingTextSize.LARGE, reading.textSize, pick, Modifier.weight(1f))
+                    ThemeChoice(DesktopStrings.readingHuge, ReadingTextSize.HUGE, reading.textSize, pick, Modifier.weight(1f))
+                }
+                HorizontalDivider(thickness = InlySize.hairline, color = colors.surfaceCardStroke)
+                ToggleRow(DesktopStrings.readingContrast, reading.highContrast) { onReadingChange(reading.copy(highContrast = it)) }
+                ToggleRow(DesktopStrings.readingBold, reading.boldText) { onReadingChange(reading.copy(boldText = it)) }
             }
             // История с телефона (C-0042): телефон собирает пакет заново и присылает его на этот компьютер.
             SettingsCard(DesktopStrings.historySection) {
@@ -296,11 +321,11 @@ fun SettingsContent(
 
 /** Сегмент темы: выбранный — карточкой с тенью-обводкой, остальные — прозрачные. */
 @Composable
-private fun ThemeChoice(
+private fun <T> ThemeChoice(
     label: String,
-    value: AppAppearance,
-    selected: AppAppearance,
-    onSelect: (AppAppearance) -> Unit,
+    value: T,
+    selected: T,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Палитра кита.
@@ -318,7 +343,26 @@ private fun ThemeChoice(
             text = label,
             style = InlyDesktop.typography.style(if (isSelected) InlyTextStyle.FOOTNOTE_EMPHASIZED else InlyTextStyle.FOOTNOTE),
             color = colors.textPrimary,
+            // Крупный текст (C-0126): длинная подпись переносится по центру сегмента.
+            textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** Строка с переключателем: нажимается целиком. */
+@Composable
+private fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = InlyDesktop.typography.style(InlyTextStyle.BODY),
+            color = InlyDesktop.colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

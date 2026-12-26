@@ -10,6 +10,7 @@
 
 package chat.inly.messenger.services.settings
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import chat.inly.messenger.core.constants.StorageKeys
@@ -107,5 +108,29 @@ class StoredAppearanceSettingsTest {
 
         // Тогда: тема прочитана.
         assertEquals(AppAppearance.DARK, settings.appearance.value)
+    }
+
+    /** Режим чтения (C-0126) пишется под ключами iOS и читается после перезапуска; тему не трогает. */
+    @Test
+    fun readingPersistsUnderIosKeys() = runTest(dispatcher) {
+        // Дано: обычный вид.
+        val store = testSettingsStore(appScope, folder.root)
+        val settings = StoredAppearanceSettings(store, appScope, dispatcher)
+        advanceUntilIdle()
+        assertEquals(ReadingSettings(), settings.reading.value)
+
+        // Когда: всё включено.
+        val wanted = ReadingSettings(ReadingTextSize.HUGE, highContrast = true, boldText = true)
+        settings.setReading(wanted)
+        advanceUntilIdle()
+
+        // Тогда: на диске ключи iOS, новые настройки читают то же.
+        assertEquals("huge", store.data.first()[stringPreferencesKey("ui.reading.size")])
+        assertEquals(true, store.data.first()[booleanPreferencesKey("ui.reading.contrast")])
+        assertEquals(true, store.data.first()[booleanPreferencesKey("ui.reading.bold")])
+        val again = StoredAppearanceSettings(store, appScope, dispatcher)
+        advanceUntilIdle()
+        assertEquals(wanted, again.reading.value)
+        assertEquals(AppAppearance.SYSTEM, again.appearance.value)
     }
 }

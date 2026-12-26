@@ -60,18 +60,17 @@ enum InlyColor {
 
     /// Основной текст — системный `.primary` (сейчас приложение только тёмное).
     static let textPrimary = Color.primary
-    /// Вторичный текст как `Color` (серый зрачок «выключено», вторичные строки часов) — системный `.secondary`.
-    static let textSecondary = Color.secondary
-    /// Основной текст как иерархический стиль: `.foregroundStyle(InlyColor.primaryStyle)` — ровно как `.primary`; пара
-    /// к `secondaryStyle` для выбора тоном в `?:` (ERR-0114: реплики ассистента на часах шли системным `.primary`).
-    static let primaryStyle = HierarchicalShapeStyle.primary
-    /// Вторичный текст как иерархический стиль: `.foregroundStyle(InlyColor.secondaryStyle)` — ровно как `.secondary`
-    /// в текущем коде (оттенок зависит от контекста, в отличие от `Color.secondary`).
-    static let secondaryStyle = HierarchicalShapeStyle.secondary
-    /// Предупреждение — системный оранжевый: статус «не настроено», ошибки карточек и подсказки двойного режима.
-    static let warning = Color.orange
-    /// Ошибка — системный красный (сейчас в экранах не встречается; для деструктивных подтверждений).
-    static let error = Color.red
+    /// Вторичный текст: плотнее системного серого, контраст ≥ 4.5:1 на фоне и карточке в обеих темах (C-0126); с
+    /// «Высоким контрастом» — ≥ 7:1. Те же цвета — на Android.
+    static let textSecondary = Color(.textSecondary)
+    /// Основной текст; пара к `secondaryStyle` для выбора тоном в `?:` (ERR-0114).
+    static let primaryStyle = Color.primary
+    /// Вторичный текст — тот же `textSecondary` (до C-0126 был системным `.secondary`, светлый на белом ~3.4:1).
+    static let secondaryStyle = textSecondary
+    /// Предупреждение: статус «не настроено», ошибки карточек. Системный оранжевый на белом не читался (2.2:1).
+    static let warning = Color(.warning)
+    /// Ошибка и необратимое действие.
+    static let error = Color(.error)
     /// Заливка кнопки цифры на клавиатуре кода (C-0047).
     static let pinKey = Color(.tertiarySystemFill)
     /// Нейтральная кнопка свайпа строки чата («Без звука», «В архив»; Ф9c).

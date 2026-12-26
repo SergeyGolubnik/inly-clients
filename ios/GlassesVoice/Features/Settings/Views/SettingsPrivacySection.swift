@@ -23,7 +23,7 @@ struct SettingsPrivacySection: View {
         Section {
             InlyFormLinkRow(L10n.Settings.privacyPolicyLink, symbol: InlySymbol.privacy, destination: policyURL)
         } header: {
-            Text(L10n.Common.linkPrivacy)
+            Text(L10n.Common.linkPrivacy).foregroundStyle(InlyColor.textSecondary)
                 #if DEBUG
                 .onTapGesture(count: SettingsViewModel.developerUnlockTapCount, perform: onUnlockDeveloper)
                 #endif

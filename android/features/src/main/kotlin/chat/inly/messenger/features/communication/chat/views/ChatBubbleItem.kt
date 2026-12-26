@@ -83,7 +83,6 @@ import chat.inly.messenger.features.communication.chat.model.ChatReactionChip
 import chat.inly.messenger.features.communication.chat.presentation.ChatFormat
 import chat.inly.messenger.features.communication.preview.ChatPreviewData
 import chat.inly.messenger.models.messages.ChatMention
-import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.MessagesTuning
 import chat.inly.messenger.services.messages.voice.VoicePlayback
 import chat.inly.messenger.services.stickers.StickerStore
@@ -128,18 +127,24 @@ internal fun ChatBubbleItem(
             val note = row.attachment?.takeIf { it.videoNote }
             // Стикер (C-0072): картинка без фона пузыря вместо текста.
             val sticker = row.sticker
+            val own = row.attachment?.takeIf { it.stickerEmoji != null }
             when {
                 row.sos != null -> ChatSosCard(row, row.sos, actions) { menuOpen = true }
                 row.arrival != null -> ChatArrivalCard(row, row.arrival, actions) { menuOpen = true }
                 row.location != null ->
                     ChatLocationCard(row, row.location, actions, geo, isSharing) { menuOpen = true }
-                sticker != null -> StickerItem(
-                    row = row,
-                    sticker = sticker,
-                    store = stickerStore,
-                    actions = actions,
-                    onLongClick = { menuOpen = true },
-                )
+                sticker != null -> StickerItem(row, actions, onLongClick = { menuOpen = true }) { modifier ->
+                    StickerImage(sticker = sticker, store = stickerStore, size = InlySize.sticker, modifier = modifier)
+                }
+                // Свой стикер (C-0126): вложение-картинка в том же виде.
+                own != null -> StickerItem(row, actions, onLongClick = { menuOpen = true }) { modifier ->
+                    OwnStickerImage(
+                        emoji = own.stickerEmoji.orEmpty(),
+                        picture = rememberThumbnail(own, fileOf),
+                        size = InlySize.sticker,
+                        modifier = modifier,
+                    )
+                }
                 note != null -> VideoNoteItem(
                     row = row,
                     attachment = note,
@@ -282,10 +287,9 @@ private fun VideoNoteItem(
 @Composable
 private fun StickerItem(
     row: ChatMessageRow,
-    sticker: ChatSticker,
-    store: StickerStore?,
     actions: ChatMessageActions,
     onLongClick: () -> Unit,
+    picture: @Composable (Modifier) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -297,13 +301,15 @@ private fun StickerItem(
         // Цитата ответа — над картинкой, как у фото.
         if (row.quoteTitle != null || row.quoteText != null) StickerQuote(row, actions)
         Box {
-            StickerImage(
-                sticker = sticker,
-                store = store,
-                size = InlySize.sticker,
-                modifier = Modifier.combinedClickable(
+            picture(
+                Modifier.combinedClickable(
                     role = Role.Button,
-                    onClick = onLongClick,
+                    onClickLabel = stringResource(R.string.chat_menu_more),
+                    // Не скачалась сама — касание качает, иначе открывает меню, как долгое.
+                    onClick = {
+                        val waits = row.attachment?.state == InlyAttachmentState.Download
+                        if (waits) actions.onAttachment(row) else onLongClick()
+                    },
                     onLongClick = onLongClick,
                 ),
             )
@@ -588,6 +594,7 @@ private fun rowMenu(
     // Подписи пунктов опроса: свой открытый закрывают, свой голос отзывают (C-0070).
     val closePoll = stringResource(R.string.chat_poll_close)
     val retractPoll = stringResource(R.string.chat_poll_retract)
+    val keep = stringResource(R.string.chat_sticker_own_keep)
     val delete = stringResource(R.string.chat_menu_delete)
     val report = stringResource(R.string.chat_menu_report)
     // Пункты по правам: лямбда сначала закрывает меню.
@@ -607,6 +614,8 @@ private fun rowMenu(
     add(row.canReadAloud, readAloud) { actions.onReadAloud(row) }
     add(!row.isDeleted && row.canForward, forward) { actions.onForward(row) }
     add(!row.isDeleted && row.canPin, pin) { actions.onTogglePin(row) }
+    // Свой стикер собеседника — себе, если картинка уже здесь (C-0126).
+    add(row.attachment?.stickerEmoji != null && row.attachment.localFile != null, keep) { actions.onKeepSticker(row) }
     add(row.canRetry, retry) { actions.onRetry(row) }
     add(row.canClosePoll, closePoll) { polls.close(row) }
     add(row.canRetractPoll, retractPoll) { polls.retract(row) }

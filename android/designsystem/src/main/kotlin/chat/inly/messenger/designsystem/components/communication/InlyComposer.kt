@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButtonStyle
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
@@ -70,7 +71,7 @@ import kotlinx.collections.immutable.persistentListOf
  *
  * Необязательное: [accessoryTitle] и [accessoryText] — полоска «Ответ» или «Изменение» ([cancelLabel],
  * [onCancelAccessory] — её крестик); [attachLabel] и [attachMenu] — «скрепка» с меню; [stickerLabel] и [onSticker] —
- * круглая кнопка стикеров между скрепкой и полем (C-0072); [voice] — микрофон голосового
+ * кнопка стикеров внутри поля справа (C-0072, C-0126); [voice] — микрофон голосового
  * вместо «Отправить» при пустом поле; [onSendLongPress] — долгое нажатие на круглую кнопку отправки («Отправить
  * позже», C-0069), `null` — обычное поведение.
  */
@@ -106,12 +107,14 @@ public fun InlyComposer(
         accessoryTitle?.let { title -> Accessory(title, accessoryText, cancelLabel, onCancelAccessory) }
         Row(horizontalArrangement = Arrangement.spacedBy(InlySpacing.s), verticalAlignment = Alignment.Bottom) {
             if (!recording && attachLabel != null && attachMenu.isNotEmpty()) AttachButton(attachLabel, attachMenu)
-            // Кнопка стикеров: слева от поля, сразу за скрепкой; во время записи её нет.
-            if (!recording && stickerLabel != null && onSticker != null) {
-                InlyIconButton(InlyIcon.EMOJI, stickerLabel, onClick = onSticker, style = InlyIconButtonStyle.MUTED)
-            }
-            Box(modifier = Modifier.weight(1f)) {
-                Field(text, onTextChange, prompt, hidden = recording)
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.BottomEnd) {
+                val hasSticker = stickerLabel != null && onSticker != null
+                val endInset = if (hasSticker) InlySize.touchTarget else InlySpacing.m
+                Field(text, onTextChange, prompt, hidden = recording, endInset = endInset)
+                // Кнопка стикеров — внутри поля справа: полю достаётся ширина строки (C-0126); во время записи её нет.
+                if (!recording && stickerLabel != null && onSticker != null) {
+                    InlyIconButton(InlyIcon.EMOJI, stickerLabel, onClick = onSticker, style = InlyIconButtonStyle.MUTED)
+                }
                 if (voice != null && recording) RecordingRow(voice)
             }
             TrailingButton(
@@ -159,7 +162,7 @@ private fun AttachButton(label: String, menu: ImmutableList<InlyMenuItem>) {
 
 /** Поле ввода: растёт до [InlySize.composerMaxHeight], потом прокручивается; на время записи прозрачное. */
 @Composable
-private fun Field(text: String, onTextChange: (String) -> Unit, prompt: String, hidden: Boolean) {
+private fun Field(text: String, onTextChange: (String) -> Unit, prompt: String, hidden: Boolean, endInset: Dp) {
     // Палитра темы.
     val colors = InlyTheme.colors
     // Значение с курсором: текст, заменённый снаружи (выбор «@Имя», правка), ставит курсор в конец — иначе набранное
@@ -184,7 +187,7 @@ private fun Field(text: String, onTextChange: (String) -> Unit, prompt: String, 
                 .heightIn(min = InlySize.composerMinHeight, max = InlySize.composerMaxHeight)
                 .background(colors.surfaceCard, InlyRadius.bannerShape)
                 .border(InlySize.hairline, colors.surfaceCardStroke, InlyRadius.bannerShape)
-                .padding(horizontal = InlySpacing.m, vertical = InlySpacing.s),
+                .padding(start = InlySpacing.m, end = endInset, top = InlySpacing.s, bottom = InlySpacing.s),
             enabled = !hidden,
             textStyle = InlyTheme.typography.body.copy(color = colors.textPrimary),
             cursorBrush = SolidColor(colors.accent),

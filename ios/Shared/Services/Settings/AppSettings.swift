@@ -28,6 +28,19 @@ final class AppSettings {
         didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) }
     }
 
+    /// Режим чтения (C-0126): размер текста.
+    var readingTextSize: ReadingTextSize {
+        didSet { defaults.set(readingTextSize.rawValue, forKey: Keys.readingTextSize) }
+    }
+    /// Режим чтения: высокий контраст.
+    var readingContrast: Bool {
+        didSet { defaults.set(readingContrast, forKey: Keys.readingContrast) }
+    }
+    /// Режим чтения: жирный текст.
+    var readingBold: Bool {
+        didSet { defaults.set(readingBold, forKey: Keys.readingBold) }
+    }
+
     /// Хранилище несекретных настроек.
     private let defaults: UserDefaults
     /// Хранилище секретов (Keychain; в тестах и превью — в памяти).
@@ -53,6 +66,9 @@ final class AppSettings {
         #endif
         appToken = secureStore.string(for: SecretKeys.appToken) ?? ""
         appearance = AppAppearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
+        readingTextSize = ReadingTextSize(rawValue: defaults.string(forKey: Keys.readingTextSize) ?? "") ?? .system
+        readingContrast = defaults.bool(forKey: Keys.readingContrast)
+        readingBold = defaults.bool(forKey: Keys.readingBold)
     }
 
     // MARK: - Секреты

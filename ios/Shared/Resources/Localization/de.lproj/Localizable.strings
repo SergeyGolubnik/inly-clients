@@ -57,6 +57,14 @@
 "settings.appearance.light.title" = "Hell";
 "settings.appearance.picker" = "Design";
 "settings.appearance.system.title" = "System";
+"settings.reading.size" = "Textgröße";
+"settings.reading.sizeSystem" = "Wie am Gerät";
+"settings.reading.sizeLarge" = "Groß";
+"settings.reading.sizeHuge" = "Sehr groß";
+"settings.reading.contrast" = "Hoher Kontrast";
+"settings.reading.contrastHint" = "Klarer Text und Ränder, ohne Hintergrundmuster";
+"settings.reading.bold" = "Fetter Text";
+"settings.reading.sample" = "Hallo! Bist du zum Abendessen zu Hause?";
 "settings.linkPreviews" = "Linkvorschauen";
 "settings.linkPreviews.hint" = "Ihr Telefon öffnet den Link selbst, um die Vorschau zu erstellen: Die Website sieht Ihre IP-Adresse, der Inly-Server sieht den Link nicht.";
 "settings.storage.title" = "Daten und Speicher";
@@ -884,6 +892,22 @@
 
 "chat.sticker.button" = "Sticker";
 "chat.sticker.recent" = "Zuletzt";
+"chat.sticker.ownTitle" = "Meine Sticker";
+"chat.sticker.ownAdd" = "Sticker hinzufügen";
+"chat.sticker.ownEmpty" = "Machen Sie aus jedem Foto einen Sticker: Plus antippen und Bild wählen.";
+"chat.sticker.ownKeep" = "Zu meinen Stickern hinzufügen";
+"chat.sticker.ownAdded" = "Zu Ihren Stickern hinzugefügt";
+"chat.sticker.ownFailed" = "Sticker konnte nicht gespeichert werden";
+"chat.sticker.ownRemove" = "Sticker löschen";
+"chat.sticker.ownRemoveText" = "Er verschwindet aus Ihren Stickern. Bereits gesendete Nachrichten bleiben.";
+"chat.sticker.ownEditor" = "Neuer Sticker";
+"chat.sticker.ownHint" = "Foto verschieben und mit zwei Fingern zoomen";
+"chat.sticker.ownZoom" = "Zoom";
+"chat.sticker.ownShape" = "Form";
+"chat.sticker.ownShapeSquare" = "Quadrat";
+"chat.sticker.ownShapeCircle" = "Kreis";
+"chat.sticker.ownShapeFull" = "Ganz";
+"chat.sticker.ownEmoji" = "Emoji für den Sticker";
 
 /* ══════════ channels — Каналы ══════════ */
 "channels.kind" = "Kanal";

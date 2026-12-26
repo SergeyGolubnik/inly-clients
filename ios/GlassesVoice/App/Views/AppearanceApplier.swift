@@ -16,11 +16,71 @@ import UIKit
 @MainActor
 enum AppearanceApplier {
     /// Ставит `appearance` окнам обычного уровня во всех сценах приложения.
-    static func apply(_ appearance: AppAppearance) {
+    static func apply(_ appearance: AppAppearance, reading: Reading) {
+        current = reading
         // Окна сцен приложения (клавиатура и окно звонка — выше обычного уровня).
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        for window in windows where window.windowLevel == .normal {
-            window.overrideUserInterfaceStyle = appearance.interfaceStyle
+        for window in windows {
+            if window.windowLevel == .normal { window.overrideUserInterfaceStyle = appearance.interfaceStyle }
+            // Окно звонка всегда тёмное, но крупный текст и контраст нужны и в нём.
+            reading.apply(to: window)
+        }
+    }
+
+    /// Последний режим чтения: окно звонка появляется позже остальных.
+    private static var current: Reading?
+
+    /// Режим чтения — новому окну.
+    static func applyReading(to window: UIWindow) {
+        current?.apply(to: window)
+    }
+
+    /// Режим чтения (C-0126, ADR-116) поверх системных настроек: листы и меню наследуют его от окна.
+    struct Reading: Equatable {
+        /// Размер текста.
+        var textSize = ReadingTextSize.system
+        /// «Высокий контраст».
+        var highContrast = false
+        /// «Жирный текст».
+        var boldText = false
+
+        /// Выбор из настроек.
+        @MainActor
+        init(_ settings: AppSettings) {
+            textSize = settings.readingTextSize
+            highContrast = settings.readingContrast
+            boldText = settings.readingBold
+        }
+
+        /// Ставит окну; выключенное возвращает системе.
+        @MainActor
+        func apply(to window: UIWindow) {
+            if textSize == .system {
+                window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+            } else {
+                let system = UIApplication.shared.preferredContentSizeCategory
+                window.traitOverrides.preferredContentSizeCategory = Self.category(system, steps: textSize.steps)
+            }
+            if highContrast {
+                window.traitOverrides.accessibilityContrast = .high
+            } else {
+                window.traitOverrides.remove(UITraitAccessibilityContrast.self)
+            }
+            if boldText {
+                window.traitOverrides.legibilityWeight = .bold
+            } else {
+                window.traitOverrides.remove(UITraitLegibilityWeight.self)
+            }
+        }
+
+        /// Размер на `steps` ступеней крупнее системного; своё увеличение — не дальше AX3, системное не режется.
+        nonisolated static func category(_ system: UIContentSizeCategory, steps: Int) -> UIContentSizeCategory {
+            let all: [UIContentSizeCategory] = [
+                .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge, .accessibilityMedium,
+                .accessibilityLarge, .accessibilityExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge,
+            ]
+            let index = all.firstIndex(of: system) ?? 3
+            return all[min(index + steps, max(index, 9))]
         }
     }
 }

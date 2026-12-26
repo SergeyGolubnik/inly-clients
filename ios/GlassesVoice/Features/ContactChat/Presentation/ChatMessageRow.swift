@@ -83,6 +83,8 @@ struct ChatMessageRow: Identifiable, Equatable {
     var poll: ChatPollUi?
     /// Стикер сообщения (C-0072); nil — не стикер или удалён. Эмодзи текстом не рисуется — картинка из StickerStore.
     let sticker: ChatSticker?
+    /// Эмодзи своего стикера (C-0126): вложение-картинка рисуется без пузыря; nil — не он.
+    let ownStickerEmoji: String?
     /// Карточка отметки «Я дома» / «Я доехал(а)» (C-0121); nil — не отметка.
     let arrival: ChatArrivalUi?
     /// Карточка SOS (C-0117); nil — не SOS.
@@ -127,11 +129,12 @@ struct ChatMessageRow: Identifiable, Equatable {
         poll = ChatPollUi.card(of: message, myMemberID: myMemberID)
         // Стикер (C-0072): место текста занимает картинка; эмодзи остаётся в `text` сообщения для списка чатов и поиска.
         sticker = message.displaySticker
+        ownStickerEmoji = message.deleted ? nil : message.attachment?.stickerEmoji
         // Отметка (C-0121) и геопозиция (C-0118): карточка вместо текста, запасной текст — для списка чатов и поиска.
         arrival = ChatArrivalUi(message)
         sos = ChatSosUi(message, ended: endedSos)
         location = ChatLocationUi(message, authorLeft: authorLeft)
-        let hasCard = poll != nil || sticker != nil || arrival != nil || location != nil || sos != nil
+        let hasCard = poll != nil || sticker != nil || ownStickerEmoji != nil || arrival != nil || location != nil || sos != nil
         // Текст: удалено или сам текст; у карточки, опроса и стикера текста в пузыре нет — его место занимает карточка или картинка.
         let shown = message.displayText
         text = message.deleted ? L10n.Chat.messageDeleted : (hasCard ? "" : (shown ?? ""))

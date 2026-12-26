@@ -42,6 +42,7 @@ import kotlinx.serialization.Serializable
  * @property serverId id на сервере.
  * @property available файл ещё лежит на сервере.
  * @property videoNote видеокружок (C-0054).
+ * @property stickerEmoji эмодзи своего стикера (C-0126).
  */
 @Serializable
 internal data class StoredAttachment(
@@ -57,6 +58,7 @@ internal data class StoredAttachment(
     val serverId: String? = null,
     val available: Boolean = false,
     val videoNote: Boolean = false,
+    val stickerEmoji: String? = null,
 ) {
     /** Вложение модели; неизвестный вид — `null`. */
     fun toModel(): ChatAttachment? = AttachmentKind.fromWire(kind)?.let { parsed ->
@@ -73,6 +75,7 @@ internal data class StoredAttachment(
             serverId = serverId,
             available = available,
             videoNote = videoNote,
+            stickerEmoji = stickerEmoji,
         )
     }
 
@@ -92,6 +95,7 @@ internal data class StoredAttachment(
             serverId = model.serverId,
             available = model.available,
             videoNote = model.videoNote,
+            stickerEmoji = model.stickerEmoji,
         )
     }
 }

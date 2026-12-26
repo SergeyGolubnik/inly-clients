@@ -53,6 +53,14 @@ enum L10n {
         "settings.appearance.light.title",
         "settings.appearance.picker",
         "settings.appearance.system.title",
+        "settings.reading.size",
+        "settings.reading.sizeSystem",
+        "settings.reading.sizeLarge",
+        "settings.reading.sizeHuge",
+        "settings.reading.contrast",
+        "settings.reading.contrastHint",
+        "settings.reading.bold",
+        "settings.reading.sample",
         "settings.linkPreviews",
         "settings.linkPreviews.hint",
         "settings.storage.title",
@@ -818,6 +826,22 @@ enum L10n {
         "chat.arrival.readGroup",
         "chat.sticker.button",
         "chat.sticker.recent",
+        "chat.sticker.ownTitle",
+        "chat.sticker.ownAdd",
+        "chat.sticker.ownEmpty",
+        "chat.sticker.ownKeep",
+        "chat.sticker.ownAdded",
+        "chat.sticker.ownFailed",
+        "chat.sticker.ownRemove",
+        "chat.sticker.ownRemoveText",
+        "chat.sticker.ownEditor",
+        "chat.sticker.ownHint",
+        "chat.sticker.ownZoom",
+        "chat.sticker.ownShape",
+        "chat.sticker.ownShapeSquare",
+        "chat.sticker.ownShapeCircle",
+        "chat.sticker.ownShapeFull",
+        "chat.sticker.ownEmoji",
         "channels.kind",
         "channels.create.title",
         "channels.create.name",
@@ -1809,6 +1833,38 @@ enum L10n {
         static var statusSent: String { Localizer.string("chat.status.sent") }
         /// Текст (en: «Stickers»).
         static var stickerButton: String { Localizer.string("chat.sticker.button") }
+        /// Текст (en: «Add a sticker»).
+        static var stickerOwnAdd: String { Localizer.string("chat.sticker.ownAdd") }
+        /// Текст (en: «Added to your stickers»).
+        static var stickerOwnAdded: String { Localizer.string("chat.sticker.ownAdded") }
+        /// Текст (en: «New sticker»).
+        static var stickerOwnEditor: String { Localizer.string("chat.sticker.ownEditor") }
+        /// Текст (en: «Emoji for this sticker»).
+        static var stickerOwnEmoji: String { Localizer.string("chat.sticker.ownEmoji") }
+        /// Текст (en: «Turn any photo into a sticker. Tap plus and pick one.»).
+        static var stickerOwnEmpty: String { Localizer.string("chat.sticker.ownEmpty") }
+        /// Текст (en: «Could not save this sticker»).
+        static var stickerOwnFailed: String { Localizer.string("chat.sticker.ownFailed") }
+        /// Текст (en: «Drag the photo and pinch to zoom»).
+        static var stickerOwnHint: String { Localizer.string("chat.sticker.ownHint") }
+        /// Текст (en: «Add to my stickers»).
+        static var stickerOwnKeep: String { Localizer.string("chat.sticker.ownKeep") }
+        /// Текст (en: «Delete sticker»).
+        static var stickerOwnRemove: String { Localizer.string("chat.sticker.ownRemove") }
+        /// Текст (en: «It disappears from your stickers. Messages you already sent stay as they are.»).
+        static var stickerOwnRemoveText: String { Localizer.string("chat.sticker.ownRemoveText") }
+        /// Текст (en: «Shape»).
+        static var stickerOwnShape: String { Localizer.string("chat.sticker.ownShape") }
+        /// Текст (en: «Circle»).
+        static var stickerOwnShapeCircle: String { Localizer.string("chat.sticker.ownShapeCircle") }
+        /// Текст (en: «Whole»).
+        static var stickerOwnShapeFull: String { Localizer.string("chat.sticker.ownShapeFull") }
+        /// Текст (en: «Square»).
+        static var stickerOwnShapeSquare: String { Localizer.string("chat.sticker.ownShapeSquare") }
+        /// Текст (en: «My stickers»).
+        static var stickerOwnTitle: String { Localizer.string("chat.sticker.ownTitle") }
+        /// Текст (en: «Zoom»).
+        static var stickerOwnZoom: String { Localizer.string("chat.sticker.ownZoom") }
         /// Текст (en: «Recent»).
         static var stickerRecent: String { Localizer.string("chat.sticker.recent") }
         /// Текст (en: «Inly needs access to the camera and microphone to record a video message»).
@@ -2641,6 +2697,22 @@ enum L10n {
         static var privacyPolicyLink: String { Localizer.string("settings.privacy.policyLink") }
         /// «Профиль» — Заголовок раздела Настроек: фото и имя — SettingsCommunicationSection (en: «Profile»)
         static var profileHeader: String { Localizer.string("settings.profile.header") }
+        /// Текст (en: «Bold text»).
+        static var readingBold: String { Localizer.string("settings.reading.bold") }
+        /// Текст (en: «High contrast»).
+        static var readingContrast: String { Localizer.string("settings.reading.contrast") }
+        /// Текст (en: «Darker text, clear borders, no background pattern»).
+        static var readingContrastHint: String { Localizer.string("settings.reading.contrastHint") }
+        /// Текст (en: «Hi! Will you be home for dinner?»).
+        static var readingSample: String { Localizer.string("settings.reading.sample") }
+        /// Текст (en: «Text size»).
+        static var readingSize: String { Localizer.string("settings.reading.size") }
+        /// Текст (en: «Extra large»).
+        static var readingSizeHuge: String { Localizer.string("settings.reading.sizeHuge") }
+        /// Текст (en: «Large»).
+        static var readingSizeLarge: String { Localizer.string("settings.reading.sizeLarge") }
+        /// Текст (en: «As on phone»).
+        static var readingSizeSystem: String { Localizer.string("settings.reading.sizeSystem") }
         /// Настройки (DEBUG): состояние «настроено». (en: «Done»)
         static var stateConfigured: String { Localizer.string("settings.state.configured") }
         /// «Не заполнено» — DeveloperStateSection, SettingsViewModel+Developer (en: «Not set»)

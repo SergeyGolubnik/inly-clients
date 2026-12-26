@@ -27,6 +27,7 @@ import chat.inly.messenger.designsystem.components.controls.InlyMenuItem
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyOpacity
 import chat.inly.messenger.designsystem.tokens.InlyRadius
@@ -56,35 +57,37 @@ public fun InlyMessageMenu(
         modifier = modifier,
         containerColor = colors.surfaceCard,
     ) {
-        if (reactions.isNotEmpty()) {
-            Row(
-                modifier = Modifier.padding(horizontal = InlySpacing.m, vertical = InlySpacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs),
-            ) {
-                reactions.forEach { emoji ->
-                    InlyText(
-                        text = emoji,
-                        modifier = Modifier
-                            .background(reactionFill(emoji == selectedReaction), InlyRadius.circle)
-                            .clickable(role = Role.Button) {
-                                onDismiss()
-                                onReact(emoji)
-                            }
-                            .padding(InlySpacing.xs),
-                        style = InlyTheme.typography.headline,
-                    )
+        InlyReadingWindow {
+            if (reactions.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.padding(horizontal = InlySpacing.m, vertical = InlySpacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(InlySpacing.xs),
+                ) {
+                    reactions.forEach { emoji ->
+                        InlyText(
+                            text = emoji,
+                            modifier = Modifier
+                                .background(reactionFill(emoji == selectedReaction), InlyRadius.circle)
+                                .clickable(role = Role.Button) {
+                                    onDismiss()
+                                    onReact(emoji)
+                                }
+                                .padding(InlySpacing.xs),
+                            style = InlyTheme.typography.headline,
+                        )
+                    }
                 }
             }
-        }
-        items.forEach { item ->
-            DropdownMenuItem(
-                text = { InlyText(text = item.title, color = colors.textPrimary) },
-                onClick = {
-                    onDismiss()
-                    item.onClick()
-                },
-                colors = MenuDefaults.itemColors(textColor = colors.textPrimary),
-            )
+            items.forEach { item ->
+                DropdownMenuItem(
+                    text = { InlyText(text = item.title, color = colors.textPrimary) },
+                    onClick = {
+                        onDismiss()
+                        item.onClick()
+                    },
+                    colors = MenuDefaults.itemColors(textColor = colors.textPrimary),
+                )
+            }
         }
     }
 }

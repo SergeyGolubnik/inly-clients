@@ -164,6 +164,7 @@ struct InlyMessageBubble: View {
         .background(fill, in: shape)
         // Заливка полупрозрачная: под ней ровный фон, чтобы узор переписки не спорил с текстом (C-0124).
         .background(InlyColor.screenBackground, in: shape)
+        .inlyContrastStroke(shape)
         .overlay {
             if highlighted {
                 shape.stroke(InlyColor.accent, lineWidth: InlySize.selectionStroke)

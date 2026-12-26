@@ -36,9 +36,9 @@ struct SettingsNotificationsSection: View {
                 InlyFormLinkRow(L10n.Settings.notificationsOpenSystemSettings, symbol: InlySymbol.settings, destination: systemSettingsURL)
             }
         } header: {
-            Text(L10n.Settings.notificationsHeader)
+            Text(L10n.Settings.notificationsHeader).foregroundStyle(InlyColor.textSecondary)
         } footer: {
-            Text(footer)
+            Text(footer).foregroundStyle(InlyColor.textSecondary)
         }
     }
 }

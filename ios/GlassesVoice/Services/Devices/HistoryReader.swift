@@ -181,11 +181,13 @@ enum HistoryReader {
     private static func attachment(_ object: [String: Any]) -> ChatAttachment? {
         guard let kind = (object["kind"] as? String).flatMap(ChatAttachment.Kind.init(rawValue:)),
               let mime = object["mime"] as? String else { return nil }
-        return ChatAttachment(kind: kind, mime: mime, name: object["name"] as? String,
+        var out = ChatAttachment(kind: kind, mime: mime, name: object["name"] as? String,
                               size: (object["size"] as? NSNumber)?.intValue ?? 0,
                               durationMs: (object["duration_ms"] as? NSNumber)?.intValue,
                               width: (object["width"] as? NSNumber)?.intValue, height: (object["height"] as? NSNumber)?.intValue,
                               videoNote: object["video_note"] as? Bool == true ? true : nil)
+        if out.canBeSticker, let emoji = object["sticker_emoji"] as? String, ChatSticker.validEmoji(emoji) { out.stickerEmoji = emoji }
+        return out
     }
 
     /// Кадр чата: сообщения к своему контакту.

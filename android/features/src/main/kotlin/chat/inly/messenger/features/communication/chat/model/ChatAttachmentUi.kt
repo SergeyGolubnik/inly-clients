@@ -29,6 +29,7 @@ import chat.inly.messenger.designsystem.components.communication.InlyAttachmentS
  * @property mime тип содержимого: документ открывается приложением по нему.
  * @property kindTitle название вида («Фото», «Голосовое сообщение») для превью и цитаты.
  * @property videoNote видеокружок (C-0054): квадратное видео рисуется кругом с проигрыванием на месте.
+ * @property stickerEmoji эмодзи своего стикера (C-0126): картинка рисуется без пузыря; `null` — обычное вложение.
  */
 @Immutable
 public data class ChatAttachmentUi(
@@ -42,4 +43,5 @@ public data class ChatAttachmentUi(
     val mime: String,
     val kindTitle: UiText,
     val videoNote: Boolean = false,
+    val stickerEmoji: String? = null,
 )

@@ -34,7 +34,7 @@ struct LinkedDevicesScreen: View {
                     deviceRow(row)
                 }
             } footer: {
-                Text(L10n.LinkedDevices.footer)
+                Text(L10n.LinkedDevices.footer).foregroundStyle(InlyColor.textSecondary)
             }
             Section {
                 Button {
@@ -118,7 +118,7 @@ struct LinkedDevicesScreen: View {
                             .frame(maxWidth: .infinity, minHeight: InlySize.qrScanner)
                     }
                 } footer: {
-                    Text(L10n.LinkedDevices.scanHint)
+                    Text(L10n.LinkedDevices.scanHint).foregroundStyle(InlyColor.textSecondary)
                 }
             }
             .inlyFormBackdrop()

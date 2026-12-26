@@ -89,7 +89,9 @@ extension MessagesService {
     /// Автозагрузка новых входящих по правилу «Данных и хранилища» (фото и голосовые — всегда, видео и документы — по Wi‑Fi).
     func autoDownload(_ fresh: [ChatMessage]) {
         for message in fresh {
-            guard let attachment = message.attachment, attachment.available, shouldAutoDownload(attachment.kind), !isSpareCopy(message) else { continue }
+            guard let attachment = message.attachment, attachment.available,
+                  // Свой стикер (C-0126) мал и без картинки бесполезен: качается всегда.
+                  attachment.stickerEmoji != nil || shouldAutoDownload(attachment.kind), !isSpareCopy(message) else { continue }
             Task { await download(messageID: message.id, contactID: message.contactID) }
         }
     }

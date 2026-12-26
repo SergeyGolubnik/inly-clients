@@ -126,7 +126,7 @@ struct TransferSendScreen: View {
                         .frame(maxWidth: .infinity, minHeight: InlySize.qrScanner)
                 }
             } footer: {
-                Text(L10n.Transfer.sendMessage)
+                Text(L10n.Transfer.sendMessage).foregroundStyle(InlyColor.textSecondary)
             }
         }
         .inlyFormBackdrop()

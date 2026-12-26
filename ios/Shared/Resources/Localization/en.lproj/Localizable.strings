@@ -97,6 +97,14 @@
 "settings.appearance.picker" = "Theme";
 /* «Системная» — тема как в системе iPhone, AppAppearance+Display */
 "settings.appearance.system.title" = "System";
+"settings.reading.size" = "Text size";
+"settings.reading.sizeSystem" = "As on phone";
+"settings.reading.sizeLarge" = "Large";
+"settings.reading.sizeHuge" = "Extra large";
+"settings.reading.contrast" = "High contrast";
+"settings.reading.contrastHint" = "Darker text, clear borders, no background pattern";
+"settings.reading.bold" = "Bold text";
+"settings.reading.sample" = "Hi! Will you be home for dinner?";
 /* Настройки → «Конфиденциальность в чатах»: переключатель превью ссылок (C-0053) */
 "settings.linkPreviews" = "Link previews";
 /* Пояснение под переключателем: ссылку открывает сам телефон, сайт видит IP (C-0053, ADR-073) */
@@ -1548,6 +1556,22 @@
 
 "chat.sticker.button" = "Stickers";
 "chat.sticker.recent" = "Recent";
+"chat.sticker.ownTitle" = "My stickers";
+"chat.sticker.ownAdd" = "Add a sticker";
+"chat.sticker.ownEmpty" = "Turn any photo into a sticker. Tap plus and pick one.";
+"chat.sticker.ownKeep" = "Add to my stickers";
+"chat.sticker.ownAdded" = "Added to your stickers";
+"chat.sticker.ownFailed" = "Could not save this sticker";
+"chat.sticker.ownRemove" = "Delete sticker";
+"chat.sticker.ownRemoveText" = "It disappears from your stickers. Messages you already sent stay as they are.";
+"chat.sticker.ownEditor" = "New sticker";
+"chat.sticker.ownHint" = "Drag the photo and pinch to zoom";
+"chat.sticker.ownZoom" = "Zoom";
+"chat.sticker.ownShape" = "Shape";
+"chat.sticker.ownShapeSquare" = "Square";
+"chat.sticker.ownShapeCircle" = "Circle";
+"chat.sticker.ownShapeFull" = "Whole";
+"chat.sticker.ownEmoji" = "Emoji for this sticker";
 
 /* ══════════ channels — Каналы ══════════ */
 "channels.kind" = "Channel";

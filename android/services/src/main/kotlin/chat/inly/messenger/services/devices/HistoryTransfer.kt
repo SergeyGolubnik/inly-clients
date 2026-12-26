@@ -20,6 +20,7 @@ import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatLocation
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.ChatPoll
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.MessageDelivery
 import chat.inly.messenger.models.messages.PollBallot
 import chat.inly.messenger.services.backend.AuthorizedGateway
@@ -846,6 +847,7 @@ internal data class HistoryAttachment(
     val width: Int? = null,
     val height: Int? = null,
     @SerialName("video_note") val videoNote: Boolean? = null,
+    @SerialName("sticker_emoji") val stickerEmoji: String? = null,
 ) {
     fun toModel(): ChatAttachment? {
         val kind = AttachmentKind.entries.firstOrNull { it.wire == kind } ?: return null
@@ -858,7 +860,7 @@ internal data class HistoryAttachment(
             width = width,
             height = height,
             videoNote = videoNote == true,
-        )
+        ).let { it.copy(stickerEmoji = stickerEmoji?.takeIf { e -> it.canBeSticker && ChatSticker.isEmoji(e) }) }
     }
 
     companion object {
@@ -871,6 +873,7 @@ internal data class HistoryAttachment(
             width = attachment.width,
             height = attachment.height,
             videoNote = attachment.videoNote.takeIf { it },
+            stickerEmoji = attachment.stickerEmoji,
         )
     }
 }

@@ -643,6 +643,23 @@ object DesktopStrings {
     /** Кнопка выбора файла у поля ввода: знак «+» с этой подписью для чтения с экрана. */
     val attach: String get() = pick("Прикрепить", "Attach", "Anhängen")
     val stickers: String get() = pick("Стикеры", "Stickers", "Sticker")
+    /** Режим чтения (C-0126). */
+    val readingSize: String get() = pick("Размер текста", "Text size", "Textgröße")
+    val readingSystem: String get() = pick("Обычный", "Default", "Normal")
+    val readingLarge: String get() = pick("Крупный", "Large", "Groß")
+    val readingHuge: String get() = pick("Очень крупный", "Extra large", "Sehr groß")
+    val readingContrast: String get() = pick("Высокий контраст", "High contrast", "Hoher Kontrast")
+    val readingBold: String get() = pick("Жирный текст", "Bold text", "Fetter Text")
+    val stickersOwn: String get() = pick("Мои", "Mine", "Meine")
+    val stickerAdd: String get() = pick("Добавить стикер", "Add a sticker", "Sticker hinzufügen")
+    val stickerKeep: String get() = pick("Добавить в мои стикеры", "Add to my stickers", "Zu meinen Stickern hinzufügen")
+    val stickerRemove: String get() = pick("Удалить стикер", "Delete sticker", "Sticker löschen")
+    val stickerEmoji: String get() = pick("Выберите эмодзи стикера", "Pick an emoji for the sticker", "Emoji für den Sticker wählen")
+    val stickersOwnEmpty: String get() = pick(
+        "Сделайте стикер из любого фото: нажмите плюс и выберите снимок.",
+        "Turn any photo into a sticker. Click plus and pick one.",
+        "Machen Sie aus jedem Foto einen Sticker: Plus anklicken und Bild wählen.",
+    )
     val stickersRecent: String get() = pick("Недавние", "Recent", "Zuletzt")
 
     /** «Стикер 👋» в списке чатов (C-0072). */

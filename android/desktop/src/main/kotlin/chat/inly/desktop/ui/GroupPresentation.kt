@@ -10,8 +10,8 @@
  */
 package chat.inly.desktop.ui
 
-import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.services.groups.GroupEntry
 import chat.inly.messenger.services.messages.MessagesState
@@ -27,6 +27,7 @@ internal fun chatPreview(message: ChatMessage?): String {
         message.deleted -> DesktopStrings.deletedMessage
         // Стикер (C-0072): «Стикер 👋».
         message.displaySticker != null -> DesktopStrings.stickerPreview(message.displaySticker?.emoji.orEmpty())
+        message.attachment?.stickerEmoji != null -> DesktopStrings.stickerPreview(message.attachment?.stickerEmoji.orEmpty())
         !message.displayText.isNullOrBlank() -> message.displayText.orEmpty().lineSequence().firstOrNull().orEmpty()
         message.attachment != null -> DesktopStrings.attachment
         else -> ""

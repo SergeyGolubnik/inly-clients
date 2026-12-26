@@ -14,6 +14,7 @@ package chat.inly.messenger.app.ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -72,8 +73,18 @@ class InlyRobot {
     }
 
     /** Ждёт элемент по [selector] до [timeoutMs]; `null` — не появился. */
-    fun await(selector: BySelector, timeoutMs: Long = WAIT_MS): UiObject2? =
-        device.wait(Until.findObject(selector), timeoutMs)
+    fun await(selector: BySelector, timeoutMs: Long = WAIT_MS): UiObject2? {
+        // Момент, до которого ждём.
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            device.wait(Until.findObject(selector), POLL_MS)?.let { return it }
+            if (System.currentTimeMillis() >= deadline) return null
+            // Узлы Compose застревают в кэше: элемент уже на экране, а поиск его не видит (ERR-0399).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
+            }
+        }
+    }
 
     /** Опрашивает [check] до [timeoutMs]; `true` — условие выполнилось. */
     fun awaitTrue(timeoutMs: Long = WAIT_MS, check: () -> Boolean): Boolean {
@@ -144,8 +155,9 @@ class InlyRobot {
         checkNotNull(awaitRow(name)) { "Контакт «$name» не появился" }
     }
 
-    /** Селектор строки списка: она читается как «имя, подпись» в описании для доступности. */
-    private fun rowSelector(name: String): BySelector = By.descStartsWith("$name,")
+    /** Селектор строки списка: она читается как «имя, подпись», а без подписи — просто «имя» (ERR-0399). */
+    private fun rowSelector(name: String): BySelector =
+        By.desc(Pattern.compile(Pattern.quote(name) + "(,.*)?", Pattern.DOTALL))
 
     /** Ждёт строку списка с именем [name]; `null` — не появилась. */
     fun awaitRow(name: String, timeoutMs: Long = WAIT_MS): UiObject2? = await(rowSelector(name), timeoutMs)

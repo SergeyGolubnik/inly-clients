@@ -91,7 +91,7 @@ class MainActivity : FragmentActivity() {
             // Код задан: содержимое скрыто в «Недавних».
             val lockEnabled by app.container.services.appLock.settings.collectAsState()
             LaunchedEffect(lockEnabled.enabled) { hideInRecents(lockEnabled.enabled) }
-            InlyTheme(darkTheme = dark) {
+            InlyTheme(darkTheme = dark, reading = rememberReading(app.container.services.appearance)) {
                 Box(modifier = Modifier.semantics { testTagsAsResourceId = true }) {
                     // Метки TestTags видны в `uiautomator` и отчётах Play как resource-id: проверки по adb.
                     AppRoot(

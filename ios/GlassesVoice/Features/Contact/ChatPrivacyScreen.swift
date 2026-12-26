@@ -35,7 +35,7 @@ struct ChatPrivacyScreen: View {
                 }
                 .tint(InlyColor.accent)
             } footer: {
-                Text(L10n.Communication.settingsLastSeenFooter)
+                Text(L10n.Communication.settingsLastSeenFooter).foregroundStyle(InlyColor.textSecondary)
             }
             Section {
                 Toggle(isOn: Binding(get: { viewModel.readReceipts }, set: { on in Task { await viewModel.setReadReceipts(on) } })) {
@@ -43,7 +43,7 @@ struct ChatPrivacyScreen: View {
                 }
                 .tint(InlyColor.accent)
             } footer: {
-                Text(L10n.Communication.settingsReadReceiptsFooter)
+                Text(L10n.Communication.settingsReadReceiptsFooter).foregroundStyle(InlyColor.textSecondary)
             }
             // «Превью ссылок» — локальная настройка телефона (C-0053): работает и без ответа сервера.
             Section {
@@ -52,7 +52,7 @@ struct ChatPrivacyScreen: View {
                 }
                 .tint(InlyColor.accent)
             } footer: {
-                Text(L10n.Settings.linkPreviewsHint)
+                Text(L10n.Settings.linkPreviewsHint).foregroundStyle(InlyColor.textSecondary)
             }
             .disabled(false)
         }

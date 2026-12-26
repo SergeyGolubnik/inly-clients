@@ -62,6 +62,14 @@
     <string name="settings_appearance_light_title">Светлая</string>
     <string name="settings_appearance_picker">Тема</string>
     <string name="settings_appearance_system_title">Системная</string>
+    <string name="settings_reading_size">Размер текста</string>
+    <string name="settings_reading_size_system">Как в телефоне</string>
+    <string name="settings_reading_size_large">Крупный</string>
+    <string name="settings_reading_size_huge">Очень крупный</string>
+    <string name="settings_reading_contrast">Высокий контраст</string>
+    <string name="settings_reading_contrast_hint">Чёткий текст и границы, без узора на фоне</string>
+    <string name="settings_reading_bold">Жирный текст</string>
+    <string name="settings_reading_sample">Привет! Будешь дома к ужину?</string>
     <string name="settings_storage_title">Данные и хранилище</string>
     <string name="settings_storage_autoDownload">Автозагрузка</string>
     <string name="settings_storage_photos">Фото</string>
@@ -728,6 +736,22 @@
     <string name="chat_sticker_button">Стикеры</string>
     <string name="chat_sticker_recent">Недавние</string>
     <string name="chat_sticker_sheet_title">Стикеры</string>
+    <string name="chat_sticker_own_title">Мои стикеры</string>
+    <string name="chat_sticker_own_add">Добавить стикер</string>
+    <string name="chat_sticker_own_empty">Сделайте стикер из любого фото: нажмите плюс и выберите снимок.</string>
+    <string name="chat_sticker_own_keep">Добавить в мои стикеры</string>
+    <string name="chat_sticker_own_added">Добавлено в мои стикеры</string>
+    <string name="chat_sticker_own_failed">Не удалось сохранить стикер</string>
+    <string name="chat_sticker_own_remove">Удалить стикер</string>
+    <string name="chat_sticker_own_remove_text">Он пропадёт из ваших стикеров. Уже отправленные сообщения останутся.</string>
+    <string name="chat_sticker_own_editor">Новый стикер</string>
+    <string name="chat_sticker_own_hint">Двигайте фото и меняйте масштаб двумя пальцами</string>
+    <string name="chat_sticker_own_zoom">Масштаб</string>
+    <string name="chat_sticker_own_shape">Форма</string>
+    <string name="chat_sticker_own_shape_square">Квадрат</string>
+    <string name="chat_sticker_own_shape_circle">Круг</string>
+    <string name="chat_sticker_own_shape_full">Целиком</string>
+    <string name="chat_sticker_own_emoji">Эмодзи стикера</string>
     <string name="chat_poll_voters_title">Голоса</string>
 
     <!-- ═══ channels — Каналы (C-0073, ADR-080) ═══ -->

@@ -87,6 +87,29 @@ class HistoryTransferTest {
         assertEquals(false, plain.contains("video_note"))
     }
 
+    /** Свой стикер (C-0126) переносится эмодзи `sticker_emoji`; у чужого типа картинки признак не берётся. */
+    @Test
+    fun ownStickerSurvivesPackage() {
+        val sticker = ChatAttachment(AttachmentKind.IMAGE, "image/png", 9, width = 512, height = 512)
+            .copy(stickerEmoji = "😎")
+        val json = kotlinx.serialization.json.Json { explicitNulls = false }
+        fun moved(attachment: ChatAttachment): String? {
+            val message = ChatMessage(
+                id = "m1",
+                clientId = null,
+                contactId = "c1",
+                outgoing = true,
+                text = null,
+                createdAt = 1,
+                attachment = attachment,
+            )
+            val encoded = json.encodeToString(HistoryMessage.serializer(), HistoryMessage.of(message))
+            return json.decodeFromString(HistoryMessage.serializer(), encoded).toModel("c1")?.attachment?.stickerEmoji
+        }
+        assertEquals("😎", moved(sticker))
+        assertEquals(null, moved(sticker.copy(mime = "image/jpeg")))
+    }
+
     @Test
     fun packageRoundTrip() {
         // Дано: чат с текстом, своим фото и неотправленным; файл фото на телефоне.

@@ -18,6 +18,12 @@
 
 import SwiftUI
 
+/// Последний замер ленты. Не наблюдается: экран из-за него не перерисовывается.
+private final class TimelineMeasure {
+    /// Лента помещается на экран.
+    var fits = true
+}
+
 /// Экран контакта.
 struct ContactChatScreen: View {
     /// Модель экрана.
@@ -29,7 +35,11 @@ struct ContactChatScreen: View {
     /// Лента уже прокручена к цели открытия (дальше — только к новой последней строке).
     @State private var scrolledOnOpen = false
     /// Лента целиком помещается на экран: явная прокрутка не нужна, низ держит `defaultScrollAnchor` (ERR-0016).
-    @State private var contentFits = true
+    /// Последний замер, а не состояние из обработчика: при нескольких разметках за кадр SwiftUI пропускает
+    /// последнее срабатывание, и лента не доезжала до нового сообщения (C-0126, ERR-0398).
+    @State private var measured = TimelineMeasure()
+    /// Лента целиком на экране.
+    private var contentFits: Bool { measured.fits }
     /// Цель открытия, отложенная до первой разметки: геометрия ленты приходит позже первой прокрутки (баг 20.11 — чат открывался вверху).
     @State private var pendingOpenTarget: ChatTimelineEntry.ScrollTarget?
     /// Клавиатура открыта (курсор в поле ввода): лента поднимается к последней строке, касание ленты убирает клавиатуру.
@@ -176,7 +186,10 @@ struct ContactChatScreen: View {
             ScrollView {
                 LazyVStack(spacing: InlySpacing.s) {
                     if entries.isEmpty, let emptyText = viewModel.emptyText {
+                        // Плашка: подсказка не теряется на узоре (C-0126).
                         InlyHintText(text: emptyText, alignment: .center)
+                            .padding(InlySpacing.m)
+                            .background(InlyColor.surfaceCard, in: RoundedRectangle(cornerRadius: InlyRadius.banner))
                             .padding(.top, InlySpacing.screen)
                     }
                     ForEach(entries) { entry in
@@ -217,10 +230,11 @@ struct ContactChatScreen: View {
             .contentMargins(.horizontal, InlySpacing.chatSideInset, for: .scrollContent)
             .defaultScrollAnchor(.bottom)
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
-            .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom <= geo.containerSize.height + 1
+            .onScrollGeometryChange(for: Bool.self) { [measured] geo in
+                let fits = geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom <= geo.containerSize.height + 1
+                measured.fits = fits
+                return fits
             } action: { _, fits in
-                contentFits = fits
                 // Лента оказалась длиннее экрана уже после открытия — доводим её к цели открытия.
                 if !fits, let target = pendingOpenTarget {
                     pendingOpenTarget = nil

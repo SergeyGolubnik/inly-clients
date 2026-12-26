@@ -59,6 +59,12 @@ enum InlyTextStyle: CaseIterable {
         case .amountDisplay: return 34
         case .pageTitle: return 28
         case .phaseSymbol: return InlySize.phaseSymbol
+        #if os(iOS)
+        // На телефоне мелкие стили на единицу крупнее системных: подсказки и время читались с трудом (C-0126).
+        case .footnote: return 14
+        case .caption, .captionBold, .wordmark: return 13
+        case .caption2, .caption2Semibold, .caption2Bold: return 12
+        #endif
         default: return nil
         }
     }

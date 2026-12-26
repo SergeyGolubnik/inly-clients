@@ -40,6 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
 import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 
@@ -93,14 +94,16 @@ private fun ViewerFrame(closeLabel: String, onClose: () -> Unit, content: @Compo
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            content()
-            InlyIconButton(
-                icon = InlyIcon.CLOSE,
-                contentDescription = closeLabel,
-                onClick = onClose,
-                modifier = Modifier.align(Alignment.TopEnd).padding(InlySpacing.l),
-            )
+        InlyReadingWindow {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                content()
+                InlyIconButton(
+                    icon = InlyIcon.CLOSE,
+                    contentDescription = closeLabel,
+                    onClick = onClose,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(InlySpacing.l),
+                )
+            }
         }
     }
 }

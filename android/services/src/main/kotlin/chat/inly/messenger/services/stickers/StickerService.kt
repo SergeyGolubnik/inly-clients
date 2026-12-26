@@ -3,7 +3,7 @@
  * Inly Android · Services · Стикеры
  *
  * Что делает: StickerStore на файлах: базовый набор из ресурсов приложения ([base]), загруженные — в
- *   `<dir>/<pack>/<v>/` (manifest.json + <i>.webp), недавние — `<dir>/recent.json`.
+ *   `<dir>/<pack>/<v>/` (manifest.json + <i>.webp), недавние — `<dir>/recent.json`, «Мои» — `<dir>/my/` (OwnStickers).
  * Зачем: стикеры показываются без сети; новый набор приходит с сервера один раз и целиком (ADR-079).
  * Связи: StickerBackend; Android — assets `stickers/inly/`, десктоп — ресурсы jar; без Android API (ERR-0122).
  */
@@ -87,6 +87,10 @@ internal class StickerService(
     private val _packs = MutableStateFlow(load())
     override val packs: StateFlow<List<StickerPack>> = _packs.asStateFlow()
 
+    /** «Мои стикеры»: свои файлы и список. */
+    private val mine = OwnStickers(File(dir, OWN_DIR))
+    override val own: StateFlow<List<ChatSticker>> = mine.stickers
+
     private val _recent = MutableStateFlow(readRecent())
     override val recent: StateFlow<List<ChatSticker>> = _recent.asStateFlow()
 
@@ -100,6 +104,7 @@ internal class StickerService(
     private val failedAt = mutableMapOf<String, Long>()
 
     override fun image(sticker: ChatSticker): ByteArray? {
+        if (sticker.isOwn) return mine.image(sticker.id)
         val pack = _packs.value.firstOrNull { it.id == sticker.pack } ?: return null
         if (pack.stickers.none { it.id == sticker.id }) return null
         val key = "${pack.id}/${pack.v}/${sticker.id}"
@@ -116,7 +121,8 @@ internal class StickerService(
     }
 
     override suspend fun ensure(pack: String): Boolean {
-        if (!ChatSticker.ID.matches(pack)) return false
+        // «Мои» живут только здесь: имя набора занято, на сервере его не ищем.
+        if (!ChatSticker.ID.matches(pack) || pack == ChatSticker.OWN_PACK) return false
         if (_packs.value.any { it.id == pack }) return true
         return loading.withLock {
             if (_packs.value.any { it.id == pack }) return@withLock true
@@ -128,7 +134,20 @@ internal class StickerService(
     }
 
     override fun used(sticker: ChatSticker) {
-        val list = (listOf(sticker) + _recent.value.filter { it != sticker }).take(RECENT)
+        keepRecent((listOf(sticker) + _recent.value.filter { it != sticker }).take(RECENT))
+    }
+
+    override suspend fun addOwn(image: ByteArray, emoji: String): ChatSticker? =
+        withContext(io) { mine.add(image, emoji) }
+
+    override suspend fun removeOwn(id: String) {
+        withContext(io) { mine.remove(id) }
+        val left = _recent.value.filterNot { it.isOwn && it.id == id }
+        if (left.size != _recent.value.size) keepRecent(left)
+    }
+
+    /** «Недавние» [list]: в память сразу, на диск в фоне. */
+    private fun keepRecent(list: List<ChatSticker>) {
         _recent.value = list
         scope.launch(io) {
             runCatching {
@@ -145,7 +164,7 @@ internal class StickerService(
         val packs = listOfNotNull(baseManifest).toMutableList()
         val names = dir.listFiles()?.filter { it.isDirectory && ChatSticker.ID.matches(it.name) }.orEmpty()
         for (packDir in names.sortedBy { it.name }) {
-            if (packs.any { it.id == packDir.name }) continue
+            if (packDir.name == ChatSticker.OWN_PACK || packs.any { it.id == packDir.name }) continue
             val newest = packDir.listFiles()
                 ?.mapNotNull { it.name.toIntOrNull()?.let { v -> v to it } }
                 ?.sortedByDescending { it.first }
@@ -219,6 +238,7 @@ internal class StickerService(
         val FILE = Regex("^[a-z0-9-]{1,32}\\.webp$")
         const val MANIFEST = "manifest.json"
         const val RECENT_FILE = "recent.json"
+        const val OWN_DIR = ChatSticker.OWN_PACK
         const val RECENT = 16
         const val CACHE = 64
         const val LOAD = 0.75f

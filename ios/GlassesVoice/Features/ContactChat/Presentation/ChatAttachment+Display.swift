@@ -15,6 +15,8 @@ extension ChatAttachment {
     /// Название вида для превью и цитаты; кружок — «Видеосообщение» (C-0054).
     var kindTitle: String {
         if isVideoNote { return L10n.Chat.videoNoteLabel }
+        // Свой стикер (C-0126): «Стикер 😎».
+        if let stickerEmoji { return L10n.Chat.previewSticker(stickerEmoji) }
         switch kind {
         case .image: return L10n.Chat.attachKindPhoto
         case .video: return L10n.Chat.attachKindVideo

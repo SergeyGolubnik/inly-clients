@@ -50,6 +50,7 @@ struct InlyEventBubble: View {
             .background(isMine ? InlyColor.accent.opacity(InlyOpacity.bannerFill) : InlyColor.surfaceCard, in: shape)
             // Ровный фон под полупрозрачной заливкой: узор переписки не спорит с текстом (C-0124).
             .background(InlyColor.screenBackground, in: shape)
+            .inlyContrastStroke(shape)
             if !isMine { Spacer(minLength: InlySpacing.screen) }
         }
         .accessibilityElement(children: .combine)

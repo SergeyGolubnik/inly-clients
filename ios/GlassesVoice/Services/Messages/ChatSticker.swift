@@ -31,6 +31,8 @@ struct ChatSticker: Codable, Equatable, Hashable {
 
     /// Базовый набор, вшитый в приложение.
     static let basePack = "inly"
+    /// «Мои стикеры» этого устройства (C-0126, ADR-115): в сообщении уходят картинкой, а не ссылкой.
+    static let ownPack = "my"
     /// Эмодзи — до 16 UTF-16 (составные с ZWJ).
     static let maxEmoji = 16
 
@@ -43,8 +45,15 @@ struct ChatSticker: Codable, Equatable, Hashable {
 
     /// Годный стикер: id по формату протокола, эмодзи не пустое и короткое.
     var isValid: Bool {
-        Self.validID(pack) && Self.validID(id) && !emoji.trimmingCharacters(in: .whitespaces).isEmpty
-            && emoji.utf16.count <= Self.maxEmoji
+        Self.validID(pack) && Self.validID(id) && Self.validEmoji(emoji)
+    }
+
+    /// Стикер из «Моих».
+    var isOwn: Bool { pack == Self.ownPack }
+
+    /// Годное эмодзи стикера.
+    static func validEmoji(_ value: String) -> Bool {
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.utf16.count <= maxEmoji
     }
 
     /// Тот же стикер с id в нижнем регистре; кривой — nil.

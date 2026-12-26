@@ -293,9 +293,9 @@ private fun ChatOverlays(
         ChatStickerSheet(
             packs = state.stickers.packs,
             recent = state.stickers.recent,
+            own = state.stickers.own,
             store = stickerStore,
-            onSend = stickers.send,
-            onDismiss = stickers.dismiss,
+            intents = stickers,
         )
     }
     state.viewer?.let { ChatViewerHost(viewer = it, fileOf = results.fileOf, onClose = sheets.onCloseViewer) }

@@ -12,7 +12,9 @@
 package chat.inly.messenger.services.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -45,6 +47,12 @@ internal class StoredAppearanceSettings(
     /** Текущая тема только для чтения. */
     override val appearance: StateFlow<AppAppearance> = _appearance.asStateFlow()
 
+    /** Текущий режим чтения. */
+    private val _reading = MutableStateFlow(ReadingSettings())
+
+    /** Режим чтения только для чтения. */
+    override val reading: StateFlow<ReadingSettings> = _reading.asStateFlow()
+
     init {
         // Чтение с диска — один раз; дальше источник правды — поток.
         scope.launch(io) {
@@ -55,6 +63,11 @@ internal class StoredAppearanceSettings(
                 }
                 .collect { preferences ->
                     _appearance.value = AppAppearance.fromWire(preferences[APPEARANCE])
+                    _reading.value = ReadingSettings(
+                        textSize = ReadingTextSize.fromWire(preferences[READING_SIZE]),
+                        highContrast = preferences[READING_CONTRAST] == true,
+                        boldText = preferences[READING_BOLD] == true,
+                    )
                 }
         }
     }
@@ -64,9 +77,26 @@ internal class StoredAppearanceSettings(
         if (_appearance.value == value) return
         _appearance.value = value
         AppLog.note("оформление: тема ${value.wire}")
+        write { it[APPEARANCE] = value.wire }
+    }
+
+    /** Меняет режим чтения и пишет его на диск. */
+    override fun setReading(value: ReadingSettings) {
+        if (_reading.value == value) return
+        _reading.value = value
+        AppLog.note("оформление: режим чтения, текст ${value.textSize.wire}")
+        write {
+            it[READING_SIZE] = value.textSize.wire
+            it[READING_CONTRAST] = value.highContrast
+            it[READING_BOLD] = value.boldText
+        }
+    }
+
+    /** Запись в фоне; отказ диска не мешает работе. */
+    private fun write(change: (MutablePreferences) -> Unit) {
         scope.launch(io) {
             try {
-                store.edit { preferences -> preferences[APPEARANCE] = value.wire }
+                store.edit { preferences -> change(preferences) }
             } catch (error: IOException) {
                 AppLog.note("оформление: запись не удалась (${error.javaClass.simpleName})")
             }
@@ -77,5 +107,10 @@ internal class StoredAppearanceSettings(
     private companion object {
         /** Тема оформления. */
         val APPEARANCE = stringPreferencesKey(StorageKeys.Settings.APPEARANCE)
+
+        /** Режим чтения. */
+        val READING_SIZE = stringPreferencesKey(StorageKeys.Settings.READING_SIZE)
+        val READING_CONTRAST = booleanPreferencesKey(StorageKeys.Settings.READING_CONTRAST)
+        val READING_BOLD = booleanPreferencesKey(StorageKeys.Settings.READING_BOLD)
     }
 }

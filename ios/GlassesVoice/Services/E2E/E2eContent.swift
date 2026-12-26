@@ -28,6 +28,8 @@ struct E2eContent: Codable, Equatable {
     var linkPreview: LinkPreview?
     /// Видеокружок (`vn`, C-0054, ADR-074): вложение — квадратное видео, показывается кругом.
     var videoNote: Bool?
+    /// Свой стикер (`sk`, C-0126, ADR-115): эмодзи; вложение-картинка показывается стикером.
+    var stickerEmoji: String?
     /// Срок исчезающего (`dt`, C-0068, ADR-075), секунды; у сервисного — новый таймер чата; nil — не исчезает.
     var dt: Int?
     /// Сервисное сообщение (`svc`): `dt` — таймер личного чата, `vote`/`poll_close` — опрос группы; иное — мимо ленты.
@@ -77,6 +79,8 @@ struct E2eContent: Codable, Equatable {
         case linkPreview = "lp"
         /// Видеокружок — `vn`.
         case videoNote = "vn"
+        /// Свой стикер — `sk`.
+        case stickerEmoji = "sk"
         /// Срок исчезающего и сервисное — под своими именами.
         case dt, svc, poll, shop, cal, alb, sos
         /// id опроса голоса — `p`.
@@ -108,7 +112,8 @@ struct E2eContent: Codable, Equatable {
          call: String? = nil, callIdentity: String? = nil, callKey: String? = nil, callKeyIndex: Int? = nil,
          sticker: ChatSticker? = nil, channelKeys: [ChannelEpochKey]? = nil, shop: ShoppingChange? = nil,
          cal: CalendarChange? = nil, alb: AlbumChange? = nil,
-         arrival: ArrivalContent? = nil, location: LocationContent? = nil, sos: SosContent? = nil) {
+         arrival: ArrivalContent? = nil, location: LocationContent? = nil, sos: SosContent? = nil,
+         stickerEmoji: String? = nil) {
         self.text = text
         self.attachment = attachment
         self.group = group
@@ -116,6 +121,7 @@ struct E2eContent: Codable, Equatable {
         self.mentions = mentions?.isEmpty == true ? nil : mentions
         self.linkPreview = linkPreview
         self.videoNote = videoNote
+        self.stickerEmoji = stickerEmoji
         self.dt = dt
         self.svc = svc
         self.poll = poll
@@ -148,6 +154,7 @@ struct E2eContent: Codable, Equatable {
         // Кривое превью тоже не роняет сообщение.
         linkPreview = try? box.decodeIfPresent(LinkPreview.self, forKey: .linkPreview)
         videoNote = try? box.decodeIfPresent(Bool.self, forKey: .videoNote)
+        stickerEmoji = try? box.decodeIfPresent(String.self, forKey: .stickerEmoji)
         // Кривой срок — сообщение без срока, а не потеря сообщения.
         dt = try? box.decodeIfPresent(Int.self, forKey: .dt)
         svc = try? box.decodeIfPresent(String.self, forKey: .svc)

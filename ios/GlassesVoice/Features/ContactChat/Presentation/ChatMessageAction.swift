@@ -51,4 +51,6 @@ enum ChatMessageAction: Equatable {
     case showPollVoters
     /// «Показать на карте» (C-0118).
     case showLocation
+    /// «Добавить в мои стикеры» (C-0126).
+    case keepSticker
 }

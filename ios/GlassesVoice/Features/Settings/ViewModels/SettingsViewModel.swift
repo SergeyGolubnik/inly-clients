@@ -114,6 +114,22 @@ final class SettingsViewModel {
         set { settings.appearance = newValue }
     }
 
+    /// Режим чтения (C-0126): размер текста.
+    var readingTextSize: ReadingTextSize {
+        get { settings.readingTextSize }
+        set { settings.readingTextSize = newValue }
+    }
+    /// Высокий контраст.
+    var readingContrast: Bool {
+        get { settings.readingContrast }
+        set { settings.readingContrast = newValue }
+    }
+    /// Жирный текст.
+    var readingBold: Bool {
+        get { settings.readingBold }
+        set { settings.readingBold = newValue }
+    }
+
     // MARK: - Конфиденциальность
 
     /// Разделы разработчика открыты аргументом запуска `-developer` (только DEBUG; пульт не делает семь касаний).

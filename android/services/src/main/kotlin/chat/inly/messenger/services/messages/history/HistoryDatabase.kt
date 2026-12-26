@@ -25,9 +25,10 @@ import androidx.room.RoomDatabase
 // Версия 13 (C-0121, C-0118): arrival_mark и location — карточка отметки и геопозиция, JSON.
 // Версия 14 (C-0116): alb — тихое изменение альбома группы.
 // Версия 15 (C-0117): sos — SOS и отбой, JSON.
+// Версия 16 (C-0126): att_sticker — эмодзи своего стикера у вложения-картинки.
 @Database(
     entities = [MessageRow::class, MetaRow::class],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -44,6 +45,7 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 internal abstract class HistoryDatabase : RoomDatabase() {

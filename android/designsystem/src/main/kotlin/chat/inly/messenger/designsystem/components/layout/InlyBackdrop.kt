@@ -9,6 +9,7 @@
 
 package chat.inly.messenger.designsystem.components.layout
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
@@ -42,6 +43,8 @@ public fun Modifier.inlyChatBackdrop(): Modifier {
 public fun Modifier.inlyBackdrop(pattern: InlyPattern = InlyPattern.SCREEN): Modifier {
     // Палитра темы и плитка узора.
     val colors = InlyTheme.colors
+    // «Высокий контраст»: ровный фон без узора.
+    if (InlyTheme.reading.highContrast) return background(colors.screenBackground)
     val tile = painterResource(R.drawable.inly_pattern)
     return drawWithCache { drawInlyBackdrop(tile, colors.screenBackground, colors.accent, pattern) }
 }

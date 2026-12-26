@@ -43,6 +43,10 @@ enum StorageKeys {
         static let audioSensitivity = "audio.sensitivity"
         /// Тема оформления (`AppAppearance.rawValue`; владелец 16.10: как в системе, светлая или тёмная).
         static let appearance = "ui.appearance"
+        /// Режим чтения (C-0126): размер текста (`ReadingTextSize.rawValue`), высокий контраст, жирный текст.
+        static let readingTextSize = "ui.reading.size"
+        static let readingContrast = "ui.reading.contrast"
+        static let readingBold = "ui.reading.bold"
         /// Число удачных разговоров для запроса оценки App Store.
         static let reviewGoodSessions = "review.goodSessions"
         /// Была ли покупка (повод спросить оценку).
@@ -178,7 +182,7 @@ enum StorageKeys {
         static let all: [String] = [
             liveMode, liveKeyLocation, liveBackendURL, clientConfig, liveVoice, liveInstructions, liveNotes,
             translateUserLanguage, translateOtherLanguage, translateSourceTranscript, translateAudioMode,
-            audioSensitivity, appearance, reviewGoodSessions, reviewPurchased, reviewLastPromptedAt, reviewPromptCount,
+            audioSensitivity, appearance, readingTextSize, readingContrast, readingBold, reviewGoodSessions, reviewPurchased, reviewLastPromptedAt, reviewPromptCount,
             telemetryEnabled, analyticsEnabledSince, analyticsPurchaseTransactions,
             consentVersion, onboardingSeen, deviceAdoptedFromPhone,
             capabilitySearch, capabilityLocation, capabilityManualCity, capabilityNavigator, capabilityMessenger,

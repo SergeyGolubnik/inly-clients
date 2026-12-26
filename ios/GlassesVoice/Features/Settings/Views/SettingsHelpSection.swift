@@ -26,7 +26,7 @@ struct SettingsHelpSection: View {
             InlyFormLinkRow(L10n.Settings.helpRateApp, symbol: InlySymbol.rate, destination: reviewURL)
                 .accessibilityIdentifier(AccessibilityID.rateApp)
         } header: {
-            Text(L10n.Settings.helpHeader)
+            Text(L10n.Settings.helpHeader).foregroundStyle(InlyColor.textSecondary)
         }
     }
 }

@@ -43,9 +43,9 @@ struct SettingsMyDataSection: View {
                     }
             }
         } header: {
-            Text(L10n.Settings.dataHeader)
+            Text(L10n.Settings.dataHeader).foregroundStyle(InlyColor.textSecondary)
         } footer: {
-            Text(accountDeleted ? L10n.Settings.dataAfterDeletion : L10n.Settings.dataFooter)
+            Text(accountDeleted ? L10n.Settings.dataAfterDeletion : L10n.Settings.dataFooter).foregroundStyle(InlyColor.textSecondary)
         }
     }
 }

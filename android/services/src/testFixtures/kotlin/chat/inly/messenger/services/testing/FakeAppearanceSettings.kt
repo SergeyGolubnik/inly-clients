@@ -11,6 +11,7 @@ package chat.inly.messenger.services.testing
 
 import chat.inly.messenger.services.settings.AppAppearance
 import chat.inly.messenger.services.settings.AppearanceSettings
+import chat.inly.messenger.services.settings.ReadingSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -29,5 +30,13 @@ public class FakeAppearanceSettings(initial: AppAppearance = AppAppearance.SYSTE
     /** Меняет тему. */
     override fun setAppearance(value: AppAppearance) {
         mutableAppearance.value = value
+    }
+
+    /** Режим чтения. */
+    override val reading: MutableStateFlow<ReadingSettings> = MutableStateFlow(ReadingSettings())
+
+    /** Меняет режим чтения. */
+    override fun setReading(value: ReadingSettings) {
+        reading.value = value
     }
 }

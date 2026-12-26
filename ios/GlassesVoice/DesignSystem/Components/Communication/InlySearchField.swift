@@ -29,7 +29,8 @@ struct InlySearchField: View {
             Image(sova: InlySymbol.search)
                 .foregroundStyle(InlyColor.textSecondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $text)
+            // Подсказка — цветом вторичного текста: системная бледнее 4.5:1 (C-0126).
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(InlyColor.textSecondary))
                 .inlyFont(.body)
                 .autocorrectionDisabled(true)
                 .submitLabel(.search)
@@ -41,6 +42,7 @@ struct InlySearchField: View {
         .padding(.horizontal, InlySpacing.m)
         .padding(.vertical, InlySpacing.s)
         .background(InlyColor.surfaceCard, in: Capsule())
+        .inlyContrastStroke(Capsule())
         .onAppear { if focusOnAppear { focused = true } }
     }
 }

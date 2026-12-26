@@ -20,6 +20,7 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 
 /**
@@ -42,20 +43,24 @@ public fun InlyConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        title = { InlyText(text = title, style = InlyTheme.typography.headline) },
-        text = { InlyText(text = message, style = InlyTheme.typography.callout) },
+        title = { InlyReadingWindow { InlyText(text = title, style = InlyTheme.typography.headline) } },
+        text = { InlyReadingWindow { InlyText(text = message, style = InlyTheme.typography.callout) } },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                InlyText(
-                    text = confirmTitle,
-                    style = InlyTheme.typography.subheadlineEmphasized,
-                    color = if (destructive) colors.error else colors.accent,
-                )
+            InlyReadingWindow {
+                TextButton(onClick = onConfirm) {
+                    InlyText(
+                        text = confirmTitle,
+                        style = InlyTheme.typography.subheadlineEmphasized,
+                        color = if (destructive) colors.error else colors.accent,
+                    )
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                InlyText(text = dismissTitle, style = InlyTheme.typography.subheadline, color = colors.accent)
+            InlyReadingWindow {
+                TextButton(onClick = onDismiss) {
+                    InlyText(text = dismissTitle, style = InlyTheme.typography.subheadline, color = colors.accent)
+                }
             }
         },
         containerColor = colors.surfaceCard,

@@ -26,6 +26,7 @@ import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 
@@ -51,21 +52,34 @@ public fun InlyInputDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        title = { InlyText(text = title, style = InlyTheme.typography.headline) },
+        title = { InlyReadingWindow { InlyText(text = title, style = InlyTheme.typography.headline) } },
         text = {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(InlySpacing.s)) {
-                InlyTextField(value = text, onValueChange = { text = it }, placeholder = placeholder)
-                InlyHintText(text = footnote)
+            InlyReadingWindow {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(InlySpacing.s),
+                ) {
+                    InlyTextField(value = text, onValueChange = { text = it }, placeholder = placeholder)
+                    InlyHintText(text = footnote)
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(text) }) {
-                InlyText(text = confirmTitle, style = InlyTheme.typography.subheadlineEmphasized, color = colors.accent)
+            InlyReadingWindow {
+                TextButton(onClick = { onConfirm(text) }) {
+                    InlyText(
+                        text = confirmTitle,
+                        style = InlyTheme.typography.subheadlineEmphasized,
+                        color = colors.accent,
+                    )
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                InlyText(text = dismissTitle, style = InlyTheme.typography.subheadline, color = colors.accent)
+            InlyReadingWindow {
+                TextButton(onClick = onDismiss) {
+                    InlyText(text = dismissTitle, style = InlyTheme.typography.subheadline, color = colors.accent)
+                }
             }
         },
         containerColor = colors.surfaceCard,

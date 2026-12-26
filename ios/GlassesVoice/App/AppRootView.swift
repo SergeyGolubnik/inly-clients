@@ -41,6 +41,7 @@ struct AppRootView: View {
             .onChange(of: viewModel.connectionSignature) { _, _ in viewModel.connectionChanged() }
             // Тема из настроек: как в системе, светлая или тёмная (владелец 16.10).
             .onChange(of: viewModel.appearance, initial: true) { _, _ in viewModel.applyAppearance() }
+            .onChange(of: viewModel.reading) { _, _ in viewModel.applyAppearance() }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 viewModel.sceneChanged(isActive: phase == .active)
                 // Блокировка (ADR-066): уход в фон запоминается, возврат блокирует по автоблокировке.

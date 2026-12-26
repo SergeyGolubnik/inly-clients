@@ -15,6 +15,7 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.core.l10n.UiText
 import chat.inly.messenger.features.settings.model.SettingsDeleteState
 import chat.inly.messenger.services.settings.AppAppearance
+import chat.inly.messenger.services.settings.ReadingSettings
 
 /**
  * Состояние экрана Настроек.
@@ -28,6 +29,7 @@ import chat.inly.messenger.services.settings.AppAppearance
  * @property simpleMode показывать крупные карточки на вкладке чатов.
  * @property chatsLoaded настройки чатов прочитаны с диска.
  * @property appearance тема оформления (раздел «Оформление»).
+ * @property reading режим чтения (C-0126).
  */
 @Immutable
 public data class SettingsUiState(
@@ -38,6 +40,7 @@ public data class SettingsUiState(
     val deleteState: SettingsDeleteState = SettingsDeleteState.Idle,
     val confirmsDelete: Boolean = false,
     val appearance: AppAppearance = AppAppearance.SYSTEM,
+    val reading: ReadingSettings = ReadingSettings(),
     val simpleMode: Boolean = false,
     val chatsLoaded: Boolean = false,
 )

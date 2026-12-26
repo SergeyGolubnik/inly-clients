@@ -43,6 +43,7 @@ final class CallWindowPresenter {
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .normal + 1
         window.overrideUserInterfaceStyle = .dark
+        AppearanceApplier.applyReading(to: window)
         window.rootViewController = host
         window.isHidden = false
         host.view.transform = CGAffineTransform(translationX: 0, y: window.bounds.height)

@@ -57,12 +57,13 @@ public class SettingsViewModel(
     public val uiState: StateFlow<SettingsUiState> =
         combine(
             push.state,
-            look.appearance,
+            combine(look.appearance, look.reading, ::Pair),
             deletion,
             chats.prefs,
-        ) { pushState, theme, (delete, confirms), prefs ->
+        ) { pushState, (theme, reading), (delete, confirms), prefs ->
             uiStateOf(pushState).copy(
                 appearance = theme,
+                reading = reading,
                 simpleMode = prefs.simpleMode,
                 chatsLoaded = prefs.isLoaded,
                 deleteState = delete,
@@ -71,7 +72,7 @@ public class SettingsViewModel(
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            uiStateOf(push.state.value).copy(appearance = look.appearance.value),
+            uiStateOf(push.state.value).copy(appearance = look.appearance.value, reading = look.reading.value),
         )
 
     /** Выключение режима сохраняет выбранные карточки. */

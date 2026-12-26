@@ -98,11 +98,11 @@ import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.AttachmentTransfer
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMessage
-import chat.inly.messenger.models.messages.SosKind
-import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.MessageDelivery
+import chat.inly.messenger.models.messages.SosKind
+import chat.inly.messenger.models.messages.SosMark
 import chat.inly.messenger.services.linkpreview.LinkPreviewDraft
 import chat.inly.messenger.services.maps.MapTiles
 import chat.inly.messenger.services.stickers.StickerStore
@@ -184,6 +184,7 @@ fun ChatPane(
     mapTiles: MapTiles? = null,
     stickers: StickerStore? = null,
     onSendSticker: (ChatSticker) -> Unit = {},
+    onKeepSticker: (ChatMessage) -> Unit = {},
     chatId: String? = title,
     simpleMode: Boolean = false,
     modifier: Modifier = Modifier,
@@ -390,6 +391,7 @@ fun ChatPane(
             onPollVote = onPollVote,
             onPollClose = onPollClose,
             stickers = stickers,
+            onKeepSticker = onKeepSticker,
             onShowPlace = { placeOf = it.id },
             modifier = Modifier.weight(1f),
         )
@@ -488,6 +490,7 @@ private fun ChatFeed(
     onOpenLink: (String) -> Unit = {},
     onPollVote: (String, List<Int>) -> Unit = { _, _ -> },
     onPollClose: (String) -> Unit = {},
+    onKeepSticker: (ChatMessage) -> Unit = {},
     stickers: StickerStore? = null,
     onShowPlace: (ChatMessage) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -544,9 +547,13 @@ private fun ChatFeed(
                         if (message.deleted) {
                             emptyList()
                         } else {
-                            listOf(
+                            listOfNotNull(
                                 ContextMenuItem(if (isPinned) DesktopStrings.unpin else DesktopStrings.pin) {
                                     onPin(message.id, !isPinned)
+                                },
+                                // Свой стикер собеседника — себе, если картинка уже здесь (C-0126).
+                                message.attachment?.takeIf { it.stickerEmoji != null && it.isLocal }?.let {
+                                    ContextMenuItem(DesktopStrings.stickerKeep) { onKeepSticker(message) }
                                 },
                             )
                         }
@@ -616,7 +623,14 @@ private fun MessageBubble(
     // Стикер (C-0072): картинка без пузыря, время под ней.
     val sticker = message.displaySticker
     if (sticker != null && stickers != null) {
-        StickerBubble(message, sticker, stickers, isPinned, senderName, reactions)
+        StickerBubble(message, isPinned, senderName, reactions) { StickerImage(sticker, stickers, STICKER_SIZE) }
+        return
+    }
+    // Свой стикер (C-0126): вложение-картинка в том же виде, пока её нет — эмодзи.
+    val own = message.attachment?.takeUnless { message.deleted }
+    if (own?.stickerEmoji != null) {
+        val file = own.localFile?.let(attachmentPath)?.takeIf { it.isFile }
+        StickerBubble(message, isPinned, senderName, reactions) { OwnStickerImage(own.stickerEmoji.orEmpty(), file, STICKER_SIZE) }
         return
     }
     // Опрос (C-0070): карточка вместо запасного текста «📊 вопрос».
@@ -663,6 +677,8 @@ private fun MessageBubble(
                 modifier = Modifier
                     .widthIn(max = InlySize.readableWidth * BUBBLE_WIDTH_SHARE)
                     .background(if (message.outgoing) colors.accent else colors.surfaceCard, shape)
+                    // «Высокий контраст» (C-0126): белый пузырь на белом фоне виден только с границей.
+                    .then(if (InlyDesktop.plainBackdrop) Modifier.border(InlySize.hairline, colors.surfaceCardStroke, shape) else Modifier)
                     .padding(start = InlySpacing.m, end = InlySpacing.m, top = InlySpacing.s, bottom = InlySpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
             ) {
@@ -1267,11 +1283,10 @@ private fun linkHost(url: String): String =
 @Composable
 private fun StickerBubble(
     message: ChatMessage,
-    sticker: ChatSticker,
-    store: StickerStore,
     isPinned: Boolean,
     senderName: String?,
     reactions: String?,
+    picture: @Composable () -> Unit,
 ) {
     val colors = InlyDesktop.colors
     val alignment = if (message.outgoing) Alignment.CenterEnd else Alignment.CenterStart
@@ -1287,7 +1302,7 @@ private fun StickerBubble(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            StickerImage(sticker, store, STICKER_SIZE)
+            picture()
             // Время на плашке карточки кита: под картинкой, со своей стороны (чужое — цвета карточки, не пузыря).
             MessageMeta(
                 message = message,

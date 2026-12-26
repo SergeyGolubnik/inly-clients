@@ -31,6 +31,7 @@ import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
  * @property onShare «Поделиться» ответом Inly.
  * @property onReadAloud «Прочитать вслух» ответ Inly.
  * @property onReport «Пожаловаться» на чужое сообщение группы.
+ * @property onKeepSticker «Добавить в мои стикеры» (C-0126).
  */
 @Immutable
 internal class ChatMessageActions(
@@ -48,6 +49,7 @@ internal class ChatMessageActions(
     val onShare: (ChatMessageRow) -> Unit = {},
     val onReadAloud: (ChatMessageRow) -> Unit = {},
     val onReport: (ChatMessageRow) -> Unit = {},
+    val onKeepSticker: (ChatMessageRow) -> Unit = {},
 ) {
     /** Наборы действий. */
     companion object {
@@ -65,6 +67,7 @@ internal class ChatMessageActions(
             onQuote = { row -> row.replyToId?.let(model.search::onShowMessage) },
             onVoiceSpeed = model.voice::onSpeed,
             onReport = model.menu::onAskReport,
+            onKeepSticker = model.stickers::onKeep,
         )
     }
 }

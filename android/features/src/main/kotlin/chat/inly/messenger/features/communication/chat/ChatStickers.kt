@@ -12,9 +12,15 @@
 package chat.inly.messenger.features.communication.chat
 
 import androidx.compose.runtime.Immutable
+import chat.inly.messenger.core.R
+import chat.inly.messenger.core.l10n.UiText
+import chat.inly.messenger.features.communication.chat.model.ChatMessageRow
 import chat.inly.messenger.models.messages.ChatSticker
+import chat.inly.messenger.services.stickers.StickerStore
+import chat.inly.messenger.services.stickers.ownAttachment
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Стикеры чата.
@@ -56,7 +62,53 @@ public class ChatStickers internal constructor(
         ctx.update { it.copy(replyingToId = null) }
         store.used(sticker)
         ctx.scope.launch {
-            ctx.deps.messages.sendSticker(sticker, ctx.contactId, replyTo = replyTo)?.let(ctx::failed)
+            if (sticker.isOwn) {
+                sendOwn(store, sticker, replyTo)
+            } else {
+                ctx.deps.messages.sendSticker(sticker, ctx.contactId, replyTo = replyTo)?.let(ctx::failed)
+            }
+        }
+    }
+
+    /** Свой стикер (C-0126, ADR-115) уходит картинкой: копия файла в папке вложений с признаком стикера. */
+    private suspend fun sendOwn(store: StickerStore, sticker: ChatSticker, replyTo: String?) {
+        val picture = withContext(ctx.env.io) { store.ownAttachment(sticker, ctx.deps.messages.files) }
+        if (picture == null) {
+            ctx.notice(UiText.Res(R.string.chat_sticker_own_failed))
+        } else {
+            ctx.deps.messages.sendAttachment(picture, "", ctx.contactId, replyTo = replyTo)?.let(ctx::failed)
+        }
+    }
+
+    /** Новый свой стикер из картинки [image] с эмодзи [emoji]; лист остаётся открытым на «Моих». */
+    public fun onOwnAdd(image: ByteArray, emoji: String) {
+        val store = ctx.deps.stickers ?: return
+        ctx.scope.launch {
+            if (store.addOwn(image, emoji) == null) {
+                ui.value = false
+                ctx.notice(UiText.Res(R.string.chat_sticker_own_failed))
+            }
+        }
+    }
+
+    /** Свой стикер [sticker] убран из «Моих». */
+    public fun onOwnRemove(sticker: ChatSticker) {
+        val store = ctx.deps.stickers ?: return
+        ctx.scope.launch { store.removeOwn(sticker.id) }
+    }
+
+    /** «Добавить в мои стикеры» у сообщения [row]: картинка уже на телефоне, эмодзи — отправителя. */
+    public fun onKeep(row: ChatMessageRow) {
+        val store = ctx.deps.stickers ?: return
+        val emoji = row.attachment?.stickerEmoji ?: return
+        val name = row.attachment.localFile ?: return
+        ctx.scope.launch {
+            val image = withContext(ctx.env.io) {
+                runCatching { ctx.deps.messages.files.file(name).readBytes() }.getOrNull()
+            }
+            val kept = image?.let { store.addOwn(it, emoji) }
+            val text = if (kept == null) R.string.chat_sticker_own_failed else R.string.chat_sticker_own_added
+            ctx.notice(UiText.Res(text))
         }
     }
 
@@ -65,6 +117,8 @@ public class ChatStickers internal constructor(
         open = ::onStickerOpen,
         dismiss = ::onStickerDismiss,
         send = ::onStickerSend,
+        add = ::onOwnAdd,
+        remove = ::onOwnRemove,
     )
 
     /**
@@ -73,11 +127,15 @@ public class ChatStickers internal constructor(
      * @property open кнопка стикеров в композере: открыть лист.
      * @property dismiss лист закрыт без отправки.
      * @property send стикер выбран: отправить его в чат.
+     * @property add новый свой стикер: картинка и эмодзи (C-0126).
+     * @property remove убрать стикер из «Моих».
      */
     @Immutable
     public class Intents(
         public val open: () -> Unit = {},
         public val dismiss: () -> Unit = {},
         public val send: (ChatSticker) -> Unit = {},
+        public val add: (ByteArray, String) -> Unit = { _, _ -> },
+        public val remove: (ChatSticker) -> Unit = {},
     )
 }

@@ -8,7 +8,7 @@
 #  Зачем: тест работает в процессе приложения, а флаги запуска читаются один раз на процесс (InlyApplication.
 #  adoptLaunchOptions): разные наборы флагов (онбординг, без онбординга) возможны только в разных запусках.
 #  Связи: InlyRobot, .tech/workflow.md; телефон владельца сюда не подключается — только эмулятор (ADR-A21).
-#  Использование: scripts/ui-tests.sh [ИмяКласса …]  (без аргументов — все *UiTest). macOS: bash 3.2.
+#  Использование: [ANDROID_SERIAL=emulator-XXXX] scripts/ui-tests.sh [ИмяКласса …]  (без аргументов — все *UiTest). macOS: bash 3.2.
 #
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -16,9 +16,12 @@ jbr="$HOME/Library/Java/JavaVirtualMachines/jbr-21.0.11/Contents/Home"
 if [ -d "$jbr" ]; then
     export JAVA_HOME="$jbr"
 fi
-adb="$HOME/Library/Android/sdk/platform-tools/adb -s emulator-5554"
+# Только эмулятор: чистка данных перед каждым классом не должна задеть телефон.
+serial="${ANDROID_SERIAL:-emulator-5554}"
+case "$serial" in emulator-*) ;; *) echo "нужен эмулятор, а не $serial" >&2; exit 2 ;; esac
+adb="$HOME/Library/Android/sdk/platform-tools/adb -s $serial"
 if ! $adb get-state > /dev/null 2>&1; then
-    echo "эмулятор emulator-5554 не запущен" >&2
+    echo "эмулятор $serial не запущен" >&2
     exit 2
 fi
 mkdir -p build

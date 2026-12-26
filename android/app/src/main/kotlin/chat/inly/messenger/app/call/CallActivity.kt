@@ -28,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.inly.messenger.app.InlyApplication
 import chat.inly.messenger.app.di.InlyViewModelFactory
+import chat.inly.messenger.app.rememberReading
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.features.communication.call.CallScreen
 import chat.inly.messenger.features.communication.call.CallViewModel
@@ -64,7 +65,10 @@ class CallActivity : ComponentActivity() {
         setContent {
             // Выбор темы в Настройках: «как в системе», светлая или тёмная.
             val choice by app.container.services.appearance.appearance.collectAsState()
-            InlyTheme(darkTheme = choice.isDark(systemIsDark = isSystemInDarkTheme())) {
+            InlyTheme(
+                darkTheme = choice.isDark(systemIsDark = isSystemInDarkTheme()),
+                reading = rememberReading(app.container.services.appearance),
+            ) {
                 // Ворота микрофона: «Ответить» из уведомления просит разрешение у видимого окна.
                 val microphone = rememberMicrophoneGate()
                 LaunchedEffect(answerAsked.value) {

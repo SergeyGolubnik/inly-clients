@@ -56,6 +56,14 @@
 "settings.appearance.light.title" = "Светлая";
 "settings.appearance.picker" = "Тема";
 "settings.appearance.system.title" = "Системная";
+"settings.reading.size" = "Размер текста";
+"settings.reading.sizeSystem" = "Как в телефоне";
+"settings.reading.sizeLarge" = "Крупный";
+"settings.reading.sizeHuge" = "Очень крупный";
+"settings.reading.contrast" = "Высокий контраст";
+"settings.reading.contrastHint" = "Чёткий текст и границы, без узора на фоне";
+"settings.reading.bold" = "Жирный текст";
+"settings.reading.sample" = "Привет! Будешь дома к ужину?";
 "settings.linkPreviews" = "Превью ссылок";
 "settings.linkPreviews.hint" = "Превью строит ваш телефон, сам открывая ссылку: сайт видит ваш IP-адрес, сервер Inly ссылку не видит.";
 "settings.storage.title" = "Данные и хранилище";
@@ -885,6 +893,22 @@
 
 "chat.sticker.button" = "Стикеры";
 "chat.sticker.recent" = "Недавние";
+"chat.sticker.ownTitle" = "Мои стикеры";
+"chat.sticker.ownAdd" = "Добавить стикер";
+"chat.sticker.ownEmpty" = "Сделайте стикер из любого фото: нажмите плюс и выберите снимок.";
+"chat.sticker.ownKeep" = "Добавить в мои стикеры";
+"chat.sticker.ownAdded" = "Добавлено в мои стикеры";
+"chat.sticker.ownFailed" = "Не удалось сохранить стикер";
+"chat.sticker.ownRemove" = "Удалить стикер";
+"chat.sticker.ownRemoveText" = "Он пропадёт из ваших стикеров. Уже отправленные сообщения останутся.";
+"chat.sticker.ownEditor" = "Новый стикер";
+"chat.sticker.ownHint" = "Двигайте фото и меняйте масштаб двумя пальцами";
+"chat.sticker.ownZoom" = "Масштаб";
+"chat.sticker.ownShape" = "Форма";
+"chat.sticker.ownShapeSquare" = "Квадрат";
+"chat.sticker.ownShapeCircle" = "Круг";
+"chat.sticker.ownShapeFull" = "Целиком";
+"chat.sticker.ownEmoji" = "Эмодзи стикера";
 
 /* ══════════ channels — Каналы ══════════ */
 "channels.kind" = "Канал";

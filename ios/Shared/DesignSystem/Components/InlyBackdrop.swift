@@ -32,11 +32,11 @@ struct InlyBackdrop: View {
             let radius = max(geo.size.width, geo.size.height) * 0.6
             ZStack {
                 InlyColor.screenBackground
-                RadialGradient(colors: [InlyColor.accent.opacity(strength), .clear],
-                               center: .topLeading, startRadius: 0, endRadius: radius)
-                RadialGradient(colors: [InlyColor.accent.opacity(strength * 0.7), .clear],
-                               center: .bottomTrailing, startRadius: 0, endRadius: radius)
                 if contrast == .standard {
+                    RadialGradient(colors: [InlyColor.accent.opacity(strength), .clear],
+                                   center: .topLeading, startRadius: 0, endRadius: radius)
+                    RadialGradient(colors: [InlyColor.accent.opacity(strength * 0.7), .clear],
+                                   center: .bottomTrailing, startRadius: 0, endRadius: radius)
                     Image(.inlyPattern)
                         .resizable(resizingMode: .tile)
                         .foregroundStyle(InlyColor.accent)
@@ -50,7 +50,25 @@ struct InlyBackdrop: View {
     }
 }
 
+/// Граница формы при «Высоком контрасте»: в нём фон и карточка одного цвета (C-0126, ADR-116).
+private struct ContrastStroke<S: Shape>: ViewModifier {
+    /// Форма.
+    let shape: S
+    /// Контраст системы или режима чтения.
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Содержимое с границей или без неё.
+    func body(content: Content) -> some View {
+        content.overlay { if contrast == .increased { shape.stroke(InlyColor.surfaceCardStroke) } }
+    }
+}
+
 extension View {
+    /// Граница формы, видна только при высоком контрасте.
+    func inlyContrastStroke(_ shape: some Shape) -> some View {
+        modifier(ContrastStroke(shape: shape))
+    }
+
     /// Фирменная подложка под экран (вместо плоского `screenBackground`).
     func inlyBackdrop(_ pattern: InlyPattern = .screen) -> some View {
         background { InlyBackdrop(pattern: pattern) }

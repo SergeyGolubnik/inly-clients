@@ -386,12 +386,14 @@ public data class ChatUiState(
      * @property sheet открыт лист выбора стикеров.
      * @property packs наборы на устройстве: базовый первым (ADR-079 п.3).
      * @property recent недавно отправленные с этого устройства, новые первыми; пусто — вкладки «Недавние» нет.
+     * @property own «Мои стикеры» (C-0126), новые первыми.
      */
     @Immutable
     public data class Stickers(
         val sheet: Boolean = false,
         val packs: List<StickerPack> = emptyList(),
         val recent: List<ChatSticker> = emptyList(),
+        val own: List<ChatSticker> = emptyList(),
     )
 
     /**

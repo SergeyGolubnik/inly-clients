@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
 import chat.inly.messenger.designsystem.components.layout.InlyParagraphDirection
+import chat.inly.messenger.designsystem.components.layout.inlyContrastBorder
 import chat.inly.messenger.designsystem.components.text.InlyHintKind
 import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.components.text.InlyMarkdown
@@ -115,6 +116,7 @@ public fun InlyMessageBubble(
             Column(
                 modifier = Modifier
                     .background(color = bubbleFill(isMine, highlighted), shape = shape)
+                    .inlyContrastBorder(shape)
                     .then(highlightBorder(highlighted, shape))
                     .combinedClickable(onClick = {}, onLongClick = onLongClick)
                     .padding(bubblePadding(isMine, isMedia)),
@@ -224,7 +226,8 @@ private fun BodyText(
     // Сообщение на чужом письме выравнивается по своему письму (арабское в русском интерфейсе).
     InlyParagraphDirection(text = text) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = inset),
+            // Ширина — по тексту: короткое сообщение не растягивает пузырь на всю строку (C-0126).
+            modifier = Modifier.padding(horizontal = inset),
             verticalArrangement = Arrangement.spacedBy(InlySpacing.xxs),
         ) {
             if (text.isNotEmpty()) {

@@ -2,7 +2,7 @@
  * HistoryMigrationTest.kt
  * Inly Android · Services · Тесты · Хранилище истории
  *
- * Что делает: открывает базы версий 11 и 12 с сообщением и проверяет переход на версию 15.
+ * Что делает: открывает базы версий 11–15 с сообщением и проверяет переход на версию 16.
  * Зачем: переписка пользователя не должна пропасть при обновлении (C-0115, C-0121, C-0118).
  * Связи: проверяет HistoryDatabase; прежние схемы — schemas/…/11.json и 12.json.
  */
@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 
-/** Тест перехода базы на версию 14. */
+/** Тест перехода базы на последнюю версию. */
 @RunWith(RobolectricTestRunner::class)
 class HistoryMigrationTest {
     /** Сообщение и быстрая фраза прежней версии остаются, карточек у них нет. */
@@ -70,7 +70,7 @@ class HistoryMigrationTest {
             assertNull(row.location)
             assertNull(row.sos)
             check(row)
-            assertEquals(15, database.openHelper.readableDatabase.version)
+            assertEquals(16, database.openHelper.readableDatabase.version)
         } finally {
             database.close()
         }

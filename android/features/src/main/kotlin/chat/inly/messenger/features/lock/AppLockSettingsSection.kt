@@ -30,6 +30,7 @@ import chat.inly.messenger.designsystem.components.controls.InlyPickerRow
 import chat.inly.messenger.designsystem.components.controls.InlySwitchRow
 import chat.inly.messenger.designsystem.components.text.InlyOverlineHeader
 import chat.inly.messenger.designsystem.components.text.InlyText
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
@@ -98,15 +99,20 @@ private fun PinFlowDialog(flow: PinFlowState, viewModel: AppLockSettingsViewMode
         onDismissRequest = viewModel::onFlowCancel,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        PinEntryContent(
-            title = stringResource(flow.step.titleRes()),
-            filled = flow.entered.length,
-            message = flow.message,
-            onDigit = viewModel::onFlowDigit,
-            onDelete = viewModel::onFlowDelete,
-            enabled = !flow.busy,
-        ) {
-            InlyQuietButton(title = stringResource(R.string.common_action_cancel), onClick = viewModel::onFlowCancel)
+        InlyReadingWindow {
+            PinEntryContent(
+                title = stringResource(flow.step.titleRes()),
+                filled = flow.entered.length,
+                message = flow.message,
+                onDigit = viewModel::onFlowDigit,
+                onDelete = viewModel::onFlowDelete,
+                enabled = !flow.busy,
+            ) {
+                InlyQuietButton(
+                    title = stringResource(R.string.common_action_cancel),
+                    onClick = viewModel::onFlowCancel,
+                )
+            }
         }
     }
 }

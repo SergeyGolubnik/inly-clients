@@ -130,6 +130,15 @@ public object StorageKeys {
 
         /** Тема оформления: `system`, `light`, `dark` (нет записи — `system`); как на iOS. */
         public const val APPEARANCE: String = "ui.appearance"
+
+        /** Режим чтения (C-0126): размер текста `system`, `large`, `huge`; как на iOS. */
+        public const val READING_SIZE: String = "ui.reading.size"
+
+        /** Режим чтения: высокий контраст (логическое). */
+        public const val READING_CONTRAST: String = "ui.reading.contrast"
+
+        /** Режим чтения: жирный текст (логическое). */
+        public const val READING_BOLD: String = "ui.reading.bold"
     }
 
     /** Ключи «Общения» (DataStore, блок D): профиль, языки приглашений, метки контактов. Только на этом телефоне. */

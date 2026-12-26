@@ -21,11 +21,11 @@ import chat.inly.messenger.models.communication.AvatarPhoto
 import chat.inly.messenger.models.communication.Contact
 import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.ArrivalKind
-import chat.inly.messenger.models.messages.SosKind
 import chat.inly.messenger.models.messages.ChatMention
 import chat.inly.messenger.models.messages.ChatMessage
 import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
+import chat.inly.messenger.models.messages.SosKind
 import chat.inly.messenger.services.backend.BackendResult
 import chat.inly.messenger.services.call.CallControl
 import chat.inly.messenger.services.call.CallPlacement
@@ -52,7 +52,9 @@ import chat.inly.messenger.services.messages.MessagesState
 import chat.inly.messenger.services.messages.PrepareFailure
 import chat.inly.messenger.services.messages.PrepareOutcome
 import chat.inly.messenger.services.settings.AppAppearance
+import chat.inly.messenger.services.settings.ReadingSettings
 import chat.inly.messenger.services.stickers.StickerStore
+import chat.inly.messenger.services.stickers.ownAttachment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -783,7 +785,22 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     fun sendSticker(sticker: ChatSticker) {
         val contactId = selected.value ?: return
         graph.stickers.used(sticker)
-        scope.launch { pollFailure(graph.chat.messages.sendSticker(sticker, contactId)) }
+        scope.launch {
+            if (!sticker.isOwn) return@launch pollFailure(graph.chat.messages.sendSticker(sticker, contactId))
+            // Свой стикер (C-0126, ADR-115) уходит картинкой с признаком стикера.
+            val picture = withContext(Dispatchers.IO) { graph.stickers.ownAttachment(sticker, graph.chat.messages.files) }
+            if (picture != null) pollFailure(graph.chat.messages.sendAttachment(picture, "", contactId))
+        }
+    }
+
+    /** Стикер из сообщения [message] — в «Мои» (C-0126). */
+    fun keepSticker(message: ChatMessage) {
+        val emoji = message.attachment?.stickerEmoji ?: return
+        val name = message.attachment?.localFile ?: return
+        scope.launch {
+            val image = withContext(Dispatchers.IO) { runCatching { graph.chat.messages.files.file(name).readBytes() }.getOrNull() }
+            if (image != null) graph.stickers.addOwn(image, emoji)
+        }
     }
 
     /** Календарь открытой группы (C-0115). */
@@ -891,6 +908,14 @@ class DesktopAppState(private val graph: DesktopGraph, private val scope: Corout
     /** Запомнить тему [value]: окно перекрашивается сразу. */
     fun setAppearance(value: AppAppearance) {
         graph.appearance.setAppearance(value)
+    }
+
+    /** Режим чтения (C-0126). */
+    val reading: StateFlow<ReadingSettings> = graph.appearance.reading
+
+    /** Запомнить режим чтения [value]. */
+    fun setReading(value: ReadingSettings) {
+        graph.appearance.setReading(value)
     }
 
     /** Поставить своё фото из файла [path]: байты читаются в фоне, сервис сам обрежет и отправит на сервер. */

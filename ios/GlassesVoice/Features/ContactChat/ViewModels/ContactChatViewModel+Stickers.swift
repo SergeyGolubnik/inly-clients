@@ -33,8 +33,26 @@ extension ContactChatViewModel {
         // Ответ на (как в обычной отправке); полоска ответа сбрасывается перед отправкой.
         let replyTo = replyingToID.flatMap(message)?.id
         replyingToID = nil
+        // Свой стикер (C-0126, ADR-115) уходит картинкой с признаком стикера, набор — ссылкой.
+        if sticker.isOwn {
+            guard let files = messages.store.files, let picture = stickers?.ownAttachment(sticker, files: files) else {
+                notice = L10n.Chat.stickerOwnFailed
+                return
+            }
+            if let failure = await messages.send(attachment: picture, caption: "", to: contactID, replyTo: replyTo) {
+                notice = failure.sendText
+            }
+            return
+        }
         if let failure = await messages.sendSticker(sticker, to: contactID, replyTo: replyTo) {
             notice = failure.sendText
         }
+    }
+
+    /// «Добавить в мои стикеры»: картинка уже на телефоне, эмодзи — отправителя.
+    func keepSticker(_ row: ChatMessageRow) {
+        guard let emoji = row.ownStickerEmoji, let name = row.attachmentFile, let files = messages?.store.files else { return }
+        let kept = (try? Data(contentsOf: files.url(for: name))).flatMap { stickers?.addOwn($0, emoji: emoji) }
+        notice = kept == nil ? L10n.Chat.stickerOwnFailed : L10n.Chat.stickerOwnAdded
     }
 }

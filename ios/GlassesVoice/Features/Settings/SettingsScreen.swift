@@ -85,6 +85,8 @@ struct SettingsScreen: View {
                 }
                 SettingsAppearanceSection(appearance: $viewModel.appearance,
                                           simpleMode: Bindable(container.communication.store).simpleMode)
+                SettingsReadingSection(textSize: $viewModel.readingTextSize, contrast: $viewModel.readingContrast,
+                                       bold: $viewModel.readingBold)
                 if let lockSettings { SettingsLockSection(viewModel: lockSettings) }
                 if viewModel.deleteState != .done {
                     SettingsRecoverySection(viewModel: recoverySettings)

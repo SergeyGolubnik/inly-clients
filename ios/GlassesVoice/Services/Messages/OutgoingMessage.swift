@@ -34,6 +34,8 @@ struct OutgoingMessage: Equatable {
     var linkPreview: LinkPreview?
     /// Видеокружок (C-0054) — `vn` в шифрованное содержимое.
     var videoNote = false
+    /// Свой стикер (C-0126): эмодзи — `sk` в шифрованное содержимое, картинка — вложением.
+    var stickerEmoji: String?
     /// Срок исчезающего (`dt`, C-0068) — таймер чата в момент написания; nil — не исчезает.
     var disappearS: Int?
     /// Сервисное `svc: "dt"` личного чата: новый таймер (`0` — выключить); nil — обычное.

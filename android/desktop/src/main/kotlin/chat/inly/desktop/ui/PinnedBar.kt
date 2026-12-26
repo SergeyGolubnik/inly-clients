@@ -217,6 +217,7 @@ private fun PinBars(count: Int, position: Int) {
 private fun snippet(message: ChatMessage): String =
     message.displayText?.takeIf { it.isNotBlank() }?.replace('\n', ' ')?.take(SNIPPET_CHARS)
         ?: message.attachment?.takeIf { it.videoNote }?.let { DesktopStrings.videoNote }
+        ?: message.attachment?.stickerEmoji?.let(DesktopStrings::stickerPreview)
         ?: message.attachment?.name?.takeIf { it.isNotBlank() }
         ?: DesktopStrings.attachment
 

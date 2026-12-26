@@ -304,6 +304,7 @@ extension ContactChatViewModel {
         case .retractVote: await retractVote(messageID: row.id)
         case .closePoll: askClosePoll(messageID: row.id)
         case .showPollVoters: showVoters(messageID: row.id)
+        case .keepSticker: keepSticker(row)
         case .showLocation: if row.location?.hasPoint == true { geo?.viewerID = row.id }
         }
     }

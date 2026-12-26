@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
 import chat.inly.messenger.designsystem.components.labels.InlyChip
+import chat.inly.messenger.designsystem.components.layout.inlyContrastBorder
 import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
@@ -63,6 +64,7 @@ public fun InlyEventBubble(
                     },
                     shape = InlyBubbleShape(isMine = isMine, hasTail = showsTail),
                 )
+                .inlyContrastBorder(InlyBubbleShape(isMine = isMine, hasTail = showsTail))
                 .padding(
                     start = InlySpacing.bannerPadding + if (isMine) 0.dp else tail,
                     end = InlySpacing.bannerPadding + if (isMine) tail else 0.dp,

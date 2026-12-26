@@ -62,6 +62,14 @@
     <string name="settings_appearance_light_title">Hell</string>
     <string name="settings_appearance_picker">Design</string>
     <string name="settings_appearance_system_title">System</string>
+    <string name="settings_reading_size">Textgröße</string>
+    <string name="settings_reading_size_system">Wie am Gerät</string>
+    <string name="settings_reading_size_large">Groß</string>
+    <string name="settings_reading_size_huge">Sehr groß</string>
+    <string name="settings_reading_contrast">Hoher Kontrast</string>
+    <string name="settings_reading_contrast_hint">Klarer Text und Ränder, ohne Hintergrundmuster</string>
+    <string name="settings_reading_bold">Fetter Text</string>
+    <string name="settings_reading_sample">Hallo! Bist du zum Abendessen zu Hause?</string>
     <string name="settings_storage_title">Daten und Speicher</string>
     <string name="settings_storage_autoDownload">Automatisch laden</string>
     <string name="settings_storage_photos">Fotos</string>
@@ -720,6 +728,22 @@
     <string name="chat_sticker_button">Sticker</string>
     <string name="chat_sticker_recent">Zuletzt</string>
     <string name="chat_sticker_sheet_title">Sticker</string>
+    <string name="chat_sticker_own_title">Meine Sticker</string>
+    <string name="chat_sticker_own_add">Sticker hinzufügen</string>
+    <string name="chat_sticker_own_empty">Machen Sie aus jedem Foto einen Sticker: Plus antippen und Bild wählen.</string>
+    <string name="chat_sticker_own_keep">Zu meinen Stickern hinzufügen</string>
+    <string name="chat_sticker_own_added">Zu Ihren Stickern hinzugefügt</string>
+    <string name="chat_sticker_own_failed">Sticker konnte nicht gespeichert werden</string>
+    <string name="chat_sticker_own_remove">Sticker löschen</string>
+    <string name="chat_sticker_own_remove_text">Er verschwindet aus Ihren Stickern. Bereits gesendete Nachrichten bleiben.</string>
+    <string name="chat_sticker_own_editor">Neuer Sticker</string>
+    <string name="chat_sticker_own_hint">Foto verschieben und mit zwei Fingern zoomen</string>
+    <string name="chat_sticker_own_zoom">Zoom</string>
+    <string name="chat_sticker_own_shape">Form</string>
+    <string name="chat_sticker_own_shape_square">Quadrat</string>
+    <string name="chat_sticker_own_shape_circle">Kreis</string>
+    <string name="chat_sticker_own_shape_full">Ganz</string>
+    <string name="chat_sticker_own_emoji">Emoji für den Sticker</string>
     <string name="chat_poll_voters_title">Stimmen</string>
 
     <!-- ═══ channels — Каналы (C-0073, ADR-080) ═══ -->

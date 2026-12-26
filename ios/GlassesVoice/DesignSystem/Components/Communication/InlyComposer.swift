@@ -40,7 +40,7 @@ struct InlyComposer: View {
     var attachLabel: String?
     /// Меню «скрепки» (галерея, камера, документ) — открывается у кнопки.
     var attachMenu: [InlyMenuItem] = []
-    /// Кнопка стикеров слева (C-0072) — подпись VoiceOver; nil — кнопки нет (нет наборов или идёт правка).
+    /// Кнопка стикеров внутри поля (C-0072) — подпись VoiceOver; nil — кнопки нет (нет наборов или идёт правка).
     var stickerLabel: String?
     /// Кнопка стикеров нажата — лист выбора.
     var onSticker: (() -> Void)?
@@ -90,26 +90,14 @@ struct InlyComposer: View {
                     .accessibilityLabel(attachLabel)
                     .accessibilityIdentifier(AccessibilityID.chatAttach)
                 }
-                // Стикеры (C-0072): круглая кнопка между «скрепкой» и полем, пока не идёт запись.
-                if voice?.isRecording != true, let stickerLabel, let onSticker {
-                    Button(action: onSticker) {
-                        Image(sova: InlySymbol.sticker)
-                            .inlyFont(.headline)
-                            .foregroundStyle(InlyColor.textSecondary)
-                            .frame(width: InlySize.avatar, height: InlySize.avatar)
-                            .background(InlyColor.surfaceCard, in: Circle())
-                            .frame(minWidth: InlySize.minTapHeight, minHeight: InlySize.minTapHeight)
-                    }
-                    .accessibilityLabel(stickerLabel)
-                }
                 // Поле не убирается на время записи — только прячется под строкой записи: иначе теряет фокус и клавиатура
                 // падает вместе с микрофоном под пальцем (ERR-0237, владелец 16.10).
-                ZStack {
+                ZStack(alignment: .bottomTrailing) {
                     field
                         .opacity(voice?.isRecording == true ? 0 : 1)
                         .allowsHitTesting(voice?.isRecording != true)
                         .accessibilityHidden(voice?.isRecording == true)
-                    if let voice, voice.isRecording { recordingRow(voice) }
+                    if let voice, voice.isRecording { recordingRow(voice) } else { stickerButton }
                 }
                 trailingButton
             }
@@ -122,13 +110,30 @@ struct InlyComposer: View {
         .background(InlyColor.screenBackground)
     }
 
+    /// Стикеры (C-0072): кнопка внутри поля справа — полю достаётся вся ширина строки (C-0126).
+    @ViewBuilder
+    private var stickerButton: some View {
+        if let stickerLabel, let onSticker {
+            Button(action: onSticker) {
+                Image(sova: InlySymbol.sticker)
+                    .inlyFont(.headline)
+                    .foregroundStyle(InlyColor.textSecondary)
+                    .frame(minWidth: InlySize.minTapHeight, minHeight: InlySize.minTapHeight)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(stickerLabel)
+        }
+    }
+
     /// Поле ввода.
     private var field: some View {
-        TextField(prompt, text: $text, axis: .vertical)
+        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(InlyColor.textSecondary), axis: .vertical)
             .inlyFont(.body)
             .lineLimit(1...InlySize.composerMaxLines)
-            .padding(.horizontal, InlySpacing.m)
+            .padding(.leading, InlySpacing.m)
+            .padding(.trailing, onSticker == nil ? InlySpacing.m : InlySize.minTapHeight)
             .padding(.vertical, InlySpacing.s)
+            .frame(minHeight: InlySize.minTapHeight)
             .background(InlyColor.surfaceCard, in: RoundedRectangle(cornerRadius: InlyRadius.banner))
             .overlay(RoundedRectangle(cornerRadius: InlyRadius.banner).stroke(InlyColor.surfaceCardStroke))
             .onChange(of: text) { _, _ in onEditing() }

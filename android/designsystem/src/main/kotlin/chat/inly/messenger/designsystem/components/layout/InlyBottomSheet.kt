@@ -29,6 +29,7 @@ import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 
@@ -48,22 +49,24 @@ public fun InlyBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = InlyTheme.colors.screenBackground,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .dismissesKeyboard()
-                .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .navigationBarsPadding()
-                .padding(horizontal = InlySpacing.screenSide, vertical = InlySpacing.s),
-            verticalArrangement = Arrangement.spacedBy(InlySpacing.m),
-        ) {
-            InlyText(
-                text = title,
-                modifier = Modifier.semantics { heading() },
-                style = InlyTheme.typography.sheetTitle,
-                maxLines = 2,
-            )
-            content()
+        InlyReadingWindow {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .dismissesKeyboard()
+                    .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .navigationBarsPadding()
+                    .padding(horizontal = InlySpacing.screenSide, vertical = InlySpacing.s),
+                verticalArrangement = Arrangement.spacedBy(InlySpacing.m),
+            ) {
+                InlyText(
+                    text = title,
+                    modifier = Modifier.semantics { heading() },
+                    style = InlyTheme.typography.sheetTitle,
+                    maxLines = 2,
+                )
+                content()
+            }
         }
     }
 }

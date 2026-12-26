@@ -35,7 +35,7 @@ struct SettingsProfileSection<PhotoRow: View>: View {
                 InlyHintText(text: L10n.Invite.nameFootnote)
             }
         } header: {
-            Text(L10n.Settings.profileHeader)
+            Text(L10n.Settings.profileHeader).foregroundStyle(InlyColor.textSecondary)
         }
     }
 }
@@ -59,7 +59,7 @@ struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View,
             hintedToggle(L10n.Communication.settingsStartOnSpeaker, symbol: InlySymbol.speaker, isOn: $startsOnSpeaker,
                          hint: L10n.Communication.settingsStartOnSpeakerFooter)
         } header: {
-            Text(L10n.Settings.callsHeader)
+            Text(L10n.Settings.callsHeader).foregroundStyle(InlyColor.textSecondary)
         }
         if showsMessages {
             Section {
@@ -70,7 +70,7 @@ struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View,
                     Label(L10n.Settings.storageTitle, sova: InlySymbol.download)
                 }
             } header: {
-                Text(L10n.Settings.messagesHeader)
+                Text(L10n.Settings.messagesHeader).foregroundStyle(InlyColor.textSecondary)
             }
         }
         Section {
@@ -78,9 +78,9 @@ struct SettingsCommunicationSection<Destination: View, PrivacyDestination: View,
                 Label(L10n.Contact.blockedTitle, sova: InlySymbol.block)
             }
         } header: {
-            Text(L10n.Communication.sectionContacts)
+            Text(L10n.Communication.sectionContacts).foregroundStyle(InlyColor.textSecondary)
         } footer: {
-            Text(L10n.Invite.tiedToPhone)
+            Text(L10n.Invite.tiedToPhone).foregroundStyle(InlyColor.textSecondary)
         }
     }
 

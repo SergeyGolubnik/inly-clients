@@ -17,6 +17,7 @@ import chat.inly.messenger.models.groups.GroupChat
 import chat.inly.messenger.models.messages.AttachmentKind
 import chat.inly.messenger.models.messages.ChatAttachment
 import chat.inly.messenger.models.messages.ChatMention
+import chat.inly.messenger.models.messages.ChatSticker
 import chat.inly.messenger.models.messages.LinkPreview
 import chat.inly.messenger.models.messages.PollAction
 import chat.inly.messenger.models.messages.PollBallot
@@ -256,6 +257,7 @@ internal class SealedMessagesBackend(
                 m = marks,
                 lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
                 vn = videoNote(message, attachment),
+                sk = message.stickerEmoji.takeIf { attachment != null },
                 dt = message.disappearS?.takeIf { it > 0 },
                 poll = message.poll?.let(PollContentDto::of),
                 st = message.sticker?.let(StickerDto::of),
@@ -276,6 +278,7 @@ internal class SealedMessagesBackend(
             attachment = attachment,
             lp = LinkPreviewDto.sent(message.linkPreview, text, attachment),
             vn = videoNote(message, attachment),
+            sk = message.stickerEmoji.takeIf { attachment != null },
             dt = dt,
             svc = svc,
             st = message.sticker?.let(StickerDto::of),
@@ -531,16 +534,18 @@ internal class SealedMessagesBackend(
         // Ключ вложения — для скачивания; настоящие тип, имя и размер — вместо тех, что видел сервер.
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
         key?.let { keys?.put(it) }
-        val attachment = openedAttachment(item.attachment, key, content.vn == true)
+        val attachment = openedAttachment(item.attachment, key, content)
         val marks = content.m.orEmpty().map { it.model() }
         val mentions = if (groupId == null) emptyList() else ChatMention.valid(content.text, marks)
+        // Свой стикер (C-0126): подпись и превью рядом с ним не показываются.
+        val words = content.text.takeIf { attachment?.stickerEmoji == null }
         return item.copy(
-            text = content.text,
+            text = words,
             attachment = attachment,
             envelope = null,
             senderName = content.n,
             mentions = mentions,
-            linkPreview = content.lp?.received(content.text, attachment != null),
+            linkPreview = content.lp?.received(words, attachment != null),
             disappearS = content.dt?.takeIf { it > 0 },
             poll = content.poll?.takeIf { groupId != null }?.model(),
         )
@@ -605,7 +610,7 @@ internal class SealedMessagesBackend(
     /** Изменение альбома; у копии фото — вложение со своим ключом, как у обычного фото. */
     private suspend fun albumItem(content: E2eContent, item: MessageFeedItem, groupId: String?): MessageFeedItem {
         val key = content.attachment?.takeIf { it.id == item.attachment?.serverId }
-        val attachment = openedAttachment(item.attachment, key, false)
+        val attachment = openedAttachment(item.attachment, key, content)
             ?.takeIf { key != null && it.kind == AttachmentKind.IMAGE }
         val alb = content.alb?.takeIf { it.complete(attachment != null) && ownGroup(content, groupId) }?.model()
         if (alb != null) key?.let { keys?.put(it) }
@@ -675,10 +680,15 @@ internal class SealedMessagesBackend(
         }
     }
 
-    /** Вложение после расшифровки: тип, имя и размер из ключа [key]; [note] у квадратного видео — кружок (C-0054). */
-    private fun openedAttachment(seen: ChatAttachment?, key: AttachmentKey?, note: Boolean): ChatAttachment? {
+    /** Вложение после расшифровки: тип, имя и размер из ключа [key]; `vn` — кружок, `sk` — свой стикер. */
+    private fun openedAttachment(seen: ChatAttachment?, key: AttachmentKey?, content: E2eContent): ChatAttachment? {
         val real = key?.let { k -> seen?.copy(mime = k.mime, name = k.name, size = k.size) } ?: seen
-        return if (note && real != null && real.isSquareVideo) real.copy(videoNote = true) else real
+        return when {
+            real == null -> null
+            content.vn == true && real.isSquareVideo -> real.copy(videoNote = true)
+            ChatSticker.isEmoji(content.sk) && real.canBeSticker -> real.copy(stickerEmoji = content.sk)
+            else -> real
+        }
     }
 
     /** `vn` отправляемого: только если уходит шифрованное вложение-кружок (e2e.md § «Видеокружок»). */
@@ -769,6 +779,7 @@ internal class SealedMessagesBackend(
  * @property m группа: упоминания участников (C-0052).
  * @property lp превью ссылки (C-0053, ADR-073).
  * @property vn видеокружок (C-0054, ADR-074): вложение — квадратное видео, показывается кругом.
+ * @property sk свой стикер (C-0126, ADR-115): эмодзи; вложение-картинка показывается стикером.
  * @property dt срок исчезающего, секунды (C-0068, ADR-075); у сервисного — новый таймер чата.
  * @property svc сервисное сообщение: `dt` — таймер личного чата, `vote`/`poll_close` — опрос группы; иное — мимо.
  * @property poll опрос группы (C-0070, ADR-077).
@@ -793,6 +804,7 @@ internal data class E2eContent(
     val m: List<MentionDto>? = null,
     val lp: LinkPreviewDto? = null,
     val vn: Boolean? = null,
+    val sk: String? = null,
     val dt: Int? = null,
     val svc: String? = null,
     val poll: PollContentDto? = null,

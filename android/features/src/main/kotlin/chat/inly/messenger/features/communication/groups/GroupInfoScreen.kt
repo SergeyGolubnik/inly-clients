@@ -51,6 +51,7 @@ import chat.inly.messenger.designsystem.components.text.InlyStatusText
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySpacing
@@ -346,32 +347,34 @@ private fun AddMembersDialog(
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        InlyCard {
-            InlyText(
-                text = stringResource(R.string.groups_addMembers_title),
-                style = InlyTheme.typography.headline,
-            )
-            if (choices.isEmpty()) {
-                InlyHintText(text = stringResource(R.string.groups_addMembers_empty))
-            } else {
-                choices.forEach { choice ->
-                    InlySwitchRow(
-                        title = choice.title.resolve(),
-                        checked = choice.selected,
-                        onCheckedChange = { onToggle(choice.id) },
+        InlyReadingWindow {
+            InlyCard {
+                InlyText(
+                    text = stringResource(R.string.groups_addMembers_title),
+                    style = InlyTheme.typography.headline,
+                )
+                if (choices.isEmpty()) {
+                    InlyHintText(text = stringResource(R.string.groups_addMembers_empty))
+                } else {
+                    choices.forEach { choice ->
+                        InlySwitchRow(
+                            title = choice.title.resolve(),
+                            checked = choice.selected,
+                            onCheckedChange = { onToggle(choice.id) },
+                        )
+                    }
+                    InlyPrimaryButton(
+                        title = stringResource(R.string.common_action_done),
+                        onClick = onConfirm,
+                        enabled = choices.any { it.selected },
                     )
                 }
-                InlyPrimaryButton(
-                    title = stringResource(R.string.common_action_done),
-                    onClick = onConfirm,
-                    enabled = choices.any { it.selected },
+                InlyQuietButton(
+                    title = stringResource(R.string.common_action_cancel),
+                    onClick = onDismiss,
+                    fullWidth = true,
                 )
             }
-            InlyQuietButton(
-                title = stringResource(R.string.common_action_cancel),
-                onClick = onDismiss,
-                fullWidth = true,
-            )
         }
     }
 }

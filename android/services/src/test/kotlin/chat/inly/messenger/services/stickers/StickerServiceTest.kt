@@ -154,4 +154,58 @@ class StickerServiceTest {
         advanceUntilIdle()
         assertEquals(listOf(hello, love), service(dir, Server(null), this).recent.value)
     }
+
+    /** Заголовок PNG [side]×[side]; [salt] делает картинки разными. */
+    private fun png(side: Int, salt: Int = 0): ByteArray = ByteArray(64).also { b ->
+        byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82).copyInto(b)
+        b[18] = (side shr 8).toByte()
+        b[19] = side.toByte()
+        b[22] = (side shr 8).toByte()
+        b[23] = side.toByte()
+        b[60] = salt.toByte()
+    }
+
+    @Test
+    fun `свои — хранятся на диске, повтор поднимается, удаление чистит недавние (C-0126)`() = runTest {
+        val dir = Files.createTempDirectory("st").toFile()
+        val store = service(dir, Server(null), this)
+        val first = checkNotNull(store.addOwn(png(512), "😎"))
+        val second = checkNotNull(store.addOwn(png(512, salt = 1), "🐱"))
+        assertEquals(listOf(second, first), store.own.value)
+        assertTrue(first.isOwn && first.isValid)
+        // Та же картинка — не второй стикер, а прежний наверху с новым эмодзи.
+        val again = checkNotNull(store.addOwn(png(512), "🔥"))
+        assertEquals(first.id, again.id)
+        assertEquals(listOf(again, second), store.own.value)
+        assertArrayEquals(png(512), store.image(again))
+        store.used(again)
+        advanceUntilIdle()
+        // После перезапуска всё на месте, набором с сервера «Мои» не считаются.
+        val reopened = service(dir, Server(null), this)
+        assertEquals(listOf(again, second), reopened.own.value)
+        assertEquals(listOf("inly"), reopened.packs.value.map { it.id })
+        assertFalse(reopened.ensure("my"))
+        reopened.removeOwn(again.id)
+        advanceUntilIdle()
+        assertEquals(listOf(second), reopened.own.value)
+        assertTrue(reopened.recent.value.isEmpty())
+        assertNull(reopened.image(again))
+    }
+
+    @Test
+    fun `свои — не картинка, слишком большая и без эмодзи не берутся (C-0126)`() = runTest {
+        val store = service(Files.createTempDirectory("st").toFile(), Server(null), this)
+        assertNull(store.addOwn(ByteArray(64), "😎"))
+        assertNull(store.addOwn(png(2048), "😎"))
+        assertNull(store.addOwn(png(512), " "))
+        assertNull(store.addOwn(png(512).copyOf(1024 * 1024 + 1), "😎"))
+        assertTrue(store.own.value.isEmpty())
+    }
+
+    @Test
+    fun `размеры WebP базового набора читаются по заголовку (C-0126)`() {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "design/stickers/inly/hello.webp") }.first { it.isFile }
+        assertEquals(StickerPicture("image/webp", 512, 512), StickerPicture.of(file.readBytes()))
+    }
 }

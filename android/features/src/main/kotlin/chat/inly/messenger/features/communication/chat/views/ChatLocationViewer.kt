@@ -43,6 +43,7 @@ import chat.inly.messenger.designsystem.components.map.InlyMapPoint
 import chat.inly.messenger.designsystem.components.map.InlyMapState
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySize
@@ -121,29 +122,31 @@ private fun ChatLocationViewer(
         onDismissRequest = geo.hide,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(InlyTheme.colors.screenBackground).safeDrawingPadding(),
-        ) {
-            ViewerHeader(geo.hide)
-            ChatMap(
-                points = points,
-                tiles = tiles,
-                description = names.values.joinToString(),
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                state = map,
-            )
-            People(rows, names) { place ->
-                if (!openMaps(context, place)) {
-                    geo.hide()
-                    geo.noMaps()
-                }
-            }
-            if (map.moved && points.size > 1) {
-                InlyLargeButton(
-                    title = stringResource(R.string.chat_location_showAll),
-                    onClick = { map.show(points) },
-                    modifier = Modifier.padding(horizontal = InlySpacing.l, vertical = InlySpacing.s),
+        InlyReadingWindow {
+            Column(
+                modifier = Modifier.fillMaxSize().background(InlyTheme.colors.screenBackground).safeDrawingPadding(),
+            ) {
+                ViewerHeader(geo.hide)
+                ChatMap(
+                    points = points,
+                    tiles = tiles,
+                    description = names.values.joinToString(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    state = map,
                 )
+                People(rows, names) { place ->
+                    if (!openMaps(context, place)) {
+                        geo.hide()
+                        geo.noMaps()
+                    }
+                }
+                if (map.moved && points.size > 1) {
+                    InlyLargeButton(
+                        title = stringResource(R.string.chat_location_showAll),
+                        onClick = { map.show(points) },
+                        modifier = Modifier.padding(horizontal = InlySpacing.l, vertical = InlySpacing.s),
+                    )
+                }
             }
         }
     }

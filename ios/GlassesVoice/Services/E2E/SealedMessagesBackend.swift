@@ -125,14 +125,16 @@ final class SealedMessagesBackend: MessagesBackendProviding {
                                      mentions: message.mentions, linkPreview: Self.sent(message.linkPreview, message.text, key),
                                      videoNote: message.videoNote && key != nil ? true : nil, dt: dt,
                                      poll: message.poll.map(PollContent.init), sticker: message.sticker,
-                                     arrival: message.arrivalMark.map(ArrivalContent.init), location: message.location.map { LocationContent($0) })
+                                     arrival: message.arrivalMark.map(ArrivalContent.init), location: message.location.map { LocationContent($0) },
+                                     stickerEmoji: key != nil ? message.stickerEmoji : nil)
             return try await sendGroupContent(message, content, groupID)
         }
         let content = E2eContent(text: message.text.isEmpty ? nil : message.text, attachment: key,
                                  linkPreview: Self.sent(message.linkPreview, message.text, key),
                                  videoNote: message.videoNote && key != nil ? true : nil, dt: dt, svc: svc,
                                  sticker: message.sticker, arrival: message.arrivalMark.map(ArrivalContent.init),
-                                 location: message.location.map { LocationContent($0) }, sos: message.sos.map(SosContent.init))
+                                 location: message.location.map { LocationContent($0) }, sos: message.sos.map(SosContent.init),
+                                 stickerEmoji: key != nil ? message.stickerEmoji : nil)
         let sent = try await sealed(contactID: message.contactID, content, requireSealed: message.sealedOnly) { envelopes in
             // Сервисное открыто не уходит: у собеседника старая сборка — пустое сообщение ему ни к чему.
             if envelopes == nil, svc != nil { throw MessageFailure.peerOutdated }
@@ -543,6 +545,12 @@ final class SealedMessagesBackend: MessagesBackendProviding {
         // Кружок — только квадратное видео (e2e.md § «Видеокружок»).
         if content.videoNote == true, let a = out.attachment, a.kind == .video, (a.width ?? 0) > 0, a.width == a.height {
             out.attachment?.videoNote = true
+        }
+        // Свой стикер (C-0126): только картинка с прозрачностью; подпись и превью рядом с ним не показываются.
+        if let emoji = content.stickerEmoji, ChatSticker.validEmoji(emoji), out.attachment?.attachment.canBeSticker == true {
+            out.attachment?.stickerEmoji = emoji
+            out.text = nil
+            out.linkPreview = nil
         }
         return out
     }

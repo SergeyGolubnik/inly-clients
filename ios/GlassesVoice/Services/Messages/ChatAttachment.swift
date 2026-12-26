@@ -59,6 +59,17 @@ struct ChatAttachment: Equatable, Codable {
     /// Видеокружок (`vn`, C-0054, ADR-074): квадратное видео показывается кругом; nil — нет (старые записи истории без поля).
     var videoNote: Bool?
 
+    /// Свой стикер (`sk`, C-0126, ADR-115): эмодзи; картинка показывается без пузыря. nil — обычное вложение.
+    var stickerEmoji: String?
+
+    /// Типы картинки своего стикера: с прозрачностью (e2e.md § «Свой стикер»).
+    static let stickerTypes: Set<String> = ["image/webp", "image/png"]
+    /// Самый большой файл стикера, байт.
+    static let maxStickerBytes = 1024 * 1024
+
+    /// Картинка, которая может быть своим стикером.
+    var canBeSticker: Bool { kind == .image && Self.stickerTypes.contains(mime.lowercased()) && size <= Self.maxStickerBytes }
+
     /// Кружок ли это: признак и квадратное видео.
     var isVideoNote: Bool { videoNote == true && isSquareVideo }
 

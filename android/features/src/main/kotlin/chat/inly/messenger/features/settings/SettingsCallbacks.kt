@@ -12,6 +12,7 @@ package chat.inly.messenger.features.settings
 
 import androidx.compose.runtime.Immutable
 import chat.inly.messenger.services.settings.AppAppearance
+import chat.inly.messenger.services.settings.ReadingSettings
 
 /**
  * Намерения экрана Настроек.
@@ -25,6 +26,7 @@ import chat.inly.messenger.services.settings.AppAppearance
  * @property onOpenLinkedDevices «Связанные устройства».
  * @property onOpenTransfer «Перенести на новый телефон» (C-0065).
  * @property onAppearanceChange выбрана тема оформления.
+ * @property onReadingChange изменён режим чтения (C-0126).
  * @property onOpenGuide «Как пользоваться приложением».
  */
 @Immutable
@@ -38,5 +40,6 @@ internal data class SettingsCallbacks(
     val onOpenLinkedDevices: () -> Unit = {},
     val onOpenTransfer: () -> Unit = {},
     val onAppearanceChange: (AppAppearance) -> Unit = {},
+    val onReadingChange: (ReadingSettings) -> Unit = {},
     val onOpenGuide: () -> Unit = {},
 )

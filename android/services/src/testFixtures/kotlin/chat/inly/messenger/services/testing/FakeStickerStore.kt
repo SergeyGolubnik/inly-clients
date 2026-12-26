@@ -57,6 +57,29 @@ public class FakeStickerStore : StickerStore {
         mutableRecent.value = (listOf(sticker) + mutableRecent.value.filter { it != sticker }).take(RECENT)
     }
 
+    /** «Мои»: тест задаёт напрямую. */
+    public val mutableOwn: MutableStateFlow<List<ChatSticker>> = MutableStateFlow(emptyList())
+
+    /** «Мои» только для чтения. */
+    override val own: StateFlow<List<ChatSticker>> = mutableOwn
+
+    /** Примет ли хранилище следующую картинку. */
+    public var acceptsOwn: Boolean = true
+
+    /** Свой стикер: id по порядку. */
+    override suspend fun addOwn(image: ByteArray, emoji: String): ChatSticker? {
+        if (!acceptsOwn) return null
+        val sticker = ChatSticker(ChatSticker.OWN_PACK, "own-${mutableOwn.value.size}", emoji)
+        images[sticker] = image
+        mutableOwn.value = listOf(sticker) + mutableOwn.value
+        return sticker
+    }
+
+    /** Убран из «Моих». */
+    override suspend fun removeOwn(id: String) {
+        mutableOwn.value = mutableOwn.value.filter { it.id != id }
+    }
+
     /** Пределы фейка. */
     private companion object {
         /** Сколько «недавних» держит хранилище (как StickerService). */

@@ -29,7 +29,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
@@ -74,23 +78,39 @@ internal fun StickerImage(
         if (retry && store != null && store.ensure(sticker.pack)) attempt++
     }
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-        // Картинка стикера; её нет — эмодзи крупно по центру (он же подпись стикера для TalkBack).
-        val shown = picture
-        if (shown != null) {
-            Image(
-                bitmap = shown,
-                contentDescription = sticker.emoji,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
-            )
-        } else {
-            InlyText(
-                text = sticker.emoji,
-                style = InlyTheme.typography.pageTitle.copy(
-                    fontSize = with(LocalDensity.current) { (size * EMOJI_SHARE).toSp() },
-                ),
-            )
-        }
+        StickerPictureContent(sticker.emoji, picture, size)
+    }
+}
+
+/**
+ * Свой стикер сообщения (C-0126): картинка вложения [picture] стороной [size]; пока файла нет — эмодзи [emoji].
+ */
+@Composable
+internal fun OwnStickerImage(emoji: String, picture: ImageBitmap?, size: Dp, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        StickerPictureContent(emoji, picture, size)
+    }
+}
+
+/** Картинка стикера; её нет — эмодзи крупно по центру. Для TalkBack — «Стикер 👋». */
+@Composable
+private fun StickerPictureContent(emoji: String, picture: ImageBitmap?, size: Dp) {
+    val label = stringResource(R.string.chat_preview_sticker, emoji)
+    if (picture != null) {
+        Image(
+            bitmap = picture,
+            contentDescription = label,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+        )
+    } else {
+        InlyText(
+            text = emoji,
+            modifier = Modifier.semantics { contentDescription = label },
+            style = InlyTheme.typography.pageTitle.copy(
+                fontSize = with(LocalDensity.current) { (size * EMOJI_SHARE).toSp() },
+            ),
+        )
     }
 }
 

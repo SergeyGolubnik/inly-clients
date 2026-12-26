@@ -32,6 +32,8 @@ struct MessageFeedAttachment: Equatable {
     var available: Bool
     /// Видеокружок (`vn` из шифрованного содержимого, C-0054); сервер его не знает.
     var videoNote: Bool?
+    /// Эмодзи своего стикера (`sk`, C-0126); сервер его не знает.
+    var stickerEmoji: String?
 
     /// Разбор поля `attachment`; nil — нет вложения или поле не разобрать.
     init?(json: Any?) {
@@ -51,7 +53,9 @@ struct MessageFeedAttachment: Equatable {
 
     /// Вложение на телефоне по записи ленты (файла ещё нет).
     var attachment: ChatAttachment {
-        ChatAttachment(kind: kind, mime: mime, name: name, size: size, durationMs: durationMs, width: width, height: height,
+        var out = ChatAttachment(kind: kind, mime: mime, name: name, size: size, durationMs: durationMs, width: width, height: height,
                        serverID: id, available: available, videoNote: videoNote)
+        if out.canBeSticker, let stickerEmoji, ChatSticker.validEmoji(stickerEmoji) { out.stickerEmoji = stickerEmoji }
+        return out
     }
 }

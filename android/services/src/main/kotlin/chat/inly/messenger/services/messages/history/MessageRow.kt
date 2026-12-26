@@ -121,6 +121,7 @@ internal data class MessageRow(
     @ColumnInfo(name = "mentions") val mentions: String? = null,
     @ColumnInfo(name = "link_preview") val linkPreview: String? = null,
     @ColumnInfo(name = "att_video_note", defaultValue = "0") val attVideoNote: Boolean = false,
+    @ColumnInfo(name = "att_sticker") val attSticker: String? = null,
     @ColumnInfo(name = "disappear_s") val disappearS: Int? = null,
     @ColumnInfo(name = "expires_at") val expiresAt: Long? = null,
     @ColumnInfo(name = "disappear_set") val disappearSet: Int? = null,
@@ -196,6 +197,7 @@ internal data class MessageRow(
             serverId = attServerId,
             available = attAvailable,
             videoNote = attVideoNote,
+            stickerEmoji = attSticker,
         )
     }
 
@@ -239,6 +241,7 @@ internal data class MessageRow(
                 attServerId = attachment?.serverId,
                 attAvailable = attachment?.available ?: false,
                 attVideoNote = attachment?.videoNote ?: false,
+                attSticker = attachment?.stickerEmoji,
                 senderMemberId = message.senderMemberId,
                 senderName = message.senderName,
                 memberReactions = message.memberReactions.takeIf { it.isNotEmpty() }?.let(::encodeReactions),

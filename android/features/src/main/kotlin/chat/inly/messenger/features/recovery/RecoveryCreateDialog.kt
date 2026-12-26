@@ -43,6 +43,7 @@ import chat.inly.messenger.designsystem.components.layout.InlyScreenScaffold
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySize
@@ -71,15 +72,17 @@ public fun RecoveryCreateDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        RecoveryCreateContent(
-            state = state,
-            onIntroDone = onIntroDone,
-            onWordsDone = onWordsDone,
-            onAnswer = onAnswer,
-            onVerify = onVerify,
-            onClose = onClose,
-            modifier = modifier,
-        )
+        InlyReadingWindow {
+            RecoveryCreateContent(
+                state = state,
+                onIntroDone = onIntroDone,
+                onWordsDone = onWordsDone,
+                onAnswer = onAnswer,
+                onVerify = onVerify,
+                onClose = onClose,
+                modifier = modifier,
+            )
+        }
     }
 }
 

@@ -211,6 +211,7 @@ extension MessagesService {
         outgoing.mentionIDs = mentionIDs(message)
         outgoing.linkPreview = message.displayLinkPreview
         outgoing.videoNote = message.attachment?.isVideoNote == true
+        outgoing.stickerEmoji = message.attachment?.stickerEmoji
         outgoing.disappearS = message.disappearS
         outgoing.disappearSet = message.disappearSet
         outgoing.poll = message.poll.map { ChatPoll(question: $0.question, options: $0.options, multi: $0.multi, anon: $0.anon) }

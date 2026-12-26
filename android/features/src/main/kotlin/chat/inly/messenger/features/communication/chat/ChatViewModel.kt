@@ -130,8 +130,8 @@ public class ChatViewModel(
 
     /** Наборы, недавние и открытый лист стикеров: без хранилища — пусто (C-0072). */
     private val stickersUi: Flow<ChatUiState.Stickers> = deps.stickers?.let { store ->
-        combine(stickerSheet, store.packs, store.recent) { open, packs, recent ->
-            ChatUiState.Stickers(sheet = open, packs = packs, recent = recent)
+        combine(stickerSheet, store.packs, store.recent, store.own) { open, packs, recent, own ->
+            ChatUiState.Stickers(sheet = open, packs = packs, recent = recent, own = own)
         }
     } ?: flowOf(ChatUiState.Stickers())
 

@@ -385,6 +385,7 @@ internal class MessageSenderImpl(
             mentionIds = mentionIds(message),
             linkPreview = message.displayLinkPreview,
             videoNote = message.attachment?.videoNote == true,
+            stickerEmoji = message.attachment?.stickerEmoji,
             disappearS = message.disappearS,
             disappearSet = message.disappearSet,
             poll = message.poll?.let { ChatPoll(it.question, it.options, it.multi, it.anon) },

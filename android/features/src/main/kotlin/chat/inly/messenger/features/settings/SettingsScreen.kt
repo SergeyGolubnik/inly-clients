@@ -83,6 +83,7 @@ public fun SettingsScreen(
             onOpenLanguage = { openSystemScreen(context, languageSettings(context)) },
             onDeleteData = viewModel::onDeleteData,
             onAppearanceChange = viewModel.look::setAppearance,
+            onReadingChange = viewModel.look::setReading,
             onOpenGuide = onOpenGuide,
             onOpenLinkedDevices = onOpenLinkedDevices,
             onOpenTransfer = onOpenTransfer,
@@ -147,6 +148,8 @@ internal fun SettingsContent(
         SettingsAppearanceSection(
             appearance = state.appearance,
             onChange = callbacks.onAppearanceChange,
+            reading = state.reading,
+            onReading = callbacks.onReadingChange,
             simpleMode = state.simpleMode,
             simpleModeEnabled = state.chatsLoaded,
             onSimpleMode = callbacks.onSimpleMode,

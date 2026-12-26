@@ -28,9 +28,9 @@ struct SettingsStorageScreen: View {
                 rulePicker(L10n.Settings.storageVideos, selection: $viewModel.videos)
                 rulePicker(L10n.Settings.storageDocuments, selection: $viewModel.documents)
             } header: {
-                Text(L10n.Settings.storageAutoDownload)
+                Text(L10n.Settings.storageAutoDownload).foregroundStyle(InlyColor.textSecondary)
             } footer: {
-                Text(L10n.Settings.storageFooter)
+                Text(L10n.Settings.storageFooter).foregroundStyle(InlyColor.textSecondary)
             }
             Section {
                 LabeledContent(L10n.Settings.storageUsed, value: viewModel.usedText)

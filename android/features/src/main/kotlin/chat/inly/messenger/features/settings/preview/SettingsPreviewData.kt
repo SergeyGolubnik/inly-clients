@@ -20,6 +20,7 @@ import chat.inly.messenger.services.push.PushService
 import chat.inly.messenger.services.push.PushState
 import chat.inly.messenger.services.settings.AppAppearance
 import chat.inly.messenger.services.settings.AppearanceSettings
+import chat.inly.messenger.services.settings.ReadingSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -88,6 +89,12 @@ internal object SettingsPreviewData {
 
         override fun setAppearance(value: AppAppearance) {
             appearance.value = value
+        }
+
+        override val reading: MutableStateFlow<ReadingSettings> = MutableStateFlow(ReadingSettings())
+
+        override fun setReading(value: ReadingSettings) {
+            reading.value = value
         }
     }
 }

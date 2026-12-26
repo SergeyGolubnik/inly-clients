@@ -8,6 +8,7 @@
  */
 package chat.inly.desktop.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -23,6 +24,7 @@ private val patternVector by lazy { loadKitVector("inly_pattern") }
 @Composable
 fun Modifier.desktopBackdrop(pattern: InlyPattern = InlyPattern.SCREEN): Modifier {
     val colors = InlyDesktop.colors
+    if (InlyDesktop.plainBackdrop) return background(colors.screenBackground)
     val tile = rememberVectorPainter(patternVector)
     return drawWithCache { drawInlyBackdrop(tile, colors.screenBackground, colors.accent, pattern) }
 }

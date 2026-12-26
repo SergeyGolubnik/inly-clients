@@ -37,9 +37,9 @@ struct SettingsRecoverySection: View {
                 InlyStatusText(text: errorText, kind: .warning)
             }
         } header: {
-            Text(L10n.Recovery.settingsHeader)
+            Text(L10n.Recovery.settingsHeader).foregroundStyle(InlyColor.textSecondary)
         } footer: {
-            Text(viewModel.footer)
+            Text(viewModel.footer).foregroundStyle(InlyColor.textSecondary)
         }
     }
 

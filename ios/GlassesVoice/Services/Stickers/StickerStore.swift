@@ -4,11 +4,12 @@
 //
 //  Что делает: наборы стикеров на устройстве (C-0072, ADR-079): вшитый базовый набор (`Stickers/inly.bundle`),
 //  загруженные с сервера целиком — в `<dir>/<pack>/<v>/` (manifest.json + <i>.webp), картинки по ссылке `st` и
-//  «недавние» (`<dir>/recent.json`, только на этом устройстве).
+//  «недавние» (`<dir>/recent.json`) и «Мои стикеры» (`<dir>/my/`, C-0126) — только на этом устройстве.
 //  Зачем: стикер — ссылка на набор, а не файл; картинку для ленты и пикера даёт это хранилище, без сети.
 //  Связи: ChatSticker; StickerBackendProviding; Android — StickerService.kt; протокол — e2e.md § «Стикеры».
 //
 
+import CryptoKit
 import Foundation
 
 /// Набор стикеров.
@@ -68,6 +69,9 @@ final class StickerStore: ObservableObject {
     /// Недавно отправленные с этого устройства, новые первыми.
     @Published private(set) var recent: [ChatSticker] = []
 
+    /// «Мои стикеры» (C-0126, ADR-115): только на этом устройстве, новые первыми.
+    @Published private(set) var own: [ChatSticker] = []
+
     /// Папка базового набора в приложении; nil — нет.
     private let baseDir: URL?
     /// Папка загруженных наборов и недавних.
@@ -85,6 +89,8 @@ final class StickerStore: ObservableObject {
 
     /// Недавних не больше.
     static let recentLimit = 16
+    /// Своих не больше.
+    static let ownLimit = 200
     /// Повтор загрузки после неудачи — не раньше, секунд.
     static let retrySeconds: TimeInterval = 60
     /// Предел архива и распакованного набора.
@@ -98,10 +104,12 @@ final class StickerStore: ObservableObject {
         self.now = now
         packs = load()
         recent = readRecent()
+        own = readOwn()
     }
 
     /// WebP картинки `sticker`; nil — набора или стикера нет на устройстве (показать эмодзи).
     func image(_ sticker: ChatSticker) -> Data? {
+        if sticker.isOwn { return ownImage(sticker.id) }
         guard let pack = packs.first(where: { $0.id == sticker.pack }),
               pack.stickers.contains(where: { $0.id == sticker.id }) else { return nil }
         let key = "\(pack.id)/\(pack.v)/\(sticker.id)"
@@ -115,7 +123,8 @@ final class StickerStore: ObservableObject {
 
     /// Набор `pack` на устройстве: есть — сразу true, нет — качает целиком с сервера; не вышло — false.
     func ensure(_ pack: String) async -> Bool {
-        guard ChatSticker.validID(pack) else { return false }
+        // «Мои» живут только здесь: имя набора занято, на сервере его не ищем.
+        guard ChatSticker.validID(pack), pack != ChatSticker.ownPack else { return false }
         if packs.contains(where: { $0.id == pack }) { return true }
         if let running = loading[pack] { return await running.value }
         if let failed = failedAt[pack], now().timeIntervalSince(failed) < Self.retrySeconds { return false }
@@ -129,9 +138,74 @@ final class StickerStore: ObservableObject {
 
     /// Стикер отправлен — в начало «недавних».
     func used(_ sticker: ChatSticker) {
-        recent = Array(([sticker] + recent.filter { $0 != sticker }).prefix(Self.recentLimit))
+        keepRecent(Array(([sticker] + recent.filter { $0 != sticker }).prefix(Self.recentLimit)))
+    }
+
+    /// «Недавние» `list` — в память и на диск.
+    private func keepRecent(_ list: [ChatSticker]) {
+        recent = list
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(recent) { try? data.write(to: dir.appendingPathComponent("recent.json"), options: .atomic) }
+    }
+
+    // MARK: - Мои стикеры
+
+    /// Кладёт картинку (WebP или PNG) в «Мои» с эмодзи; та же картинка поднимается наверх. Не подошла или мест нет — nil.
+    @discardableResult
+    func addOwn(_ image: Data, emoji: String) -> ChatSticker? {
+        guard image.count <= ChatAttachment.maxStickerBytes, StickerPicture(image) != nil, ChatSticker.validEmoji(emoji) else { return nil }
+        // id — начало SHA-256 картинки: одна картинка не попадёт в список дважды.
+        let id = SHA256.hash(data: image).map { String(format: "%02x", $0) }.joined().prefix(32)
+        let sticker = ChatSticker(pack: ChatSticker.ownPack, id: String(id), emoji: emoji)
+        let others = own.filter { $0.id != sticker.id }
+        guard others.count < Self.ownLimit else { return nil }
+        do {
+            try FileManager.default.createDirectory(at: ownDir, withIntermediateDirectories: true)
+            try image.write(to: ownFile(sticker.id), options: .atomic)
+            try saveOwn([sticker] + others)
+            return sticker
+        } catch {
+            NSLog("мои стикеры: не сохранён")
+            return nil
+        }
+    }
+
+    /// Убирает стикер из «Моих» и «недавних»; отправленные сообщения остаются.
+    func removeOwn(_ id: String) {
+        guard own.contains(where: { $0.id == id }), (try? saveOwn(own.filter { $0.id != id })) != nil else { return }
+        try? FileManager.default.removeItem(at: ownFile(id))
+        let left = recent.filter { !($0.isOwn && $0.id == id) }
+        if left.count != recent.count { keepRecent(left) }
+    }
+
+    /// Вложение своего стикера: копия картинки в папке вложений; картинки нет — nil.
+    func ownAttachment(_ sticker: ChatSticker, files: AttachmentFiles) -> ChatAttachment? {
+        guard let data = image(sticker), let picture = StickerPicture(data),
+              let name = try? files.write(data, extension: picture.fileExtension) else { return nil }
+        var out = ChatAttachment(kind: .image, mime: picture.mime, size: data.count, width: picture.width, height: picture.height,
+                                 localFile: name)
+        out.stickerEmoji = sticker.emoji
+        return out
+    }
+
+    /// Папка «Моих»: картинки `<id>.img` и список `own.json`.
+    private var ownDir: URL { dir.appendingPathComponent(ChatSticker.ownPack) }
+    /// Файл картинки.
+    private func ownFile(_ id: String) -> URL { ownDir.appendingPathComponent("\(id).img") }
+    /// Картинка с диска.
+    private func ownImage(_ id: String) -> Data? { ChatSticker.validID(id) ? try? Data(contentsOf: ownFile(id)) : nil }
+
+    /// Список — на диск, затем в память.
+    private func saveOwn(_ list: [ChatSticker]) throws {
+        try JSONEncoder().encode(list).write(to: ownDir.appendingPathComponent("own.json"), options: .atomic)
+        own = list
+    }
+
+    /// Список с диска; нет или битый — пусто, без файла картинки стикер не показывается.
+    private func readOwn() -> [ChatSticker] {
+        guard let data = try? Data(contentsOf: ownDir.appendingPathComponent("own.json")),
+              let list = try? JSONDecoder().decode([ChatSticker].self, from: data) else { return [] }
+        return list.compactMap(\.normalized).filter { $0.isOwn && FileManager.default.fileExists(atPath: ownFile($0.id).path) }
     }
 
     // MARK: - Файлы
@@ -151,7 +225,7 @@ final class StickerStore: ObservableObject {
             result.append(base)
         }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-        for name in names.sorted() where ChatSticker.validID(name) && !result.contains(where: { $0.id == name }) {
+        for name in names.sorted() where ChatSticker.validID(name) && name != ChatSticker.ownPack && !result.contains(where: { $0.id == name }) {
             let packDir = dir.appendingPathComponent(name)
             let versions = ((try? FileManager.default.contentsOfDirectory(atPath: packDir.path)) ?? [])
                 .compactMap(Int.init).sorted(by: >)

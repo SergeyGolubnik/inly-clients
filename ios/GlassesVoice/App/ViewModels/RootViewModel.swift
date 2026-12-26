@@ -47,9 +47,12 @@ final class RootViewModel {
     /// Тема оформления из настроек (владелец 16.10): смена применяется к окнам сразу.
     var appearance: AppAppearance { container.settings.appearance }
 
+    /// Режим чтения из настроек (C-0126).
+    var reading: AppearanceApplier.Reading { .init(container.settings) }
+
     /// Ставит тему окнам приложения; окно звонка остаётся тёмным (AppearanceApplier).
     func applyAppearance() {
-        AppearanceApplier.apply(container.settings.appearance)
+        AppearanceApplier.apply(container.settings.appearance, reading: reading)
     }
 
     /// Экран появился: флаги возможностей и журнал по настройкам, онбординг при первом запуске.

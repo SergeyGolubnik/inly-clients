@@ -36,7 +36,8 @@ delivered_at|null, read_at|null, reaction_mine|null, reaction_peer|null, attachm
 написал, `n`) `member_reactions|null` (`{member_id: эмодзи}`) и `mentions|null` (`[{id, o, l}]`, как `m` в `groups.md`, C-0052); без них в группе пропало бы, кто написал. Сами группы
 (состав, роли) не переносятся — новый телефон той же учётной записи берёт их с сервера (`GET /v1/groups`).
 `attachment`: `kind, mime, size,
-name|null, duration_ms|null, width|null, height|null, video_note|null` (`true` — кружок, `vn` в `e2e.md`, C-0054). Время — unix-секунды. Неотправленные (ошибка, в очереди) не переносятся.
+name|null, duration_ms|null, width|null, height|null, video_note|null` (`true` — кружок, `vn` в `e2e.md`, C-0054) и
+`sticker_emoji|null` (свой стикер, `sk` в `e2e.md`, C-0126). Время — unix-секунды. Неотправленные (ошибка, в очереди) не переносятся.
 `expires_at|null` (unix-с, C-0068) — срок исчезающего (`created_at + dt`); истёкшие к моменту сборки пакета не пишутся,
 получатель стирает пришедшие с `expires_at` в прошлом. Сервисное `svc: "dt"` личного чата переносится как
 `HistoryMessage` с `service: "dt"` и `disappear_s: <срок>` (без `text`) — строка в ленте сохраняется.

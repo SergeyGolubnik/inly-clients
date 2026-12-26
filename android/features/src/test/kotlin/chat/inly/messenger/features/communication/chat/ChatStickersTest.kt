@@ -174,6 +174,39 @@ class ChatStickersTest {
         assertEquals("Привет", row(model, "m1").copyText)
     }
 
+    /** (е) Свой стикер уходит картинкой с эмодзи и ответом, а не ссылкой на набор (C-0126). */
+    @Test
+    fun ownStickerGoesAsAttachment() = runTest {
+        rig.messages.mutableState.value = MessagesState(
+            chats = mapOf(ChatRig.CHAT to listOf(rig.incoming("m1", "Привет"))),
+        )
+        val own = checkNotNull(store.addOwn(PNG, "😎"))
+        val model = model().also { collect(it) }
+        model.composer.onReply(row(model, "m1"))
+        model.stickers.onStickerSend(own)
+
+        val sent = rig.messages.sentAttachments.single()
+        assertEquals("😎", sent.attachment.stickerEmoji)
+        assertEquals("image/png", sent.attachment.mime)
+        assertEquals("m1", sent.replyTo)
+        assertTrue(rig.messages.calls.none { it.startsWith("sendSticker") })
+        assertEquals(listOf(own), store.usedStickers)
+    }
+
+    /** (ж) Новый стикер виден в «Моих», убранный пропадает; отказ хранилища — уведомление. */
+    @Test
+    fun ownStickersAreAddedAndRemoved() = runTest {
+        val model = model().also { collect(it) }
+        model.stickers.onOwnAdd(PNG, "😎")
+        val own = model.uiState.value.stickers.own.single()
+        assertEquals("😎", own.emoji)
+        model.stickers.onOwnRemove(own)
+        assertTrue(model.uiState.value.stickers.own.isEmpty())
+        store.acceptsOwn = false
+        model.stickers.onOwnAdd(PNG, "😎")
+        assertNotNull(model.uiState.value.notice)
+    }
+
     /** Чат над фейками; [stickers] — хранилище стикеров или сборка без него. */
     private fun model(stickers: StickerStore? = store): ChatViewModel = ChatViewModel(
         contactId = ChatRig.CHAT,
@@ -211,5 +244,12 @@ class ChatStickersTest {
 
         /** Второй стикер набора. */
         val HUG = ChatSticker(PACK, "hug", "🤗")
+
+        /** Заголовок PNG 512×512: хранилищу больше не нужно. */
+        val PNG = ByteArray(64).also { b ->
+            byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82).copyInto(b)
+            b[18] = 2
+            b[22] = 2
+        }
     }
 }

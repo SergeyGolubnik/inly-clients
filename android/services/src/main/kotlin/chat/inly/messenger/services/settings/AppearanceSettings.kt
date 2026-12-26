@@ -19,4 +19,10 @@ public interface AppearanceSettings {
 
     /** Запоминает вариант [value]: поток показывает его сразу, запись на диск идёт в фоне. */
     public fun setAppearance(value: AppAppearance)
+
+    /** Режим чтения (C-0126); до чтения с диска — обычный вид. */
+    public val reading: StateFlow<ReadingSettings>
+
+    /** Запоминает режим чтения [value]. */
+    public fun setReading(value: ReadingSettings)
 }

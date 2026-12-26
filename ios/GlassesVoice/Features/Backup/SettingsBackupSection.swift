@@ -41,9 +41,9 @@ struct SettingsBackupSection: View {
                 }
             }
         } header: {
-            Text(L10n.Backup.header)
+            Text(L10n.Backup.header).foregroundStyle(InlyColor.textSecondary)
         } footer: {
-            Text(L10n.Backup.footer)
+            Text(L10n.Backup.footer).foregroundStyle(InlyColor.textSecondary)
         }
     }
 

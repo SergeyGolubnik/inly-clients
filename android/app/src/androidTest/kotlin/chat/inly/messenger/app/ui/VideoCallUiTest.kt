@@ -13,7 +13,6 @@
 package chat.inly.messenger.app.ui
 
 import android.Manifest
-import android.view.SurfaceView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.uiautomator.By
@@ -71,7 +70,7 @@ class VideoCallUiTest {
         assertNotNull("Нет «Сменить камеру»", robot.await(flip, CALL_WAIT_MS))
         assertTrue(
             "Нет видео собеседника и своей камеры",
-            robot.awaitTrue(CALL_WAIT_MS) { robot.device.findObjects(By.clazz(SurfaceView::class.java)).size >= 2 },
+            robot.awaitTrue(CALL_WAIT_MS) { robot.device.findObjects(By.clazz(VIDEO_HOLDER)).size >= 2 },
         )
 
         // Когда: «Видео» выключает свою камеру.
@@ -97,6 +96,9 @@ class VideoCallUiTest {
     private companion object {
         /** Имя контакта stub. */
         const val CONTACT = "Anna"
+
+        /** Контейнер видео: сам SurfaceView Compose в дерево экрана не отдаёт (ERR-0399). */
+        const val VIDEO_HOLDER = "androidx.compose.ui.viewinterop.ViewFactoryHolder"
 
         /** Ожидание соединения и видео, мс. */
         const val CALL_WAIT_MS = 20_000L

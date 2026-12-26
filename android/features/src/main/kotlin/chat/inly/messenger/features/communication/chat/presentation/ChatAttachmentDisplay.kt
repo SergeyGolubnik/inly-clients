@@ -30,9 +30,12 @@ internal fun AttachmentKind.title(): UiText = UiText.Res(
     },
 )
 
-/** Название вида вложения: у видеокружка — «Видеосообщение» (C-0054). */
-internal fun ChatAttachment.kindTitle(): UiText =
-    if (videoNote) UiText.Res(R.string.chat_videoNote_label) else kind.title()
+/** Название вида вложения: у видеокружка — «Видеосообщение» (C-0054), у своего стикера — «Стикер 😎» (C-0126). */
+internal fun ChatAttachment.kindTitle(): UiText = when {
+    videoNote -> UiText.Res(R.string.chat_videoNote_label)
+    stickerEmoji != null -> UiText.Res(R.string.chat_preview_sticker, UiText.Raw(stickerEmoji.orEmpty()))
+    else -> kind.title()
+}
 
 /** Состояние файла для пузыря. */
 internal fun ChatAttachment.displayState(): InlyAttachmentState = when (transfer) {
@@ -61,4 +64,5 @@ internal fun ChatAttachment.toUi(): ChatAttachmentUi = ChatAttachmentUi(
     mime = mime,
     kindTitle = kindTitle(),
     videoNote = videoNote,
+    stickerEmoji = stickerEmoji,
 )

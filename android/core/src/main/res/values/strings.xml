@@ -106,6 +106,14 @@
     <string name="settings_appearance_picker">Theme</string>
     <!-- «Системная» — тема как в системе iPhone, AppAppearance+Display -->
     <string name="settings_appearance_system_title">System</string>
+    <string name="settings_reading_size">Text size</string>
+    <string name="settings_reading_size_system">As on phone</string>
+    <string name="settings_reading_size_large">Large</string>
+    <string name="settings_reading_size_huge">Extra large</string>
+    <string name="settings_reading_contrast">High contrast</string>
+    <string name="settings_reading_contrast_hint">Darker text, clear borders, no background pattern</string>
+    <string name="settings_reading_bold">Bold text</string>
+    <string name="settings_reading_sample">Hi! Will you be home for dinner?</string>
     <!-- Настройки → «Данные и хранилище» (Ф9b) -->
     <string name="settings_storage_title">Data and storage</string>
     <!-- Заголовок: автозагрузка вложений -->
@@ -1083,6 +1091,22 @@
     <string name="chat_sticker_button">Stickers</string>
     <string name="chat_sticker_recent">Recent</string>
     <string name="chat_sticker_sheet_title">Stickers</string>
+    <string name="chat_sticker_own_title">My stickers</string>
+    <string name="chat_sticker_own_add">Add a sticker</string>
+    <string name="chat_sticker_own_empty">Turn any photo into a sticker. Tap plus and pick one.</string>
+    <string name="chat_sticker_own_keep">Add to my stickers</string>
+    <string name="chat_sticker_own_added">Added to your stickers</string>
+    <string name="chat_sticker_own_failed">Could not save this sticker</string>
+    <string name="chat_sticker_own_remove">Delete sticker</string>
+    <string name="chat_sticker_own_remove_text">It disappears from your stickers. Messages you already sent stay as they are.</string>
+    <string name="chat_sticker_own_editor">New sticker</string>
+    <string name="chat_sticker_own_hint">Drag the photo and pinch to zoom</string>
+    <string name="chat_sticker_own_zoom">Zoom</string>
+    <string name="chat_sticker_own_shape">Shape</string>
+    <string name="chat_sticker_own_shape_square">Square</string>
+    <string name="chat_sticker_own_shape_circle">Circle</string>
+    <string name="chat_sticker_own_shape_full">Whole</string>
+    <string name="chat_sticker_own_emoji">Emoji for this sticker</string>
     <string name="chat_poll_voters_title">Votes</string>
 
     <!-- ═══ channels — Каналы (C-0073, ADR-080) ═══ -->

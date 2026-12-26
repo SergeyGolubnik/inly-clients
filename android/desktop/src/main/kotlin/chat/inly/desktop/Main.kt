@@ -4,8 +4,6 @@
 // Вход по ключу уже внутри DesktopGraph (своё устройство, ADR-054).
 package chat.inly.desktop
 
-import chat.inly.messenger.services.desktop.DesktopInstall
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyShortcut
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.MenuBar
@@ -51,6 +50,7 @@ import chat.inly.messenger.designsystem.tokens.InlyTextStyle
 import chat.inly.messenger.models.call.CallPhase
 import chat.inly.messenger.services.ServicesConfig
 import chat.inly.messenger.services.desktop.DesktopGraph
+import chat.inly.messenger.services.desktop.DesktopInstall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -119,6 +119,7 @@ private fun runApp() = application {
     DisposableEffect(Unit) { onDispose { scope.cancel() } }
     // Тема окна: выбор в настройках; «Системная» — как в системе.
     val appearance by state.appearance.collectAsState()
+    val reading by state.reading.collectAsState()
     val dark = appearance.isDark(isSystemInDarkTheme())
     // Окно настроек: открывается кнопкой в шапке списка и пунктом меню окна.
     var settingsOpen by remember { mutableStateOf(false) }
@@ -210,7 +211,7 @@ private fun runApp() = application {
                 Item(DesktopStrings.quit, onClick = ::exitApplication, shortcut = KeyShortcut(Key.Q, meta = true))
             }
         }
-        InlyDesktopTheme(darkTheme = dark) {
+        InlyDesktopTheme(darkTheme = dark, reading = reading) {
             DesktopApp(state = state, settingsOpen = settingsOpen, onSettingsOpen = { open -> settingsOpen = open })
         }
     }

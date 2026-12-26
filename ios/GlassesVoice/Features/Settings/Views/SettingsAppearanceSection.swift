@@ -29,7 +29,7 @@ struct SettingsAppearanceSection: View {
                 InlyHintText(text: L10n.Simple.hint)
             }
         } header: {
-            Text(L10n.Settings.appearanceHeader)
+            Text(L10n.Settings.appearanceHeader).foregroundStyle(InlyColor.textSecondary)
         }
     }
 }

@@ -24,6 +24,7 @@ import chat.inly.messenger.designsystem.components.content.InlyInputDialog
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.features.communication.contact.ContactUiState
@@ -82,26 +83,28 @@ internal fun PhoneSaveDialog(
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        InlyCard {
-            InlyText(text = stringResource(R.string.contact_phone_save), style = InlyTheme.typography.headline)
-            InlySecondaryButton(
-                title = stringResource(R.string.contact_phone_new),
-                onClick = onNew,
-                icon = InlyIcon.ADD_CONTACT,
-                fullWidth = true,
-            )
-            InlySecondaryButton(
-                title = stringResource(R.string.contact_phone_existing),
-                onClick = onExisting,
-                icon = InlyIcon.ADD,
-                fullWidth = true,
-            )
-            InlyQuietButton(
-                title = stringResource(R.string.common_action_cancel),
-                onClick = onDismiss,
-                fullWidth = true,
-                style = InlyTheme.typography.subheadline,
-            )
+        InlyReadingWindow {
+            InlyCard {
+                InlyText(text = stringResource(R.string.contact_phone_save), style = InlyTheme.typography.headline)
+                InlySecondaryButton(
+                    title = stringResource(R.string.contact_phone_new),
+                    onClick = onNew,
+                    icon = InlyIcon.ADD_CONTACT,
+                    fullWidth = true,
+                )
+                InlySecondaryButton(
+                    title = stringResource(R.string.contact_phone_existing),
+                    onClick = onExisting,
+                    icon = InlyIcon.ADD,
+                    fullWidth = true,
+                )
+                InlyQuietButton(
+                    title = stringResource(R.string.common_action_cancel),
+                    onClick = onDismiss,
+                    fullWidth = true,
+                    style = InlyTheme.typography.subheadline,
+                )
+            }
         }
     }
 }

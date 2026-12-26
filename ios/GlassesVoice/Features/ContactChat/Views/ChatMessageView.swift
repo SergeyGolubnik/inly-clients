@@ -49,10 +49,11 @@ struct ChatMessageView: View {
     /// Сообщение по виду: стикер — картинкой без пузыря (C-0072), кружок кругом (C-0054), остальное — пузырём кита.
     @ViewBuilder
     private var content: some View {
-        if row.sticker != nil {
+        if row.sticker != nil || row.ownStickerEmoji != nil {
             stickerBubble
                 .contentShape(Rectangle())
-                .onTapGesture { onAction(.tap) }
+                // Своя картинка не скачалась сама — касание качает её.
+                .onTapGesture { onAction(row.attachment?.state == .download ? .openAttachment : .tap) }
         } else if let sos = row.sos {
             // SOS (C-0117): касание — повтор, если не ушёл.
             ChatSosCard(row: row, sos: sos, onAction: onAction)
@@ -198,12 +199,28 @@ struct ChatMessageView: View {
             if let store = stickers {
                 StickerImage(sticker: sticker, store: store, side: Self.stickerSide)
             } else {
-                Text(sticker.emoji)
-                    .font(.system(size: Self.stickerSide * Self.stickerEmojiScale))
+                stickerEmoji(sticker.emoji)
+            }
+        } else if let emoji = row.ownStickerEmoji {
+            // Свой стикер (C-0126): картинка вложения, пока её нет — эмодзи.
+            if let picture = row.attachment?.thumbnail {
+                Image(uiImage: picture)
+                    .resizable()
+                    .scaledToFit()
                     .frame(width: Self.stickerSide, height: Self.stickerSide)
-                    .accessibilityLabel(sticker.emoji)
+                    .accessibilityLabel(L10n.Chat.previewSticker(emoji))
+            } else {
+                stickerEmoji(emoji)
             }
         }
+    }
+
+    /// Крупный эмодзи на месте картинки.
+    private func stickerEmoji(_ emoji: String) -> some View {
+        Text(emoji)
+            .font(.system(size: Self.stickerSide * Self.stickerEmojiScale))
+            .frame(width: Self.stickerSide, height: Self.stickerSide)
+            .accessibilityLabel(L10n.Chat.previewSticker(emoji))
     }
 
     /// Доля стороны стикера для эмодзи-запасного.
@@ -406,6 +423,9 @@ struct ChatMessageView: View {
         }
         if row.canForward { Button { onAction(.forward) } label: { Label(L10n.Chat.menuForward, sova: InlySymbol.forward) } }
         if row.copyText != nil { Button { onAction(.copy) } label: { Label(L10n.Chat.menuCopy, sova: InlySymbol.copy) } }
+        if row.ownStickerEmoji != nil, row.attachmentFile != nil {
+            Button { onAction(.keepSticker) } label: { Label(L10n.Chat.stickerOwnKeep, sova: InlySymbol.sticker) }
+        }
         if row.canEdit { Button { onAction(.edit) } label: { Label(L10n.Chat.menuEdit, sova: InlySymbol.edit) } }
         // Опрос (C-0070): автор закрывает свой открытый, проголосовавший отзывает свой голос.
         if row.poll?.canClose == true {

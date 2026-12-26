@@ -70,6 +70,58 @@ public class InlyColors(
 
     /** Готовые палитры. */
     public companion object {
+        /** Палитра темы [dark]; [contrast] — «Высокий контраст» (C-0126, ADR-116). */
+        public fun of(dark: Boolean, contrast: Boolean = false): InlyColors = when {
+            dark && contrast -> darkContrast
+            dark -> this.dark
+            contrast -> lightContrast
+            else -> light
+        }
+
+        /** Тёмная с высоким контрастом: чёрный фон, белый текст, видимые границы; весь текст ≥ 7:1 (WCAG AAA). */
+        public val darkContrast: InlyColors = InlyColors(
+            accent = Color(0xFFA6EBCB),
+            screenBackground = Color(0xFF000000),
+            onAccent = Color(0xFF000000),
+            onAccentDeep = Color(0xFF000000),
+            languageUser = Color(0xFFFFB39F),
+            languageOther = Color(0xFFFFD766),
+            surfaceCard = Color(0xFF0C1411),
+            surfaceCardStroke = Color(0xFF8CA398),
+            controlFill = Color(0x66767680),
+            progressTrack = Color(0x40FFFFFF),
+            levelMeterInactive = Color(0x59FFFFFF),
+            wordmark = Color(0xFFFFFFFF),
+            selectionStroke = Color(0xFFFFFFFF),
+            illustrationDevice = Color(0xFFFFFFFF),
+            textPrimary = Color(0xFFFFFFFF),
+            textSecondary = Color(0xFFD3E2DA),
+            warning = Color(0xFFFFC266),
+            error = Color(0xFFFFB4AB),
+        )
+
+        /** Светлая с высоким контрастом: белый фон, чёрный текст, видимые границы; весь текст ≥ 7:1. */
+        public val lightContrast: InlyColors = InlyColors(
+            accent = Color(0xFF0B3B2C),
+            screenBackground = Color(0xFFFFFFFF),
+            onAccent = Color(0xFFFFFFFF),
+            onAccentDeep = Color(0xFFFFFFFF),
+            languageUser = Color(0xFF7E2412),
+            languageOther = Color(0xFF543E00),
+            surfaceCard = Color(0xFFFFFFFF),
+            surfaceCardStroke = Color(0xFF4B6159),
+            controlFill = Color(0x33767680),
+            progressTrack = Color(0x400A1316),
+            levelMeterInactive = Color(0x590A1316),
+            wordmark = Color(0xFF000000),
+            selectionStroke = Color(0xFF000000),
+            illustrationDevice = Color(0xFF000000),
+            textPrimary = Color(0xFF000000),
+            textSecondary = Color(0xFF253530),
+            warning = Color(0xFF663400),
+            error = Color(0xFF7A1F17),
+        )
+
         /** Тёмная палитра «Контур» (ADR-035): акцент #79CBA6 на фоне #0C1411. */
         public val dark: InlyColors = InlyColors(
             accent = Color(0xFF79CBA6),

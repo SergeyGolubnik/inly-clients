@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.ImeAction
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButton
 import chat.inly.messenger.designsystem.components.buttons.InlyIconButtonStyle
 import chat.inly.messenger.designsystem.components.content.InlyIconImage
+import chat.inly.messenger.designsystem.components.layout.inlyContrastBorder
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
@@ -56,6 +57,7 @@ public fun InlySearchField(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.surfaceCard, InlyRadius.bannerShape)
+            .inlyContrastBorder(InlyRadius.bannerShape)
             .padding(horizontal = InlySpacing.m, vertical = InlySpacing.xs),
         horizontalArrangement = Arrangement.spacedBy(InlySpacing.s),
         verticalAlignment = Alignment.CenterVertically,

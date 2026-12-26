@@ -452,9 +452,11 @@ final class AppContainer {
         // Канал устройства «печатает…», «в сети», «забери ленту».
         let channel = live ? DeviceChannel(transport: CallWebSocket(subprotocol: MessagesTuning.deviceProtocol),
                                            ticket: { [backend] in try await backend.channelTicket() }) : nil
-        // Папка вложений — у боевого сервера.
+        // Папка вложений: у демо — временная, чтобы фото и свои стикеры работали и без сервера (C-0126).
+        let folder = live ? AttachmentFiles.defaultDirectory()
+            : FileManager.default.temporaryDirectory.appendingPathComponent("demo-attachments")
         let store = MessagesStore(fileURL: live ? MessagesStore.defaultFileURL() : nil,
-                                  files: (live ? AttachmentFiles.defaultDirectory() : nil).map(AttachmentFiles.init(directory:)))
+                                  files: folder.map(AttachmentFiles.init(directory:)))
         let messages = MessagesService(backend: backend, store: store, channel: channel)
         messages.onKeysChanged = { [weak e2e] contactID in e2e?.forgetDevices(contactID ?? E2eEngine.selfName) }
         messages.groups = groups

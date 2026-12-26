@@ -37,7 +37,7 @@ struct StickerImage: View {
                     .frame(width: side, height: side)
             }
         }
-        .accessibilityLabel(sticker.emoji)
+        .accessibilityLabel(L10n.Chat.previewSticker(sticker.emoji))
         .task(id: sticker.pack) { await load() }
     }
 

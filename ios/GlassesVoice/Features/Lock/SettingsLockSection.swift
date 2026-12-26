@@ -35,9 +35,9 @@ struct SettingsLockSection: View {
                 Button(L10n.Settings.lockChange, action: viewModel.changePasscode)
             }
         } header: {
-            Text(L10n.Settings.lockHeader)
+            Text(L10n.Settings.lockHeader).foregroundStyle(InlyColor.textSecondary)
         } footer: {
-            Text(L10n.Settings.lockFooter)
+            Text(L10n.Settings.lockFooter).foregroundStyle(InlyColor.textSecondary)
         }
         .onAppear(perform: viewModel.appear)
     }

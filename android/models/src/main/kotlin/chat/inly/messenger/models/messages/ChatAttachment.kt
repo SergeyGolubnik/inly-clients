@@ -29,6 +29,7 @@ package chat.inly.messenger.models.messages
  * @property transfer передача сейчас.
  * @property progress доля передачи 0…1, пока [transfer] не `IDLE`.
  * @property videoNote видеокружок: квадратное видео показывается кругом (`vn`, C-0054, ADR-074).
+ * @property stickerEmoji эмодзи своего стикера: картинка без пузыря (`sk`, C-0126, ADR-115); `null` — обычное.
  */
 public data class ChatAttachment(
     val kind: AttachmentKind,
@@ -45,14 +46,28 @@ public data class ChatAttachment(
     val transfer: AttachmentTransfer = AttachmentTransfer.IDLE,
     val progress: Float = 0f,
     val videoNote: Boolean = false,
+    val stickerEmoji: String? = null,
 ) {
     /** Квадратное видео: только такое показывается кружком (e2e.md § «Видеокружок»). */
     public val isSquareVideo: Boolean
         get() = kind == AttachmentKind.VIDEO && width != null && width > 0 && width == height
+
+    /** Картинка, которая может быть своим стикером (e2e.md § «Свой стикер»). */
+    public val canBeSticker: Boolean
+        get() = kind == AttachmentKind.IMAGE && mime.lowercase() in STICKER_TYPES && size <= MAX_STICKER_BYTES
 
     /** Файл есть на телефоне. */
     public val isLocal: Boolean get() = localFile != null
 
     /** Чужое уже не скачать: на телефоне нет, на сервере удалено (срок или «удалить у всех»). */
     public val isGone: Boolean get() = !isLocal && !available && transfer == AttachmentTransfer.IDLE
+
+    /** Пределы своего стикера (e2e.md § «Свой стикер»). */
+    public companion object {
+        /** Типы картинки с прозрачностью. */
+        public val STICKER_TYPES: Set<String> = setOf("image/webp", "image/png")
+
+        /** Самый большой файл стикера, байт. */
+        public const val MAX_STICKER_BYTES: Long = 1024L * 1024
+    }
 }

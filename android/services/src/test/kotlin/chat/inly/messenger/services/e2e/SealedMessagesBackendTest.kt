@@ -318,6 +318,35 @@ class SealedMessagesBackendTest {
     }
 
     @Test
+    fun `свой стикер — sk едет в конверте, у JPEG признак не берётся (C-0126)`() = runTest {
+        val all = mutableMapOf<String, KeysUploadDto>()
+        val alice = E2eEngine(E2eStore(Memory()), Keys("alice", "bob", all)) { 1_000L }
+        val bob = E2eEngine(E2eStore(Memory()), Keys("bob", "alice", all)) { 1_000L }
+        assertTrue(bob.ready())
+        for ((mime, expected) in listOf("image/webp" to "😎", "image/jpeg" to null)) {
+            val keys = AttachmentKeys(Memory())
+            val picture = ChatAttachment(AttachmentKind.IMAGE, mime, 1000, width = 512, height = 512)
+                .copy(stickerEmoji = "😎")
+            val files = SealedAttachmentsBackend(FakeAttachmentsBackend(partBytes = 768 * 1024), alice, keys)
+            val slot = (files.create(AttachmentUpload("c-bob", picture)) as BackendResult.Success).value
+            val server = FakeMessagesBackend()
+            val sent = OutgoingMessage("k-$mime", "c-bob", "", null, null, false, slot.id, stickerEmoji = "😎")
+            SealedMessagesBackend(server, alice, keys).send(sent)
+            val envelope = checkNotNull(server.sent.single().envelopes).single()
+
+            // Сервер видит обычное шифрованное фото.
+            val seen = ChatAttachment(AttachmentKind.IMAGE, "application/octet-stream", 1048, serverId = slot.id)
+            val incoming = item("m-$mime", EnvelopeInDto(envelope.type, envelope.body, 1)).copy(attachment = seen)
+            val bobServer = FakeMessagesBackend()
+            bobServer.pages += MessageFeedPage(listOf(incoming), 1, false)
+            val page = SealedMessagesBackend(bobServer, bob, AttachmentKeys(Memory())).feed(0, 50)
+            val got = (page as BackendResult.Success).value.items.single()
+            assertEquals(expected, got.attachment?.stickerEmoji)
+            assertEquals(mime, got.attachment?.mime)
+        }
+    }
+
+    @Test
     fun `стикер — st едет в конверте, текст — эмодзи, кривой st остаётся текстом (C-0072)`() = runTest {
         val all = mutableMapOf<String, KeysUploadDto>()
         val alice = E2eEngine(E2eStore(Memory()), Keys("alice", "bob", all)) { 1_000L }

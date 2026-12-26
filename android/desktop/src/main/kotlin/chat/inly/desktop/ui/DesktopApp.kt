@@ -12,8 +12,6 @@
  */
 package chat.inly.desktop.ui
 
-import chat.inly.messenger.services.desktop.DesktopLink
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +38,7 @@ import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.designsystem.tokens.InlyTextStyle
 import chat.inly.messenger.models.call.CallPhase
 import chat.inly.messenger.models.groups.GroupChat
+import chat.inly.messenger.services.desktop.DesktopLink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -247,6 +246,7 @@ fun DesktopApp(
                         stickers = state.stickers,
                         mapTiles = state.mapTiles,
                         onSendSticker = state::sendSticker,
+                        onKeepSticker = state::keepSticker,
                         modifier = Modifier.weight(1f),
                     )
                 }

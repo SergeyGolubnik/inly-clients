@@ -23,6 +23,7 @@ import chat.inly.messenger.designsystem.components.content.InlyIconImage
 import chat.inly.messenger.designsystem.components.text.InlyText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
+import chat.inly.messenger.designsystem.theme.InlyReadingWindow
 import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
 import chat.inly.messenger.designsystem.tokens.InlySize
@@ -48,23 +49,25 @@ public fun InlyDropdownMenu(
         modifier = modifier,
         containerColor = colors.surfaceCard,
     ) {
-        items.forEach { item ->
-            DropdownMenuItem(
-                text = { InlyText(text = item.title, color = colors.textPrimary) },
-                onClick = {
-                    onDismiss()
-                    item.onClick()
-                },
-                leadingIcon = {
-                    // Место галочки есть у всех пунктов: подписи стоят ровно.
-                    Box(modifier = Modifier.size(InlySize.icon)) {
-                        if (item.checked) {
-                            InlyIconImage(icon = InlyIcon.CHECKMARK, contentDescription = null, tint = colors.accent)
+        InlyReadingWindow {
+            items.forEach { item ->
+                DropdownMenuItem(
+                    text = { InlyText(text = item.title, color = colors.textPrimary) },
+                    onClick = {
+                        onDismiss()
+                        item.onClick()
+                    },
+                    leadingIcon = {
+                        // Место галочки есть у всех пунктов: подписи стоят ровно.
+                        Box(modifier = Modifier.size(InlySize.icon)) {
+                            if (item.checked) {
+                                InlyIconImage(InlyIcon.CHECKMARK, contentDescription = null, tint = colors.accent)
+                            }
                         }
-                    }
-                },
-                colors = MenuDefaults.itemColors(textColor = colors.textPrimary),
-            )
+                    },
+                    colors = MenuDefaults.itemColors(textColor = colors.textPrimary),
+                )
+            }
         }
     }
 }

@@ -203,6 +203,8 @@ enum HistoryUploader {
                                        "duration_ms": a.durationMs ?? NSNull(), "width": a.width ?? NSNull(), "height": a.height ?? NSNull()]
             // Кружок (C-0054) — `video_note`, у остальных поля нет.
             if a.videoNote == true { file["video_note"] = true }
+            // Свой стикер (C-0126) — эмодзи.
+            if let emoji = a.stickerEmoji { file["sticker_emoji"] = emoji }
             object["attachment"] = file
         }
         return object

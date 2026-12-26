@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import chat.inly.messenger.core.R
@@ -48,6 +50,7 @@ public fun InlyScreenScaffold(
         modifier = modifier
             .fillMaxSize()
             .inlyBackdrop()
+            .statusBarScrim()
             .dismissesKeyboard()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -59,6 +62,17 @@ public fun InlyScreenScaffold(
             verticalArrangement = Arrangement.spacedBy(spacing),
             content = content,
         )
+    }
+}
+
+/** Полоса цвета фона под часами телефона: прокрученный текст не накладывается на них (C-0126). */
+@Composable
+private fun Modifier.statusBarScrim(): Modifier {
+    val color = InlyTheme.colors.screenBackground
+    val insets = WindowInsets.safeDrawing
+    return drawWithContent {
+        drawContent()
+        drawRect(color, size = Size(size.width, insets.getTop(this).toFloat()))
     }
 }
 

@@ -227,7 +227,8 @@ private fun ChatMessage.rules(context: RowContext): RowRules {
 
 /** Содержимое карточкой: правки текста у него нет. */
 private val ChatMessage.isCard: Boolean
-    get() = poll != null || sticker != null || arrivalMark != null || location != null || sos != null
+    get() = poll != null || sticker != null || attachment?.stickerEmoji != null ||
+        arrivalMark != null || location != null || sos != null
 
 /** Правила опроса: автор закрывает свой открытый, проголосовавший отзывает свой голос. */
 private fun ChatMessage.pollRules(context: RowContext, sent: Boolean): Pair<Boolean, Boolean> {

@@ -7,7 +7,8 @@
  * в sp и растут с системной настройкой размера шрифта, как Dynamic Type на iOS.
  * Связи: отдаёт InlyTheme; используют InlyText и все компоненты кита; аналог iOS — InlyTextStyle.swift.
  *
- * Кегли и интерлиньяж — системные стили iOS при стандартном размере (body 17/22, caption 12/16 и т. д.).
+ * Кегли и интерлиньяж — системные стили iOS при стандартном размере (body 17/22); мелкие стили — на единицу крупнее
+ * (footnote 14, caption 13, caption2 12): подсказки и время читались с трудом (C-0126).
  * Скруглённой гарнитуры (`.rounded` у крупных заголовков iOS) в системе Android нет — заголовки идут обычной.
  */
 
@@ -23,9 +24,13 @@ import androidx.compose.ui.unit.sp
  * Стили текста кита.
  *
  * @property fontFamily гарнитура всех стилей; по умолчанию — системная.
+ * @property bold «Жирный текст» (C-0126, ADR-116): каждая насыщенность на ступень выше.
  */
 @Immutable
-public class InlyTypography(public val fontFamily: FontFamily = FontFamily.Default) {
+public class InlyTypography(
+    public val fontFamily: FontFamily = FontFamily.Default,
+    public val bold: Boolean = false,
+) {
     /** 42 bold — заголовок «Разговор». */
     public val heroDisplay: TextStyle = textStyle(size = 42, line = 48, weight = FontWeight.Bold)
 
@@ -59,29 +64,29 @@ public class InlyTypography(public val fontFamily: FontFamily = FontFamily.Defau
     /** 15 semibold — название языка на плашке, статус переводчика. */
     public val subheadlineEmphasized: TextStyle = textStyle(size = 15, line = 20, weight = FontWeight.SemiBold)
 
-    /** 13 — подвал согласия, статус настройки, баннер. */
-    public val footnote: TextStyle = textStyle(size = 13, line = 18)
+    /** 14 — подвал согласия, статус настройки, баннер. */
+    public val footnote: TextStyle = textStyle(size = 14, line = 19)
 
-    /** 13 semibold — подпись действия в баннере. */
-    public val footnoteEmphasized: TextStyle = textStyle(size = 13, line = 18, weight = FontWeight.SemiBold)
+    /** 14 semibold — подпись действия в баннере. */
+    public val footnoteEmphasized: TextStyle = textStyle(size = 14, line = 19, weight = FontWeight.SemiBold)
 
-    /** 12 — подсказки и юридические ссылки. */
-    public val caption: TextStyle = textStyle(size = 12, line = 16)
+    /** 13 — подсказки и юридические ссылки. */
+    public val caption: TextStyle = textStyle(size = 13, line = 17)
 
-    /** 12 bold — надзаголовки секций. */
-    public val captionBold: TextStyle = textStyle(size = 12, line = 16, weight = FontWeight.Bold)
+    /** 13 bold — надзаголовки секций. */
+    public val captionBold: TextStyle = textStyle(size = 13, line = 17, weight = FontWeight.Bold)
 
     /** 12 bold с разрядкой 2 — словесный знак «SOVA». */
     public val wordmark: TextStyle = textStyle(size = 12, line = 16, weight = FontWeight.Bold, tracking = 2)
 
-    /** 11 — мета-строки. */
-    public val caption2: TextStyle = textStyle(size = 11, line = 13)
+    /** 12 — мета-строки. */
+    public val caption2: TextStyle = textStyle(size = 12, line = 15)
 
-    /** 11 semibold — чип и подпись говорящего. */
-    public val caption2Semibold: TextStyle = textStyle(size = 11, line = 13, weight = FontWeight.SemiBold)
+    /** 12 semibold — чип и подпись говорящего. */
+    public val caption2Semibold: TextStyle = textStyle(size = 12, line = 15, weight = FontWeight.SemiBold)
 
-    /** 11 bold — бейдж «LIVE» и роль в реплике. */
-    public val caption2Bold: TextStyle = textStyle(size = 11, line = 13, weight = FontWeight.Bold)
+    /** 12 bold — бейдж «LIVE» и роль в реплике. */
+    public val caption2Bold: TextStyle = textStyle(size = 12, line = 15, weight = FontWeight.Bold)
 
     /** Стиль по его имени из `InlyTextStyle`. */
     @Suppress("CyclomaticComplexMethod") // ветка на каждый стиль: полноту перечисления проверяет компилятор
@@ -113,7 +118,11 @@ public class InlyTypography(public val fontFamily: FontFamily = FontFamily.Defau
             fontFamily = fontFamily,
             fontSize = size.sp,
             lineHeight = line.sp,
-            fontWeight = weight,
+            fontWeight = when {
+                !bold -> weight
+                weight == FontWeight.Normal -> FontWeight.SemiBold
+                else -> FontWeight.ExtraBold
+            },
             letterSpacing = tracking.sp,
         )
 }

@@ -11,6 +11,7 @@
 
 package chat.inly.messenger.features.communication.chat.views
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import chat.inly.messenger.core.R
 import chat.inly.messenger.designsystem.components.communication.InlyDaySeparator
 import chat.inly.messenger.designsystem.components.communication.InlyEventBubble
@@ -33,7 +35,9 @@ import chat.inly.messenger.designsystem.components.text.InlyHintText
 import chat.inly.messenger.designsystem.preview.InlyPreviewSurface
 import chat.inly.messenger.designsystem.preview.InlyPreviews
 import chat.inly.messenger.designsystem.text.resolve
+import chat.inly.messenger.designsystem.theme.InlyTheme
 import chat.inly.messenger.designsystem.tokens.InlyIcon
+import chat.inly.messenger.designsystem.tokens.InlyRadius
 import chat.inly.messenger.designsystem.tokens.InlySpacing
 import chat.inly.messenger.features.communication.chat.ChatGeo
 import chat.inly.messenger.features.communication.chat.ChatPolls
@@ -86,10 +90,7 @@ internal fun ChatTimeline(
     }
     Box(modifier = modifier.fillMaxSize()) {
         if (reversed.isEmpty()) {
-            InlyHintText(
-                text = state.emptyText.resolve(),
-                modifier = Modifier.align(Alignment.Center).padding(InlySpacing.xxl),
-            )
+            EmptyHint(state.emptyText.resolve(), Modifier.align(Alignment.Center))
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -138,4 +139,17 @@ private fun ChatTimelinePreview() {
             onScrollHandled = {},
         )
     }
+}
+
+/** Подсказка пустой ленты на плашке: на узоре она терялась (C-0126). */
+@Composable
+private fun EmptyHint(text: String, modifier: Modifier) {
+    InlyHintText(
+        text = text,
+        modifier = modifier
+            .padding(InlySpacing.xxl)
+            .background(InlyTheme.colors.surfaceCard, InlyRadius.bannerShape)
+            .padding(InlySpacing.m),
+        textAlign = TextAlign.Center,
+    )
 }

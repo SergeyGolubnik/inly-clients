@@ -19,7 +19,10 @@ package chat.inly.messenger.models.messages
 public data class ChatSticker(val pack: String, val id: String, val emoji: String) {
     /** Годный стикер: id по формату протокола, эмодзи не пустое и короткое. */
     public val isValid: Boolean
-        get() = ID.matches(pack) && ID.matches(id) && emoji.isNotBlank() && emoji.length <= MAX_EMOJI
+        get() = ID.matches(pack) && ID.matches(id) && isEmoji(emoji)
+
+    /** Стикер из «Моих». */
+    public val isOwn: Boolean get() = pack == OWN_PACK
 
     /** Пределы протокола. */
     public companion object {
@@ -31,5 +34,11 @@ public data class ChatSticker(val pack: String, val id: String, val emoji: Strin
 
         /** Базовый набор, вшитый в приложение. */
         public const val BASE_PACK: String = "inly"
+
+        /** «Мои стикеры» этого устройства (C-0126, ADR-115): в сообщении уходят картинкой, а не ссылкой. */
+        public const val OWN_PACK: String = "my"
+
+        /** Годное эмодзи стикера. */
+        public fun isEmoji(text: String?): Boolean = !text.isNullOrBlank() && text.length <= MAX_EMOJI
     }
 }

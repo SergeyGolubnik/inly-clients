@@ -72,7 +72,9 @@ internal class AttachmentTransfersImpl(
             // Копия для нового участника не нужна тому, у кого есть само сообщение.
             val original = message.alb?.copy?.let { core.parts.store.message(message.contactId, it) }?.attachment
             val spare = original?.let { it.isLocal || it.available } == true
-            if (!spare && attachment.available && policy.allows(attachment.kind, unmetered)) {
+            // Свой стикер (C-0126) мал и без картинки бесполезен: качается всегда.
+            val wanted = attachment.stickerEmoji != null || policy.allows(attachment.kind, unmetered)
+            if (!spare && attachment.available && wanted) {
                 core.scope.launch { download(message.id, message.contactId) }
             }
         }
